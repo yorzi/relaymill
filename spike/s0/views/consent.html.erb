@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><title>Approve workspace access</title>
+<h1>Allow <%= @client_name %> to access a workspace?</h1>
+<p>Requested permissions: <%= @scopes %>. Resource: <%= S0::RESOURCE %>.</p>
+<form method="post" action="/oauth/authorize">
+  <input type="hidden" name="authenticity_token" value="<%= form_authenticity_token %>">
+  <input type="hidden" name="request_id" value="<%= @request_id %>">
+  <label>Workspace
+    <select name="workspace_id" required>
+      <% @memberships.each do |membership| %>
+        <option value="<%= membership.workspace_id %>"><%= membership.workspace.name %></option>
+      <% end %>
+    </select>
+  </label>
+  <button name="decision" value="allow">Allow access</button>
+  <button name="decision" value="deny">Deny</button>
+</form>
+</html>

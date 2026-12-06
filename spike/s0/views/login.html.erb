@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><title>RelayMill S0 sign in</title>
+<form method="post" action="/login">
+  <input type="hidden" name="authenticity_token" value="<%= form_authenticity_token %>">
+  <label>Email <input type="email" name="email" required></label>
+  <label>Password <input type="password" name="password" required></label>
+  <button>Sign in</button>
+</form>
+</html>

@@ -1,0 +1,3 @@
+test:
+  url: "sqlite3:<%= File.join(S0::TMP, 'oauth.sqlite3') %>"
+  timeout: 5000

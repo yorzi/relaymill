@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/../spike/s0"
+export BUNDLE_GEMFILE="$PWD/Gemfile"
+export RAILS_ENV=test
+bundle exec ruby -I . -e 'require_relative "app"; Dir["*_test.rb"].sort.each { |path| require_relative path }'
+exec bundle exec ruby sdk_loopback.rb
