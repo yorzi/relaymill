@@ -22,3 +22,6 @@
 .contact-detail form { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; margin-bottom: 0; }
 .contact-detail select, .contact-detail input[type=text] { width: 100%; min-width: 0; border: 1px solid #879a91; border-radius: .35rem; padding: .4rem .7rem; }
 .contact-detail input[type=submit] { justify-self: start; margin-top: .6rem; background: #165843; color: white; }
+
+.contact-detail .permission-link { display: block; width: fit-content; font-size: .875rem; }
+.contact-detail input[type=datetime-local] { width: 100%; padding: .4rem .7rem; border: 1px solid #879a91; border-radius: .35rem; }

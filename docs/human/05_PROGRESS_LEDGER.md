@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261206-19 — Record marketing permission for a specific address version and topic
+
+Editors and administrators can record the consent source and UTC grant time on a contact identity. The source is encrypted, and the saved record identifies the operator. Replays preserve the original evidence. Opt-outs take precedence, and an address change requires fresh evidence even if reverted. Viewers can read the evidence. The synthetic request suite passed 3 tests with 33 assertions.
+
 ### WORK-20261206-18 — Keep topic opt-outs across addresses on the same contact and channel
 
 New recipient links bind the original contact and atomically record a channel/topic opt-out alongside the original address record. The contact detail page merges both scopes. Added addresses inherit the channel opt-out. Older address-only links retain their previous scope. Six synthetic request tests passed with 62 assertions, and the standalone contact/recipient browser flow passed.

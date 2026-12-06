@@ -7,7 +7,10 @@
     <dl>
       <% @contact.channel_identities.order(:id).each do |identity| %>
         <div class="identity-row">
-          <dt><%= ChannelIdentity::CHANNELS.fetch(identity.channel_type) %></dt>
+          <dt>
+            <span><%= ChannelIdentity::CHANNELS.fetch(identity.channel_type) %></span>
+            <%= link_to "Topic permissions", workspace_contact_identity_permission_path(@workspace, @contact, identity), class: "permission-link" %>
+          </dt>
           <dd><%= identity.address %></dd>
           <% if opt_outs.fetch(identity.address_digest, []).any? %>
             <dd class="topic-opt-outs">

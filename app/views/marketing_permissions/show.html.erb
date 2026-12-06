@@ -1,0 +1,33 @@
+<main class="contact-detail">
+  <%= link_to @contact.display_name, workspace_contact_path(@workspace, @contact) %>
+  <h1>Topic permissions</h1>
+  <p><%= ChannelIdentity::CHANNELS.fetch(@identity.channel_type) %> · <%= @identity.address %></p>
+  <section aria-labelledby="permission-heading">
+    <h2 id="permission-heading">Recorded consent</h2>
+    <% permissions = @identity.marketing_permissions.where(address_version: @identity.address_version).order(:topic).to_a %>
+    <% if permissions.empty? %><p>No consent recorded for this address version.</p><% end %>
+    <% permissions.each do |permission| %>
+      <dl>
+        <div class="identity-row"><dt>Topic</dt><dd><%= permission.topic %></dd></div>
+        <div class="identity-row"><dt>Consent source</dt><dd><%= permission.source %></dd></div>
+        <div class="identity-row"><dt>Granted at</dt><dd><%= permission.granted_at.utc.to_fs(:db) %> UTC</dd></div>
+        <div class="identity-row"><dt>Current status</dt><dd><%= @identity.recipient_status(topic: permission.topic, version: permission.address_version).to_s.humanize %></dd></div>
+      </dl>
+    <% end %>
+  </section>
+  <% unless current_membership.role == "viewer" %>
+    <section>
+      <h2>Record consent</h2>
+      <%= form_with scope: :permission, url: workspace_contact_identity_permission_path(@workspace, @contact, @identity) do |form| %>
+        <%= form.hidden_field :address_version, value: @identity.address_version %>
+        <%= form.label :topic, "Topic key" %>
+        <%= form.text_field :topic, required: true, maxlength: 80, placeholder: "product-updates" %>
+        <%= form.label :source, "Consent source" %>
+        <%= form.text_field :source, required: true, maxlength: 300 %>
+        <%= form.label :granted_at, "Consent time (UTC)" %>
+        <%= form.datetime_local_field :granted_at, required: true %>
+        <%= form.submit "Save consent record" %>
+      <% end %>
+    </section>
+  <% end %>
+</main>

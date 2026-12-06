@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_000700) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_000800) do
   create_table "channel_accounts", force: :cascade do |t|
     t.integer "workspace_id", null: false
     t.string "provider", null: false
@@ -31,6 +31,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000700) do
     t.boolean "subscribed", default: false, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "address_version", default: 1, null: false
+    t.integer "lock_version", default: 0, null: false
     t.index ["contact_id"], name: "index_channel_identities_on_contact_id"
     t.index ["workspace_id", "channel_type", "address_digest"], name: "idx_on_workspace_id_channel_type_address_digest_ecd82050ea", unique: true
     t.index ["workspace_id"], name: "index_channel_identities_on_workspace_id"
@@ -82,6 +84,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000700) do
     t.boolean "active", default: false, null: false
     t.index ["workspace_id", "provider"], name: "index_llm_settings_on_workspace_id_and_provider", unique: true
     t.index ["workspace_id"], name: "one_active_model_per_workspace", unique: true, where: "active = 1"
+  end
+
+  create_table "marketing_permissions", force: :cascade do |t|
+    t.integer "channel_identity_id", null: false
+    t.integer "address_version", null: false
+    t.string "topic", null: false
+    t.text "source", null: false
+    t.datetime "granted_at", null: false
+    t.integer "recorded_by_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["channel_identity_id", "address_version", "topic"], name: "index_permissions_on_target", unique: true
+    t.index ["channel_identity_id"], name: "index_marketing_permissions_on_channel_identity_id"
+    t.index ["recorded_by_id"], name: "index_marketing_permissions_on_recorded_by_id"
   end
 
   create_table "memberships", force: :cascade do |t|
@@ -446,6 +462,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000700) do
   add_foreign_key "contacts", "workspaces"
   add_foreign_key "instance_bootstraps", "users", column: "operator_id"
   add_foreign_key "llm_settings", "workspaces"
+  add_foreign_key "marketing_permissions", "channel_identities", on_delete: :cascade
+  add_foreign_key "marketing_permissions", "users", column: "recorded_by_id"
   add_foreign_key "memberships", "users"
   add_foreign_key "memberships", "workspaces"
   add_foreign_key "rails_ai_admin_batch_items", "rails_ai_admin_operation_runs", column: "operation_run_id"

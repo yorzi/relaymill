@@ -70,3 +70,7 @@ Retain the instance secret key base when restoring the database. It protects bot
 Run `bundle exec bin/test-browser-s0 --unsubscribe` with the host assets compiled to verify the anonymous form, mobile confirmation and the matching topic under the contact's email identity. Set `RELAYMILL_SCREENSHOT_DIR` to a local directory to capture those three pages. [View the synthetic browser captures](docs/human/screenshots/topic-unsubscribe/).
 
 New links also bind the original contact. An opt-out applies to that contact's current and future addresses on the same channel and topic. The migration associates existing address records with a contact where the address still matches. Previously issued address-only links remain usable and retain their address scope.
+
+### Record marketing consent
+
+Open a contact and choose **Topic permissions** for the relevant identity. Administrators and editors can record a topic key, consent source and the actual UTC consent time. Viewers can inspect the evidence. Permission is specific to the address version and topic. An opt-out takes precedence, and changing an address invalidates its earlier permissions even if the original spelling is later restored.

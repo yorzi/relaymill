@@ -16,6 +16,6 @@ module RelayMill
     config.active_job.queue_adapter = :solid_queue
     config.solid_queue.connects_to = { database: { writing: :queue } }
     config.cache_store = :solid_cache_store
-    config.filter_parameters += %i[email_address password invite_code passphrase token secret authorization api_key access_key credentials address contact.name external_id]
+    config.filter_parameters += %i[email_address password invite_code passphrase token secret authorization api_key access_key credentials address contact.name permission.source external_id]
   end
 end

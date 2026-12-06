@@ -7,6 +7,9 @@ Rails.application.routes.draw do
   resource :bootstrap, only: %i[new create]
   resources :workspaces, only: :create do
     resources :contacts, only: %i[index show create] do
+      resources :identities, only: [] do
+        resource :permission, only: %i[show create], controller: "marketing_permissions"
+      end
       post :add_identity, on: :member
     end
     resource :ses_channel, only: %i[show update] do

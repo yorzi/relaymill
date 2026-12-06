@@ -2,7 +2,7 @@ class TopicUnsubscribe
   PURPOSE = "relaymill/topic-unsubscribe/v1"
 
   def self.issue(identity, topic:)
-    raise ArgumentError unless identity.persisted? && !identity.changed? && topic.is_a?(String) && topic.match?(/\A[a-z0-9][a-z0-9_-]{0,79}\z/)
+    raise ArgumentError unless identity.persisted? && !identity.changed? && topic.is_a?(String) && MarketingPermission::TOPIC.match?(topic)
 
     target = identity.slice(:workspace_id, :contact_id, :channel_type, :address_digest).merge(topic: topic)
     encryptor.encrypt_and_sign(target, purpose: PURPOSE)
