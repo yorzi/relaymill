@@ -4,6 +4,7 @@
   <% if flash[:notice] %><p role="status"><%= flash[:notice] %></p><% end %>
   <%= render "ses_channels/form", account: @account, workspace: @workspace, url: workspace_ses_channel_path(@workspace), chinese: current_user.locale == "zh-CN" %>
   <% if @account %>
+    <%= button_to "Check SES account status", account_status_workspace_ses_channel_path(@workspace) %>
     <%= button_to "Send test email to me", test_email_workspace_ses_channel_path(@workspace) %>
   <% end %>
 </main>

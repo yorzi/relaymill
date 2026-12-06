@@ -16,7 +16,7 @@ Provision the instance's `active_record_encryption.primary_key` and `active_reco
 
 ### Configure a workspace email channel
 
-Open **Email channel** in a workspace you administer. Save the SES region, sender address and access key pair with instance field encryption provisioned. Both blank keys preserve an existing pair. **Send test email to me** submits one fixed message to the signed-in account. An unknown outcome needs provider-side reconciliation before another submission. For local verification use `bin/rails test test/ses_channel_test.rb test/ses_setup_test_email_test.rb` with the locked test bundle. With Chromium and the host assets installed, run `bundle exec bin/test-browser-s0 --ses-channel` for the standalone configuration and timeout flow.
+Open **Email channel** in a workspace you administer. Save the SES region, sender address and access key pair with instance field encryption provisioned. Both blank keys preserve an existing pair. **Check SES account status** reads the regional account flags using `ses:GetAccount`. The diagnostic distinguishes disabled sending, sandbox access, production access and an unavailable result. **Send test email to me** submits one fixed message to the signed-in account. An unknown outcome needs provider-side reconciliation before another submission. For local verification use `bin/rails test test/ses_channel_test.rb test/ses_setup_test_email_test.rb` with the locked test bundle. With Chromium and the host assets installed, run `bundle exec bin/test-browser-s0 --ses-channel` for the standalone configuration and timeout flow.
 
 ### Run the host checks
 

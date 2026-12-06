@@ -4,13 +4,9 @@ module RelayMill
   module Senders
     class AwsSes
       def self.setup_test(account:, user:)
-        return :configuration unless account.provider == "aws_ses" && ChannelAccount::SES_REGIONS.include?(account.region)
+        client = client_for(account)
+        return :configuration unless client
 
-        OutboundCalls.check_transactions!
-        keys = account.credentials
-        client = Aws::SESV2::Client.new(region: account.region, endpoint: "https://email.#{account.region}.amazonaws.com",
-          credentials: Aws::Credentials.new(keys.fetch("access_key_id"), keys.fetch("secret_access_key")),
-          http_open_timeout: 10, http_read_timeout: 20, retry_mode: "standard", max_attempts: 1)
         response = client.send_email(from_email_address: account.from_address,
           destination: { to_addresses: [ user.email_address ] },
           content: { simple: { subject: { data: "RelayMill channel test" },
@@ -23,6 +19,38 @@ module RelayMill
       rescue Aws::SESV2::Errors::ServiceError => error
         error.context.http_response.status_code.between?(400, 499) ? :rejected : :unknown
       end
+
+      def self.account_status(account:)
+        client = client_for(account)
+        return :configuration unless client
+
+        result = client.get_account
+        return :disabled if result.sending_enabled == false
+        return :unavailable unless result.sending_enabled == true
+
+        case result.production_access_enabled
+        when true then :production
+        when false then :sandbox
+        else :unavailable
+        end
+      rescue ActiveRecord::Encryption::Errors::Base, KeyError
+        :configuration
+      rescue Seahorse::Client::NetworkingError
+        :unavailable
+      rescue Aws::SESV2::Errors::ServiceError => error
+        [ 401, 403 ].include?(error.context.http_response.status_code) ? :denied : :unavailable
+      end
+
+      def self.client_for(account)
+        return nil unless account.provider == "aws_ses" && ChannelAccount::SES_REGIONS.include?(account.region)
+
+        OutboundCalls.check_transactions!
+        keys = account.credentials
+        Aws::SESV2::Client.new(region: account.region, endpoint: "https://email.#{account.region}.amazonaws.com",
+          credentials: Aws::Credentials.new(keys.fetch("access_key_id"), keys.fetch("secret_access_key")),
+          http_open_timeout: 10, http_read_timeout: 20, retry_mode: "standard", max_attempts: 1)
+      end
+      private_class_method :client_for
     end
   end
 end

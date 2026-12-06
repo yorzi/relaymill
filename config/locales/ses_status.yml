@@ -1,0 +1,16 @@
+en:
+  ses_status:
+    production: "SES reports sending enabled with production access in this region."
+    sandbox: "SES reports sending enabled in the sandbox. Use a verified recipient or request production access."
+    disabled: "SES reports account sending disabled in this region. Review the regional account dashboard."
+    unavailable: "SES account status is unavailable. Try again later."
+    denied: "SES denied the account check. Check the credentials and ses:GetAccount permission."
+    configuration: "Check the saved channel credentials and instance encryption settings."
+zh-CN:
+  ses_status:
+    production: "SES 报告所选区域已启用发送并取得生产访问权限。"
+    sandbox: "SES 报告所选区域已启用沙箱发送。请使用已验证的收件人，或申请生产访问权限。"
+    disabled: "SES 报告所选区域已停用发送。请查看该区域的账号控制台。"
+    unavailable: "暂时无法取得 SES 账号状态，请稍后重试。"
+    denied: "SES 拒绝了账号检查。请核对凭据与 ses:GetAccount 权限。"
+    configuration: "请检查保存的通道凭据与实例字段加密设置。"

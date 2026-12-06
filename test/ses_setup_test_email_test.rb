@@ -46,6 +46,27 @@ class SesSetupTestEmailTest < ActiveSupport::TestCase
     assert_not_requested :post, /.*/
   end
 
+  test "reads the regional account flags without sending a message" do
+    url = "https://email.us-east-1.amazonaws.com/v2/email/account"
+    sender = RelayMill::Senders::Registry.fetch(:aws_ses)
+    [
+      [ { SendingEnabled: true, ProductionAccessEnabled: true }, :production ],
+      [ { SendingEnabled: true, ProductionAccessEnabled: false }, :sandbox ],
+      [ { SendingEnabled: false, ProductionAccessEnabled: true }, :disabled ],
+      [ { SendingEnabled: true }, :unavailable ],
+      [ {}, :unavailable ]
+    ].each do |body, expected|
+      stub_request(:get, url).to_return_json(body: body)
+      assert_equal expected, sender.account_status(account: @account)
+    end
+    stub_request(:get, url).to_return_json(status: 403, body: {})
+    assert_equal :denied, sender.account_status(account: @account)
+    stub_request(:get, url).to_timeout
+    assert_equal :unavailable, sender.account_status(account: @account)
+    assert_requested :get, url, times: 7
+    assert_not_requested :post, /.*/
+  end
+
   private
 
   def deliver

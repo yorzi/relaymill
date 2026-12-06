@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261206-12 — Read regional SES account sending status
+
+Workspace administrators can check a saved SES account before sending a test. The adapter signs a regional GetAccount request with the saved key. The synthetic responses covered production access, sandbox access, disabled sending, missing flags, denied access and timeout. The Rails suite passed 21 tests and 197 assertions. Chromium exercised the disabled result from the workspace form.
+
 ### WORK-20261206-11 — Verify the standalone channel form in Chromium
 
 Chromium signed in, followed workspace navigation, saved the SES sender and region, and verified that both credential inputs were empty on return. The setup message produced one locally intercepted request and an unknown-outcome notice on simulated timeout.

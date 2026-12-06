@@ -21,6 +21,8 @@ try {
   await page.getByRole("status").filter({ hasText: "Email channel saved." }).waitFor()
   assert.equal(await page.getByLabel("Access key ID", { exact: true }).inputValue(), "")
   assert.equal(await page.getByLabel("Secret access key").inputValue(), "")
+  await page.getByRole("button", { name: "Check SES account status" }).click()
+  await page.getByRole("status").filter({ hasText: "account sending disabled" }).waitFor()
   await page.getByRole("button", { name: "Send test email to me" }).click()
   await page.getByRole("status").filter({ hasText: "acceptance is unknown" }).waitFor()
   console.log("Chromium " + browser.version() + " saved the SES channel and displayed the simulated timeout")

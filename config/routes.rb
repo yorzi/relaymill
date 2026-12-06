@@ -5,6 +5,7 @@ Rails.application.routes.draw do
   resource :bootstrap, only: %i[new create]
   resources :workspaces, only: :create do
     resource :ses_channel, only: %i[show update] do
+      post :account_status
       post :test_email
     end
     resources :model_settings, only: %i[index update] do

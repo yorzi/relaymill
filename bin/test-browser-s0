@@ -27,6 +27,8 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
     require "webmock"
     WebMock.enable!
     WebMock.disable_net_connect!
+    WebMock.stub_request(:get, "https://email.eu-west-1.amazonaws.com/v2/email/account")
+      .to_return_json(body: { SendingEnabled: false })
     setup_request = WebMock.stub_request(:post, "https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails")
       .to_timeout
   end
