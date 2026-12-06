@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261206-10 — Submit a fixed SES setup email to the signed-in administrator
+
+The registered SES sender signs one request to the selected region outside database transactions. A provider message ID indicates acceptance. An ambiguous response or network failure leaves acceptance unknown. The HTTP substitute observed one request per submission and no retries. Core Rails passed 20 tests and 186 assertions. These results cover the local adapter and authorization paths.
+
 ### WORK-20261206-09 — Configure an encrypted Amazon SES channel per workspace
 
 The workspace administrator can save sender, region and an encrypted credential pair. Blank credentials preserve the pair and incomplete rotation leaves the saved account intact. Core Rails passed 17 tests and 174 assertions. Synthetic configuration checks opened no provider connection.

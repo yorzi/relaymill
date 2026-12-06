@@ -1,0 +1,12 @@
+en:
+  channel_tests:
+    accepted: "Amazon SES accepted the test email. Inbox delivery is unconfirmed."
+    rejected: "Amazon SES rejected the test email. Check the sender identity, account permissions and sandbox restrictions."
+    unknown: "Test email acceptance is unknown. Check the provider before sending another test."
+    configuration: "Check the saved channel credentials and instance encryption settings."
+zh-CN:
+  channel_tests:
+    accepted: "Amazon SES 已受理测试邮件，收件箱送达情况待确认。"
+    rejected: "Amazon SES 拒绝了测试邮件。请核对发件身份、账号权限与沙箱限制。"
+    unknown: "测试邮件是否受理尚不确定。再次发送前请先向供应商核实。"
+    configuration: "请检查保存的通道凭据与实例字段加密设置。"

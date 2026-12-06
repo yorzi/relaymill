@@ -5,6 +5,13 @@ class SesChannelsController < ApplicationController
     @account = @workspace.channel_accounts.find_by(provider: "aws_ses")
   end
 
+  def test_email
+    account = @workspace.channel_accounts.find_by!(provider: "aws_ses")
+    result = RelayMill::Senders::Registry.fetch(:aws_ses).setup_test(account: account, user: current_user)
+    redirect_to workspace_ses_channel_path(@workspace), status: :see_other,
+      notice: I18n.t!("channel_tests.#{result}", locale: current_user.locale)
+  end
+
   def update
     input = params.expect(channel: %i[region from_address access_key_id secret_access_key])
     @workspace.configure_ses!(access_key_id: input[:access_key_id], secret_access_key: input[:secret_access_key],

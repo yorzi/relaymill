@@ -14,6 +14,10 @@ A workspace administrator can open **Model settings** from their active workspac
 
 Provision the instance's `active_record_encryption.primary_key` and `active_record_encryption.key_derivation_salt` in Rails encrypted credentials before configuring models. Keep the encryption material with the instance's protected backup credentials and reuse it across restarts. The test environment generates disposable encryption material in each process.
 
+### Configure a workspace email channel
+
+Open **Email channel** in a workspace you administer. Save the SES region, sender address and access key pair with instance field encryption provisioned. Both blank keys preserve an existing pair. **Send test email to me** submits one fixed message to the signed-in account. An unknown outcome needs provider-side reconciliation before another submission. For local verification use `bin/rails test test/ses_channel_test.rb test/ses_setup_test_email_test.rb` with the locked test bundle.
+
 ### Run the host checks
 
 Use the Ruby version in `.ruby-version` and Node 22.12 or newer. From the Core repository root:

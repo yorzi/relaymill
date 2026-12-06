@@ -45,10 +45,14 @@ class SesChannelTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_content
     save(@other, @keys)
     assert_response :not_found
+    post test_email_workspace_ses_channel_path(@other), params: { authenticity_token: @csrf }
+    assert_response :not_found
     @membership.update!(role: "editor")
     get workspace_ses_channel_path(@workspace)
     assert_response :forbidden
     save(@workspace, @keys)
+    assert_response :forbidden
+    post test_email_workspace_ses_channel_path(@workspace), params: { authenticity_token: @csrf }
     assert_response :forbidden
     assert_empty ChannelAccount.all
   end
