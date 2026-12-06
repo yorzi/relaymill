@@ -1,0 +1,10 @@
+<fieldset>
+  <legend><%= group.fetch("op") == "AND" ? "Match all" : "Match any" %></legend>
+  <% group.fetch("rules").each do |rule| %>
+    <% if rule.key?("rules") %>
+      <%= render "conditions", group: rule %>
+    <% else %>
+      <p><strong><%= rule.fetch("field") %></strong> <%= rule.fetch("operator") %> <%= rule["value"].to_json if rule.key?("value") %></p>
+    <% end %>
+  <% end %>
+</fieldset>

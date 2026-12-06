@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261206-21 — Build, preview and save workspace contact segments
+
+The visual editor previews nested AND/OR groups over contact columns, JSON attributes and subscribed channel identities. The saved view recomputes current membership and lists the first ten matches in contact ID order. Synthetic tests verified isolation, typed JSON comparisons, zero matches, role changes, and rejection of invalid predicates before querying contacts. Chromium saved and reopened a two-contact segment and captured the desktop editor and mobile result. Natural-language generation, MCP and broadcast approval integration remain open.
+
 ### WORK-20261206-20 — Pin an email identity when preparing a broadcast audience
 
 A workspace editor can create an email broadcast draft and add a contact from the chosen address’s topic-permission page. Selection checks current consent and stores the contact, identity and address version. Refresh rechecks that exact selection. An opt-out, a change and reversal of the address, or deletion blocks the row. Duplicate submissions preserve the row. A replay of old consent cannot reactivate an inactive identity. Chromium exercised the real pages with a synthetic contact. Approval, both execution gates and suppressed Delivery records remain open.

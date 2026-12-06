@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_000900) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_001000) do
   create_table "broadcast_recipients", force: :cascade do |t|
     t.integer "workspace_id", null: false
     t.integer "broadcast_id", null: false
@@ -444,6 +444,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000900) do
     t.check_constraint "status IN ('pending', 'running', 'succeeded', 'failed', 'cancelled', 'reconciliation_required')", name: "raa_work_status"
   end
 
+  create_table "segments", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.string "name", null: false
+    t.json "predicate", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["workspace_id"], name: "index_segments_on_workspace_id"
+  end
+
   create_table "sessions", force: :cascade do |t|
     t.integer "user_id", null: false
     t.datetime "created_at", null: false
@@ -505,6 +514,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000900) do
   add_foreign_key "rails_ai_admin_tasks", "rails_ai_admin_operation_runs", column: "operation_run_id", on_delete: :cascade
   add_foreign_key "rails_ai_admin_tasks", "rails_ai_admin_selections", column: "selection_id", on_delete: :nullify
   add_foreign_key "rails_ai_admin_work_items", "rails_ai_admin_operation_runs", column: "operation_run_id"
+  add_foreign_key "segments", "workspaces"
   add_foreign_key "sessions", "users"
   add_foreign_key "suppressions", "workspaces"
 end

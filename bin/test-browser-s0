@@ -10,9 +10,10 @@ when [] then ["node", "test/s0/asset_navigation.mjs"]
 when ["--ses-channel"] then ["node", "test/s0/ses_channel.mjs"]
 when ["--unsubscribe"] then ["node", "test/s0/unsubscribe.mjs"]
 when ["--broadcast-draft"] then ["node", "test/s0/broadcast_draft.mjs"]
+when ["--segments"] then ["node", "test/s0/segments.mjs"]
 when ["--contacts"] then ["node", "test/s0/contacts.mjs"]
 when ["--ios-safari"] then [RbConfig.ruby, "test/s0/ios_navigation.rb"]
-else abort "Usage: bin/test-browser-s0 [--ios-safari | --ses-channel | --contacts | --unsubscribe | --broadcast-draft]"
+else abort "Usage: bin/test-browser-s0 [--ios-safari | --ses-channel | --contacts | --unsubscribe | --broadcast-draft | --segments]"
 end
 ENV["RAILS_ENV"] = "test"
 ENV["RELAYMILL_BROWSER_PASSWORD"] = SecureRandom.hex(32)
@@ -45,6 +46,17 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
     contact.build_identity(channel_type: "email", address: "alternate@example.test") if ARGV == ["--broadcast-draft"]
     contact.save!
     ENV["RELAYMILL_BROWSER_UNSUBSCRIBE_TOKEN"] = TopicUnsubscribe.issue(identity, topic: "product-updates")
+  end
+
+  if ARGV == ["--segments"]
+    workspace = Workspace.sole
+    workspace.update!(name: "Fieldwork Studio")
+    [ [ "Sample Alder", "pro", true ], [ "Sample Birch", "team", true ],
+      [ "Sample Cedar", "free", true ], [ "Sample Hazel", "pro", false ] ].each_with_index do |(name, plan, active), index|
+      contact = workspace.contacts.build(name: name, custom_attributes: { plan: plan })
+      contact.build_identity(channel_type: "email", address: "sample#{index}@example.test").subscribed = active
+      contact.save!
+    end
   end
 
   failed_requests = Queue.new

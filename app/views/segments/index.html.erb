@@ -1,0 +1,32 @@
+<main class="segment-page" data-controller="segments"
+  data-segments-preview-value="<%= preview_workspace_segments_path(@workspace) %>"
+  data-segments-save-value="<%= workspace_segments_path(@workspace) %>">
+  <%= link_to @workspace.name, root_path %>
+  <h1>Segments</h1>
+  <div class="segment-grid">
+    <section class="segment-card">
+      <h2>Build a segment</h2>
+      <div data-segments-target="builder"></div>
+      <% if current_membership.role != "viewer" %>
+        <form data-action="submit->segments#save">
+          <label>Segment name <input data-segments-target="name" required maxlength="160"></label>
+          <button class="primary" type="submit">Save segment</button>
+        </form>
+      <% end %>
+      <p role="alert" data-segments-target="error"></p>
+    </section>
+    <section class="segment-card" aria-live="polite">
+      <h2>Matching contacts</h2>
+      <p class="match-count" data-segments-target="count">Loading…</p>
+      <ol data-segments-target="samples"></ol>
+    </section>
+  </div>
+  <section>
+    <h2>Saved segments</h2>
+    <% if @segments.empty? %><p>No saved segments on this page.</p><% end %>
+    <ul><% @segments.each do |segment| %>
+      <li><%= link_to segment.name, workspace_segment_path(@workspace, segment) %></li>
+    <% end %></ul>
+    <%= link_to "Older segments", workspace_segments_path(@workspace, before: @segments.last.id) if @more %>
+  </section>
+</main>

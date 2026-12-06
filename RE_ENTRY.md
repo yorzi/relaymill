@@ -80,3 +80,11 @@ Open a contact and choose **Topic permissions** for the relevant identity. Admin
 Open **Broadcast drafts** in the active workspace and create an email draft with its topic key. Choose a contact, open **Topic permissions** beside the intended email address, and add it to a draft on that topic. The draft stores the selected contact, identity and address version. Refresh the draft to inspect current permission. Changes, deletion or an opt-out block the saved selection, even when the contact has another email address.
 
 This flow covers draft audience preparation. Approval, scheduled execution, suppression delivery rows and a marketing sender are still pending. Run `bin/rails test test/broadcast_recipient_test.rb` for recipient selection and authorization. With compiled assets, run `bundle exec bin/test-browser-s0 --broadcast-draft` for the browser workflow. Set `RELAYMILL_SCREENSHOT_DIR` to save [screenshots of consent, selection and the subsequent opt-out](docs/human/screenshots/broadcast-draft/).
+
+### Build a dynamic contact segment
+
+Open **Segments** in the active workspace. Combine conditions with **All (AND)** or **Any (OR)**. The live preview counts the full match set and lists the first ten contacts in ID order. Administrators and editors can save a named predicate. Opening a saved segment evaluates it against current contact data. Viewers can preview and read.
+
+Custom keys start with a lowercase letter and contain up to 64 lowercase letters, digits or underscores. For list comparisons, enter a JSON array. Custom values can be text, numbers or booleans. Quote a numeric-looking text value. Use an explicit time zone for a creation timestamp. An active channel matches a subscribed identity in the current workspace. Marketing permission still depends on the destination and topic.
+
+Run `bin/rails test test/segment_test.rb` and `bundle exec bin/test-browser-s0 --segments` with the assets compiled. Set `RELAYMILL_SCREENSHOT_DIR` to capture the builder and saved result. [Synthetic screenshots](docs/human/screenshots/segments/).

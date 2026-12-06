@@ -25,3 +25,23 @@
 
 .contact-detail .permission-link { display: block; width: fit-content; font-size: .875rem; }
 .contact-detail input[type=datetime-local] { width: 100%; padding: .4rem .7rem; border: 1px solid #879a91; border-radius: .35rem; }
+
+.segment-page { max-width: 75rem; color: #19322c; }
+.segment-page h1 { margin: .6rem 0 1.4rem; }
+.segment-page h2 { font-size: 1.25rem; font-weight: 650; margin-bottom: .8rem; }
+.segment-grid { display: grid; gap: 1rem; grid-template-columns: minmax(0, 2.6fr) minmax(13rem, 1fr); align-items: start; }
+.segment-card { border: 1px solid #cbd8d0; border-radius: .6rem; padding: 1.25rem; margin: 0; }
+.segment-page fieldset { min-width: 0; border-left: 3px solid #acd0c0; background: #f4f8f5; margin: 1rem 0; padding: .6rem .75rem; }
+.segment-page fieldset fieldset { background: #e7f1eb; }
+.segment-page legend { font-weight: 650; }
+.segment-page label { display: grid; gap: .2rem; color: #40564e; font-size: .9rem; }
+.segment-page select, .segment-page input { min-width: 0; max-width: 100%; background: white; border: 1px solid #82998d; border-radius: .3rem; padding: .35rem .45rem; color: #19322c; }
+.segment-rule, .segment-actions { display: flex; gap: .5rem; flex-wrap: wrap; align-items: end; margin: .6rem 0; }
+.segment-rule label { flex: 1 1 7rem; }
+.segment-page button { font-size: .9rem; background: white; }
+.segment-page button.primary { background: #165843; color: white; margin-top: .8rem; }
+.segment-page .match-count { font-size: 1.4rem; font-weight: 650; }
+.segment-page ol { list-style: decimal; padding-left: 1.8rem; margin: .7rem 0; }
+.segment-page li { overflow-wrap: anywhere; }
+.segment-page [role=alert] { color: #89380e; }
+@media (max-width: 720px) { .segment-grid { grid-template-columns: 1fr; } }
