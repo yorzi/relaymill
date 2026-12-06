@@ -1,5 +1,11 @@
 # Progress ledger
 
+### WORK-20261206-05 — Store encrypted model credentials per workspace
+
+Added workspace-owned model settings for OpenAI and Anthropic. Each workspace can save one model per preset. Active Record encrypts keys with instance field encryption material and filters them from diagnostics. The database enforces uniqueness per workspace and provider.
+
+On Ruby 4.0.10 the Rails suite passed 9 tests and 99 assertions, including 3 model storage tests and 14 assertions with synthetic keys. The [acceptance matrix](../agent/06_ACCEPTANCE_MATRIX.md) records the storage scope. Provider connectivity remains open.
+
 ### WORK-20261206-04 — Establish first-operator, session and workspace boundaries
 
 Installed persistent bcrypt accounts, revocable sessions and member-scoped workspace switching. Only a short-lived credential issued on the local terminal can bootstrap the first operator. The two-claimant SQLite check observed one operator and one default workspace. The invite gate and request throttle apply to the live web paths. A workspace administrator loses admin access on demotion. The owner confirmed Ruby 4.0.10 as the shared runtime.

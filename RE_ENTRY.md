@@ -8,6 +8,10 @@ Prepare the databases with `bin/rails db:prepare`. On a private local terminal, 
 
 Ordinary accounts use `/registration/new` and `/session/new`. Configure `INVITE_CODES` as comma-separated operator-issued invitations, or explicitly enable open registration with `REGISTRATION_OPEN=true`. A new account can create a workspace. It starts without access to existing workspaces. Workspace selection and admin access recheck current membership.
 
+### Use model credentials
+
+Provision the instance's `active_record_encryption.primary_key` and `active_record_encryption.key_derivation_salt` in Rails encrypted credentials before configuring models. Keep the encryption material with the instance's protected backup credentials and reuse it across restarts. The test environment generates disposable encryption material in each process.
+
 ### Run the host checks
 
 Use the Ruby version in `.ruby-version` and Node 22.12 or newer. From the Core repository root:

@@ -4,4 +4,6 @@ Rails.application.configure do
   config.consider_all_requests_local = true
   config.action_controller.allow_forgery_protection = true
   config.hosts = %w[localhost 127.0.0.1 www.example.com]
+  config.active_record.encryption.primary_key = SecureRandom.hex(32)
+  config.active_record.encryption.key_derivation_salt = SecureRandom.hex(32)
 end

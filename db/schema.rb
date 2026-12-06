@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_000100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_000200) do
   create_table "instance_bootstraps", force: :cascade do |t|
     t.string "token_digest"
     t.datetime "expires_at", null: false
@@ -18,6 +18,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000100) do
     t.index ["operator_id"], name: "index_instance_bootstraps_on_operator_id"
     t.check_constraint "(operator_id IS NULL) != (token_digest IS NULL)"
     t.check_constraint "id = 1"
+  end
+
+  create_table "llm_settings", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.string "provider", null: false
+    t.string "model", null: false
+    t.text "api_key", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["workspace_id", "provider"], name: "index_llm_settings_on_workspace_id_and_provider", unique: true
   end
 
   create_table "memberships", force: :cascade do |t|
@@ -365,6 +375,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000100) do
   end
 
   add_foreign_key "instance_bootstraps", "users", column: "operator_id"
+  add_foreign_key "llm_settings", "workspaces"
   add_foreign_key "memberships", "users"
   add_foreign_key "memberships", "workspaces"
   add_foreign_key "rails_ai_admin_batch_items", "rails_ai_admin_operation_runs", column: "operation_run_id"

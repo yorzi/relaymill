@@ -9,6 +9,7 @@
 | S0 · extension interfaces | Register and resolve independent implementations in the sender, channel, connector and skill registries. | PASS locally · `bin/rails test test/registry_test.rb` · 1 test, 20 assertions. |
 | S1 · FR-01-AC-01 | Gate ordinary registration independently of login and first-operator setup. Reject expired or replayed setup credentials and admit at most one concurrent claimant. | PASS locally · WORK-20261206-04 · `bin/rails test test/identity_test.rb test/first_operator_race_test.rb`. |
 | S1 · FR-01-AC-02 / FR-12-AC-01 / NFR-04-AC-01, partial | Check workspace selection, admin access after a role change, and rate limiting on identity submissions. | LOCAL · WORK-20261206-04 · identity request tests. Business resources, MCP and outbound URL checks remain open. |
+| S4 · FR-08-AC-01 / NFR-04-AC-01, model settings storage | Save a synthetic credential for a supported preset. Verify per-workspace uniqueness, ciphertext, decryption and filtered diagnostics. | PASS · LOCAL · WORK-20261206-05 · `bin/rails test test/llm_setting_test.rb` on Ruby 4.0.10. This covers persistence for two presets. Provider connectivity and outbound checks remain open. |
 
 Record the revision, command, observed result and evidence scope for each run. FR-06-AC-01 also requires checks against the real application models in S1 and named desktop clients in S6.
 
