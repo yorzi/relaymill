@@ -7,10 +7,7 @@
       <%= f.text_field :name, maxlength: 255 %>
       <%= f.label :locale, "Language" %>
       <%= f.select :locale, [["English", "en"], ["简体中文", "zh-CN"]] %>
-      <%= f.label :channel_type, "Channel" %>
-      <%= f.select :channel_type, ChannelIdentity::CHANNELS.invert %>
-      <%= f.label :address, "Channel address or ID" %>
-      <%= f.text_field :address, required: true, maxlength: 320 %>
+      <%= render "identity_fields", f: f %>
       <%= f.submit "Create contact" %>
     <% end %>
   <% end %>

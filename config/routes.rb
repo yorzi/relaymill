@@ -4,7 +4,9 @@ Rails.application.routes.draw do
   resource :registration, only: %i[new create]
   resource :bootstrap, only: %i[new create]
   resources :workspaces, only: :create do
-    resources :contacts, only: %i[index show create]
+    resources :contacts, only: %i[index show create] do
+      post :add_identity, on: :member
+    end
     resource :ses_channel, only: %i[show update] do
       post :account_status
       post :test_email

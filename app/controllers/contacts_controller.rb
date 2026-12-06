@@ -1,6 +1,6 @@
 class ContactsController < ApplicationController
   before_action :require_workspace_member
-  before_action :require_editor, only: :create
+  before_action :require_editor, only: %i[create add_identity]
 
   def index
     records = @workspace.contacts.order(id: :desc)
@@ -12,6 +12,22 @@ class ContactsController < ApplicationController
 
   def show
     @contact = @workspace.contacts.find(params[:id])
+  end
+
+  def add_identity
+    @contact = @workspace.contacts.find(params[:id])
+    input = params.expect(identity: %i[channel_type address])
+    @contact.with_lock do
+      @contact.build_identity(channel_type: input[:channel_type], address: input[:address])
+      @contact.save!
+    end
+    redirect_to workspace_contact_path(@workspace, @contact), status: :see_other
+  rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique
+    @contact.reload
+    flash.now[:alert] = "Check the channel address. Each address can be registered only once per channel in this workspace."
+    render :show, status: :unprocessable_content
+  rescue ActiveRecord::Encryption::Errors::Base
+    head :service_unavailable
   end
 
   def create

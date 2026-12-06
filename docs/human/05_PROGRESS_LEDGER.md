@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261206-14 — Attach multiple channel identities to a contact
+
+The contact detail page accepts additional channel identities from workspace administrators and editors. The first email populates the contact email and domain in the same transaction. Additional email addresses preserve that choice. Synthetic requests attached email and Slack to one Feishu contact, verified duplicate rollback and denied writes after demotion or removal. The full suite passed 28 tests with 288 assertions. Delivery selection and per-topic suppression remain open.
+
 ### WORK-20261206-13 — Create contacts with a workspace channel identity
 
 Administrators and editors can create a contact from the workspace and open its channel details. Synthetic request tests covered email-free creation, encrypted normalized email, duplicate rollback, cross-workspace isolation, live role changes and the composite foreign key. The full host suite passed 25 tests with 246 assertions on Ruby 4.0.10. Additional identity binding and channel opt-outs remain open.

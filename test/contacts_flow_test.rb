@@ -75,7 +75,56 @@ class ContactsFlowTest < ActionDispatch::IntegrationTest
     assert_raises(ActiveRecord::InvalidForeignKey) { identity.update_column(:workspace_id, @other.id) }
   end
 
+  test "attaches email and Slack to an existing contact and preserves the first email" do
+    create_contact("feishu", "original")
+    contact = @workspace.contacts.sole
+    [ [ "email", " First@Example.TEST " ], [ "slack", "U123" ], [ "email", "extra@another.test" ] ].each do |type, address|
+      assert_difference("ChannelIdentity.count", 1) { attach_identity(contact, type, address) }
+      assert_redirected_to workspace_contact_path(@workspace, contact)
+    end
+    follow_redirect!
+    assert_select "dd", count: 4
+    assert_equal [ "original", "first@example.test", "U123", "extra@another.test" ], contact.channel_identities.order(:id).map(&:address)
+    assert_equal "first@example.test", contact.reload.email
+    assert_equal "example.test", contact.email_domain
+    refute contact.channel_identities.exists?(subscribed: true)
+  end
+
+  test "rejects conflicting or invalid identities without setting the contact email" do
+    create_contact("email", "taken@example.test")
+    create_contact("wecom", "original")
+    contact = @workspace.contacts.order(:id).last
+    [ "TAKEN@example.test", "invalid" ].each do |address|
+      assert_no_difference("ChannelIdentity.count") { attach_identity(contact, "email", address) }
+      assert_response :unprocessable_content
+      assert_select "dd", count: 1, text: "original"
+      assert_nil contact.reload.email
+      assert_nil contact.email_domain
+    end
+  end
+
+  test "scopes identity writes to an active editor and a contact in the selected workspace" do
+    create_contact("wecom", "original")
+    contact = @workspace.contacts.sole
+    other_contact = @other.contacts.create!(external_id: "other-contact")
+    assert_no_difference("ChannelIdentity.count") { attach_identity(other_contact, "slack", "U124") }
+    assert_response :not_found
+    @membership.update!(role: "viewer")
+    get workspace_contact_path(@workspace, contact)
+    assert_select "input[value='Add channel identity']", count: 0
+    assert_no_difference("ChannelIdentity.count") { attach_identity(contact, "slack", "U124") }
+    assert_response :forbidden
+    @membership.destroy!
+    assert_no_difference("ChannelIdentity.count") { attach_identity(contact, "slack", "U124") }
+    assert_response :not_found
+  end
+
   private
+
+  def attach_identity(contact, type, address)
+    post add_identity_workspace_contact_path(@workspace, contact), params: { authenticity_token: @token,
+      identity: { channel_type: type, address: address, workspace_id: @other.id, subscribed: true } }
+  end
 
   def create_contact(channel, address)
     post workspace_contacts_path(@workspace), params: { authenticity_token: @token,

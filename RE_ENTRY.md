@@ -14,6 +14,8 @@ Run the primary database migrations and provision Rails Active Record encryption
 
 Open **Contacts** in the active workspace. Administrators and editors can create contacts with a channel address or ID. Viewers can open the list and detail pages. Email addresses are normalized to lowercase. Phone identities use international E.164 format. A new identity starts without a marketing subscription.
 
+From the contact detail page, use **Add channel identity** to attach another address. The first email identity sets the contact email and domain. Subsequent addresses remain separate identities on that contact.
+
 ### Use model credentials
 
 A workspace administrator can open **Model settings** from their active workspace, configure either preset and check saved model metadata.

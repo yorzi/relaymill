@@ -1,0 +1,4 @@
+<%= f.label :channel_type, "Channel" %>
+<%= f.select :channel_type, ChannelIdentity::CHANNELS.invert %>
+<%= f.label :address, "Channel address or ID" %>
+<%= f.text_field :address, required: true, maxlength: 320 %>

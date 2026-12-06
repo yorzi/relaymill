@@ -7,4 +7,10 @@
       <dd><%= identity.address %></dd>
     <% end %>
   </dl>
+  <% if current_membership.role != "viewer" %>
+    <%= form_with scope: :identity, url: add_identity_workspace_contact_path(@workspace, @contact) do |f| %>
+      <%= render "identity_fields", f: f %>
+      <%= f.submit "Add channel identity" %>
+    <% end %>
+  <% end %>
 </main>
