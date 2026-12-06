@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261206-07 — Manage workspace model settings in Core
+
+Workspace administrators can open Model settings from the workspace, save or rotate a key, and check a saved preset. Core scopes each request to the active membership. Invalid edits preserve the previous settings. The Rails suite passed 14 tests and 138 assertions. The mounted-host check exercised the metadata action with a stub provider.
+
 ### WORK-20261206-06 — Check saved model access through provider metadata
 
 The SDK uses the saved workspace credential with the preset provider. The metadata check refuses network access inside a database transaction and returns bounded diagnostics. Core Rails passed 12 tests and 115 assertions. WebMock intercepted both providers and exercised denied, rate-limited, malformed, redirected, missing-model and timeout responses. Live provider access remains unverified.

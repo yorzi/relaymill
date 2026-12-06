@@ -10,6 +10,8 @@ Ordinary accounts use `/registration/new` and `/session/new`. Configure `INVITE_
 
 ### Use model credentials
 
+A workspace administrator can open **Model settings** from their active workspace, configure either preset and check saved model metadata.
+
 Provision the instance's `active_record_encryption.primary_key` and `active_record_encryption.key_derivation_salt` in Rails encrypted credentials before configuring models. Keep the encryption material with the instance's protected backup credentials and reuse it across restarts. The test environment generates disposable encryption material in each process.
 
 ### Run the host checks

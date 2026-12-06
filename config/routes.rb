@@ -4,6 +4,9 @@ Rails.application.routes.draw do
   resource :registration, only: %i[new create]
   resource :bootstrap, only: %i[new create]
   resources :workspaces, only: :create do
+    resources :model_settings, only: %i[index update] do
+      post :check, on: :member
+    end
     post :select, on: :member
   end
   mount RailsAiAdmin::Engine => "/admin", as: :admin

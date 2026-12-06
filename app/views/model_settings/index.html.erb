@@ -1,0 +1,23 @@
+<main>
+  <%= link_to @workspace.name, root_path %>
+  <h1>Model settings</h1>
+  <% if (message = @diagnostic || flash[:notice]) %>
+    <p role="status"><%= message %></p>
+  <% end %>
+  <% LlmSetting::PROVIDERS.each do |id, name| %>
+    <% saved = @presets[id] %>
+    <section>
+      <h2><%= name %></h2>
+      <%= form_with url: workspace_model_setting_path(@workspace, id), method: :patch, scope: :setting, namespace: id do |f| %>
+        <%= f.label :model, "Model ID" %>
+        <%= f.text_field :model, value: saved&.model, required: true, maxlength: 255 %>
+        <%= f.label :api_key, saved ? "Replacement API key (optional)" : "API key" %>
+        <%= f.password_field :api_key, required: !saved, maxlength: 4096, autocomplete: "new-password" %>
+        <%= f.submit "Save #{name} settings" %>
+      <% end %>
+      <% if saved %>
+        <%= button_to "Check saved #{name} model", check_workspace_model_setting_path(@workspace, id) %>
+      <% end %>
+    </section>
+  <% end %>
+</main>

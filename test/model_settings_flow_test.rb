@@ -1,0 +1,65 @@
+require_relative "../config/environment"
+require "rails/test_help"
+
+class ModelSettingsFlowTest < ActionDispatch::IntegrationTest
+  setup do
+    password = SecureRandom.hex(24)
+    user = User.create!(email_address: "workspace-admin@example.test", password: password)
+    @workspace = Workspace.create!(name: "Synthetic workspace")
+    @membership = @workspace.memberships.create!(user: user, role: "admin")
+    @other = Workspace.create!(name: "Other workspace")
+    get new_session_path
+    post session_path, params: { email_address: user.email_address, password: password, authenticity_token: csrf_token }
+    follow_redirect!
+    assert_select "a[href=?]", workspace_model_settings_path(@workspace)
+    @token = csrf_token
+  end
+
+  test "workspace administrator saves, reads and rotates a preset" do
+    key = SecureRandom.hex(24)
+    save_settings(@workspace, key)
+    assert_response :redirect
+    follow_redirect!
+    assert_select "input[value=?]", "synthetic-model"
+    refute_includes response.body, key
+    preset = @workspace.llm_settings.sole
+    assert_equal key, preset.api_key
+    save_settings(@workspace, "", model: "renamed")
+    assert_equal key, preset.reload.api_key
+    assert_equal "renamed", preset.model
+    save_settings(@workspace, "replacement", model: "")
+    assert_response :unprocessable_content
+    assert_equal key, preset.reload.api_key
+    replacement = SecureRandom.hex(24)
+    save_settings(@workspace, replacement)
+    assert_equal replacement, preset.reload.api_key
+  end
+
+  test "each settings route checks active workspace and current role" do
+    get workspace_model_settings_path(@other)
+    assert_response :not_found
+    save_settings(@other, SecureRandom.hex(24))
+    assert_response :not_found
+    post check_workspace_model_setting_path(@other, "openai"), params: { authenticity_token: @token }
+    assert_response :not_found
+    @membership.update!(role: "viewer")
+    get workspace_model_settings_path(@workspace)
+    assert_response :forbidden
+    save_settings(@workspace, SecureRandom.hex(24))
+    assert_response :forbidden
+    post check_workspace_model_setting_path(@workspace, "openai"), params: { authenticity_token: @token }
+    assert_response :forbidden
+    assert_empty LlmSetting.all
+  end
+
+  private
+
+  def csrf_token
+    css_select('meta[name="csrf-token"]').first["content"]
+  end
+
+  def save_settings(workspace, key, model: "synthetic-model")
+    patch workspace_model_setting_path(workspace, "openai"),
+      params: { setting: { model: model, api_key: key }, authenticity_token: @token }
+  end
+end
