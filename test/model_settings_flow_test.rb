@@ -52,6 +52,26 @@ class ModelSettingsFlowTest < ActionDispatch::IntegrationTest
     assert_empty LlmSetting.all
   end
 
+  test "selects a single default among saved workspace presets" do
+    save_settings(@workspace, SecureRandom.hex(24))
+    assert @workspace.llm_settings.sole.active?
+    @workspace.configure_model!(provider: "anthropic", model: "synthetic", api_key: SecureRandom.hex(24))
+    path = select_workspace_model_setting_path(@workspace, "anthropic")
+    2.times do
+      patch path, params: { authenticity_token: @token }
+      assert_response :redirect
+      assert_equal "anthropic", @workspace.llm_settings.where(active: true).sole.provider
+    end
+    patch select_workspace_model_setting_path(@workspace, "absent"), params: { authenticity_token: @token }
+    assert_response :not_found
+    patch select_workspace_model_setting_path(@other, "anthropic"), params: { authenticity_token: @token }
+    assert_response :not_found
+    @membership.update!(role: "viewer")
+    patch select_workspace_model_setting_path(@workspace, "openai"), params: { authenticity_token: @token }
+    assert_response :forbidden
+    assert_equal "anthropic", @workspace.llm_settings.where(active: true).sole.provider
+  end
+
   private
 
   def csrf_token

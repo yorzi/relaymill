@@ -5,6 +5,7 @@ Rails.application.routes.draw do
   resource :bootstrap, only: %i[new create]
   resources :workspaces, only: :create do
     resources :model_settings, only: %i[index update] do
+      patch :select, on: :member
       post :check, on: :member
     end
     post :select, on: :member

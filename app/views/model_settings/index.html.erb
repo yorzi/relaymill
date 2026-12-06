@@ -16,6 +16,11 @@
         <%= f.submit "Save #{name} settings" %>
       <% end %>
       <% if saved %>
+        <% if saved.active? %>
+          <p>Default workspace model</p>
+        <% else %>
+          <%= button_to "Use #{name} by default", select_workspace_model_setting_path(@workspace, id), method: :patch %>
+        <% end %>
         <%= button_to "Check saved #{name} model", check_workspace_model_setting_path(@workspace, id) %>
       <% end %>
     </section>

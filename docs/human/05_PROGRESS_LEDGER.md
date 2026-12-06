@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261206-08 — Select the default workspace model
+
+The first configured preset becomes active. Workspace administrators can switch the default atomically between saved presets. The upgrade selects an existing sole preset and leaves multiple existing presets for explicit selection. A temporary SQLite migration check covered both cases, rejected a duplicate active preset and reverted the column. The Rails suite passed 15 tests and 149 assertions.
+
 ### WORK-20261206-07 — Manage workspace model settings in Core
 
 Workspace administrators can open Model settings from the workspace, save or rotate a key, and check a saved preset. Core scopes each request to the active membership. Invalid edits preserve the previous settings. The Rails suite passed 14 tests and 138 assertions. The mounted-host check exercised the metadata action with a stub provider.

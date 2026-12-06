@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_000200) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_000300) do
   create_table "instance_bootstraps", force: :cascade do |t|
     t.string "token_digest"
     t.datetime "expires_at", null: false
@@ -27,7 +27,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000200) do
     t.text "api_key", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "active", default: false, null: false
     t.index ["workspace_id", "provider"], name: "index_llm_settings_on_workspace_id_and_provider", unique: true
+    t.index ["workspace_id"], name: "one_active_model_per_workspace", unique: true, where: "active = 1"
   end
 
   create_table "memberships", force: :cascade do |t|

@@ -15,6 +15,11 @@ class ModelSettingsController < ApplicationController
     show_error("Check the instance encryption configuration.", :service_unavailable)
   end
 
+  def select
+    @workspace.select_model!(params[:id])
+    redirect_to workspace_model_settings_path(@workspace), status: :see_other
+  end
+
   def check
     preset = @workspace.llm_settings.find_by!(provider: params[:id])
     @diagnostic = I18n.t!("model_checks.#{ModelConnectionCheck.call(preset)}", locale: current_user.locale)
