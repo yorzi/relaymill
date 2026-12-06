@@ -74,3 +74,9 @@ New links also bind the original contact. An opt-out applies to that contact's c
 ### Record marketing consent
 
 Open a contact and choose **Topic permissions** for the relevant identity. Administrators and editors can record a topic key, consent source and the actual UTC consent time. Viewers can inspect the evidence. Permission is specific to the address version and topic. An opt-out takes precedence, and changing an address invalidates its earlier permissions even if the original spelling is later restored.
+
+### Review the audience of an email broadcast draft
+
+Open **Broadcast drafts** in the active workspace and create an email draft with its topic key. Choose a contact, open **Topic permissions** beside the intended email address, and add it to a draft on that topic. The draft stores the selected contact, identity and address version. Refresh the draft to inspect current permission. Changes, deletion or an opt-out block the saved selection, even when the contact has another email address.
+
+This flow covers draft audience preparation. Approval, scheduled execution, suppression delivery rows and a marketing sender are still pending. Run `bin/rails test test/broadcast_recipient_test.rb` for recipient selection and authorization. With compiled assets, run `bundle exec bin/test-browser-s0 --broadcast-draft` for the browser workflow. Set `RELAYMILL_SCREENSHOT_DIR` to save [screenshots of consent, selection and the subsequent opt-out](docs/human/screenshots/broadcast-draft/).

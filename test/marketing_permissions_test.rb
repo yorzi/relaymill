@@ -36,6 +36,14 @@ class MarketingPermissionsTest < ActionDispatch::IntegrationTest
     assert_equal :unsubscribed, status
   end
 
+  test "replaying prior evidence cannot turn an inactive identity back on" do
+    record
+    @identity.reload.update!(subscribed: false)
+    assert_no_difference("MarketingPermission.count") { record }
+    refute @identity.reload.subscribed?
+    assert_equal :no_permission, status
+  end
+
   test "a changed and restored address requires a fresh permission and old forms cannot record one" do
     record
     old = @identity.reload.address_version

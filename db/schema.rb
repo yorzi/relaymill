@@ -10,7 +10,29 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_000800) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_000900) do
+  create_table "broadcast_recipients", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.integer "broadcast_id", null: false
+    t.integer "contact_id", null: false
+    t.integer "channel_identity_id", null: false
+    t.integer "address_version", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["broadcast_id", "contact_id"], name: "index_broadcast_recipients_on_broadcast_id_and_contact_id", unique: true
+  end
+
+  create_table "broadcasts", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.string "name", null: false
+    t.string "topic", null: false
+    t.string "channel_type", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["workspace_id", "id"], name: "index_broadcasts_on_workspace_id_and_id", unique: true
+    t.index ["workspace_id"], name: "index_broadcasts_on_workspace_id"
+  end
+
   create_table "channel_accounts", force: :cascade do |t|
     t.integer "workspace_id", null: false
     t.string "provider", null: false
@@ -455,6 +477,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000800) do
     t.datetime "updated_at", null: false
   end
 
+  add_foreign_key "broadcast_recipients", "broadcasts", column: ["workspace_id", "broadcast_id"], primary_key: ["workspace_id", "id"], on_delete: :cascade
+  add_foreign_key "broadcasts", "workspaces"
   add_foreign_key "channel_accounts", "workspaces"
   add_foreign_key "channel_identities", "contacts", column: ["workspace_id", "contact_id"], primary_key: ["workspace_id", "id"]
   add_foreign_key "channel_identities", "workspaces"

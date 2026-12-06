@@ -24,6 +24,7 @@
 | S1 · FR-02-AC-01/02 · recipient and workspace views | Show each address’s unsubscribed topics on the contact page. | PASS · LOCAL · WORK-20261206-17 · `bundle exec bin/test-browser-s0 --unsubscribe`. Local Chromium 159.0.8154.6 with disposable data. Dispatch suppression remains open. |
 | S1 · FR-02-AC-01/02 · contact-channel preference | Keep topic opt-outs across addresses on the same contact and channel. | PASS · LOCAL · WORK-20261206-18 · `bin/rails test test/topic_unsubscribe_test.rb`. Includes later identities, legacy links and independent channels. |
 | S1 · FR-02 · explicit marketing consent | Record marketing permission for a specific address version and topic. | PASS · LOCAL · WORK-20261206-19 · `bin/rails test test/marketing_permissions_test.rb`. Permission evidence, workspace authorization and address versioning. No marketing messages. |
+| S1 · FR-02-AC-01/02 · draft audience selection and review | Pin an email identity when preparing a broadcast audience. | PASS · LOCAL · WORK-20261206-20 · `bundle exec bin/test-browser-s0 --broadcast-draft`. Local Chromium and 4 draft tests with 26 assertions. No delivery adapter invoked. |
 
 Record the revision, command, observed result and evidence scope for each run. FR-06-AC-01 also requires checks against the real application models in S1 and named desktop clients in S6.
 

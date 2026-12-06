@@ -1,0 +1,23 @@
+<main class="contact-detail">
+  <%= link_to "Broadcast drafts", workspace_broadcasts_path(@workspace) %>
+  <h1><%= @broadcast.name %></h1>
+  <p>Email broadcast draft · <%= @broadcast.topic %></p>
+  <section aria-labelledby="audience-heading">
+    <h2 id="audience-heading">Selected recipients</h2>
+    <% if @recipients.empty? %><p>No recipients on this page.</p><% end %>
+    <% @recipients.each do |recipient| %>
+      <% review = recipient.review %>
+      <dl class="recipient-review">
+        <div class="identity-row"><dt>Contact</dt><dd><%= recipient.contact&.display_name || "Removed contact" %></dd></div>
+        <div class="identity-row"><dt>Selected identity</dt><dd><% if review.address %><%= review.address %> · <% end %>#<%= recipient.channel_identity_id %> · address version <%= recipient.address_version %></dd></div>
+        <div class="identity-row"><dt>Topic permission</dt><dd><strong><%= { permission_recorded: "Permission recorded", unsubscribed: "Blocked · Unsubscribed", no_permission: "Blocked · No consent", address_changed: "Blocked · Address changed", identity_removed: "Blocked · Identity removed" }.fetch(review.status) %></strong></dd></div>
+      </dl>
+    <% end %>
+    <%= link_to "More recipients", workspace_broadcast_path(@workspace, @broadcast, after: @recipients.last.id) if @more %>
+    <%= link_to "Refresh recipient checks", workspace_broadcast_path(@workspace, @broadcast, after: params[:after].presence) %>
+  </section>
+  <% unless current_membership.role == "viewer" %>
+    <p>To add an address, open its topic permissions and choose this draft.</p>
+    <%= link_to "Choose a contact", workspace_contacts_path(@workspace) %>
+  <% end %>
+</main>

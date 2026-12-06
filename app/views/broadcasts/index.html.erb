@@ -1,0 +1,20 @@
+<main class="contact-detail">
+  <%= link_to @workspace.name, root_path %>
+  <h1>Broadcast drafts</h1>
+  <% if current_membership.role != "viewer" %>
+    <section>
+      <h2>New email broadcast</h2>
+      <%= form_with scope: :broadcast, url: workspace_broadcasts_path(@workspace) do |f| %>
+        <%= f.label :name, "Draft name" %><%= f.text_field :name, required: true, maxlength: 160 %>
+        <%= f.label :topic, "Topic key" %><%= f.text_field :topic, required: true, maxlength: 80 %>
+        <%= f.submit "Create draft" %>
+      <% end %>
+    </section>
+  <% end %>
+  <ul>
+    <% @broadcasts.each do |draft| %>
+      <li><%= link_to draft.name, workspace_broadcast_path(@workspace, draft) %> · <%= draft.topic %></li>
+    <% end %>
+  </ul>
+  <%= link_to "Older drafts", workspace_broadcasts_path(@workspace, before: @broadcasts.last.id) if @more %>
+</main>

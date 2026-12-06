@@ -1,4 +1,5 @@
 class Workspace < ApplicationRecord
+  has_many :broadcasts, dependent: :destroy
   has_many :contacts, dependent: :destroy
   has_many :memberships, dependent: :destroy
   has_many :channel_accounts, dependent: :destroy

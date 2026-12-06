@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261206-20 — Pin an email identity when preparing a broadcast audience
+
+A workspace editor can create an email broadcast draft and add a contact from the chosen address’s topic-permission page. Selection checks current consent and stores the contact, identity and address version. Refresh rechecks that exact selection. An opt-out, a change and reversal of the address, or deletion blocks the row. Duplicate submissions preserve the row. A replay of old consent cannot reactivate an inactive identity. Chromium exercised the real pages with a synthetic contact. Approval, both execution gates and suppressed Delivery records remain open.
+
 ### WORK-20261206-19 — Record marketing permission for a specific address version and topic
 
 Editors and administrators can record the consent source and UTC grant time on a contact identity. The source is encrypted, and the saved record identifies the operator. Replays preserve the original evidence. Opt-outs take precedence, and an address change requires fresh evidence even if reverted. Viewers can read the evidence. The synthetic request suite passed 3 tests with 33 assertions.

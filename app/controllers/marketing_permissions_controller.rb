@@ -17,10 +17,10 @@ class MarketingPermissionsController < ApplicationController
         flash.now[:alert] = "This topic is unsubscribed."
         return render :show, status: :conflict
       end
-      @identity.marketing_permissions.find_or_create_by!(address_version: @identity.address_version, topic: input[:topic]) do |record|
+      permission = @identity.marketing_permissions.find_or_create_by!(address_version: @identity.address_version, topic: input[:topic]) do |record|
         record.assign_attributes(source: input[:source], granted_at: input[:granted_at], recorded_by: current_user)
       end
-      @identity.update!(subscribed: true)
+      @identity.update!(subscribed: true) if permission.previously_new_record?
     end
     redirect_to workspace_contact_identity_permission_path(@workspace, @contact, @identity), status: :see_other
   rescue ActiveRecord::RecordInvalid

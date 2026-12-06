@@ -5,6 +5,7 @@
       <%= button_to workspace.name, select_workspace_path(workspace) %>
     <% end %>
     <%= link_to "Contacts", workspace_contacts_path(current_membership.workspace) if current_membership %>
+    <%= link_to "Broadcast drafts", workspace_broadcasts_path(current_membership.workspace) if current_membership %>
     <% if current_membership&.role == "admin" %>
       <%= link_to "Email channel", workspace_ses_channel_path(current_membership.workspace) %>
       <%= link_to "Model settings", workspace_model_settings_path(current_membership.workspace) %>

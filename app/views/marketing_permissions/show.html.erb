@@ -16,6 +16,16 @@
     <% end %>
   </section>
   <% unless current_membership.role == "viewer" %>
+    <% drafts = @workspace.broadcasts.where(channel_type: @identity.channel_type, topic: permissions.map(&:topic)).order(id: :desc) %>
+    <% if drafts.any? %>
+      <section>
+        <h2>Add to a broadcast draft</h2>
+        <% drafts.each do |draft| %>
+          <%= button_to "Add to #{draft.name}", add_recipient_workspace_broadcast_path(@workspace, draft),
+            params: { contact_id: @contact.id, identity_id: @identity.id } %>
+        <% end %>
+      </section>
+    <% end %>
     <section>
       <h2>Record consent</h2>
       <%= form_with scope: :permission, url: workspace_contact_identity_permission_path(@workspace, @contact, @identity) do |form| %>
