@@ -28,6 +28,7 @@
 | S1 · FR-03-AC-01/02 · workspace builder and predicate compiler | Build, preview and save workspace contact segments. | PASS · LOCAL · WORK-20261206-21 · `bin/rails test test/segment_test.rb`. 5 tests, 66 assertions. Compiler rejects invalid trees without SQL. The authenticated routes return structured 422 errors before querying contacts. Browser reproduction in RE_ENTRY. |
 | S1 · FR-03 · dependency evidence | Isolate dependency findings from segment qualification. | PASS · LOCAL · WORK-20261206-22 · `bin/rails test test/segment_test.rb`. Direct dependency reproducers and negative controls in [the findings log](../human/DEPENDENCY_FINDINGS.md). |
 | S1 · FR-10-AC-01/02/03 · Core contact broadcast review | Freeze workspace broadcast submissions and record human decisions. | PASS · LOCAL · WORK-20261207-01 · `bin/rails test test/broadcast_approval_test.rb test/broadcast_approval_access_test.rb`. Local review capability, RFC 8785 inputs and immutable audience selection. Sequence approvals, commercial policy and dispatch remain open. |
+| S1 · FR-02-AC-01 / FR-10 · approved audience review | Recheck and revoke approved frozen audiences. | PASS · LOCAL · WORK-20261207-02 · `bundle exec bin/test-browser-s0 --approval`. Synthetic local browser with two frozen recipients, a later topic opt-out and an audited revocation. Scheduling and delivery remain pending. |
 
 Record the revision, command, observed result and evidence scope for each run. FR-06-AC-01 also requires checks against the real application models in S1 and named desktop clients in S6.
 

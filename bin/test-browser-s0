@@ -11,9 +11,10 @@ when ["--ses-channel"] then ["node", "test/s0/ses_channel.mjs"]
 when ["--unsubscribe"] then ["node", "test/s0/unsubscribe.mjs"]
 when ["--broadcast-draft"] then ["node", "test/s0/broadcast_draft.mjs"]
 when ["--segments"] then ["node", "test/s0/segments.mjs"]
+when ["--approval"] then ["node", "test/s0/broadcast_approval.mjs"]
 when ["--contacts"] then ["node", "test/s0/contacts.mjs"]
 when ["--ios-safari"] then [RbConfig.ruby, "test/s0/ios_navigation.rb"]
-else abort "Usage: bin/test-browser-s0 [--ios-safari | --ses-channel | --contacts | --unsubscribe | --broadcast-draft | --segments]"
+else abort "Usage: bin/test-browser-s0 [--ios-safari | --ses-channel | --contacts | --unsubscribe | --broadcast-draft | --segments | --approval]"
 end
 ENV["RAILS_ENV"] = "test"
 ENV["RELAYMILL_BROWSER_PASSWORD"] = SecureRandom.hex(32)
@@ -56,6 +57,25 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
       contact = workspace.contacts.build(name: name, custom_attributes: { plan: plan })
       contact.build_identity(channel_type: "email", address: "sample#{index}@example.test").subscribed = active
       contact.save!
+    end
+  end
+
+  if ARGV == ["--approval"]
+    workspace = Workspace.sole
+    membership = workspace.memberships.sole
+    membership.update!(approver: true)
+    workspace.configure_ses!(region: "eu-west-1", from_address: "news@example.test",
+      access_key_id: SecureRandom.hex(16), secret_access_key: SecureRandom.hex(24))
+    workspace.segments.create!(name: "Studio readers", predicate: { op: "AND",
+      rules: [ { field: "contacts.locale", operator: "eq", value: "en" } ] })
+    %w[Alder Birch].each do |name|
+      contact = workspace.contacts.build(name: "Sample #{name}")
+      identity = contact.build_identity(channel_type: "email", address: "#{name.downcase}@example.test")
+      identity.subscribed = true
+      contact.save!
+      identity.marketing_permissions.create!(address_version: identity.address_version, topic: "studio-notes",
+        source: "Synthetic signup", granted_at: 1.day.ago, recorded_by: membership.user)
+      ENV["RELAYMILL_BROWSER_UNSUBSCRIBE_TOKEN"] ||= TopicUnsubscribe.issue(identity, topic: "studio-notes")
     end
   end
 

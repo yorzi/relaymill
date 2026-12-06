@@ -79,7 +79,7 @@ Open a contact and choose **Topic permissions** for the relevant identity. Admin
 
 Open **Broadcast drafts** in the active workspace and create an email draft with its topic key. Choose a contact, open **Topic permissions** beside the intended email address, and add it to a draft on that topic. The draft stores the selected contact, identity and address version. Refresh the draft to inspect current permission. Changes, deletion or an opt-out block the saved selection, even when the contact has another email address.
 
-This flow covers draft audience preparation. Approval, scheduled execution, suppression delivery rows and a marketing sender are still pending. Run `bin/rails test test/broadcast_recipient_test.rb` for recipient selection and authorization. With compiled assets, run `bundle exec bin/test-browser-s0 --broadcast-draft` for the browser workflow. Set `RELAYMILL_SCREENSHOT_DIR` to save [screenshots of consent, selection and the subsequent opt-out](docs/human/screenshots/broadcast-draft/).
+This flow covers draft audience preparation. For human approval and eligibility checks, see the review workflow below. Run `bin/rails test test/broadcast_recipient_test.rb` for recipient selection and authorization. With compiled assets, run `bundle exec bin/test-browser-s0 --broadcast-draft` for the browser workflow. Set `RELAYMILL_SCREENSHOT_DIR` to save [screenshots of consent, selection and the subsequent opt-out](docs/human/screenshots/broadcast-draft/).
 
 ### Build a dynamic contact segment
 
@@ -98,3 +98,7 @@ Apply the primary migrations. In a draft, save the subject, Markdown body, works
 A workspace administrator or editor can submit. An instance operator can provision a named member's review capability in the Rails console with `workspace.memberships.find_by!(user: reviewer).update!(approver: true)` after identifying the intended workspace and user. Existing memberships start without this capability. Approve or reject the individual request from its review page. The decision rechecks current membership. Core allows the submitter to decide if explicitly granted review authority. Two-person policy belongs to the commercial workflow.
 
 Changing submitted details supersedes the old request. Resubmission evaluates the segment again. Matching requests reuse the existing pending or approved record. Recipient withdrawal can reduce the eligible frozen audience; it never adds another address. This workflow stops at local review. Scheduling, production message rendering and sending remain pending.
+
+Open an approved request and select **Check frozen recipients** to see the current eligibility of each original address version. A subsequent topic opt-out blocks that identity. A reviewer can **Revoke approval**. Revocation preserves the original decision and records the revoking user and time. The revoked request no longer permits an eligibility check.
+
+Run `bin/rails test test/broadcast_approval_test.rb` and, with compiled assets, `bundle exec bin/test-browser-s0 --approval`. The browser submits a synthetic two-contact segment, approves it, withdraws one contact's permission, checks both original identities and revokes the approval. [Mobile review and desktop eligibility screenshots](docs/human/screenshots/broadcast-approval/).

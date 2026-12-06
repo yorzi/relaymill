@@ -55,3 +55,15 @@ bundle exec ruby -rsqlite3 -e '
 **Project handling.** The server rejects out-of-range integer operands in scalar and list comparisons. Long identifiers can be stored and compared as text. The browser additionally rejects integers outside JavaScript’s safe integer range before transmitting a rule. The segment suite covers both signed boundaries on the rejection path.
 
 **Contribution lead.** A binding guide example can show the integer limit, the equality result and when to bind text for an exact identifier. The relevant native branch is `case T_BIGNUM` in `ext/sqlite3/statement.c`. [sqlite3-ruby](https://github.com/sparklemotion/sqlite3-ruby)
+
+## Ruby json 3.2.0 canonicalizes distinct large integers to the same number
+
+On Ruby 4.0.10 the RFC 8785 encoder follows binary64 number serialization. Adjacent Ruby integers can therefore yield identical canonical JSON. Reproduce inside the locked bundle with synthetic values.
+
+```sh
+bundle exec ruby -rjson -e 'p [2**53, 2**53+1].map { |n| JSON.generate(n, rfc8785: true) }'
+```
+
+Both results are `"9007199254740992"`. Feeding those encodings into SHA-256 would give the same fingerprint for two distinct integer predicates. RelayMill checks integer operands against the safe range before signing an approval and serializes frozen recipient identifiers as decimal strings. The approval suite exercises the rejection path.
+
+An upstream documentation example could show the rounding boundary and how to preserve exact identifiers as strings. The observed behavior follows the canonicalization standard. [Ruby json](https://github.com/ruby/json) · [RFC 8785, Appendix D](https://www.rfc-editor.org/rfc/rfc8785#appendix-D)

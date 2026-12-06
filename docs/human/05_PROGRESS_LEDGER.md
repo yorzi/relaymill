@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261207-02 — Recheck and revoke approved frozen audiences
+
+Added an eligibility check for original address versions and an audited revocation that preserves the original decision. A synthetic Chromium session submitted and approved a two-contact segment, withdrew one permission, observed one eligible and one blocked, then revoked the approval. The browser also reran the draft path. The Core suite passed 56 tests and 541 assertions. Zeitwerk, RuboCop, Brakeman and the three Pro host boot modes passed. Mobile and desktop screenshots accompany the browser check. Recorded a minimal Ruby json canonical integer reproduction for upstream documentation. Coverage ends at local eligibility review.
+
 ### WORK-20261207-01 — Freeze workspace broadcast submissions and record human decisions
 
 Operators can save plain Markdown content, a sender, a UTC schedule and a saved segment on a draft. Submission fixes the intended audience and content. A live workspace approver can accept or reject the identified request. Same-size membership replacement, changed content and sender edits invalidate earlier review. Isolated synthetic database qualification matched both adopted recipient and intent fingerprint vectors and blocked both unresolved identity cases. The full suite passed 54 tests with 529 assertions. Approval does not start delivery.

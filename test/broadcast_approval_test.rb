@@ -84,6 +84,35 @@ class BroadcastApprovalTest < ActiveSupport::TestCase
     assert_equal 0, BroadcastApproval.count
   end
 
+  test "post-approval checks exclude a withdrawn identity and revocation preserves the original decision" do
+    second = add_reader("birch")
+    approval = submit
+    approval.decide!(@reviewer, "approved")
+    original = approval.snapshot.deep_dup
+    assert_equal [ :permission_recorded, :permission_recorded ], approval.check_frozen_recipients!.pluck(:status)
+    TopicUnsubscribe.record!(TopicUnsubscribe.resolve(TopicUnsubscribe.issue(@first, topic: "updates")))
+    checks = approval.check_frozen_recipients!
+    assert_equal [ [ @first.id.to_s, :unsubscribed ], [ second.id.to_s, :permission_recorded ] ], checks.pluck(:identity_id, :status)
+    assert_equal original, approval.reload.snapshot
+    assert_raises(BroadcastApproval::Forbidden) { approval.revoke!(@author) }
+    assert_equal :ok, approval.revoke!(@reviewer)
+    time = approval.reload.revoked_at
+    assert_equal :ok, approval.revoke!(@reviewer)
+    assert_equal time, approval.reload.revoked_at
+    assert_equal @reviewer, approval.revoked_by
+    assert_equal @reviewer, approval.decided_by
+    assert_nil approval.check_frozen_recipients!
+  end
+
+  test "a previously approved segment cannot pass review after same-count replacement" do
+    approval = submit
+    approval.decide!(@reviewer, "approved")
+    @first.contact.update!(locale: "zh-CN")
+    add_reader("cedar")
+    assert_nil approval.check_frozen_recipients!
+    assert_equal "superseded", approval.reload.status
+  end
+
   test "canonical hashing preserves array order, normalizes object keys, and refuses lossy integer predicates" do
     assert_equal Broadcasts::Intent.digest({ x: 1, y: 2 }), Broadcasts::Intent.digest({ y: 2, x: 1 })
     refute_equal Broadcasts::Intent.digest([ "2", "10" ]), Broadcasts::Intent.digest([ "10", "2" ])

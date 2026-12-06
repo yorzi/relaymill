@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_07_000300) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_000400) do
   create_table "address_suppressions", force: :cascade do |t|
     t.integer "workspace_id", null: false
     t.string "channel_type", null: false
@@ -35,11 +35,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000300) do
     t.string "intent_digest", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "revoked_by_id"
+    t.datetime "revoked_at"
     t.index ["broadcast_id"], name: "index_broadcast_approvals_on_broadcast_id"
     t.index ["broadcast_id"], name: "one_current_broadcast_approval", unique: true, where: "status IN ('pending','approved')"
     t.index ["decided_by_id"], name: "index_broadcast_approvals_on_decided_by_id"
+    t.index ["revoked_by_id"], name: "index_broadcast_approvals_on_revoked_by_id"
     t.index ["submitted_by_id"], name: "index_broadcast_approvals_on_submitted_by_id"
-    t.check_constraint "status IN ('pending','approved','rejected','superseded')"
+    t.check_constraint "status IN ('pending','approved','rejected','superseded','revoked')"
   end
 
   create_table "broadcast_recipients", force: :cascade do |t|
@@ -528,6 +531,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000300) do
   add_foreign_key "address_suppressions", "workspaces"
   add_foreign_key "broadcast_approvals", "broadcasts"
   add_foreign_key "broadcast_approvals", "users", column: "decided_by_id"
+  add_foreign_key "broadcast_approvals", "users", column: "revoked_by_id"
   add_foreign_key "broadcast_approvals", "users", column: "submitted_by_id"
   add_foreign_key "broadcast_recipients", "broadcasts", column: ["workspace_id", "broadcast_id"], primary_key: ["workspace_id", "id"], on_delete: :cascade
   add_foreign_key "broadcasts", "channel_accounts", column: ["workspace_id", "channel_account_id"], primary_key: ["workspace_id", "id"]

@@ -22,6 +22,20 @@ class BroadcastApprovalsController < ApplicationController
     decide("rejected")
   end
 
+  def revoke
+    render_decision(@approval.revoke!(current_user))
+  end
+
+  def eligibility
+    @checks = @approval.check_frozen_recipients!
+    if @checks
+      render :show
+    else
+      flash.now[:alert] = "A current approved request is required for a recipient check."
+      render :show, status: :conflict
+    end
+  end
+
   private
 
   def load_broadcast
@@ -33,9 +47,13 @@ class BroadcastApprovalsController < ApplicationController
   end
 
   def decide(decision)
-    if @approval.decide!(current_user, decision) == :conflict
+    render_decision(@approval.decide!(current_user, decision))
+  end
+
+  def render_decision(result)
+    if result == :conflict
       @approval.reload
-      flash.now[:alert] = "This request is no longer pending. Review the current submission."
+      flash.now[:alert] = "This request no longer accepts that decision. Review the current submission."
       render :show, status: :conflict
     else
       redirect_to workspace_broadcast_approval_path(@workspace, @broadcast, @approval), status: :see_other

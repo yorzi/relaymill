@@ -24,6 +24,23 @@
       <%= button_to "Reject broadcast", reject_workspace_broadcast_approval_path(@workspace, @broadcast, @approval) %>
     </div>
   <% end %>
+  <% if @approval.status == "approved" %>
+    <div class="review-actions">
+      <%= button_to "Check frozen recipients", eligibility_workspace_broadcast_approval_path(@workspace, @broadcast, @approval), form: { data: { turbo: false } } %>
+      <%= button_to "Revoke approval", revoke_workspace_broadcast_approval_path(@workspace, @broadcast, @approval) if current_membership.approver? %>
+    </div>
+  <% end %>
+  <% if @checks %>
+    <section>
+      <h2>Current recipient eligibility</h2>
+      <% eligible = @checks.count { |row| row[:status] == :permission_recorded } %>
+      <p><%= eligible %> eligible · <%= @checks.size - eligible %> blocked</p>
+      <% @checks.each do |row| %>
+        <div class="identity-row"><strong>Contact #<%= row[:contact_id] %></strong>
+          <span>Identity #<%= row[:identity_id] %> · Version <%= row[:version] %> · <%= row[:status].to_s.humanize %></span></div>
+      <% end %>
+    </section>
+  <% end %>
   <details><summary>Frozen recipients and fingerprint</summary>
     <p><code><%= @approval.intent_digest %></code></p>
     <ul><% @approval.snapshot.each do |contact_id, identity_id, version| %>

@@ -13,6 +13,8 @@ Rails.application.routes.draw do
       resources :approvals, only: %i[create show], controller: "broadcast_approvals" do
         post :approve, on: :member
         post :reject, on: :member
+        post :revoke, on: :member
+        post :eligibility, on: :member
       end
       post :add_recipient, on: :member
     end

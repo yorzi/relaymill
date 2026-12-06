@@ -5,6 +5,7 @@ class BroadcastApproval < ApplicationRecord
   belongs_to :broadcast
   belongs_to :submitted_by, class_name: "User"
   belongs_to :decided_by, class_name: "User", optional: true
+  belongs_to :revoked_by, class_name: "User", optional: true
   attr_readonly :broadcast_id, :submitted_by_id, :snapshot, :intent, :intent_digest, :sender
   scope :current, -> { where(status: %w[pending approved]) }
 
@@ -46,11 +47,39 @@ class BroadcastApproval < ApplicationRecord
     end
   end
 
+  def revoke!(user)
+    broadcast.with_lock do
+      raise Forbidden unless broadcast.workspace.memberships.exists?(user: user, approver: true)
+      reload
+      return :ok if status == "revoked"
+      return :conflict unless status == "approved"
+
+      update!(status: "revoked", revoked_by: user, revoked_at: Time.current)
+      :ok
+    end
+  end
+
+  def check_frozen_recipients!
+    broadcast.with_lock do
+      reload
+      return unless status == "approved"
+      unless matches_draft?
+        update!(status: "superseded")
+        return
+      end
+
+      snapshot.map do |contact_id, identity_id, version|
+        review = BroadcastRecipient.review_for(broadcast, contact_id, identity_id, version.to_i)
+        { contact_id: contact_id, identity_id: identity_id, version: version, status: review.status }
+      end
+    end
+  end
+
   private
 
   def matches_draft?
     broadcast.channel_account&.slice(:provider, :region, :from_address) == sender &&
-      Broadcasts::Intent.fields(broadcast, snapshot) == intent && audience_still_current?
+      Broadcasts::Intent.fields(broadcast, snapshot) == intent && Broadcasts::Intent.digest(intent) == intent_digest && audience_still_current?
   end
 
   def audience_still_current?
