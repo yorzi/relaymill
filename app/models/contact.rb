@@ -16,8 +16,13 @@ class Contact < ApplicationRecord
   end
 
   def topic_opt_outs
-    Suppression.where(workspace_id: workspace_id, address_digest: channel_identities.select(:address_digest))
-      .order(:topic).group_by(&:address_digest)
+    identities = channel_identities.to_a
+    by_address = Suppression.where(workspace_id: workspace_id, address_digest: identities.map(&:address_digest)).group_by(&:address_digest)
+    by_channel = ContactTopicOptOut.where(workspace_id: workspace_id, contact_id: id).group_by(&:channel_type)
+    identities.to_h do |identity|
+      topics = Array(by_channel[identity.channel_type]) + Array(by_address[identity.address_digest])
+      [ identity.address_digest, topics.map(&:topic).uniq.sort ]
+    end
   end
 
   def display_name

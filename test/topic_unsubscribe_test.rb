@@ -63,6 +63,31 @@ class TopicUnsubscribeTest < ActionDispatch::IntegrationTest
     assert_equal "product-updates", Suppression.for_identity(@identity).sole.topic
   end
 
+  test "unsubscribing applies to existing and later addresses on the original contact and channel" do
+    contact = @identity.contact
+    second = contact.build_identity(channel_type: "email", address: "alternate@example.test")
+    slack = contact.build_identity(channel_type: "slack", address: "example-member")
+    contact.save!
+    assert_difference("ContactTopicOptOut.count", 1) { one_click(@token) }
+    assert_no_difference("ContactTopicOptOut.count") { one_click(@token) }
+    assert ContactTopicOptOut.for_identity(second).exists?(topic: "product-updates")
+    refute ContactTopicOptOut.for_identity(slack).exists?
+    later = contact.build_identity(channel_type: "email", address: "later@example.test")
+    contact.save!
+    get unsubscribe_path(token: TopicUnsubscribe.issue(later, topic: "product-updates"))
+    assert_select "h1", text: "You’re unsubscribed"
+    assert_equal [ "product-updates" ], contact.topic_opt_outs.fetch(later.address_digest)
+    assert_empty contact.topic_opt_outs.fetch(slack.address_digest)
+  end
+
+  test "address-only legacy links retain their original scope" do
+    payload = TopicUnsubscribe.resolve(@token).except("contact_id")
+    legacy = TopicUnsubscribe.send(:encryptor).encrypt_and_sign(payload, purpose: TopicUnsubscribe::PURPOSE)
+    assert_no_difference("ContactTopicOptOut.count") { one_click(legacy) }
+    assert_response :success
+    assert_equal payload.fetch("topic"), Suppression.for_identity(@identity).sole.topic
+  end
+
   private
 
   def add_identity(workspace, channel, address)

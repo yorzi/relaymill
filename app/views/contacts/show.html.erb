@@ -9,12 +9,12 @@
         <div class="identity-row">
           <dt><%= ChannelIdentity::CHANNELS.fetch(identity.channel_type) %></dt>
           <dd><%= identity.address %></dd>
-          <% if (records = opt_outs[identity.address_digest]) %>
+          <% if opt_outs.fetch(identity.address_digest, []).any? %>
             <dd class="topic-opt-outs">
               <strong>Unsubscribed topics</strong>
               <ul>
-                <% records.each do |record| %>
-                  <li><%= record.topic.tr("-", "_").humanize %></li>
+                <% opt_outs.fetch(identity.address_digest).each do |topic| %>
+                  <li><%= topic.tr("-", "_").humanize %></li>
                 <% end %>
               </ul>
             </dd>

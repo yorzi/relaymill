@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_000600) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_000700) do
   create_table "channel_accounts", force: :cascade do |t|
     t.integer "workspace_id", null: false
     t.string "provider", null: false
@@ -34,6 +34,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000600) do
     t.index ["contact_id"], name: "index_channel_identities_on_contact_id"
     t.index ["workspace_id", "channel_type", "address_digest"], name: "idx_on_workspace_id_channel_type_address_digest_ecd82050ea", unique: true
     t.index ["workspace_id"], name: "index_channel_identities_on_workspace_id"
+  end
+
+  create_table "contact_topic_opt_outs", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.integer "contact_id", null: false
+    t.string "channel_type", null: false
+    t.string "topic", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["workspace_id", "contact_id", "channel_type", "topic"], name: "index_contact_opt_outs_on_scope", unique: true
   end
 
   create_table "contacts", force: :cascade do |t|
@@ -432,6 +442,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000600) do
   add_foreign_key "channel_accounts", "workspaces"
   add_foreign_key "channel_identities", "contacts", column: ["workspace_id", "contact_id"], primary_key: ["workspace_id", "id"]
   add_foreign_key "channel_identities", "workspaces"
+  add_foreign_key "contact_topic_opt_outs", "contacts", column: ["workspace_id", "contact_id"], primary_key: ["workspace_id", "id"], on_delete: :cascade
   add_foreign_key "contacts", "workspaces"
   add_foreign_key "instance_bootstraps", "users", column: "operator_id"
   add_foreign_key "llm_settings", "workspaces"

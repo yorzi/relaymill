@@ -68,3 +68,5 @@ Apply the primary database migration. A trusted caller can issue an opaque token
 Retain the instance secret key base when restoring the database. It protects both tokens and address indexing. The marketing mail renderer, signed headers and the scheduling and delivery checks still require integration.
 
 Run `bundle exec bin/test-browser-s0 --unsubscribe` with the host assets compiled to verify the anonymous form, mobile confirmation and the matching topic under the contact's email identity. Set `RELAYMILL_SCREENSHOT_DIR` to a local directory to capture those three pages. [View the synthetic browser captures](docs/human/screenshots/topic-unsubscribe/).
+
+New links also bind the original contact. An opt-out applies to that contact's current and future addresses on the same channel and topic. The migration associates existing address records with a contact where the address still matches. Previously issued address-only links remain usable and retain their address scope.

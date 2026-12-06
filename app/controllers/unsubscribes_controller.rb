@@ -4,13 +4,13 @@ class UnsubscribesController < ActionController::Base
   before_action :resolve_target
 
   def show
-    @unsubscribed = Suppression.exists?(@target)
+    @unsubscribed = TopicUnsubscribe.recorded?(@target)
   end
 
   def create
     return head :bad_request unless request.request_parameters["List-Unsubscribe"] == "One-Click"
 
-    Suppression.insert_all([ @target ], unique_by: :index_suppressions_on_target)
+    TopicUnsubscribe.record!(@target)
     @unsubscribed = true
     render :show
   end

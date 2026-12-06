@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261206-18 — Keep topic opt-outs across addresses on the same contact and channel
+
+New recipient links bind the original contact and atomically record a channel/topic opt-out alongside the original address record. The contact detail page merges both scopes. Added addresses inherit the channel opt-out. Older address-only links retain their previous scope. Six synthetic request tests passed with 62 assertions, and the standalone contact/recipient browser flow passed.
+
 ### WORK-20261206-17 — Show each address’s unsubscribed topics on the contact page
 
 The contact detail page lists saved topic opt-outs beside the matching channel identity. A loopback Chromium session opened a recipient link, submitted the email opt-out without cookies, then signed in and verified that only the email row displayed the topic. The browser also checked that the contact form fits desktop and mobile widths. Three synthetic screenshots accompany the re-entry instructions.
