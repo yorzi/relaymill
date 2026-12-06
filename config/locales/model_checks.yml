@@ -1,0 +1,16 @@
+en:
+  model_checks:
+    available: "The provider returned metadata for the saved model."
+    denied: "The provider denied access. Check the saved key and its permissions."
+    rate_limited: "The provider rate limit was reached. Try again later."
+    invalid_model: "Check the saved model ID and its availability."
+    unavailable: "The provider could not confirm the model. Try again later."
+    credential_error: "Check the instance field encryption configuration."
+zh-CN:
+  model_checks:
+    available: "已从供应商取得所保存模型的信息。"
+    denied: "供应商拒绝访问，请检查已保存的密钥及其权限。"
+    rate_limited: "已达到供应商请求上限，请稍后重试。"
+    invalid_model: "请检查已保存的模型 ID 及其可用性。"
+    unavailable: "暂时无法向供应商确认该模型，请稍后重试。"
+    credential_error: "请检查实例的字段加密配置。"

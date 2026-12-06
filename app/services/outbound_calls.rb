@@ -23,5 +23,4 @@ class OutboundCalls
       end
     end
   end
-  private_class_method :check_transactions!
 end

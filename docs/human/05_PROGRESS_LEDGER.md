@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261206-06 — Check saved model access through provider metadata
+
+The SDK uses the saved workspace credential with the preset provider. The metadata check refuses network access inside a database transaction and returns bounded diagnostics. Core Rails passed 12 tests and 115 assertions. WebMock intercepted both providers and exercised denied, rate-limited, malformed, redirected, missing-model and timeout responses. Live provider access remains unverified.
+
 ### WORK-20261206-05 — Store encrypted model credentials per workspace
 
 Added workspace-owned model settings for OpenAI and Anthropic. Each workspace can save one model per preset. Active Record encrypts keys with instance field encryption material and filters them from diagnostics. The database enforces uniqueness per workspace and provider.
