@@ -1,0 +1,33 @@
+<main class="contact-detail approval-review">
+  <%= link_to @broadcast.name, workspace_broadcast_path(@workspace, @broadcast) %>
+  <h1>Broadcast approval</h1>
+  <p role="status"><%= @approval.status.humanize %></p>
+  <section>
+    <h2>Sending scope</h2>
+    <dl>
+      <div class="identity-row"><dt>Sender</dt><dd><%= @approval.sender.fetch("from_address") %></dd></div>
+      <div class="identity-row"><dt>Topic</dt><dd><%= @approval.intent.fetch("topic") %></dd></div>
+      <div class="identity-row"><dt>Recipients</dt><dd><%= pluralize(@approval.snapshot.size, "contact") %></dd></div>
+      <div class="identity-row"><dt>Scheduled time</dt><dd><%= @approval.intent["scheduled_at_iso8601"] || "Unscheduled" %></dd></div>
+    </dl>
+  </section>
+  <section>
+    <details open>
+      <summary>Submitted message</summary>
+      <h2><%= @approval.intent.fetch("subject") %></h2>
+      <p class="submitted-body"><%= @approval.intent.fetch("body_markdown") %></p>
+    </details>
+  </section>
+  <% if @approval.status == "pending" && current_membership.approver? %>
+    <div class="review-actions">
+      <%= button_to "Approve broadcast", approve_workspace_broadcast_approval_path(@workspace, @broadcast, @approval) %>
+      <%= button_to "Reject broadcast", reject_workspace_broadcast_approval_path(@workspace, @broadcast, @approval) %>
+    </div>
+  <% end %>
+  <details><summary>Frozen recipients and fingerprint</summary>
+    <p><code><%= @approval.intent_digest %></code></p>
+    <ul><% @approval.snapshot.each do |contact_id, identity_id, version| %>
+      <li>Contact #<%= contact_id %> · Identity #<%= identity_id %> · Version <%= version %></li>
+    <% end %></ul>
+  </details>
+</main>

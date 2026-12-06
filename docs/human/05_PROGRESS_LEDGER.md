@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261207-01 — Freeze workspace broadcast submissions and record human decisions
+
+Operators can save plain Markdown content, a sender, a UTC schedule and a saved segment on a draft. Submission fixes the intended audience and content. A live workspace approver can accept or reject the identified request. Same-size membership replacement, changed content and sender edits invalidate earlier review. Isolated synthetic database qualification matched both adopted recipient and intent fingerprint vectors and blocked both unresolved identity cases. The full suite passed 54 tests with 529 assertions. Approval does not start delivery.
+
 ### WORK-20261206-22 — Isolate dependency findings from segment qualification
 
 The dependency log includes two standalone reproductions, observed versions, upstream contribution leads and current project handling. Brakeman 8.1.1 reported a SQL warning on a class-local formatter and cleared after a name-only change. sqlite3-ruby 2.10.2 returned equality for adjacent out-of-range Ruby integers through SQLite REAL binding. Both examples contain only synthetic data. No issue or patch has been sent upstream.

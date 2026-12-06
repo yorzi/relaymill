@@ -1,0 +1,11 @@
+<section>
+  <h2>Message and audience</h2>
+  <%= form_with model: [@workspace, @broadcast] do |f| %>
+    <%= f.label :subject, "Subject" %><%= f.text_field :subject, maxlength: 250 %>
+    <%= f.label :body_markdown, "Message body (Markdown)" %><%= f.text_area :body_markdown, rows: 4, maxlength: 100000 %>
+    <%= f.label :channel_account_id, "Sender" %><%= f.collection_select :channel_account_id, @workspace.channel_accounts.order(:id), :id, :from_address, include_blank: "Select a sender" %>
+    <%= f.label :segment_id, "Audience" %><%= f.collection_select :segment_id, @workspace.segments.order(:name), :id, :name, include_blank: "Manually selected contacts" %>
+    <%= f.label :scheduled_at, "Scheduled time (UTC, optional)" %><%= f.datetime_local_field :scheduled_at, step: :any %>
+    <%= f.submit "Save draft details" %>
+  <% end %>
+</section>

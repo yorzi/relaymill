@@ -45,3 +45,8 @@
 .segment-page li { overflow-wrap: anywhere; }
 .segment-page [role=alert] { color: #89380e; }
 @media (max-width: 720px) { .segment-grid { grid-template-columns: 1fr; } }
+.contact-detail textarea { border: 1px solid #879a91; border-radius: .35rem; padding: .5rem; width: 100%; }
+.approval-review details { overflow-wrap: anywhere; }
+.approval-review summary { cursor: pointer; font-weight: 600; }
+.approval-review .submitted-body { white-space: pre-wrap; }
+.review-actions { display: flex; gap: .75rem; }

@@ -90,3 +90,11 @@ Custom keys start with a lowercase letter and contain up to 64 lowercase letters
 Run `bin/rails test test/segment_test.rb` and `bundle exec bin/test-browser-s0 --segments` with the assets compiled. Set `RELAYMILL_SCREENSHOT_DIR` to capture the builder and saved result. [Synthetic screenshots](docs/human/screenshots/segments/).
 
 [Dependency findings and upstream reproduction steps](docs/human/DEPENDENCY_FINDINGS.md) include the scanner and SQLite binding behavior encountered during segment qualification.
+
+### Submit a Core broadcast for human review
+
+Apply the primary migrations. In a draft, save the subject, Markdown body, workspace SES sender, optional UTC schedule and optional saved segment. With no segment, submission uses the explicitly selected contacts. Within a segment an explicit selection wins, otherwise a single eligible email or the eligible primary email is required. Submission fails on an empty or unresolved audience. A submitted request preserves the sorted contact/identity/version tuples, exact message, sender and SHA-256 fingerprints using RFC 8785 JSON.
+
+A workspace administrator or editor can submit. An instance operator can provision a named member's review capability in the Rails console with `workspace.memberships.find_by!(user: reviewer).update!(approver: true)` after identifying the intended workspace and user. Existing memberships start without this capability. Approve or reject the individual request from its review page. The decision rechecks current membership. Core allows the submitter to decide if explicitly granted review authority. Two-person policy belongs to the commercial workflow.
+
+Changing submitted details supersedes the old request. Resubmission evaluates the segment again. Matching requests reuse the existing pending or approved record. Recipient withdrawal can reduce the eligible frozen audience; it never adds another address. This workflow stops at local review. Scheduling, production message rendering and sending remain pending.

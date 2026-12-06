@@ -19,6 +19,7 @@ class ChannelIdentity < ApplicationRecord
 
   def recipient_status(topic:, version:)
     return :address_changed unless address_version == version
+    return :suppressed if AddressSuppression.for_identity(self).exists?
     return :unsubscribed if topic_opted_out?(topic)
     return :no_permission unless subscribed? && marketing_permissions.exists?(topic: topic, address_version: version)
 

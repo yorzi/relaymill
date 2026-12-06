@@ -1,7 +1,7 @@
 class BroadcastsController < ApplicationController
   before_action :require_workspace_member
-  before_action :require_editor, only: %i[create add_recipient]
-  before_action :load_broadcast, only: %i[show add_recipient]
+  before_action :require_editor, only: %i[create update add_recipient]
+  before_action :load_broadcast, only: %i[show update add_recipient]
 
   def index
     drafts = @workspace.broadcasts.order(id: :desc)
@@ -27,6 +27,26 @@ class BroadcastsController < ApplicationController
     flash.now[:alert] = "Enter a draft name and a lowercase topic key."
     index
     render :index, status: :unprocessable_content
+  end
+
+  def update
+    input = params.expect(broadcast: %i[subject body_markdown scheduled_at segment_id channel_account_id])
+    @broadcast.with_lock do
+      attrs = input.slice(:subject, :body_markdown)
+      attrs[:segment] = @workspace.segments.find(input[:segment_id]) if input[:segment_id].present?
+      attrs[:segment] = nil if input.key?(:segment_id) && input[:segment_id].blank?
+      attrs[:channel_account] = @workspace.channel_accounts.find(input[:channel_account_id]) if input[:channel_account_id].present?
+      attrs[:channel_account] = nil if input.key?(:channel_account_id) && input[:channel_account_id].blank?
+      if input.key?(:scheduled_at)
+        attrs[:scheduled_at] = input[:scheduled_at].present? ? Time.find_zone!("UTC").iso8601(input[:scheduled_at]) : nil
+      end
+      @broadcast.update!(attrs)
+    end
+    redirect_to workspace_broadcast_path(@workspace, @broadcast), status: :see_other
+  rescue ActiveRecord::RecordInvalid, ArgumentError
+    flash.now[:alert] = "Check the subject, body and UTC schedule."
+    show
+    render :show, status: :unprocessable_content
   end
 
   def add_recipient

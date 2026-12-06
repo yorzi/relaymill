@@ -1,7 +1,13 @@
 class Broadcast < ApplicationRecord
   class InvalidRecipient < StandardError; end
 
+  belongs_to :segment, optional: true
+  belongs_to :channel_account, optional: true
   belongs_to :workspace
+  validates :subject, length: { maximum: 250 }
+  validates :body_markdown, length: { maximum: 100_000 }
+  has_many :broadcast_approvals
+  after_update :supersede_approvals, if: -> { (saved_changes.keys & %w[subject body_markdown scheduled_at segment_id channel_account_id]).any? }
   has_many :broadcast_recipients
   validates :name, presence: true, length: { maximum: 160 }
   validates :topic, format: { with: MarketingPermission::TOPIC }
@@ -21,9 +27,16 @@ class Broadcast < ApplicationRecord
           raise InvalidRecipient, "This contact already has a different selection in the draft."
         end
       else
+        supersede_approvals
         recipient.update!(workspace_id: workspace_id, channel_identity_id: identity.id, address_version: identity.address_version)
       end
       recipient
     end
+  end
+
+  private
+
+  def supersede_approvals
+    broadcast_approvals.current.update_all(status: "superseded", updated_at: Time.current)
   end
 end

@@ -1,6 +1,7 @@
 class Segment < ApplicationRecord
   belongs_to :workspace
   validates :name, presence: true, length: { maximum: 160 }
+  after_update :invalidate_predicate_approvals, if: :saved_change_to_predicate?
   validate :valid_predicate
 
   def preview
@@ -11,6 +12,10 @@ class Segment < ApplicationRecord
   end
 
   private
+
+  def invalidate_predicate_approvals
+    BroadcastApproval.current.where(broadcast_id: Broadcast.where(segment_id: id)).update_all(status: "superseded", updated_at: Time.current)
+  end
 
   def valid_predicate
     Segments::PredicateCompiler.new(predicate)

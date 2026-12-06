@@ -10,7 +10,38 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_001000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_000300) do
+  create_table "address_suppressions", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.string "channel_type", null: false
+    t.string "address_digest", null: false
+    t.string "reason", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["workspace_id", "channel_type", "address_digest"], name: "index_address_suppressions_on_target", unique: true
+    t.index ["workspace_id"], name: "index_address_suppressions_on_workspace_id"
+    t.check_constraint "reason IN ('manual','hard_bounce','complaint')"
+  end
+
+  create_table "broadcast_approvals", force: :cascade do |t|
+    t.integer "broadcast_id", null: false
+    t.integer "submitted_by_id", null: false
+    t.integer "decided_by_id"
+    t.datetime "decided_at"
+    t.string "status", default: "pending", null: false
+    t.json "snapshot", null: false
+    t.json "intent", null: false
+    t.json "sender", null: false
+    t.string "intent_digest", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["broadcast_id"], name: "index_broadcast_approvals_on_broadcast_id"
+    t.index ["broadcast_id"], name: "one_current_broadcast_approval", unique: true, where: "status IN ('pending','approved')"
+    t.index ["decided_by_id"], name: "index_broadcast_approvals_on_decided_by_id"
+    t.index ["submitted_by_id"], name: "index_broadcast_approvals_on_submitted_by_id"
+    t.check_constraint "status IN ('pending','approved','rejected','superseded')"
+  end
+
   create_table "broadcast_recipients", force: :cascade do |t|
     t.integer "workspace_id", null: false
     t.integer "broadcast_id", null: false
@@ -29,6 +60,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_001000) do
     t.string "channel_type", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "segment_id"
+    t.integer "channel_account_id"
+    t.string "subject"
+    t.text "body_markdown"
+    t.datetime "scheduled_at"
     t.index ["workspace_id", "id"], name: "index_broadcasts_on_workspace_id_and_id", unique: true
     t.index ["workspace_id"], name: "index_broadcasts_on_workspace_id"
   end
@@ -41,6 +77,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_001000) do
     t.text "credentials", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.index ["workspace_id", "id"], name: "index_channel_accounts_on_workspace_id_and_id", unique: true
     t.index ["workspace_id", "provider"], name: "index_channel_accounts_on_workspace_id_and_provider", unique: true
   end
 
@@ -128,6 +165,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_001000) do
     t.string "role", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "approver", default: false, null: false
     t.index ["user_id", "workspace_id"], name: "index_memberships_on_user_id_and_workspace_id", unique: true
     t.index ["user_id"], name: "index_memberships_on_user_id"
     t.index ["workspace_id"], name: "index_memberships_on_workspace_id"
@@ -450,6 +488,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_001000) do
     t.json "predicate", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.index ["workspace_id", "id"], name: "index_segments_on_workspace_id_and_id", unique: true
     t.index ["workspace_id"], name: "index_segments_on_workspace_id"
   end
 
@@ -486,7 +525,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_001000) do
     t.datetime "updated_at", null: false
   end
 
+  add_foreign_key "address_suppressions", "workspaces"
+  add_foreign_key "broadcast_approvals", "broadcasts"
+  add_foreign_key "broadcast_approvals", "users", column: "decided_by_id"
+  add_foreign_key "broadcast_approvals", "users", column: "submitted_by_id"
   add_foreign_key "broadcast_recipients", "broadcasts", column: ["workspace_id", "broadcast_id"], primary_key: ["workspace_id", "id"], on_delete: :cascade
+  add_foreign_key "broadcasts", "channel_accounts", column: ["workspace_id", "channel_account_id"], primary_key: ["workspace_id", "id"]
+  add_foreign_key "broadcasts", "segments", column: ["workspace_id", "segment_id"], primary_key: ["workspace_id", "id"]
   add_foreign_key "broadcasts", "workspaces"
   add_foreign_key "channel_accounts", "workspaces"
   add_foreign_key "channel_identities", "contacts", column: ["workspace_id", "contact_id"], primary_key: ["workspace_id", "id"]

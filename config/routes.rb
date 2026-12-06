@@ -9,7 +9,11 @@ Rails.application.routes.draw do
     resources :segments, only: %i[index show create] do
       post :preview, on: :collection
     end
-    resources :broadcasts, only: %i[index show create] do
+    resources :broadcasts, only: %i[index show create update] do
+      resources :approvals, only: %i[create show], controller: "broadcast_approvals" do
+        post :approve, on: :member
+        post :reject, on: :member
+      end
       post :add_recipient, on: :member
     end
     resources :contacts, only: %i[index show create] do

@@ -2,6 +2,7 @@ source "https://rubygems.org"
 ruby file: ".ruby-version"
 
 gem "rails", "~> 8.1.4", ">= 8.1.4.1"
+gem "json", "~> 3.2" # RFC 8785 canonical approval fingerprints
 gem "sqlite3", "~> 2.10"
 gem "bcrypt", "~> 3.1"
 gem "rack-attack", "~> 6.8"

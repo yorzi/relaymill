@@ -1,0 +1,112 @@
+require_relative "../config/environment"
+require "rails/test_help"
+
+class BroadcastApprovalTest < ActiveSupport::TestCase
+  setup do
+    @workspace = Workspace.create!(name: "Example studio")
+    @author = User.create!(email_address: "author@example.test", password: SecureRandom.hex(16))
+    @member = @workspace.memberships.create!(user: @author, role: "editor")
+    @reviewer = User.create!(email_address: "reviewer@example.test", password: SecureRandom.hex(16))
+    @review_member = @workspace.memberships.create!(user: @reviewer, role: "viewer", approver: true)
+    @segment = @workspace.segments.create!(name: "English readers", predicate: { "op" => "AND",
+      "rules" => [ { "field" => "contacts.locale", "operator" => "eq", "value" => "en" } ] })
+    @sender = @workspace.configure_ses!(region: "eu-west-1", from_address: "news@example.test",
+      access_key_id: SecureRandom.hex(12), secret_access_key: SecureRandom.hex(20))
+    @draft = @workspace.broadcasts.create!(name: "Studio updates", topic: "updates", channel_type: "email",
+      subject: "Winter notes", body_markdown: "A synthetic message.", segment: @segment, channel_account: @sender)
+    @first = add_reader("alder")
+  end
+
+  test "identical submissions reuse the frozen numeric order and only a current approver may decide" do
+    second = add_reader("birch")
+    approval = submit
+    assert_equal [ @first, second ].sort_by(&:contact_id).map { |i| [ i.contact_id.to_s, i.id.to_s, "1" ] }, approval.snapshot
+    assert_equal approval, submit
+    assert_match(/\A[0-9a-f]{64}\z/, approval.intent_digest)
+    assert_raises(BroadcastApproval::Forbidden) { approval.decide!(@author, "approved") }
+    assert_equal :ok, approval.decide!(@reviewer, "approved")
+    assert_equal @reviewer, approval.reload.decided_by
+    @review_member.update!(approver: false)
+    assert_raises(BroadcastApproval::Forbidden) { approval.decide!(@reviewer, "approved") }
+    @member.destroy!
+    assert_raises(BroadcastApproval::Forbidden) { submit }
+  end
+
+  test "equal-size replacement conflicts on the old decision and requires a new fingerprint" do
+    old = submit
+    @first.contact.update!(locale: "zh-CN")
+    replacement = add_reader("birch")
+    assert_equal :conflict, old.decide!(@reviewer, "approved")
+    assert_equal "superseded", old.reload.status
+    current = submit
+    assert_equal old.snapshot.length, current.snapshot.length
+    refute_equal old.intent_digest, current.intent_digest
+    assert_equal replacement.id.to_s, current.snapshot.sole[1]
+    assert_equal :ok, current.decide!(@reviewer, "rejected")
+  end
+
+  test "edits to submitted details invalidate an approval and retain its original message" do
+    old = submit
+    assert_equal :ok, old.decide!(@reviewer, "approved")
+    @draft.update!(body_markdown: "Another synthetic message.")
+    assert_equal "superseded", old.reload.status
+    assert_equal "A synthetic message.", old.intent.fetch("body_markdown")
+    second = submit
+    @sender.update!(from_address: "other@example.test")
+    assert_equal "superseded", second.reload.status
+    third = submit
+    @segment.update!(predicate: { op: "OR", rules: [ { field: "contacts.locale", operator: "eq", value: "en" } ] })
+    assert_equal "superseded", third.reload.status
+  end
+
+  test "a withdrawn explicit identity never falls back and eligibility loss preserves the original scope" do
+    alternate = @first.contact.build_identity(channel_type: "email", address: "second@example.test")
+    @first.contact.save!
+    grant(alternate)
+    assert_equal @first.id.to_s, submit.snapshot.sole[1]
+    @draft.add_recipient!(contact_id: @first.contact_id, identity_id: alternate.id)
+    request = submit
+    assert_equal alternate.id.to_s, request.snapshot.sole[1]
+    token = TopicUnsubscribe.issue(alternate, topic: "updates")
+    TopicUnsubscribe.record!(TopicUnsubscribe.resolve(token))
+    assert_equal :ok, request.decide!(@reviewer, "approved")
+    assert_equal :unsubscribed, alternate.reload.recipient_status(topic: "updates", version: request.snapshot.sole.last.to_i)
+    assert_raises(Broadcast::InvalidRecipient) { submit }
+    assert_equal "approved", request.reload.status
+    refute_equal @first.id.to_s, request.snapshot.sole[1]
+  end
+
+  test "global suppression blocks selection and an empty segment cannot be submitted" do
+    AddressSuppression.for_identity(@first).create!(reason: "manual")
+    assert_raises(Broadcast::InvalidRecipient) { submit }
+    @first.contact.update!(locale: "zh-CN")
+    assert_raises(Broadcast::InvalidRecipient) { submit }
+    assert_equal 0, BroadcastApproval.count
+  end
+
+  test "canonical hashing preserves array order, normalizes object keys, and refuses lossy integer predicates" do
+    assert_equal Broadcasts::Intent.digest({ x: 1, y: 2 }), Broadcasts::Intent.digest({ y: 2, x: 1 })
+    refute_equal Broadcasts::Intent.digest([ "2", "10" ]), Broadcasts::Intent.digest([ "10", "2" ])
+    assert_raises(BroadcastApproval::InvalidSubmission) { Broadcasts::Intent.digest({ "rules" => [ 2**53 + 1 ] }) }
+  end
+
+  private
+
+  def submit
+    BroadcastApproval.submit!(@draft, @author)
+  end
+
+  def grant(identity)
+    identity.update!(subscribed: true)
+    identity.marketing_permissions.create!(recorded_by: @author, granted_at: 1.day.ago, address_version: identity.address_version,
+      topic: "updates", source: "Synthetic signup")
+  end
+
+  def add_reader(name)
+    contact = @workspace.contacts.build(name: name, locale: "en")
+    identity = contact.build_identity(channel_type: "email", address: "#{name}@example.test")
+    contact.save!
+    grant(identity)
+    identity
+  end
+end
