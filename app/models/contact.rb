@@ -15,6 +15,11 @@ class Contact < ApplicationRecord
     identity
   end
 
+  def topic_opt_outs
+    Suppression.where(workspace_id: workspace_id, address_digest: channel_identities.select(:address_digest))
+      .order(:topic).group_by(&:address_digest)
+  end
+
   def display_name
     name.presence || email.presence || "Contact ##{id}"
   end

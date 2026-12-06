@@ -21,6 +21,7 @@
 | S1 · FR-02-AC-01 · multiple identities | Attach multiple channel identities to a contact. | PASS · LOCAL · WORK-20261206-14 · `bin/rails test test/contacts_flow_test.rb`. 7 tests and 91 assertions across the contact creation and binding flows. |
 | S1 · FR-02-AC-01 · browser contact workflow | Verify contact creation and binding in Chromium. | PASS · LOCAL · WORK-20261206-15 · `bundle exec bin/test-browser-s0 --contacts`. Local Chromium against the standalone Core host. |
 | S1 · FR-02-AC-02 · recipient endpoint and persistence | Record anonymous one-click topic opt-outs. | PASS · LOCAL · WORK-20261206-16 · `bin/rails test test/topic_unsubscribe_test.rb`. 4 tests, 47 assertions with synthetic Rails requests. |
+| S1 · FR-02-AC-01/02 · recipient and workspace views | Show each address’s unsubscribed topics on the contact page. | PASS · LOCAL · WORK-20261206-17 · `bundle exec bin/test-browser-s0 --unsubscribe`. Local Chromium 159.0.8154.6 with disposable data. Dispatch suppression remains open. |
 
 Record the revision, command, observed result and evidence scope for each run. FR-06-AC-01 also requires checks against the real application models in S1 and named desktop clients in S6.
 

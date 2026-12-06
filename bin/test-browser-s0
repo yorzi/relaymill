@@ -8,9 +8,10 @@ Dir.chdir(File.expand_path("..", __dir__))
 browser = case ARGV
 when [] then ["node", "test/s0/asset_navigation.mjs"]
 when ["--ses-channel"] then ["node", "test/s0/ses_channel.mjs"]
+when ["--unsubscribe"] then ["node", "test/s0/unsubscribe.mjs"]
 when ["--contacts"] then ["node", "test/s0/contacts.mjs"]
 when ["--ios-safari"] then [RbConfig.ruby, "test/s0/ios_navigation.rb"]
-else abort "Usage: bin/test-browser-s0 [--ios-safari | --ses-channel | --contacts]"
+else abort "Usage: bin/test-browser-s0 [--ios-safari | --ses-channel | --contacts | --unsubscribe]"
 end
 ENV["RAILS_ENV"] = "test"
 ENV["RELAYMILL_BROWSER_PASSWORD"] = SecureRandom.hex(32)
@@ -32,6 +33,16 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
       .to_return_json(body: { SendingEnabled: false })
     setup_request = WebMock.stub_request(:post, "https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails")
       .to_timeout
+  end
+
+  if ARGV == ["--unsubscribe"]
+    workspace = Workspace.sole
+    workspace.update!(name: "Fieldwork Studio")
+    contact = workspace.contacts.build(name: "Sample reader")
+    identity = contact.build_identity(channel_type: "email", address: "reader@example.test")
+    contact.build_identity(channel_type: "slack", address: "sample-reader")
+    contact.save!
+    ENV["RELAYMILL_BROWSER_UNSUBSCRIBE_TOKEN"] = TopicUnsubscribe.issue(identity, topic: "product-updates")
   end
 
   failed_requests = Queue.new

@@ -1,16 +1,35 @@
-<main>
+<main class="contact-detail">
   <%= link_to "Contacts", workspace_contacts_path(@workspace) %>
   <h1><%= @contact.display_name %></h1>
-  <dl>
-    <% @contact.channel_identities.order(:id).each do |identity| %>
-      <dt><%= ChannelIdentity::CHANNELS.fetch(identity.channel_type) %></dt>
-      <dd><%= identity.address %></dd>
-    <% end %>
-  </dl>
+  <section aria-labelledby="identities-heading">
+    <h2 id="identities-heading">Channel identities</h2>
+    <% opt_outs = @contact.topic_opt_outs %>
+    <dl>
+      <% @contact.channel_identities.order(:id).each do |identity| %>
+        <div class="identity-row">
+          <dt><%= ChannelIdentity::CHANNELS.fetch(identity.channel_type) %></dt>
+          <dd><%= identity.address %></dd>
+          <% if (records = opt_outs[identity.address_digest]) %>
+            <dd class="topic-opt-outs">
+              <strong>Unsubscribed topics</strong>
+              <ul>
+                <% records.each do |record| %>
+                  <li><%= record.topic.tr("-", "_").humanize %></li>
+                <% end %>
+              </ul>
+            </dd>
+          <% end %>
+        </div>
+      <% end %>
+    </dl>
+  </section>
   <% if current_membership.role != "viewer" %>
-    <%= form_with scope: :identity, url: add_identity_workspace_contact_path(@workspace, @contact) do |f| %>
-      <%= render "identity_fields", f: f %>
-      <%= f.submit "Add channel identity" %>
-    <% end %>
+    <section aria-labelledby="add-identity-heading">
+      <h2 id="add-identity-heading">Add a channel identity</h2>
+      <%= form_with scope: :identity, url: add_identity_workspace_contact_path(@workspace, @contact) do |f| %>
+        <%= render "identity_fields", f: f %>
+        <%= f.submit "Add channel identity" %>
+      <% end %>
+    </section>
   <% end %>
 </main>

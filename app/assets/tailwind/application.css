@@ -9,3 +9,16 @@
   button, input { border: 1px solid currentColor; border-radius: .35rem; padding: .4rem .7rem; }
   button, input[type=submit] { cursor: pointer; }
 }
+
+.contact-detail { max-width: 44rem; color: #19322c; }
+.contact-detail h1 { margin: .6rem 0 1.4rem; }
+.contact-detail section { padding: 1.25rem; border: 1px solid #d2ddd7; border-radius: .65rem; }
+.contact-detail h2 { font-size: 1.18rem; font-weight: 650; }
+.contact-detail dl { margin-top: .75rem; }
+.contact-detail .identity-row { display: grid; grid-template-columns: minmax(4rem, 25%) 1fr; gap: .3rem 1rem; padding: .8rem 0; border-top: 1px solid #dce4df; }
+.contact-detail dt { color: #4b615a; }
+.contact-detail dd { min-width: 0; overflow-wrap: anywhere; }
+.contact-detail .topic-opt-outs { grid-column: 2; border-inline-start: 3px solid #b67b48; padding-left: .6rem; color: #664525; font-size: .875rem; }
+.contact-detail form { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; margin-bottom: 0; }
+.contact-detail select, .contact-detail input[type=text] { width: 100%; min-width: 0; border: 1px solid #879a91; border-radius: .35rem; padding: .4rem .7rem; }
+.contact-detail input[type=submit] { justify-self: start; margin-top: .6rem; background: #165843; color: white; }

@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261206-17 — Show each address’s unsubscribed topics on the contact page
+
+The contact detail page lists saved topic opt-outs beside the matching channel identity. A loopback Chromium session opened a recipient link, submitted the email opt-out without cookies, then signed in and verified that only the email row displayed the topic. The browser also checked that the contact form fits desktop and mobile widths. Three synthetic screenshots accompany the re-entry instructions.
+
 ### WORK-20261206-16 — Record anonymous one-click topic opt-outs
 
 The recipient landing page displays the authenticated topic and channel. A form-encoded one-click POST records one opt-out for the workspace, channel, address digest and topic. Replays preserve the initial timestamp. The stored scope survives contact recreation and follows the original address if an identity changes. Synthetic request tests covered GET, cookie-free POST, invalid tokens, isolation and persistence. The Core suite passed 32 tests with 335 assertions. Mail generation, DKIM and dispatch enforcement remain open.
