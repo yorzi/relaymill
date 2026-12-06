@@ -1,0 +1,6 @@
+<main>
+  <%= link_to @workspace.name, root_path %>
+  <h1>Email channel</h1>
+  <% if flash[:notice] %><p role="status"><%= flash[:notice] %></p><% end %>
+  <%= render "ses_channels/form", account: @account, workspace: @workspace, url: workspace_ses_channel_path(@workspace), chinese: current_user.locale == "zh-CN" %>
+</main>

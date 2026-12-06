@@ -10,7 +10,18 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_000300) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_000400) do
+  create_table "channel_accounts", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.string "provider", null: false
+    t.string "region", null: false
+    t.string "from_address", null: false
+    t.text "credentials", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["workspace_id", "provider"], name: "index_channel_accounts_on_workspace_id_and_provider", unique: true
+  end
+
   create_table "instance_bootstraps", force: :cascade do |t|
     t.string "token_digest"
     t.datetime "expires_at", null: false
@@ -376,6 +387,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000300) do
     t.datetime "updated_at", null: false
   end
 
+  add_foreign_key "channel_accounts", "workspaces"
   add_foreign_key "instance_bootstraps", "users", column: "operator_id"
   add_foreign_key "llm_settings", "workspaces"
   add_foreign_key "memberships", "users"

@@ -1,0 +1,16 @@
+<%= form_with scope: :channel, url: url, method: :patch do |form| %>
+  <fieldset>
+    <legend>Amazon SES · <%= workspace.name %></legend>
+    <%= hidden_field_tag :workspace_id, workspace.id, id: nil %>
+    <%= form.label :region, chinese ? "AWS 区域" : "AWS region" %>
+    <%= form.select :region, ChannelAccount::SES_REGIONS, selected: account&.region %>
+    <%= form.label :from_address, chinese ? "发件地址" : "Sender email" %>
+    <%= form.email_field :from_address, value: account&.from_address, required: true %>
+    <%= form.label :access_key_id, "Access key ID" %>
+    <%= form.password_field :access_key_id, required: !account, autocomplete: "new-password" %>
+    <%= form.label :secret_access_key, "Secret access key" %>
+    <%= form.password_field :secret_access_key, required: !account, autocomplete: "new-password" %>
+    <% if account %><p><%= chinese ? "保留密钥时两项均留空。轮换时填写整对密钥。" : "Leave both keys blank to keep them, or enter a replacement pair." %></p><% end %>
+    <%= form.submit chinese ? "保存邮件通道" : "Save email channel" %>
+  </fieldset>
+<% end %>

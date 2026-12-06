@@ -5,6 +5,7 @@
       <%= button_to workspace.name, select_workspace_path(workspace) %>
     <% end %>
     <% if current_membership&.role == "admin" %>
+      <%= link_to "Email channel", workspace_ses_channel_path(current_membership.workspace) %>
       <%= link_to "Model settings", workspace_model_settings_path(current_membership.workspace) %>
       <%= link_to "Administration", "/admin", data: { turbo: false } %>
     <% end %>

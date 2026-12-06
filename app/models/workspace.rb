@@ -1,7 +1,19 @@
 class Workspace < ApplicationRecord
   has_many :memberships, dependent: :destroy
+  has_many :channel_accounts, dependent: :destroy
   has_many :llm_settings, dependent: :destroy
   validates :name, presence: true
+
+  def configure_ses!(region:, from_address:, access_key_id: nil, secret_access_key: nil)
+    with_lock do
+      account = channel_accounts.find_or_initialize_by(provider: "aws_ses")
+      if access_key_id.present? || secret_access_key.present?
+        account.credentials = { "access_key_id" => access_key_id, "secret_access_key" => secret_access_key }
+      end
+      account.update!(region: region, from_address: from_address)
+      account
+    end
+  end
 
   def configure_model!(provider:, model:, api_key: nil)
     with_lock do

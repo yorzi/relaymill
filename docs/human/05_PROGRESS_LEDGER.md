@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261206-09 — Configure an encrypted Amazon SES channel per workspace
+
+The workspace administrator can save sender, region and an encrypted credential pair. Blank credentials preserve the pair and incomplete rotation leaves the saved account intact. Core Rails passed 17 tests and 174 assertions. Synthetic configuration checks opened no provider connection.
+
 ### WORK-20261206-08 — Select the default workspace model
 
 The first configured preset becomes active. Workspace administrators can switch the default atomically between saved presets. The upgrade selects an existing sole preset and leaves multiple existing presets for explicit selection. A temporary SQLite migration check covered both cases, rejected a duplicate active preset and reverted the column. The Rails suite passed 15 tests and 149 assertions.

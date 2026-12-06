@@ -13,6 +13,7 @@
 | FR-05-AC-01 / NFR-01-AC-02 · preset connection | Check saved model access through provider metadata. | PASS · LOCAL · WORK-20261206-06 · `bin/rails test test/model_connection_check_test.rb` with stubbed provider HTTP. Live credentials remain unverified. |
 | FR-05-AC-01 · workspace administrator | Manage workspace model settings in Core. | PASS · LOCAL · WORK-20261206-07 · `bin/rails test test/model_settings_flow_test.rb`. OpenAI and Anthropic presets. Provider HTTP was stubbed. |
 | FR-05-AC-01 · preset selection | Select the default workspace model. | PASS · LOCAL · WORK-20261206-08 · `bin/rails test test/model_settings_flow_test.rb`. Generation with the selected model remains open. |
+| FR-07-AC-01 · SES configuration | Configure an encrypted Amazon SES channel per workspace. | PASS · LOCAL · WORK-20261206-09 · `bin/rails test test/ses_channel_test.rb`. Configuration and access control only. |
 
 Record the revision, command, observed result and evidence scope for each run. FR-06-AC-01 also requires checks against the real application models in S1 and named desktop clients in S6.
 

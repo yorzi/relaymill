@@ -29,13 +29,6 @@ class ModelSettingsController < ApplicationController
 
   private
 
-  def require_workspace_admin
-    return head :not_found unless current_membership && current_membership.workspace_id.to_s == params[:workspace_id]
-    return head :forbidden unless current_membership.role == "admin"
-
-    @workspace = current_membership.workspace
-  end
-
   def show_error(message, status)
     flash.now[:alert] = message
     index
