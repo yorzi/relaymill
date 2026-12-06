@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_000500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_000600) do
   create_table "channel_accounts", force: :cascade do |t|
     t.integer "workspace_id", null: false
     t.string "provider", null: false
@@ -403,6 +403,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000500) do
     t.index ["user_id"], name: "index_sessions_on_user_id"
   end
 
+  create_table "suppressions", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.string "channel_type", null: false
+    t.string "address_digest", null: false
+    t.string "topic", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["workspace_id", "channel_type", "address_digest", "topic"], name: "index_suppressions_on_target", unique: true
+    t.index ["workspace_id"], name: "index_suppressions_on_workspace_id"
+  end
+
   create_table "users", force: :cascade do |t|
     t.string "email_address", null: false
     t.string "password_digest", null: false
@@ -442,4 +453,5 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000500) do
   add_foreign_key "rails_ai_admin_tasks", "rails_ai_admin_selections", column: "selection_id", on_delete: :nullify
   add_foreign_key "rails_ai_admin_work_items", "rails_ai_admin_operation_runs", column: "operation_run_id"
   add_foreign_key "sessions", "users"
+  add_foreign_key "suppressions", "workspaces"
 end

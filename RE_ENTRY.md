@@ -60,3 +60,9 @@ bin/test-mcp-s0
 The runner starts Puma on an OS-assigned loopback port and stops it after the official Ruby SDK client finishes. It generates credentials and synthetic data locally.
 
 See the [progress ledger](docs/human/05_PROGRESS_LEDGER.md) for changes since adoption.
+
+### Topic unsubscribe links
+
+Apply the primary database migration. A trusted caller can issue an opaque token for a saved channel identity and a stable, lowercase topic key using `TopicUnsubscribe.issue(identity, topic: "product-updates")`. Put the token in the query parameter of the HTTPS `/unsubscribe` URL. GET shows the topic and channel. The recipient form and a form-encoded POST with `List-Unsubscribe=One-Click` both record the same opt-out without login or cookies. Suppression stays with the workspace, channel, address digest and topic if the contact is recreated.
+
+Retain the instance secret key base when restoring the database. It protects both tokens and address indexing. The marketing mail renderer, signed headers and the scheduling and delivery checks still require integration.

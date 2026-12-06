@@ -1,0 +1,16 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f5f3; color: #19322c; font: 1rem/1.55 Inter, system-ui, sans-serif; }
+main { max-width: 39rem; margin: clamp(2rem, 10vh, 6rem) auto; padding: 0 1rem; }
+article { overflow: hidden; background: white; border: 1px solid #d2ddd7; border-radius: .8rem; }
+header { padding: 1.3rem clamp(1.25rem, 5vw, 2.5rem); background: #163e35; color: white; font-weight: 650; overflow-wrap: anywhere; }
+section { padding: clamp(1.25rem, 5vw, 2.5rem); }
+h1 { font-size: clamp(1.65rem, 4.5vw, 2.2rem); line-height: 1.16; letter-spacing: -.035em; margin: 0; }
+p { margin: .85rem 0 1.6rem; color: #4b615a; }
+dl { margin: 0; border-block: 1px solid #dce4df; }
+dl div { display: grid; grid-template-columns: minmax(4rem, 28%) 1fr; gap: 1rem; padding: .75rem 0; }
+dl div + div { border-top: 1px solid #e7ece9; }
+dt { color: #54665f; }
+dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+button { margin-top: 1.6rem; padding: .65rem 1.2rem; border: 0; border-radius: .4rem; background: #165843; color: white; font: inherit; font-weight: 650; cursor: pointer; }
+button:hover { background: #104434; }
+button:focus-visible { outline: 3px solid #27735c; outline-offset: 3px; }

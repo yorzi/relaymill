@@ -1,0 +1,17 @@
+<article>
+  <header><%= @workspace_name %></header>
+  <section aria-labelledby="title">
+    <h1 id="title"><%= @unsubscribed ? "You’re unsubscribed" : "Unsubscribe from this topic?" %></h1>
+    <p><%= @unsubscribed ? "Your preference has been saved. Your other subscriptions are unchanged." : "Choose Unsubscribe to stop receiving messages for this topic on the channel below." %></p>
+    <dl>
+      <div><dt>Topic</dt><dd><%= @topic %></dd></div>
+      <div><dt>Channel</dt><dd><%= @channel %></dd></div>
+    </dl>
+    <% unless @unsubscribed %>
+      <form action="<%= unsubscribe_path %>" method="post">
+        <input type="hidden" name="token" value="<%= @token %>">
+        <button type="submit" name="List-Unsubscribe" value="One-Click">Unsubscribe</button>
+      </form>
+    <% end %>
+  </section>
+</article>

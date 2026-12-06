@@ -1,5 +1,7 @@
 Rails.application.routes.draw do
   root "workspaces#show"
+  get "/unsubscribe", to: "unsubscribes#show", as: :unsubscribe
+  post "/unsubscribe", to: "unsubscribes#create"
   resource :session, only: %i[new create destroy]
   resource :registration, only: %i[new create]
   resource :bootstrap, only: %i[new create]

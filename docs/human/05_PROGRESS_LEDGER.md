@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261206-16 — Record anonymous one-click topic opt-outs
+
+The recipient landing page displays the authenticated topic and channel. A form-encoded one-click POST records one opt-out for the workspace, channel, address digest and topic. Replays preserve the initial timestamp. The stored scope survives contact recreation and follows the original address if an identity changes. Synthetic request tests covered GET, cookie-free POST, invalid tokens, isolation and persistence. The Core suite passed 32 tests with 335 assertions. Mail generation, DKIM and dispatch enforcement remain open.
+
 ### WORK-20261206-15 — Verify contact creation and binding in Chromium
 
 Chromium 159.0.8154.6 signed in to a temporary host, created a Feishu contact, added email and Slack, then reopened the same record from the list and checked all three saved identities. The check uses synthetic data and loopback HTTP.
