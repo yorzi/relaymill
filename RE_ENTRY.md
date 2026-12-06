@@ -8,6 +8,12 @@ Prepare the databases with `bin/rails db:prepare`. On a private local terminal, 
 
 Ordinary accounts use `/registration/new` and `/session/new`. Configure `INVITE_CODES` as comma-separated operator-issued invitations, or explicitly enable open registration with `REGISTRATION_OPEN=true`. A new account can create a workspace. It starts without access to existing workspaces. Workspace selection and admin access recheck current membership.
 
+### Create contacts
+
+Run the primary database migrations and provision Rails Active Record encryption, including its deterministic key for contact email. Preserve the instance secret key base with the field encryption material across restarts and restores. The workspace-and-channel address index uses an HMAC derived from that secret, so changing the key requires reindexing existing addresses.
+
+Open **Contacts** in the active workspace. Administrators and editors can create contacts with a channel address or ID. Viewers can open the list and detail pages. Email addresses are normalized to lowercase. Phone identities use international E.164 format. A new identity starts without a marketing subscription.
+
 ### Use model credentials
 
 A workspace administrator can open **Model settings** from their active workspace, configure either preset and check saved model metadata.

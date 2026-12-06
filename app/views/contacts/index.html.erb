@@ -1,0 +1,24 @@
+<main>
+  <%= link_to @workspace.name, root_path %>
+  <h1>Contacts</h1>
+  <% if current_membership.role != "viewer" %>
+    <%= form_with scope: :contact, url: workspace_contacts_path(@workspace) do |f| %>
+      <%= f.label :name, "Contact name (optional)" %>
+      <%= f.text_field :name, maxlength: 255 %>
+      <%= f.label :locale, "Language" %>
+      <%= f.select :locale, [["English", "en"], ["简体中文", "zh-CN"]] %>
+      <%= f.label :channel_type, "Channel" %>
+      <%= f.select :channel_type, ChannelIdentity::CHANNELS.invert %>
+      <%= f.label :address, "Channel address or ID" %>
+      <%= f.text_field :address, required: true, maxlength: 320 %>
+      <%= f.submit "Create contact" %>
+    <% end %>
+  <% end %>
+  <% if @contacts.empty? %><p>No contacts on this page.</p><% end %>
+  <ul>
+    <% @contacts.each do |contact| %>
+      <li><%= link_to contact.display_name, workspace_contact_path(@workspace, contact) %></li>
+    <% end %>
+  </ul>
+  <%= link_to "Older contacts", workspace_contacts_path(@workspace, before: @contacts.last.id) if @more %>
+</main>

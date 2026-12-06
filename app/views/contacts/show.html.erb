@@ -1,0 +1,10 @@
+<main>
+  <%= link_to "Contacts", workspace_contacts_path(@workspace) %>
+  <h1><%= @contact.display_name %></h1>
+  <dl>
+    <% @contact.channel_identities.order(:id).each do |identity| %>
+      <dt><%= ChannelIdentity::CHANNELS.fetch(identity.channel_type) %></dt>
+      <dd><%= identity.address %></dd>
+    <% end %>
+  </dl>
+</main>

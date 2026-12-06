@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_000400) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_000500) do
   create_table "channel_accounts", force: :cascade do |t|
     t.integer "workspace_id", null: false
     t.string "provider", null: false
@@ -20,6 +20,37 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000400) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["workspace_id", "provider"], name: "index_channel_accounts_on_workspace_id_and_provider", unique: true
+  end
+
+  create_table "channel_identities", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.integer "contact_id", null: false
+    t.string "channel_type", null: false
+    t.text "address", null: false
+    t.string "address_digest", null: false
+    t.boolean "subscribed", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["contact_id"], name: "index_channel_identities_on_contact_id"
+    t.index ["workspace_id", "channel_type", "address_digest"], name: "idx_on_workspace_id_channel_type_address_digest_ecd82050ea", unique: true
+    t.index ["workspace_id"], name: "index_channel_identities_on_workspace_id"
+  end
+
+  create_table "contacts", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.string "name"
+    t.text "email"
+    t.string "email_domain"
+    t.string "external_id"
+    t.string "locale", default: "en", null: false
+    t.json "tags", default: [], null: false
+    t.json "custom_attributes", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["workspace_id", "email_domain"], name: "index_contacts_on_workspace_id_and_email_domain"
+    t.index ["workspace_id", "external_id"], name: "index_contacts_on_workspace_id_and_external_id", unique: true
+    t.index ["workspace_id", "id"], name: "index_contacts_on_workspace_id_and_id", unique: true
+    t.index ["workspace_id"], name: "index_contacts_on_workspace_id"
   end
 
   create_table "instance_bootstraps", force: :cascade do |t|
@@ -388,6 +419,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000400) do
   end
 
   add_foreign_key "channel_accounts", "workspaces"
+  add_foreign_key "channel_identities", "contacts", column: ["workspace_id", "contact_id"], primary_key: ["workspace_id", "id"]
+  add_foreign_key "channel_identities", "workspaces"
+  add_foreign_key "contacts", "workspaces"
   add_foreign_key "instance_bootstraps", "users", column: "operator_id"
   add_foreign_key "llm_settings", "workspaces"
   add_foreign_key "memberships", "users"

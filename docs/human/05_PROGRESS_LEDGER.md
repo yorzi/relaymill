@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261206-13 — Create contacts with a workspace channel identity
+
+Administrators and editors can create a contact from the workspace and open its channel details. Synthetic request tests covered email-free creation, encrypted normalized email, duplicate rollback, cross-workspace isolation, live role changes and the composite foreign key. The full host suite passed 25 tests with 246 assertions on Ruby 4.0.10. Additional identity binding and channel opt-outs remain open.
+
 ### WORK-20261206-12 — Read regional SES account sending status
 
 Workspace administrators can check a saved SES account before sending a test. The adapter signs a regional GetAccount request with the saved key. The synthetic responses covered production access, sandbox access, disabled sending, missing flags, denied access and timeout. The Rails suite passed 21 tests and 197 assertions. Chromium exercised the disabled result from the workspace form.
