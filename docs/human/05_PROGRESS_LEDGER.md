@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261206-11 — Verify the standalone channel form in Chromium
+
+Chromium signed in, followed workspace navigation, saved the SES sender and region, and verified that both credential inputs were empty on return. The setup message produced one locally intercepted request and an unknown-outcome notice on simulated timeout.
+
 ### WORK-20261206-10 — Submit a fixed SES setup email to the signed-in administrator
 
 The registered SES sender signs one request to the selected region outside database transactions. A provider message ID indicates acceptance. An ambiguous response or network failure leaves acceptance unknown. The HTTP substitute observed one request per submission and no retries. Core Rails passed 20 tests and 186 assertions. These results cover the local adapter and authorization paths.

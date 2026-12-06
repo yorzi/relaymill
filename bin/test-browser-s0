@@ -7,8 +7,9 @@ require "securerandom"
 Dir.chdir(File.expand_path("..", __dir__))
 browser = case ARGV
 when [] then ["node", "test/s0/asset_navigation.mjs"]
+when ["--ses-channel"] then ["node", "test/s0/ses_channel.mjs"]
 when ["--ios-safari"] then [RbConfig.ruby, "test/s0/ios_navigation.rb"]
-else abort "Usage: bin/test-browser-s0 [--ios-safari]"
+else abort "Usage: bin/test-browser-s0 [--ios-safari | --ses-channel]"
 end
 ENV["RAILS_ENV"] = "test"
 ENV["RELAYMILL_BROWSER_PASSWORD"] = SecureRandom.hex(32)
@@ -21,6 +22,14 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
   InstanceBootstrap.claim!(token: InstanceBootstrap.issue!, email_address: "operator@example.test",
     password: ENV.fetch("RELAYMILL_BROWSER_PASSWORD"), workspace_name: "Workspace")
   require "puma"
+
+  if ARGV == ["--ses-channel"]
+    require "webmock"
+    WebMock.enable!
+    WebMock.disable_net_connect!
+    setup_request = WebMock.stub_request(:post, "https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails")
+      .to_timeout
+  end
 
   failed_requests = Queue.new
   server = Puma::Server.new(lambda do |env|
@@ -39,4 +48,5 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
   end
   abort "HTTP errors: #{failed_requests.size} (first: #{failed_requests.pop})" unless failed_requests.empty?
   abort "Browser checks failed" unless success
+  WebMock.assert_requested(setup_request, times: 1) if setup_request
 end
