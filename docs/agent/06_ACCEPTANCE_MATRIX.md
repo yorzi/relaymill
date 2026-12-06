@@ -26,6 +26,7 @@
 | S1 · FR-02 · explicit marketing consent | Record marketing permission for a specific address version and topic. | PASS · LOCAL · WORK-20261206-19 · `bin/rails test test/marketing_permissions_test.rb`. Permission evidence, workspace authorization and address versioning. No marketing messages. |
 | S1 · FR-02-AC-01/02 · draft audience selection and review | Pin an email identity when preparing a broadcast audience. | PASS · LOCAL · WORK-20261206-20 · `bundle exec bin/test-browser-s0 --broadcast-draft`. Local Chromium and 4 draft tests with 26 assertions. No delivery adapter invoked. |
 | S1 · FR-03-AC-01/02 · workspace builder and predicate compiler | Build, preview and save workspace contact segments. | PASS · LOCAL · WORK-20261206-21 · `bin/rails test test/segment_test.rb`. 5 tests, 66 assertions. Compiler rejects invalid trees without SQL. The authenticated routes return structured 422 errors before querying contacts. Browser reproduction in RE_ENTRY. |
+| S1 · FR-03 · dependency evidence | Isolate dependency findings from segment qualification. | PASS · LOCAL · WORK-20261206-22 · `bin/rails test test/segment_test.rb`. Direct dependency reproducers and negative controls in [the findings log](../human/DEPENDENCY_FINDINGS.md). |
 
 Record the revision, command, observed result and evidence scope for each run. FR-06-AC-01 also requires checks against the real application models in S1 and named desktop clients in S6.
 

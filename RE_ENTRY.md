@@ -88,3 +88,5 @@ Open **Segments** in the active workspace. Combine conditions with **All (AND)**
 Custom keys start with a lowercase letter and contain up to 64 lowercase letters, digits or underscores. For list comparisons, enter a JSON array. Custom values can be text, numbers or booleans. Quote a numeric-looking text value. Use an explicit time zone for a creation timestamp. An active channel matches a subscribed identity in the current workspace. Marketing permission still depends on the destination and topic.
 
 Run `bin/rails test test/segment_test.rb` and `bundle exec bin/test-browser-s0 --segments` with the assets compiled. Set `RELAYMILL_SCREENSHOT_DIR` to capture the builder and saved result. [Synthetic screenshots](docs/human/screenshots/segments/).
+
+[Dependency findings and upstream reproduction steps](docs/human/DEPENDENCY_FINDINGS.md) include the scanner and SQLite binding behavior encountered during segment qualification.

@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261206-22 — Isolate dependency findings from segment qualification
+
+The dependency log includes two standalone reproductions, observed versions, upstream contribution leads and current project handling. Brakeman 8.1.1 reported a SQL warning on a class-local formatter and cleared after a name-only change. sqlite3-ruby 2.10.2 returned equality for adjacent out-of-range Ruby integers through SQLite REAL binding. Both examples contain only synthetic data. No issue or patch has been sent upstream.
+
 ### WORK-20261206-21 — Build, preview and save workspace contact segments
 
 The visual editor previews nested AND/OR groups over contact columns, JSON attributes and subscribed channel identities. The saved view recomputes current membership and lists the first ten matches in contact ID order. Synthetic tests verified isolation, typed JSON comparisons, zero matches, role changes, and rejection of invalid predicates before querying contacts. Chromium saved and reopened a two-contact segment and captured the desktop editor and mobile result. Natural-language generation, MCP and broadcast approval integration remain open.
