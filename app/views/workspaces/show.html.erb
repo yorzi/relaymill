@@ -1,6 +1,19 @@
 <main>
-  <h1>Workspace</h1>
-  <nav aria-label="Workspace navigation"><%= link_to "Administration", "/admin", data: { turbo: false } %></nav>
+  <h1><%= current_membership&.workspace&.name || "Your workspaces" %></h1>
+  <nav aria-label="Workspace navigation">
+    <% current_user.workspaces.order(:name).each do |workspace| %>
+      <%= button_to workspace.name, select_workspace_path(workspace) %>
+    <% end %>
+    <% if current_membership&.role == "admin" %>
+      <%= link_to "Administration", "/admin", data: { turbo: false } %>
+    <% end %>
+  </nav>
+  <%= form_with url: workspaces_path do |form| %>
+    <%= form.label :name, "New workspace name" %>
+    <%= form.text_field :name, required: true %>
+    <%= form.submit "Create workspace" %>
+  <% end %>
+  <%= button_to "Sign out", session_path, method: :delete %>
   <section data-controller="connection">
     <button type="button" aria-controls="connection-details" aria-expanded="false"
       data-connection-target="button" data-action="connection#toggle">Show connection details</button>

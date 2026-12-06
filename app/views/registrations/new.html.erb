@@ -1,0 +1,12 @@
+<main>
+  <h1>Create an account</h1>
+  <%= form_with url: registration_path do |f| %>
+    <%= render "shared/new_account", form: f %>
+    <% unless ENV["REGISTRATION_OPEN"] == "true" %>
+      <%= f.label :invite_code, "Invitation code" %>
+      <%= f.password_field :invite_code, autocomplete: "off" %>
+    <% end %>
+    <%= f.submit "Create account" %>
+  <% end %>
+  <%= link_to "Sign in", new_session_path %>
+</main>

@@ -1,2 +1,41 @@
 class ApplicationController < ActionController::Base
+  before_action :require_authentication
+  helper_method :current_user, :current_membership
+
+  private
+
+  def current_session
+    @current_session ||= Session.from_request(self)
+  end
+
+  def current_user
+    current_session&.user
+  end
+
+  def current_membership
+    @current_membership ||= current_user&.memberships&.find_by(workspace_id: session[:workspace_id])
+  end
+
+  def require_authentication
+    return if current_user
+
+    remember_return_path
+    redirect_to main_app.new_session_path
+  end
+
+  def remember_return_path
+    session[:return_after_login] = request.path if request.get? || request.head?
+  end
+
+  def destination_after_login
+    path = session[:return_after_login]
+    path if path&.start_with?("/") && url_from(path)
+  end
+
+  def start_session(user)
+    current_session&.destroy!
+    reset_session
+    session[:login_id] = user.sessions.create!.id
+    session[:workspace_id] = user.memberships.order(:id).pick(:workspace_id)
+  end
 end

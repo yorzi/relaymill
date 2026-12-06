@@ -10,7 +10,28 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_26_000003) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_000100) do
+  create_table "instance_bootstraps", force: :cascade do |t|
+    t.string "token_digest"
+    t.datetime "expires_at", null: false
+    t.integer "operator_id"
+    t.index ["operator_id"], name: "index_instance_bootstraps_on_operator_id"
+    t.check_constraint "(operator_id IS NULL) != (token_digest IS NULL)"
+    t.check_constraint "id = 1"
+  end
+
+  create_table "memberships", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.integer "workspace_id", null: false
+    t.string "role", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "workspace_id"], name: "index_memberships_on_user_id_and_workspace_id", unique: true
+    t.index ["user_id"], name: "index_memberships_on_user_id"
+    t.index ["workspace_id"], name: "index_memberships_on_workspace_id"
+    t.check_constraint "role IN ('admin','editor','viewer')"
+  end
+
   create_table "rails_ai_admin_audit_events", force: :cascade do |t|
     t.string "actor_ref", limit: 150, null: false
     t.string "tenant_ref", limit: 150, null: false
@@ -321,6 +342,31 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_000003) do
     t.check_constraint "status IN ('pending', 'running', 'succeeded', 'failed', 'cancelled', 'reconciliation_required')", name: "raa_work_status"
   end
 
+  create_table "sessions", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id"], name: "index_sessions_on_user_id"
+  end
+
+  create_table "users", force: :cascade do |t|
+    t.string "email_address", null: false
+    t.string "password_digest", null: false
+    t.string "locale", default: "en", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["email_address"], name: "index_users_on_email_address", unique: true
+  end
+
+  create_table "workspaces", force: :cascade do |t|
+    t.string "name", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+  end
+
+  add_foreign_key "instance_bootstraps", "users", column: "operator_id"
+  add_foreign_key "memberships", "users"
+  add_foreign_key "memberships", "workspaces"
   add_foreign_key "rails_ai_admin_batch_items", "rails_ai_admin_operation_runs", column: "operation_run_id"
   add_foreign_key "rails_ai_admin_batch_items", "rails_ai_admin_operation_runs", column: "parent_run_id"
   add_foreign_key "rails_ai_admin_batch_items", "rails_ai_admin_selection_items", column: "selection_item_id"
@@ -336,4 +382,5 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_000003) do
   add_foreign_key "rails_ai_admin_tasks", "rails_ai_admin_operation_runs", column: "operation_run_id", on_delete: :cascade
   add_foreign_key "rails_ai_admin_tasks", "rails_ai_admin_selections", column: "selection_id", on_delete: :nullify
   add_foreign_key "rails_ai_admin_work_items", "rails_ai_admin_operation_runs", column: "operation_run_id"
+  add_foreign_key "sessions", "users"
 end

@@ -8,5 +8,8 @@
   <%= vite_client_tag %>
   <%= vite_javascript_tag "application", "data-turbo-track": "reload" %>
 </head>
-<body><%= yield %></body>
+<body>
+  <% if flash[:alert] %><p role="alert"><%= flash[:alert] %></p><% end %>
+  <%= yield %>
+</body>
 </html>

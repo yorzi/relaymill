@@ -1,8 +1,0 @@
-<main>
-  <h1>Operator sign in</h1>
-  <%= form_with url: operator_login_path, data: { turbo: false } do |form| %>
-    <%= form.label :passphrase, "Operator passphrase" %>
-    <%= form.password_field :passphrase, required: true, autocomplete: "current-password" %>
-    <%= form.submit "Sign in" %>
-  <% end %>
-</main>

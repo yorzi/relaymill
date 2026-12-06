@@ -1,0 +1,11 @@
+<main>
+  <h1>Set up this instance</h1>
+  <%= form_with url: bootstrap_path do |f| %>
+    <%= f.label :token, "One-time setup credential" %>
+    <%= f.password_field :token, required: true, autocomplete: "off" %>
+    <%= render "shared/new_account", form: f %>
+    <%= f.label :workspace_name, "First workspace name" %>
+    <%= f.text_field :workspace_name, required: true %>
+    <%= f.submit "Create operator and workspace" %>
+  <% end %>
+</main>

@@ -1,6 +1,12 @@
 # Re-entry
 
-This checkout owns the Core Rails host and its S0 verification. Start with the [baseline receipt](SPEC_BASELINE.md) and [acceptance matrix](docs/agent/06_ACCEPTANCE_MATRIX.md). S1 will integrate the workspace models and persistent operator authentication.
+Core owns the Rails host, account sessions, workspace memberships and first-operator setup. Read the [baseline receipt](SPEC_BASELINE.md), [runtime decision](docs/agent/05_SPEC_DELTA_PROTOCOL.md#runtime-decision--2026-12-06) and [acceptance matrix](docs/agent/06_ACCEPTANCE_MATRIX.md). The application MCP integration and password recovery are pending.
+
+### Initialize an instance
+
+Prepare the databases with `bin/rails db:prepare`. On a private local terminal, run `bin/rails relaymill:bootstrap` and submit the displayed credential at `/bootstrap/new` within 15 minutes. Reissuing it invalidates the previous credential. Successful setup creates the operator, first workspace and administrator membership together and closes the bootstrap path.
+
+Ordinary accounts use `/registration/new` and `/session/new`. Configure `INVITE_CODES` as comma-separated operator-issued invitations, or explicitly enable open registration with `REGISTRATION_OPEN=true`. A new account can create a workspace. It starts without access to existing workspaces. Workspace selection and admin access recheck current membership.
 
 ### Run the host checks
 
@@ -18,7 +24,7 @@ bin/test-storage-s0
 bundle exec bin/test-browser-s0
 ```
 
-The storage check creates disposable SQLite files and runs the Solid Queue worker. The browser check starts Puma on a loopback port, signs in a temporary test operator and exercises the precompiled assets on desktop and touch viewports. Both commands clean up their own resources. The application enables this operator fixture only in the Rails test environment.
+The storage check creates disposable SQLite files and runs the Solid Queue worker. The browser check starts Puma on a loopback port, signs in a temporary test operator and exercises the precompiled assets on desktop and touch viewports. Both commands clean up their own resources. The browser fixture claims its operator using the same service as the web form.
 
 To exercise Apple's mobile browser on macOS, use a booted iOS Simulator with Safari WebDriver enabled. With the same precompiled assets, set `RELAYMILL_SIMULATOR_UDID` to that simulator's identifier and run `bundle exec bin/test-browser-s0 --ios-safari`.
 

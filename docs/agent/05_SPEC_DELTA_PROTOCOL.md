@@ -9,3 +9,7 @@ When observed behavior differs from the pinned contract, cite the acceptance ID 
 | PRODUCT_INTENT_CHANGE | Obtain the product owner's decision and a new registered baseline before implementing a change in scope, authorization, licensing, or entitlements. |
 
 Track an unresolved delta against its affected row in the [acceptance matrix](06_ACCEPTANCE_MATRIX.md). When an authorization or data boundary is unclear, pause the affected operation and continue independent work.
+
+### Runtime decision · 2026-12-06
+
+The owner selected Ruby 4.0.10 for both repositories, including development, CI and deployment. This intentional implementation delta supersedes the Ruby 3.4.x selection in baseline 1.0.0's technical architecture for these builds. The host and engine already passed their S0 checks on 4.0.10. The Gemfile reads the repository's `.ruby-version`. Revisit the pin when the owner selects a runtime upgrade and repeat the host and engine checks together.

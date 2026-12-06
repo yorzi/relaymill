@@ -1,0 +1,12 @@
+<main>
+  <h1>Sign in</h1>
+  <%= form_with url: session_path, data: { turbo: false } do |f| %>
+    <%= f.hidden_field :return_to, value: "/admin" if params[:return_to].to_s.delete_suffix("/") == "/admin" %>
+    <%= f.label :email_address, "Email" %>
+    <%= f.email_field :email_address, required: true, autocomplete: "username" %>
+    <%= f.label :password %>
+    <%= f.password_field :password, required: true, autocomplete: "current-password" %>
+    <%= f.submit "Sign in" %>
+  <% end %>
+  <%= link_to "Create an account", new_registration_path %>
+</main>

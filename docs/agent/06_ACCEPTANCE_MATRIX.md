@@ -7,6 +7,8 @@
 | S0 · NFR-01-AC-02 | Assert transaction depth is zero when a sender or model adapter performs network I/O. | PASS locally · 2026-12-06 · [storage qualification](#storage-and-outbound-io--2026-12-06) |
 | S0 · NFR-02-AC-01 | Check autoloading and production asset compilation, then exercise the workspace and admin Stimulus controls across repeated desktop and mobile navigation. | PASS locally · 2026-12-06 · [browser qualification](#browser-and-assets--2026-12-06) |
 | S0 · extension interfaces | Register and resolve independent implementations in the sender, channel, connector and skill registries. | PASS locally · `bin/rails test test/registry_test.rb` · 1 test, 20 assertions. |
+| S1 · FR-01-AC-01 | Gate ordinary registration independently of login and first-operator setup. Reject expired or replayed setup credentials and admit at most one concurrent claimant. | PASS locally · WORK-20261206-04 · `bin/rails test test/identity_test.rb test/first_operator_race_test.rb`. |
+| S1 · FR-01-AC-02 / FR-12-AC-01 / NFR-04-AC-01, partial | Check workspace selection, admin access after a role change, and rate limiting on identity submissions. | LOCAL · WORK-20261206-04 · identity request tests. Business resources, MCP and outbound URL checks remain open. |
 
 Record the revision, command, observed result and evidence scope for each run. FR-06-AC-01 also requires checks against the real application models in S1 and named desktop clients in S6.
 

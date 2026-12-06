@@ -11,13 +11,15 @@ when ["--ios-safari"] then [RbConfig.ruby, "test/s0/ios_navigation.rb"]
 else abort "Usage: bin/test-browser-s0 [--ios-safari]"
 end
 ENV["RAILS_ENV"] = "test"
-ENV["RELAYMILL_S0_OPERATOR_TOKEN"] = SecureRandom.hex(32)
+ENV["RELAYMILL_BROWSER_PASSWORD"] = SecureRandom.hex(32)
 %w[DATABASE_URL PRIMARY_DATABASE_URL QUEUE_DATABASE_URL CACHE_DATABASE_URL CABLE_DATABASE_URL SCHEMA].each { |key| ENV.delete(key) }
 
 Dir.mktmpdir("relaymill-browser-s0-") do |dir|
   ENV["RELAYMILL_STORAGE_DIR"] = dir
   abort "Could not prepare temporary databases" unless system("bin/rails", "db:prepare")
   require_relative "../config/environment"
+  InstanceBootstrap.claim!(token: InstanceBootstrap.issue!, email_address: "operator@example.test",
+    password: ENV.fetch("RELAYMILL_BROWSER_PASSWORD"), workspace_name: "Workspace")
   require "puma"
 
   failed_requests = Queue.new

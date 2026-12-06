@@ -1,7 +1,10 @@
 source "https://rubygems.org"
+ruby file: ".ruby-version"
 
 gem "rails", "~> 8.1.4", ">= 8.1.4.1"
 gem "sqlite3", "~> 2.10"
+gem "bcrypt", "~> 3.1"
+gem "rack-attack", "~> 6.8"
 gem "propshaft"
 gem "puma", "~> 8.1"
 gem "vite_rails", "~> 3.11"

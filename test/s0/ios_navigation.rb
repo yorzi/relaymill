@@ -14,8 +14,9 @@ begin
   wait = Selenium::WebDriver::Wait.new(timeout: 10)
   driver.navigate.to("#{origin}/admin")
   # Submit the real CSRF-protected form without invoking the iOS password keyboard.
-  driver.execute_script(<<~JS, ENV.fetch("RELAYMILL_S0_OPERATOR_TOKEN"))
-    const input = document.querySelector("input[name=passphrase]");
+  driver.execute_script(<<~JS, ENV.fetch("RELAYMILL_BROWSER_PASSWORD"))
+    document.querySelector("input[name=email_address]").value = "operator@example.test";
+    const input = document.querySelector("input[name=password]");
     input.value = arguments[0];
     input.form.requestSubmit();
   JS

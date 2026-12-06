@@ -1,5 +1,11 @@
 # Progress ledger
 
+### WORK-20261206-04 — Establish first-operator, session and workspace boundaries
+
+Installed persistent bcrypt accounts, revocable sessions and member-scoped workspace switching. Only a short-lived credential issued on the local terminal can bootstrap the first operator. The two-claimant SQLite check observed one operator and one default workspace. The invite gate and request throttle apply to the live web paths. A workspace administrator loses admin access on demotion. The owner confirmed Ruby 4.0.10 as the shared runtime.
+
+The Rails suite passed 6 tests and 85 assertions. Desktop Chromium and the touch profile each completed three admin round trips through the persistent sign-in path. Fixtures used disposable credentials. See the [acceptance matrix](../agent/06_ACCEPTANCE_MATRIX.md) for the remaining S1 scope.
+
 ### WORK-20261206-03 — Qualify the four SQLite databases and mounted admin in the Rails host
 
 Added the Core Rails host, its four Solid component databases, distinct workspace and admin layouts, the outbound-call transaction guard and the four extension registries. Browser credentials and delivery fixtures are created inside local test runs. The production admin denied access without an operator context.

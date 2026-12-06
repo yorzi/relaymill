@@ -1,17 +1,10 @@
-# The S0 browser qualification provisions a disposable operator in test only.
-# S1 will supply the application's persistent membership-based context.
 class AdminContext
-  Operator = Data.define(:id)
-  Workspace = Data.define(:id)
-
-  def self.test_token
-    ENV["RELAYMILL_S0_OPERATOR_TOKEN"].presence if Rails.env.test?
-  end
-
   def resolve(controller)
-    token = self.class.test_token
-    return unless token && controller.session[:operator_version] == Digest::SHA256.hexdigest(token)
+    login = Session.from_request(controller)
+    return unless login
+    member = login.user.memberships.find_by(workspace_id: controller.session[:workspace_id])
+    raise RailsAiAdmin::AccessDenied, "FORBIDDEN" unless member&.role == "admin"
 
-    RailsAiAdmin::Context.new(actor: Operator.new("s0"), tenant: Workspace.new("s0"), security_version: "1")
+    RailsAiAdmin::Context.new(actor: login.user, tenant: member.workspace, security_version: "#{member.id}:#{member.updated_at.utc.iso8601(6)}")
   end
 end

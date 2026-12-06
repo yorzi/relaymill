@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { chromium, devices } from "playwright"
 
 const origin = process.env.RELAYMILL_BROWSER_ORIGIN
-const passphrase = process.env.RELAYMILL_S0_OPERATOR_TOKEN
+const passphrase = process.env.RELAYMILL_BROWSER_PASSWORD
 assert.equal(new URL(origin).hostname, "127.0.0.1")
 assert.ok(passphrase, "The browser runner supplies a disposable operator credential")
 
@@ -97,7 +97,8 @@ async function exercise(browser, label, options, touch) {
     page.on("requestfailed", req => issues.push("failed " + new URL(req.url()).pathname + " " + req.failure()?.errorText))
 
     await page.goto("/admin")
-    await page.locator("input[name=passphrase]").fill(passphrase)
+    await page.getByLabel("Email", { exact: true }).fill("operator@example.test")
+    await page.locator("input[name=password]").fill(passphrase)
     await page.getByRole("button", { name: "Sign in" }).click()
     await page.locator("nav.raa-menu-collapsible").waitFor()
     await navigate(page, "Workspace", "/", touch)
