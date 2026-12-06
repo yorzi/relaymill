@@ -1,0 +1,11 @@
+# Spec delta protocol
+
+When observed behavior differs from the pinned contract, cite the acceptance ID and record the observed result, expected result, impact and smallest correction. Identify the affected work, any independent work that can continue, the decision owner and the evidence needed to close the finding. Keep evidence involving credentials, private code or personal data in a restricted channel.
+
+| Classification | Action |
+|---|---|
+| IMPLEMENTATION_BUG | Fix the implementation and add a regression check for the observed behavior. |
+| INTENTIONAL_DELTA | Record the technical reason, impact, owner, and condition for revisiting the choice. Reversible implementation details can be decided here. |
+| PRODUCT_INTENT_CHANGE | Obtain the product owner's decision and a new registered baseline before implementing a change in scope, authorization, licensing, or entitlements. |
+
+Track an unresolved delta against its affected row in the [acceptance matrix](06_ACCEPTANCE_MATRIX.md). When an authorization or data boundary is unclear, pause the affected operation and continue independent work.
