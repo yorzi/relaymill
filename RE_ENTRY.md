@@ -16,6 +16,8 @@ Open **Contacts** in the active workspace. Administrators and editors can create
 
 From the contact detail page, use **Add channel identity** to attach another address. The first email identity sets the contact email and domain. Subsequent addresses remain separate identities on that contact.
 
+With Chromium and the host assets installed, run `bundle exec bin/test-browser-s0 --contacts` to create a synthetic contact, bind email and Slack, and reopen the saved record from the list.
+
 ### Use model credentials
 
 A workspace administrator can open **Model settings** from their active workspace, configure either preset and check saved model metadata.

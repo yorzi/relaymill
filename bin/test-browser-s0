@@ -8,8 +8,9 @@ Dir.chdir(File.expand_path("..", __dir__))
 browser = case ARGV
 when [] then ["node", "test/s0/asset_navigation.mjs"]
 when ["--ses-channel"] then ["node", "test/s0/ses_channel.mjs"]
+when ["--contacts"] then ["node", "test/s0/contacts.mjs"]
 when ["--ios-safari"] then [RbConfig.ruby, "test/s0/ios_navigation.rb"]
-else abort "Usage: bin/test-browser-s0 [--ios-safari | --ses-channel]"
+else abort "Usage: bin/test-browser-s0 [--ios-safari | --ses-channel | --contacts]"
 end
 ENV["RAILS_ENV"] = "test"
 ENV["RELAYMILL_BROWSER_PASSWORD"] = SecureRandom.hex(32)

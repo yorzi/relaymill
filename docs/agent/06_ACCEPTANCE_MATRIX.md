@@ -19,6 +19,7 @@
 | FR-07-AC-01 · SES account diagnostic | Read regional SES account sending status. | PASS · LOCAL · WORK-20261206-12 · `bin/rails test test/ses_setup_test_email_test.rb test/ses_channel_test.rb`. Local SDK transport and authorization evidence. No live provider access. |
 | S1 · FR-01-AC-02 / FR-02-AC-01 · contact creation | Create contacts with a workspace channel identity. | PASS · LOCAL · WORK-20261206-13 · `bin/rails test test/contacts_flow_test.rb`. Synthetic requests and database checks, 4 tests and 49 assertions. |
 | S1 · FR-02-AC-01 · multiple identities | Attach multiple channel identities to a contact. | PASS · LOCAL · WORK-20261206-14 · `bin/rails test test/contacts_flow_test.rb`. 7 tests and 91 assertions across the contact creation and binding flows. |
+| S1 · FR-02-AC-01 · browser contact workflow | Verify contact creation and binding in Chromium. | PASS · LOCAL · WORK-20261206-15 · `bundle exec bin/test-browser-s0 --contacts`. Local Chromium against the standalone Core host. |
 
 Record the revision, command, observed result and evidence scope for each run. FR-06-AC-01 also requires checks against the real application models in S1 and named desktop clients in S6.
 

@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261206-15 — Verify contact creation and binding in Chromium
+
+Chromium 159.0.8154.6 signed in to a temporary host, created a Feishu contact, added email and Slack, then reopened the same record from the list and checked all three saved identities. The check uses synthetic data and loopback HTTP.
+
 ### WORK-20261206-14 — Attach multiple channel identities to a contact
 
 The contact detail page accepts additional channel identities from workspace administrators and editors. The first email populates the contact email and domain in the same transaction. Additional email addresses preserve that choice. Synthetic requests attached email and Slack to one Feishu contact, verified duplicate rollback and denied writes after demotion or removal. The full suite passed 28 tests with 288 assertions. Delivery selection and per-topic suppression remain open.
