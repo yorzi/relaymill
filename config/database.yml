@@ -1,0 +1,18 @@
+default: &default
+  adapter: sqlite3
+  pool: <%= ENV.fetch("RAILS_MAX_THREADS", 8) %>
+  timeout: 5000
+  pragmas:
+    journal_mode: wal
+
+<% %w[development test production].each do |environment| %>
+<%= environment %>:
+<% %w[primary queue cache cable].each do |role| %>
+  <%= role %>:
+    <<: *default
+    database: <%= File.join(ENV.fetch("RELAYMILL_STORAGE_DIR", Rails.root.join("storage")), "#{environment}_#{role}.sqlite3").to_json %>
+<% unless role == "primary" %>
+    migrations_paths: db/<%= role %>_migrate
+<% end %>
+<% end %>
+<% end %>

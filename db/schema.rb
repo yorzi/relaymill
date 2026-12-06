@@ -1,0 +1,339 @@
+# This file is auto-generated from the current state of the database. Instead
+# of editing this file, please use the migrations feature of Active Record to
+# incrementally modify your database, and then regenerate this schema definition.
+#
+# This file is the source Rails uses to define your schema when running `bin/rails
+# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to
+# be faster and is potentially less error prone than running all of your
+# migrations from scratch. Old migrations may fail to apply correctly if those
+# migrations use external dependencies or application code.
+#
+# It's strongly recommended that you check this file into your version control system.
+
+ActiveRecord::Schema[8.1].define(version: 2026_11_26_000003) do
+  create_table "rails_ai_admin_audit_events", force: :cascade do |t|
+    t.string "actor_ref", limit: 150, null: false
+    t.string "tenant_ref", limit: 150, null: false
+    t.string "resource_key", null: false
+    t.string "operation", null: false
+    t.string "status", null: false
+    t.string "code", null: false
+    t.string "record_id", limit: 150
+    t.string "correlation_ref", limit: 36, null: false
+    t.string "origin", null: false
+    t.json "changed_fields", default: [], null: false
+    t.datetime "created_at", null: false
+    t.string "proposed_by_actor_ref", limit: 150
+    t.index ["correlation_ref"], name: "raa_audit_correlation"
+    t.index ["tenant_ref", "created_at"], name: "raa_audit_tenant"
+    t.index ["tenant_ref", "resource_key", "id"], name: "raa_audit_tenant_resource_id"
+    t.index ["tenant_ref", "resource_key", "record_id", "id"], name: "raa_audit_record"
+  end
+
+  create_table "rails_ai_admin_batch_items", id: { type: :string, limit: 36 }, force: :cascade do |t|
+    t.string "parent_run_id", limit: 36, null: false
+    t.string "operation_run_id", limit: 36, null: false
+    t.bigint "selection_item_id", null: false
+    t.string "target_id", limit: 150, null: false
+    t.bigint "expected_version", null: false
+    t.integer "position", null: false
+    t.string "status", default: "queued", null: false
+    t.string "lease_owner", limit: 36
+    t.integer "generation", default: 0, null: false
+    t.integer "attempts", default: 0, null: false
+    t.string "last_code", limit: 64
+    t.datetime "lease_expires_at"
+    t.datetime "next_attempt_at"
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["operation_run_id"], name: "raa_batch_child", unique: true
+    t.index ["parent_run_id", "position"], name: "raa_batch_order", unique: true
+    t.index ["parent_run_id", "target_id"], name: "raa_batch_target", unique: true
+    t.index ["selection_item_id"], name: "raa_batch_selection_item"
+    t.index ["status", "lease_expires_at", "next_attempt_at"], name: "raa_batch_due"
+    t.index ["status", "next_attempt_at"], name: "raa_batch_queued"
+    t.check_constraint "position BETWEEN 0 AND 9999 AND expected_version >= 0 AND generation >= 0 AND attempts >= 0", name: "raa_batch_bounds"
+    t.check_constraint "status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled')", name: "raa_batch_status"
+  end
+
+  create_table "rails_ai_admin_import_drafts", id: { type: :string, limit: 36 }, force: :cascade do |t|
+    t.string "tenant_ref", limit: 150, null: false
+    t.string "actor_ref", limit: 150, null: false
+    t.string "resource_key", limit: 150, null: false
+    t.string "security_version", limit: 150, null: false
+    t.string "resource_signature", limit: 64, null: false
+    t.string "filename", limit: 160, null: false
+    t.integer "row_count", null: false
+    t.text "payload_blob"
+    t.json "mapping", null: false
+    t.json "excluded", null: false
+    t.string "match_field", limit: 100
+    t.string "duplicates", default: "skip", null: false
+    t.string "status", default: "draft", null: false
+    t.string "confirmed_digest", limit: 64
+    t.integer "created_count"
+    t.datetime "expires_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "execution_zone", limit: 64
+    t.index ["expires_at"], name: "index_rails_ai_admin_import_drafts_on_expires_at"
+    t.index ["tenant_ref", "actor_ref", "resource_key", "created_at"], name: "raa_import_drafts_owner"
+    t.check_constraint "status IN ('draft', 'admitted')", name: "raa_import_draft_status"
+  end
+
+  create_table "rails_ai_admin_import_rows", force: :cascade do |t|
+    t.string "draft_id", limit: 36, null: false
+    t.integer "number", null: false
+    t.text "input_blob"
+    t.string "status", default: "queued", null: false
+    t.string "error_code", limit: 64
+    t.integer "attempts", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["draft_id", "number"], name: "raa_import_row_number", unique: true
+    t.index ["status", "draft_id"], name: "raa_import_row_pending"
+    t.check_constraint "status IN ('queued','created','skipped','failed')", name: "raa_import_row_status"
+  end
+
+  create_table "rails_ai_admin_operation_runs", id: { type: :string, limit: 36 }, force: :cascade do |t|
+    t.string "actor_ref", limit: 150, null: false
+    t.string "tenant_ref", limit: 150, null: false
+    t.string "security_version", limit: 150, null: false
+    t.string "resource_key", null: false
+    t.string "operation", null: false
+    t.string "operation_version", null: false
+    t.string "target_id", limit: 150
+    t.string "record_id", limit: 150
+    t.bigint "expected_version"
+    t.string "input_digest", limit: 64
+    t.string "approved_digest", limit: 64
+    t.string "status", default: "proposed", null: false
+    t.string "origin", default: "ui", null: false
+    t.string "approved_by_ref", limit: 150
+    t.datetime "confirmed_at"
+    t.datetime "expires_at"
+    t.datetime "completed_at"
+    t.bigint "audit_event_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "warning_code"
+    t.string "selection_id", limit: 36
+    t.string "parent_run_id", limit: 36
+    t.string "selection_digest", limit: 64
+    t.string "manifest_resource_version", limit: 64
+    t.json "input_payload"
+    t.json "manifest_payload"
+    t.datetime "execution_deadline"
+    t.datetime "cancellation_requested_at"
+    t.string "proposed_by_actor_ref", limit: 150
+    t.string "approval_mode", limit: 32, default: "self", null: false
+    t.string "approver_security_version", limit: 150
+    t.string "approval_note", limit: 500
+    t.string "verification_status", limit: 32
+    t.json "verification_report"
+    t.string "compensates_run_id", limit: 36
+    t.bigint "post_version"
+    t.json "undo_payload"
+    t.string "retry_of_run_id", limit: 36
+    t.index ["audit_event_id"], name: "raa_runs_audit_event"
+    t.index ["compensates_run_id"], name: "raa_runs_compensates"
+    t.index ["parent_run_id", "target_id"], name: "raa_child_target", unique: true
+    t.index ["retry_of_run_id"], name: "raa_runs_retry_of"
+    t.index ["selection_id"], name: "raa_runs_selection"
+    t.index ["status", "expires_at"], name: "raa_runs_expiry"
+    t.index ["tenant_ref", "actor_ref", "created_at"], name: "raa_runs_owner"
+    t.index ["tenant_ref", "approval_mode", "status", "expires_at"], name: "raa_runs_pending_approvals"
+    t.check_constraint "approval_mode IN ('self', 'separate_actor', 'any_reviewer')", name: "raa_runs_approval_mode"
+    t.check_constraint "status IN ('proposed', 'queued', 'running', 'succeeded', 'failed', 'partially_succeeded', 'cancelled', 'reconciliation_required')", name: "raa_runs_status"
+    t.check_constraint "verification_status IS NULL OR verification_status IN ('passed', 'warning', 'failed', 'error')", name: "raa_runs_verification_status"
+  end
+
+  create_table "rails_ai_admin_recipe_runs", force: :cascade do |t|
+    t.string "recipe_id", limit: 36, null: false
+    t.integer "recipe_version", null: false
+    t.string "tenant_ref", limit: 150, null: false
+    t.string "principal_ref", limit: 150, null: false
+    t.string "trigger_kind", null: false
+    t.string "status", null: false
+    t.string "dedup_key", limit: 128, null: false
+    t.string "target_id", limit: 150
+    t.string "budget_slot", limit: 150
+    t.string "task_id", limit: 36
+    t.json "definition", null: false
+    t.string "error_code", limit: 64
+    t.datetime "started_at"
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["budget_slot"], name: "raa_recipe_provider_slot", unique: true, where: "budget_slot IS NOT NULL"
+    t.index ["recipe_id", "created_at"], name: "raa_recipe_history"
+    t.index ["recipe_id", "dedup_key"], name: "raa_recipe_occurrence", unique: true
+    t.index ["status", "created_at"], name: "raa_recipe_pending"
+  end
+
+  create_table "rails_ai_admin_recipes", id: { type: :string, limit: 36 }, force: :cascade do |t|
+    t.string "tenant_ref", limit: 150, null: false
+    t.string "owner_ref", limit: 150, null: false
+    t.string "owner_epoch", limit: 150, null: false
+    t.string "principal_ref", limit: 150, null: false
+    t.string "principal_epoch", limit: 150, null: false
+    t.string "slug", limit: 64, null: false
+    t.string "resource_key", limit: 64, null: false
+    t.string "name", limit: 80, null: false
+    t.integer "version", default: 1, null: false
+    t.text "instructions", null: false
+    t.json "plan", null: false
+    t.string "trigger_kind", default: "manual", null: false
+    t.string "schedule_cron", limit: 64
+    t.string "time_zone", limit: 64
+    t.string "event_name", limit: 100
+    t.string "overlap_policy", default: "skip", null: false
+    t.integer "max_runs_per_day", default: 24, null: false
+    t.boolean "enabled", default: false, null: false
+    t.datetime "next_run_at"
+    t.datetime "paused_at"
+    t.string "pause_reason"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["enabled", "next_run_at"], name: "raa_recipe_schedule"
+    t.index ["tenant_ref", "event_name", "enabled"], name: "raa_recipe_events"
+    t.index ["tenant_ref", "slug"], name: "raa_recipe_slug", unique: true
+    t.check_constraint "trigger_kind IN ('manual','schedule','event') AND overlap_policy IN ('skip','queue_one') AND max_runs_per_day BETWEEN 1 AND 100", name: "raa_recipe_bounds"
+  end
+
+  create_table "rails_ai_admin_saved_queries", id: { type: :string, limit: 36 }, force: :cascade do |t|
+    t.string "tenant_ref", limit: 150, null: false
+    t.string "actor_ref", limit: 150, null: false
+    t.string "resource_key", limit: 150, null: false
+    t.string "name", limit: 80, null: false
+    t.json "query_ast", null: false
+    t.integer "ast_version", default: 1, null: false
+    t.boolean "shared", default: false, null: false
+    t.boolean "pinned", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_ref", "actor_ref", "resource_key"], name: "raa_reports_owner"
+    t.index ["tenant_ref", "shared", "pinned"], name: "raa_reports_overview"
+  end
+
+  create_table "rails_ai_admin_saved_views", force: :cascade do |t|
+    t.string "actor_ref", limit: 150, null: false
+    t.string "tenant_ref", limit: 150, null: false
+    t.string "resource_key", limit: 100, null: false
+    t.string "name", limit: 80, null: false
+    t.text "state", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_ref", "actor_ref", "resource_key", "name"], name: "raa_saved_views_owner_name", unique: true
+  end
+
+  create_table "rails_ai_admin_selection_items", force: :cascade do |t|
+    t.string "selection_id", limit: 36, null: false
+    t.string "target_id", limit: 150, null: false
+    t.bigint "expected_version", null: false
+    t.integer "position", null: false
+    t.index ["selection_id", "position"], name: "raa_selection_order", unique: true
+    t.index ["selection_id", "target_id"], name: "raa_selection_targets", unique: true
+    t.check_constraint "expected_version >= 0 AND position BETWEEN 0 AND 9999", name: "raa_selection_item_bounds"
+  end
+
+  create_table "rails_ai_admin_selections", id: { type: :string, limit: 36 }, force: :cascade do |t|
+    t.string "actor_ref", limit: 150, null: false
+    t.string "tenant_ref", limit: 150, null: false
+    t.string "security_version", limit: 150, null: false
+    t.string "resource_key", null: false
+    t.string "resource_version", limit: 64, null: false
+    t.string "manifest_digest", limit: 64, null: false
+    t.integer "item_count", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "bulk_change_decision"
+    t.index ["expires_at"], name: "raa_selections_expiry"
+    t.index ["tenant_ref", "actor_ref", "created_at"], name: "raa_selections_owner"
+    t.check_constraint "bulk_change_decision IN ('confirm', 'dismiss')", name: "raa_bulk_change_decision"
+    t.check_constraint "item_count BETWEEN 1 AND 10000", name: "raa_selections_count"
+  end
+
+  create_table "rails_ai_admin_task_events", force: :cascade do |t|
+    t.string "task_id", limit: 36, null: false
+    t.string "actor_ref", limit: 150, null: false
+    t.string "event_type", limit: 40, null: false
+    t.string "code", limit: 64
+    t.string "message", limit: 300, null: false
+    t.datetime "created_at", null: false
+    t.index ["task_id", "created_at", "id"], name: "raa_task_events_timeline"
+  end
+
+  create_table "rails_ai_admin_tasks", id: { type: :string, limit: 36 }, force: :cascade do |t|
+    t.string "tenant_ref", limit: 150, null: false
+    t.string "created_by_actor_ref", limit: 150, null: false
+    t.string "assigned_to_actor_ref", limit: 150
+    t.string "kind", limit: 32, null: false
+    t.string "status", limit: 32, default: "open", null: false
+    t.string "title", limit: 160, null: false
+    t.string "resource_key", limit: 64
+    t.string "operation", limit: 80
+    t.string "chat_id", limit: 64
+    t.string "operation_run_id", limit: 36
+    t.string "selection_id", limit: 36
+    t.string "surface_id", limit: 64
+    t.json "summary_metadata", default: {}, null: false
+    t.datetime "expires_at"
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["operation_run_id"], name: "raa_tasks_operation_run", unique: true
+    t.index ["selection_id"], name: "raa_tasks_selection"
+    t.index ["tenant_ref", "created_by_actor_ref", "updated_at"], name: "raa_tasks_creator"
+    t.index ["tenant_ref", "status", "updated_at"], name: "raa_tasks_tenant_status"
+    t.check_constraint "kind IN ('change_review', 'bulk_job', 'quality_remediation', 'import', 'recipe_run')", name: "raa_tasks_kind"
+    t.check_constraint "status IN ('open', 'awaiting_approval', 'executing', 'verifying', 'succeeded', 'partially_failed', 'failed', 'cancelled', 'expired')", name: "raa_tasks_status"
+  end
+
+  create_table "rails_ai_admin_work_items", id: { type: :string, limit: 36 }, force: :cascade do |t|
+    t.string "operation_run_id", limit: 36, null: false
+    t.string "work_key", null: false
+    t.string "kind", null: false
+    t.string "handler_version", null: false
+    t.string "payload_digest", null: false
+    t.json "payload", default: {}, null: false
+    t.string "status", default: "pending", null: false
+    t.bigint "expected_version"
+    t.integer "generation", default: 0, null: false
+    t.integer "attempts", default: 0, null: false
+    t.integer "effect_generation"
+    t.string "effect_digest", limit: 64
+    t.string "lease_owner", limit: 36
+    t.datetime "lease_expires_at"
+    t.datetime "next_attempt_at"
+    t.datetime "effect_started_at"
+    t.datetime "completed_at"
+    t.datetime "deadline_at", null: false
+    t.string "last_code"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["operation_run_id", "work_key"], name: "raa_work_intent_key", unique: true
+    t.index ["status", "deadline_at"], name: "raa_work_deadline"
+    t.index ["status", "lease_expires_at"], name: "raa_work_lease"
+    t.index ["status", "next_attempt_at"], name: "raa_work_pending"
+    t.check_constraint "status IN ('pending', 'running', 'succeeded', 'failed', 'cancelled', 'reconciliation_required')", name: "raa_work_status"
+  end
+
+  add_foreign_key "rails_ai_admin_batch_items", "rails_ai_admin_operation_runs", column: "operation_run_id"
+  add_foreign_key "rails_ai_admin_batch_items", "rails_ai_admin_operation_runs", column: "parent_run_id"
+  add_foreign_key "rails_ai_admin_batch_items", "rails_ai_admin_selection_items", column: "selection_item_id"
+  add_foreign_key "rails_ai_admin_import_rows", "rails_ai_admin_import_drafts", column: "draft_id", on_delete: :cascade
+  add_foreign_key "rails_ai_admin_operation_runs", "rails_ai_admin_audit_events", column: "audit_event_id"
+  add_foreign_key "rails_ai_admin_operation_runs", "rails_ai_admin_operation_runs", column: "compensates_run_id", on_delete: :nullify
+  add_foreign_key "rails_ai_admin_operation_runs", "rails_ai_admin_operation_runs", column: "parent_run_id"
+  add_foreign_key "rails_ai_admin_operation_runs", "rails_ai_admin_operation_runs", column: "retry_of_run_id", on_delete: :nullify
+  add_foreign_key "rails_ai_admin_operation_runs", "rails_ai_admin_selections", column: "selection_id"
+  add_foreign_key "rails_ai_admin_recipe_runs", "rails_ai_admin_recipes", column: "recipe_id"
+  add_foreign_key "rails_ai_admin_selection_items", "rails_ai_admin_selections", column: "selection_id"
+  add_foreign_key "rails_ai_admin_task_events", "rails_ai_admin_tasks", column: "task_id", on_delete: :cascade
+  add_foreign_key "rails_ai_admin_tasks", "rails_ai_admin_operation_runs", column: "operation_run_id", on_delete: :cascade
+  add_foreign_key "rails_ai_admin_tasks", "rails_ai_admin_selections", column: "selection_id", on_delete: :nullify
+  add_foreign_key "rails_ai_admin_work_items", "rails_ai_admin_operation_runs", column: "operation_run_id"
+end

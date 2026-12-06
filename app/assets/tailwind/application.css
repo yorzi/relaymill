@@ -1,0 +1,11 @@
+@import "tailwindcss" source(none);
+@source "../../views";
+@layer base {
+  body { font: 1rem/1.5 system-ui, sans-serif; color: #162332; }
+  main { max-width: 48rem; margin-inline: auto; padding: 2rem 1.25rem; }
+  h1 { font-size: 2rem; font-weight: 650; }
+  nav, section, form { margin-block: 1rem; }
+  a { color: #17598a; text-decoration: underline; }
+  button, input { border: 1px solid currentColor; border-radius: .35rem; padding: .4rem .7rem; }
+  button, input[type=submit] { cursor: pointer; }
+}

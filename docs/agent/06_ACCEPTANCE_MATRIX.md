@@ -3,9 +3,10 @@
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
 | S0 · FR-06-AC-01, local protocol | Negotiate the MCP version, list tools, read and write within the selected workspace using a workspace token and OAuth authorization code with DCR and PKCE S256. Both credentials enforce scope, membership and workspace boundaries. | PASS locally, 2026-12-06. [Reproduce](../../RE_ENTRY.md). |
-| S0 · NFR-01-AC-01 | Verify independent primary, queue, cache and cable SQLite files with WAL. Simultaneous delivery and reads must complete without unhandled busy errors. | NOT_RUN |
-| S0 · NFR-01-AC-02 | Assert transaction depth is zero when a sender or model adapter performs network I/O. | NOT_RUN |
-| S0 · NFR-02-AC-01 | Check autoloading and production asset compilation, then use a browser to transition between the workspace and admin pages on desktop and mobile. | NOT_RUN |
+| S0 · NFR-01-AC-01 | Verify independent primary, queue, cache and cable SQLite files with WAL. Simultaneous delivery and reads must complete without unhandled busy errors. | PASS locally · 2026-12-06 · [storage qualification](#storage-and-outbound-io--2026-12-06) |
+| S0 · NFR-01-AC-02 | Assert transaction depth is zero when a sender or model adapter performs network I/O. | PASS locally · 2026-12-06 · [storage qualification](#storage-and-outbound-io--2026-12-06) |
+| S0 · NFR-02-AC-01 | Check autoloading and production asset compilation, then exercise the workspace and admin Stimulus controls across repeated desktop and mobile navigation. | PASS locally · 2026-12-06 · [browser qualification](#browser-and-assets--2026-12-06) |
+| S0 · extension interfaces | Register and resolve independent implementations in the sender, channel, connector and skill registries. | PASS locally · `bin/rails test test/registry_test.rb` · 1 test, 20 assertions. |
 
 Record the revision, command, observed result and evidence scope for each run. FR-06-AC-01 also requires checks against the real application models in S1 and named desktop clients in S6.
 
@@ -18,3 +19,17 @@ Ran `bin/test-mcp-s0` on Ruby 4.0.10, Rails 8.1.4.1, Doorkeeper 5.9.10 and the o
 - The request suite observed HTTP 403 and an unchanged name on read-only write attempts. Expired or revoked tokens and a token bound to another resource returned HTTP 401. Both credential types respected the user's current role and membership. Rejoining the same workspace did not reactivate old credentials or an unused grant. Invalid PKCE and an unregistered redirect did not issue a token.
 
 The host uses synthetic records and two probe tools. Application model, admin/Vite, deployment and desktop-client results belong to their own acceptance rows or later stages.
+
+### Storage and outbound I/O · 2026-12-06
+
+`bin/test-storage-s0` created four temporary SQLite databases from the app configuration. It verified the path and WAL journal mode on each live connection, used Solid Cache to store and retrieve a value, and used Solid Cable to persist a broadcast. A three-thread Solid Queue worker completed 50 synthetic delivery jobs. The foreground connection ran 50 uncached workspace segment queries while a writer held a transaction. All reads saw committed data, all 50 deliveries completed, and no worker error or failed job was recorded.
+
+The S0 sender and model call sites both pass through `OutboundCalls`. Each adapter wrote once to a real loopback TCP listener and observed zero open transactions. Starting a transaction on any of the four databases caused both paths to refuse the call before a socket was opened. The suite passed 3 tests and 98 assertions on SQLite 3.54.1. When production adapters arrive, repeat these checks against their call sites.
+
+### Browser and assets · 2026-12-06
+
+The workspace uses Vite with Stimulus 3.2.2. The mounted `rails_ai_admin` 1.0.0.pre.1 engine serves its own layout and assets on `/admin`. Both navigation links use full document visits across that boundary. `bin/rails zeitwerk:check`, `bin/vite build` and production `bin/rails assets:precompile` passed. The test-only operator route returned 404 under production settings, and the engine denied unauthenticated access with 401.
+
+Chromium 159.0.8154.6 ran at 1440×900 and under Pixel 7 touch emulation at 412×839. Each profile completed three round trips between the two pages and twelve control state changes, exactly one per action. The desktop run exercised the engine's Overview Turbo navigation at full width and temporarily narrowed the window for its mobile menu. The workspace registered one Stimulus controller and the engine twelve, with no duplicate identifiers, crossed script bundles, import maps, page errors, failed requests or HTTP errors. [Reproduction commands](../../RE_ENTRY.md)
+
+Mobile Safari 26.5 on an iPhone 17 Pro simulator (402×714 CSS pixels) completed three round trips and twelve single control state changes using WebDriver keyboard activation. SafariDriver cancelled touch input even on a plain HTML control page, so a separate native XCUITest drove the same Safari app through its accessibility controls. It signed in, opened and closed the workspace details, tapped Administration, opened and closed Menu, then tapped Workspace. Three rounds passed (one test, zero failures). The Rails host observed successful responses for both JavaScript bundles and stylesheets and no HTTP errors. The iOS result covers the simulator.

@@ -1,0 +1,9 @@
+default: &default
+  adapter: solid_cable
+  connects_to:
+    database:
+      writing: cable
+
+development: *default
+test: *default
+production: *default

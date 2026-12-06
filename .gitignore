@@ -1,0 +1,13 @@
+/.bundle/
+/node_modules/
+/log/
+/tmp/
+/storage/
+/public/assets/
+/public/vite*/
+/app/assets/builds/*
+!/app/assets/builds/.keep
+/.env
+/.env.*
+/config/master.key
+/config/credentials/*.key

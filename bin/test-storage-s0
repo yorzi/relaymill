@@ -1,0 +1,17 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "tmpdir"
+
+Dir.chdir(File.expand_path("..", __dir__))
+ok = Dir.mktmpdir("relaymill-storage-s0-") do |directory|
+  env = {
+    "RAILS_ENV" => "test", "RELAYMILL_STORAGE_DIR" => directory,
+    "DATABASE_URL" => nil, "PRIMARY_DATABASE_URL" => nil, "QUEUE_DATABASE_URL" => nil,
+    "CACHE_DATABASE_URL" => nil, "CABLE_DATABASE_URL" => nil,
+    "SCHEMA" => nil, "BUNDLE_GEMFILE" => File.expand_path("Gemfile")
+  }
+  system(env, "bin/rails", "db:prepare") &&
+    system(env, "bundle", "exec", "ruby", "test/s0/storage_qualification.rb")
+end
+exit(ok ? 0 : 1)

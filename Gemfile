@@ -1,0 +1,23 @@
+source "https://rubygems.org"
+
+gem "rails", "~> 8.1.4", ">= 8.1.4.1"
+gem "sqlite3", "~> 2.10"
+gem "propshaft"
+gem "puma", "~> 8.1"
+gem "vite_rails", "~> 3.11"
+gem "tailwindcss-rails", "~> 4.0"
+gem "turbo-rails", "~> 2.0"
+gem "solid_queue"
+gem "solid_cache"
+gem "solid_cable"
+gem "rails_ai_admin", "1.0.0.pre.1"
+group :test do
+  gem "minitest"
+  gem "selenium-webdriver", require: false
+end
+
+group :development, :test do
+  gem "brakeman", require: false
+  gem "bundler-audit", require: false
+  gem "rubocop-rails-omakase", require: false
+end

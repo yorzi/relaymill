@@ -1,0 +1,8 @@
+inherit_gem:
+  rubocop-rails-omakase: rubocop.yml
+
+AllCops:
+  Exclude:
+    - "spike/s0/**/*"
+    - "node_modules/**/*"
+    - "db/*_schema.rb"

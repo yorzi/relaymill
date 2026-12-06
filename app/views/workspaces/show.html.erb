@@ -1,0 +1,9 @@
+<main>
+  <h1>Workspace</h1>
+  <nav aria-label="Workspace navigation"><%= link_to "Administration", "/admin", data: { turbo: false } %></nav>
+  <section data-controller="connection">
+    <button type="button" aria-controls="connection-details" aria-expanded="false"
+      data-connection-target="button" data-action="connection#toggle">Show connection details</button>
+    <p id="connection-details" data-connection-target="details" hidden>RelayMill Core is connected.</p>
+  </section>
+</main>
