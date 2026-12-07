@@ -110,3 +110,11 @@ Save a UTC time before submitting the draft. After approval, a workspace editor 
 The Solid Queue production schedule checks for due broadcasts every minute. In a disposable local instance, run `bin/rails runner 'DispatchScheduledBroadcastsJob.perform_now'` to process due schedules. The job validates the approval again and records the original contact, identity and address version. The approval page shows counts under **Delivery preparation**. Each eligible recipient gets a single local claim. Each blocked recipient retains a suppression reason. After processing begins, create a new draft for message or audience changes.
 
 Verification covers local claims, rollback on interrupted writes, competing workers, and suppression at both checks. Provider submission, rendering and receipt reconciliation are pending. [Due-time check with synthetic recipients](docs/human/screenshots/broadcast-approval/due-time-checks.png).
+
+### Preview a saved email as a contact
+
+Open **Preview saved email** from a broadcast and select an email identity. Each entry shows its contact and address. Use **More identities** to move through the workspace's addresses. The plain-text panel renders the saved subject and body. The current contact fields are `{{ contact.name }}`, `{{ contact.email }}` and `{{ contact.locale }}`. The email comes from the selected identity, including a secondary address. Missing values show an error identifying the field. Previewing leaves consent, approvals and deliveries untouched.
+
+When a draft uses contact fields, submission fingerprints the referenced inputs per frozen recipient. A change to a referenced value for an eligible recipient requires fresh approval. Losing eligibility preserves the approved fingerprint for the blocked recipient. Existing static messages keep the empty-input fingerprint.
+
+Run `bin/rails test test/broadcast_approval_access_test.rb test/broadcast_approval_test.rb`. The Chromium approval workflow switches preview identity, checks the resolved values and continues through review and scheduling. Set `RELAYMILL_SCREENSHOT_DIR` to capture the working pages. [Workspace, editor and email previews](docs/human/screenshots/email-preview/).

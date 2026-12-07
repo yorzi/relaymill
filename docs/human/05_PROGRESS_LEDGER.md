@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261207-05 — Preview personalized email for a specific workspace identity
+
+The saved draft opens a read-only, plain-text preview with paginated identity selection. Liquid renders the selected name, email and locale in the subject and body. Editing checks syntax and supported fields, and approval fingerprints bind the referenced inputs. Verified a secondary address, a foreign identity, missing values, escaped text, changed consent and name, and both existing canonical digest vectors. Core passed 63 tests with 603 assertions. The browser journey covered desktop and mobile previews and the scheduling path. Responsive settings controls also constrain long inputs. HTML/MJML and provider delivery remain open.
+
 ### WORK-20261207-03 — Register approved schedules and prepare frozen deliveries when due
 
 Scheduling an approved UTC broadcast records suppressed recipients immediately. The due worker rechecks the approval and frozen identity versions, atomically claims the schedule and persists one delivery per contact and channel. Verified early, repeated, revoked and superseded schedules, an interrupted write with successful replay, content locking and competing Rails processes. Local Chromium showed one suppressed and one locally claimed recipient. Core passed 60 tests and 576 assertions, Zeitwerk, RuboCop and Brakeman. Both browser workflows and the three Core/Pro host configurations passed. This slice ends before provider submission.

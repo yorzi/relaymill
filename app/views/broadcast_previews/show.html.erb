@@ -1,0 +1,39 @@
+<main class="mail-preview">
+  <header>
+    <%= link_to "← Back to broadcast", workspace_broadcast_path(@workspace, @broadcast) %>
+    <h1>Email preview</h1>
+    <p><%= @broadcast.name %> · <%= @workspace.name %></p>
+  </header>
+  <div class="preview-columns">
+    <aside aria-label="Preview identity">
+      <h2>Preview as</h2>
+      <p>Choose an email identity to render the saved draft.</p>
+      <% @identities.each do |identity| %>
+        <%= link_to workspace_broadcast_preview_path(@workspace, @broadcast, identity_id: identity.id, after: params[:after].presence),
+            class: "identity-choice", aria: { current: ("true" if identity == @identity) } do %>
+          <strong><%= identity.contact.name.presence || "Contact ##{identity.contact_id}" %></strong>
+          <span><%= identity.address %></span>
+        <% end %>
+      <% end %>
+      <%= link_to "First identities", workspace_broadcast_preview_path(@workspace, @broadcast) if params[:after].present? %>
+      <%= link_to "More identities", workspace_broadcast_preview_path(@workspace, @broadcast, after: @identities.last.id) if @more %>
+    </aside>
+    <article aria-label="Plain-text email">
+      <div class="mail-format">Plain-text email</div>
+      <% if @render_error %>
+        <h2>Preview unavailable</h2>
+        <p role="alert"><%= @render_error %></p>
+      <% elsif @identity %>
+        <h2><%= @subject.presence || "(No subject)" %></h2>
+        <dl>
+          <dt>From</dt><dd><%= @broadcast.channel_account&.from_address || "No sender selected" %></dd>
+          <dt>To</dt><dd><%= @identity.address %></dd>
+        </dl>
+        <div class="mail-body"><%= @body.presence || "(No message body)" %></div>
+      <% else %>
+        <h2>No email identities yet</h2>
+        <%= link_to "View contacts", workspace_contacts_path(@workspace) %>
+      <% end %>
+    </article>
+  </div>
+</main>

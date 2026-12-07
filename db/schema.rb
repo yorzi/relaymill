@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_07_000500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_000600) do
   create_table "address_suppressions", force: :cascade do |t|
     t.integer "workspace_id", null: false
     t.string "channel_type", null: false
@@ -39,6 +39,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000500) do
     t.datetime "revoked_at"
     t.string "schedule_state"
     t.integer "scheduled_by_id"
+    t.json "recipient_input_digests", default: {}, null: false
     t.index ["broadcast_id", "id"], name: "index_broadcast_approvals_on_broadcast_id_and_id", unique: true
     t.index ["broadcast_id"], name: "index_broadcast_approvals_on_broadcast_id"
     t.index ["broadcast_id"], name: "one_current_broadcast_approval", unique: true, where: "status IN ('pending','approved')"

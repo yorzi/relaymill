@@ -15,6 +15,7 @@ class Broadcast < ApplicationRecord
   attr_readonly :workspace_id, :channel_type, :topic
 
   has_many :deliveries
+  validate :check_message_templates, if: -> { will_save_change_to_subject? || will_save_change_to_body_markdown? }
   validate :preserve_started_content, on: :update
 
   def started?
@@ -51,6 +52,17 @@ class Broadcast < ApplicationRecord
   end
 
   private
+
+  def check_message_templates
+    %i[subject body_markdown].each do |field|
+      next if errors[field].present?
+      begin
+        Broadcasts::ContactText.new(self[field])
+      rescue Broadcasts::ContactText::Invalid => error
+        errors.add(field, error.message)
+      end
+    end
+  end
 
   def preserve_started_content
     if (changes.keys & %w[subject body_markdown scheduled_at segment_id channel_account_id]).any? && started?

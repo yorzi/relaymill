@@ -3,6 +3,7 @@
   <h1><%= @broadcast.name %></h1>
   <% status = @broadcast.status %>
   <p>Email broadcast · <%= status.humanize %> · <%= @broadcast.topic %></p>
+  <%= link_to "Preview saved email", workspace_broadcast_preview_path(@workspace, @broadcast), class: "preview-link" %>
   <%= render "composition" unless status == "sending" || current_membership.role == "viewer" %>
   <section aria-labelledby="audience-heading">
     <h2 id="audience-heading">Selected recipients</h2>

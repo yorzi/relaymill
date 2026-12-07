@@ -203,6 +203,29 @@ class BroadcastApprovalTest < ActiveSupport::TestCase
     assert_empty BroadcastApproval.due(Time.current)
   end
 
+  test "a referenced name change requires a new approval while a withdrawal preserves the frozen inputs" do
+    @draft.update!(subject: "Notes for {{ contact.name }}", body_markdown: "Inbox: {{ contact.email }}")
+    first = submit
+    refute_equal Broadcasts::Intent.digest({}), first.intent.fetch("rendered_inputs_digest")
+    @first.contact.update!(name: "Updated name")
+    assert_equal :conflict, first.decide!(@reviewer, "approved")
+    second = submit
+    refute_equal first.intent_digest, second.intent_digest
+    TopicUnsubscribe.record!(TopicUnsubscribe.resolve(TopicUnsubscribe.issue(@first, topic: "updates")))
+    @first.contact.update!(name: "No longer receiving")
+    assert_equal :ok, second.decide!(@reviewer, "approved")
+    assert_equal :unsubscribed, second.check_frozen_recipients!.sole.fetch(:status)
+  end
+
+  test "malformed variables fail save and missing recipient inputs block submission" do
+    refute @draft.update(body_markdown: "Hello {{ contact.name")
+    assert @draft.errors[:body_markdown].present?
+    refute @draft.update(body_markdown: "{{ contact.private_value }}")
+    @draft.update!(body_markdown: "{{ contact.name }}")
+    @first.contact.update!(name: nil)
+    assert_raises(BroadcastApproval::InvalidSubmission) { submit }
+  end
+
   private
 
   def submit

@@ -6,7 +6,7 @@ class BroadcastApproval < ApplicationRecord
   belongs_to :submitted_by, class_name: "User"
   belongs_to :decided_by, class_name: "User", optional: true
   belongs_to :revoked_by, class_name: "User", optional: true
-  attr_readonly :broadcast_id, :submitted_by_id, :snapshot, :intent, :intent_digest, :sender
+  attr_readonly :broadcast_id, :submitted_by_id, :snapshot, :recipient_input_digests, :intent, :intent_digest, :sender
   scope :current, -> { where(status: %w[pending approved]) }
 
   scope :due, ->(now) {
@@ -24,15 +24,19 @@ class BroadcastApproval < ApplicationRecord
       raise InvalidSubmission, "This broadcast has started. Create a new draft." if broadcast.started?
 
       snapshot = Broadcasts::Audience.new(broadcast).snapshot
-      intent = Broadcasts::Intent.fields(broadcast, snapshot)
+      inputs = Broadcasts::Intent.input_digests(broadcast, snapshot)
+      intent = Broadcasts::Intent.fields(broadcast, snapshot, inputs)
       digest = Broadcasts::Intent.digest(intent)
       sender = broadcast.channel_account.slice(:provider, :region, :from_address)
       active = broadcast.broadcast_approvals.current.first
       return active if active && active.intent_digest == digest && active.sender == sender
 
       active&.update!(status: "superseded")
-      broadcast.broadcast_approvals.create!(submitted_by: user, intent: intent, snapshot: snapshot, sender: sender, intent_digest: digest)
+      broadcast.broadcast_approvals.create!(submitted_by: user, intent: intent, snapshot: snapshot, recipient_input_digests: inputs,
+        sender: sender, intent_digest: digest)
     end
+  rescue Broadcasts::ContactText::Invalid => error
+    raise InvalidSubmission, error.message
   end
 
   def decide!(user, decision)
@@ -94,8 +98,11 @@ class BroadcastApproval < ApplicationRecord
   end
 
   def matches_draft?
-    broadcast.channel_account&.slice(:provider, :region, :from_address) == sender &&
-      Broadcasts::Intent.fields(broadcast, snapshot) == intent && Broadcasts::Intent.digest(intent) == intent_digest && audience_still_current?
+    inputs = Broadcasts::Intent.input_digests(broadcast, snapshot, previous: recipient_input_digests)
+    inputs == recipient_input_digests && broadcast.channel_account&.slice(:provider, :region, :from_address) == sender &&
+      Broadcasts::Intent.fields(broadcast, snapshot, inputs) == intent && Broadcasts::Intent.digest(intent) == intent_digest && audience_still_current?
+  rescue Broadcasts::ContactText::Invalid
+    false
   end
 
   def audience_still_current?

@@ -44,7 +44,7 @@ class BroadcastsController < ApplicationController
     end
     redirect_to workspace_broadcast_path(@workspace, @broadcast), status: :see_other
   rescue ActiveRecord::RecordInvalid, ArgumentError
-    flash.now[:alert] = @broadcast.started? ? "This broadcast has started. Create a new draft." : "Check the subject, body and UTC schedule."
+    flash.now[:alert] = @broadcast.errors.full_messages.to_sentence.presence || "Check the subject, body and UTC schedule."
     show
     render :show, status: :unprocessable_content
   end

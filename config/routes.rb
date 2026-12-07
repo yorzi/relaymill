@@ -10,6 +10,7 @@ Rails.application.routes.draw do
       post :preview, on: :collection
     end
     resources :broadcasts, only: %i[index show create update] do
+      resource :preview, only: :show, controller: "broadcast_previews"
       resources :approvals, only: %i[create show], controller: "broadcast_approvals" do
         post :approve, on: :member
         post :reject, on: :member
