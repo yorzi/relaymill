@@ -10,11 +10,12 @@ when [] then ["node", "test/s0/asset_navigation.mjs"]
 when ["--ses-channel"] then ["node", "test/s0/ses_channel.mjs"]
 when ["--unsubscribe"] then ["node", "test/s0/unsubscribe.mjs"]
 when ["--broadcast-draft"] then ["node", "test/s0/broadcast_draft.mjs"]
+when ["--admin-resources"] then ["node", "test/s0/admin_resources.mjs"]
 when ["--segments"] then ["node", "test/s0/segments.mjs"]
 when ["--approval"] then ["node", "test/s0/broadcast_approval.mjs"]
 when ["--contacts"] then ["node", "test/s0/contacts.mjs"]
 when ["--ios-safari"] then [RbConfig.ruby, "test/s0/ios_navigation.rb"]
-else abort "Usage: bin/test-browser-s0 [--ios-safari | --ses-channel | --contacts | --unsubscribe | --broadcast-draft | --segments | --approval]"
+else abort "Usage: bin/test-browser-s0 [--ios-safari | --ses-channel | --contacts | --unsubscribe | --broadcast-draft | --segments | --approval | --admin-resources]"
 end
 ENV["RAILS_ENV"] = "test"
 ENV["RELAYMILL_BROWSER_PASSWORD"] = SecureRandom.hex(32)

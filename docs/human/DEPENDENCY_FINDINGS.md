@@ -67,3 +67,14 @@ bundle exec ruby -rjson -e 'p [2**53, 2**53+1].map { |n| JSON.generate(n, rfc878
 Both results are `"9007199254740992"`. Feeding those encodings into SHA-256 would give the same fingerprint for two distinct integer predicates. RelayMill checks integer operands against the safe range before signing an approval and serializes frozen recipient identifiers as decimal strings. The approval suite exercises the rejection path.
 
 An upstream documentation example could show the rounding boundary and how to preserve exact identifiers as strings. The observed behavior follows the canonicalization standard. [Ruby json](https://github.com/ruby/json) · [RFC 8785, Appendix D](https://www.rfc-editor.org/rfc/rfc8785#appendix-D)
+
+## rails_ai_admin 1.0.0.pre.1 doctor flags the host mount helper name
+
+On Rails 8.1.4.1 with Ruby 4.0.10, a single static mount at `/admin` using `as: :admin` produces a `[review] mount` diagnostic. The doctor checks the list of route helper names against `["rails_ai_admin"]`. The host's browser check separately verifies navigation, form submission and record history under its configured helper.
+
+```sh
+bin/rails rails_ai_admin:doctor
+bundle exec bin/test-browser-s0 --admin-resources
+```
+
+A documentation contribution could give the diagnostic's expected output for a single custom helper and identify which integrations require the conventional helper. Coverage here is limited to the exercised web routes and host pairing. [Rails AI Admin](https://github.com/yorzi/rails_ai_admin)

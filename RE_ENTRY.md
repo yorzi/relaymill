@@ -118,3 +118,9 @@ Open **Preview saved email** from a broadcast and select an email identity. Each
 When a draft uses contact fields, submission fingerprints the referenced inputs per frozen recipient. A change to a referenced value for an eligible recipient requires fresh approval. Losing eligibility preserves the approved fingerprint for the blocked recipient. Existing static messages keep the empty-input fingerprint.
 
 Run `bin/rails test test/broadcast_approval_access_test.rb test/broadcast_approval_test.rb`. The Chromium approval workflow switches preview identity, checks the resolved values and continues through review and scheduling. Set `RELAYMILL_SCREENSHOT_DIR` to capture the working pages. [Workspace, editor and email previews](docs/human/screenshots/email-preview/).
+
+### Govern records in the active workspace
+
+Open **Administration** as a workspace administrator. The sidebar includes the current workspace, contacts, channel identities, broadcasts, deliveries, topic suppressions, address suppressions and broadcast approvals. The approval list follows workspace ownership through the broadcast. Record details show the declared operational fields. Addresses, credentials, approval payloads and recipient snapshots are excluded.
+
+Open **Workspaces**, choose the active workspace and use **Edit** to rename it. **Save** commits the change. **History** shows the actor, time, operation and changed field. Consent, approval and delivery transitions continue through the application workflows. Run `bin/rails test test/admin_resources_test.rb` for two-workspace access checks and `bundle exec bin/test-browser-s0 --admin-resources` for the mounted browser workflow. [Workspace history screenshot](docs/human/screenshots/admin/workspace-history.png).

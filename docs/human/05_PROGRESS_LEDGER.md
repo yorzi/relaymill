@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261208-01 — Govern workspace records through the mounted admin
+
+Registered eight operational resource types with scoped rows and explicit fields. The workspace name edit records its actor, workspace, changed field and UI origin. A two-workspace request suite exercised list and detail isolation, approval ownership through the broadcast, denied writes and revoked administrator access. Chromium renamed the active workspace and opened its history. The MCP fixture and storage qualification were rerun independently. Reviewed imports above 100 rows and assistant-confirmed changes remain open.
+
 ### WORK-20261207-05 — Preview personalized email for a specific workspace identity
 
 The saved draft opens a read-only, plain-text preview with paginated identity selection. Liquid renders the selected name, email and locale in the subject and body. Editing checks syntax and supported fields, and approval fingerprints bind the referenced inputs. Verified a secondary address, a foreign identity, missing values, escaped text, changed consent and name, and both existing canonical digest vectors. Core passed 63 tests with 603 assertions. The browser journey covered desktop and mobile previews and the scheduling path. Responsive settings controls also constrain long inputs. HTML/MJML and provider delivery remain open.
