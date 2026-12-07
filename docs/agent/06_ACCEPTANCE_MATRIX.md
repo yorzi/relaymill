@@ -29,6 +29,7 @@
 | S1 · FR-03 · dependency evidence | Isolate dependency findings from segment qualification. | PASS · LOCAL · WORK-20261206-22 · `bin/rails test test/segment_test.rb`. Direct dependency reproducers and negative controls in [the findings log](../human/DEPENDENCY_FINDINGS.md). |
 | S1 · FR-10-AC-01/02/03 · Core contact broadcast review | Freeze workspace broadcast submissions and record human decisions. | PASS · LOCAL · WORK-20261207-01 · `bin/rails test test/broadcast_approval_test.rb test/broadcast_approval_access_test.rb`. Local review capability, RFC 8785 inputs and immutable audience selection. Sequence approvals, commercial policy and dispatch remain open. |
 | S1 · FR-02-AC-01 / FR-10 · approved audience review | Recheck and revoke approved frozen audiences. | PASS · LOCAL · WORK-20261207-02 · `bundle exec bin/test-browser-s0 --approval`. Synthetic local browser with two frozen recipients, a later topic opt-out and an audited revocation. Scheduling and delivery remain pending. |
+| S1 · FR-02-AC-02 / FR-04-AC-02 · contact broadcasts | Register approved schedules and prepare frozen deliveries when due. | PASS · LOCAL · WORK-20261207-03 · `bin/rails test test/broadcast_approval_test.rb`. Also run `bundle exec bin/test-browser-s0 --approval` for the two-process due check. Local suppression and claim preparation only. |
 
 Record the revision, command, observed result and evidence scope for each run. FR-06-AC-01 also requires checks against the real application models in S1 and named desktop clients in S6.
 

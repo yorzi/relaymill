@@ -9,6 +9,10 @@ class BroadcastApproval < ApplicationRecord
   attr_readonly :broadcast_id, :submitted_by_id, :snapshot, :intent, :intent_digest, :sender
   scope :current, -> { where(status: %w[pending approved]) }
 
+  scope :due, ->(now) {
+    where(status: "approved", schedule_state: "scheduled", broadcast_id: Broadcast.where(scheduled_at: ..now).select(:id))
+  }
+
   def self.submit!(broadcast, user)
     broadcast.with_lock do
       role = broadcast.workspace.memberships.where(user: user).pick(:role)
@@ -16,6 +20,8 @@ class BroadcastApproval < ApplicationRecord
       unless broadcast.subject.present? && broadcast.body_markdown.present? && broadcast.channel_account
         raise InvalidSubmission, "Save a subject, message body and sender before submitting."
       end
+
+      raise InvalidSubmission, "This broadcast has started. Create a new draft." if broadcast.started?
 
       snapshot = Broadcasts::Audience.new(broadcast).snapshot
       intent = Broadcasts::Intent.fields(broadcast, snapshot)
@@ -59,6 +65,12 @@ class BroadcastApproval < ApplicationRecord
     end
   end
 
+  def delivery_counts
+    # A prior suppression is final for this broadcast/contact/channel, including after resubmission.
+    rows = broadcast.deliveries.where(contact_id: snapshot.map(&:first))
+    rows.where(broadcast_approval_id: ..id).group(:status).count
+  end
+
   def check_frozen_recipients!
     broadcast.with_lock do
       reload
@@ -69,13 +81,17 @@ class BroadcastApproval < ApplicationRecord
       end
 
       snapshot.map do |contact_id, identity_id, version|
-        review = BroadcastRecipient.review_for(broadcast, contact_id, identity_id, version.to_i)
-        { contact_id: contact_id, identity_id: identity_id, version: version, status: review.status }
+        { contact_id: contact_id, identity_id: identity_id, version: version, status: frozen_status(contact_id, identity_id, version) }
       end
     end
   end
 
   private
+
+  def frozen_status(contact_id, identity_id, version)
+    identity = BroadcastRecipient.frozen_identity(broadcast, contact_id, identity_id)
+    identity&.recipient_status(topic: broadcast.topic, version: version.to_i) || :identity_removed
+  end
 
   def matches_draft?
     broadcast.channel_account&.slice(:provider, :region, :from_address) == sender &&
@@ -96,9 +112,7 @@ class BroadcastApproval < ApplicationRecord
     # Only eligibility loss may shrink an existing approval without changing its intent.
     snapshot.all? do |contact_id, identity_id, version|
       next true if members.include?(contact_id.to_i)
-      identity = ChannelIdentity.find_by(id: identity_id, workspace_id: broadcast.workspace_id,
-        contact_id: contact_id, channel_type: broadcast.channel_type)
-      !identity || identity.recipient_status(topic: broadcast.topic, version: version.to_i) != :permission_recorded
+      frozen_status(contact_id, identity_id, version) != :permission_recorded
     end
   end
 end

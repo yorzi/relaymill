@@ -97,8 +97,16 @@ Apply the primary migrations. In a draft, save the subject, Markdown body, works
 
 A workspace administrator or editor can submit. An instance operator can provision a named member's review capability in the Rails console with `workspace.memberships.find_by!(user: reviewer).update!(approver: true)` after identifying the intended workspace and user. Existing memberships start without this capability. Approve or reject the individual request from its review page. The decision rechecks current membership. Core allows the submitter to decide if explicitly granted review authority. Two-person policy belongs to the commercial workflow.
 
-Changing submitted details supersedes the old request. Resubmission evaluates the segment again. Matching requests reuse the existing pending or approved record. Recipient withdrawal can reduce the eligible frozen audience; it never adds another address. This workflow stops at local review. Scheduling, production message rendering and sending remain pending.
+Changing submitted details supersedes the old request. Resubmission evaluates the segment again. Matching requests reuse the existing pending or approved record. Recipient withdrawal reduces eligibility within the frozen audience. A request with an approved UTC time can proceed to scheduling.
 
 Open an approved request and select **Check frozen recipients** to see the current eligibility of each original address version. A subsequent topic opt-out blocks that identity. A reviewer can **Revoke approval**. Revocation preserves the original decision and records the revoking user and time. The revoked request no longer permits an eligibility check.
 
 Run `bin/rails test test/broadcast_approval_test.rb` and, with compiled assets, `bundle exec bin/test-browser-s0 --approval`. The browser submits a synthetic two-contact segment, approves it, withdraws one contact's permission, checks both original identities and revokes the approval. [Mobile review and desktop eligibility screenshots](docs/human/screenshots/broadcast-approval/).
+
+### Schedule an approved contact broadcast
+
+Save a UTC time before submitting the draft. After approval, a workspace editor or administrator can choose **Schedule broadcast** on the request. Registration persists in the primary database with the scheduling user. It also records a suppressed delivery for each blocked frozen address. Changing the approved time requires a fresh approval and an explicit schedule action.
+
+The Solid Queue production schedule checks for due broadcasts every minute. In a disposable local instance, run `bin/rails runner 'DispatchScheduledBroadcastsJob.perform_now'` to process due schedules. The job validates the approval again and records the original contact, identity and address version. The approval page shows counts under **Delivery preparation**. Each eligible recipient gets a single local claim. Each blocked recipient retains a suppression reason. After processing begins, create a new draft for message or audience changes.
+
+Verification covers local claims, rollback on interrupted writes, competing workers, and suppression at both checks. Provider submission, rendering and receipt reconciliation are pending. [Due-time check with synthetic recipients](docs/human/screenshots/broadcast-approval/due-time-checks.png).

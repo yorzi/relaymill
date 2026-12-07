@@ -26,6 +26,16 @@ class BroadcastApprovalsController < ApplicationController
     render_decision(@approval.revoke!(current_user))
   end
 
+  def schedule
+    result = Broadcasts::Schedule.new(@approval).register!(current_user)
+    if result == :ok
+      redirect_to workspace_broadcast_approval_path(@workspace, @broadcast, @approval), status: :see_other
+    else
+      flash.now[:alert] = "Scheduling requires a current approval with a UTC schedule."
+      render :show, status: :conflict
+    end
+  end
+
   def eligibility
     @checks = @approval.check_frozen_recipients!
     if @checks

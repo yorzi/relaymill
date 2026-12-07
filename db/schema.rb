@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_07_000400) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_000500) do
   create_table "address_suppressions", force: :cascade do |t|
     t.integer "workspace_id", null: false
     t.string "channel_type", null: false
@@ -37,11 +37,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000400) do
     t.datetime "updated_at", null: false
     t.integer "revoked_by_id"
     t.datetime "revoked_at"
+    t.string "schedule_state"
+    t.integer "scheduled_by_id"
+    t.index ["broadcast_id", "id"], name: "index_broadcast_approvals_on_broadcast_id_and_id", unique: true
     t.index ["broadcast_id"], name: "index_broadcast_approvals_on_broadcast_id"
     t.index ["broadcast_id"], name: "one_current_broadcast_approval", unique: true, where: "status IN ('pending','approved')"
+    t.index ["broadcast_id"], name: "one_started_contact_broadcast", unique: true, where: "schedule_state = 'sending'"
     t.index ["decided_by_id"], name: "index_broadcast_approvals_on_decided_by_id"
     t.index ["revoked_by_id"], name: "index_broadcast_approvals_on_revoked_by_id"
+    t.index ["scheduled_by_id"], name: "index_broadcast_approvals_on_scheduled_by_id"
     t.index ["submitted_by_id"], name: "index_broadcast_approvals_on_submitted_by_id"
+    t.check_constraint "schedule_state IS NULL OR (schedule_state IN ('scheduled','sending') AND scheduled_by_id IS NOT NULL)"
     t.check_constraint "status IN ('pending','approved','rejected','superseded','revoked')"
   end
 
@@ -125,6 +131,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000400) do
     t.index ["workspace_id", "external_id"], name: "index_contacts_on_workspace_id_and_external_id", unique: true
     t.index ["workspace_id", "id"], name: "index_contacts_on_workspace_id_and_id", unique: true
     t.index ["workspace_id"], name: "index_contacts_on_workspace_id"
+  end
+
+  create_table "deliveries", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.integer "broadcast_id", null: false
+    t.integer "broadcast_approval_id", null: false
+    t.integer "channel_account_id", null: false
+    t.integer "contact_id", null: false
+    t.integer "channel_identity_id", null: false
+    t.integer "address_version", null: false
+    t.string "channel_type", null: false
+    t.string "status", null: false
+    t.string "suppression_reason"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["broadcast_id", "contact_id", "channel_type"], name: "idx_on_broadcast_id_contact_id_channel_type_36446246b4", unique: true
+    t.check_constraint "(status = 'claiming' AND suppression_reason IS NULL) OR (status = 'suppressed' AND suppression_reason IS NOT NULL)"
+    t.check_constraint "channel_type = 'email' AND address_version > 0"
   end
 
   create_table "instance_bootstraps", force: :cascade do |t|
@@ -532,6 +556,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000400) do
   add_foreign_key "broadcast_approvals", "broadcasts"
   add_foreign_key "broadcast_approvals", "users", column: "decided_by_id"
   add_foreign_key "broadcast_approvals", "users", column: "revoked_by_id"
+  add_foreign_key "broadcast_approvals", "users", column: "scheduled_by_id"
   add_foreign_key "broadcast_approvals", "users", column: "submitted_by_id"
   add_foreign_key "broadcast_recipients", "broadcasts", column: ["workspace_id", "broadcast_id"], primary_key: ["workspace_id", "id"], on_delete: :cascade
   add_foreign_key "broadcasts", "channel_accounts", column: ["workspace_id", "channel_account_id"], primary_key: ["workspace_id", "id"]
@@ -542,6 +567,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000400) do
   add_foreign_key "channel_identities", "workspaces"
   add_foreign_key "contact_topic_opt_outs", "contacts", column: ["workspace_id", "contact_id"], primary_key: ["workspace_id", "id"], on_delete: :cascade
   add_foreign_key "contacts", "workspaces"
+  add_foreign_key "deliveries", "broadcast_approvals", column: ["broadcast_id", "broadcast_approval_id"], primary_key: ["broadcast_id", "id"]
+  add_foreign_key "deliveries", "broadcasts", column: ["workspace_id", "broadcast_id"], primary_key: ["workspace_id", "id"]
+  add_foreign_key "deliveries", "channel_accounts", column: ["workspace_id", "channel_account_id"], primary_key: ["workspace_id", "id"]
   add_foreign_key "instance_bootstraps", "users", column: "operator_id"
   add_foreign_key "llm_settings", "workspaces"
   add_foreign_key "marketing_permissions", "channel_identities", on_delete: :cascade

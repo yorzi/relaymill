@@ -1,4 +1,6 @@
 import assert from "node:assert/strict"
+import { promisify } from "node:util"
+import { execFile } from "node:child_process"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { chromium } from "playwright"
@@ -27,6 +29,7 @@ try {
   await page.getByLabel("Subject", { exact: true }).fill("December studio notes")
   await page.getByLabel("Message body (Markdown)").fill("The December edition includes the winter workshop timetable and new registration dates.")
   await page.getByLabel("Sender", { exact: true }).selectOption({ label: "news@example.test" })
+  await page.getByLabel("Scheduled time (UTC, optional)").fill(new Date(Date.now() - 60_000).toISOString().slice(0, 16))
   await page.getByLabel("Audience", { exact: true }).selectOption({ label: "Studio readers" })
   await page.getByRole("button", { name: "Save draft details" }).click()
   await page.getByRole("button", { name: "Submit for approval" }).click()
@@ -48,10 +51,18 @@ try {
   await page.getByRole("button", { name: "Check frozen recipients" }).click()
   await page.getByText("1 eligible · 1 blocked").waitFor()
   await capture(page, "approved-eligibility.png")
+  await page.getByRole("button", { name: "Schedule broadcast" }).click()
+  await page.getByText("1 suppressed · 0 claimed locally").waitFor()
+  assert.equal(process.env.RAILS_ENV, "test")
+  const runWorker = () => promisify(execFile)("bin/rails", ["runner", "DispatchScheduledBroadcastsJob.perform_now"])
+  await Promise.all([runWorker(), runWorker()])
+  await page.reload()
+  await page.getByText("1 suppressed · 1 claimed locally").waitFor()
+  await capture(page, "due-time-checks.png")
   await page.getByRole("button", { name: "Revoke approval" }).click()
   await page.getByText("Revoked", { exact: true }).waitFor()
   assert.equal(await page.getByRole("button", { name: "Check frozen recipients" }).count(), 0)
-  console.log("Chromium " + browser.version() + " submitted, approved, checked a topic opt-out and revoked the frozen request")
+  console.log("Chromium " + browser.version() + " submitted, approved, verified a suppressed delivery and a single local claim under competing workers, then revoked the frozen request")
 } finally {
   await browser.close()
 }

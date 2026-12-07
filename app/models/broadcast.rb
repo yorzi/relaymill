@@ -14,8 +14,24 @@ class Broadcast < ApplicationRecord
   validates :channel_type, inclusion: { in: [ "email" ] }
   attr_readonly :workspace_id, :channel_type, :topic
 
+  has_many :deliveries
+  validate :preserve_started_content, on: :update
+
+  def started?
+    broadcast_approvals.exists?(schedule_state: "sending")
+  end
+
+  def status
+    return "sending" if started?
+    return "scheduled" if broadcast_approvals.exists?(status: "approved", schedule_state: "scheduled")
+
+    "draft"
+  end
+
   def add_recipient!(contact_id:, identity_id:)
     with_lock do
+      raise InvalidRecipient, "This broadcast has started. Create a new draft." if started?
+
       identity = workspace.contacts.find(contact_id).channel_identities.find_by!(id: identity_id, channel_type: channel_type)
       unless identity.recipient_status(topic: topic, version: identity.address_version) == :permission_recorded
         raise InvalidRecipient, "This address has no current permission for the broadcast topic."
@@ -35,6 +51,12 @@ class Broadcast < ApplicationRecord
   end
 
   private
+
+  def preserve_started_content
+    if (changes.keys & %w[subject body_markdown scheduled_at segment_id channel_account_id]).any? && started?
+      errors.add(:base, "This broadcast has started. Create a new draft.")
+    end
+  end
 
   def supersede_approvals
     broadcast_approvals.current.update_all(status: "superseded", updated_at: Time.current)

@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261207-03 — Register approved schedules and prepare frozen deliveries when due
+
+Scheduling an approved UTC broadcast records suppressed recipients immediately. The due worker rechecks the approval and frozen identity versions, atomically claims the schedule and persists one delivery per contact and channel. Verified early, repeated, revoked and superseded schedules, an interrupted write with successful replay, content locking and competing Rails processes. Local Chromium showed one suppressed and one locally claimed recipient. Core passed 60 tests and 576 assertions, Zeitwerk, RuboCop and Brakeman. Both browser workflows and the three Core/Pro host configurations passed. This slice ends before provider submission.
+
 ### WORK-20261207-02 — Recheck and revoke approved frozen audiences
 
 Added an eligibility check for original address versions and an audited revocation that preserves the original decision. A synthetic Chromium session submitted and approved a two-contact segment, withdrew one permission, observed one eligible and one blocked, then revoked the approval. The browser also reran the draft path. The Core suite passed 56 tests and 541 assertions. Zeitwerk, RuboCop, Brakeman and the three Pro host boot modes passed. Mobile and desktop screenshots accompany the browser check. Recorded a minimal Ruby json canonical integer reproduction for upstream documentation. Coverage ends at local eligibility review.

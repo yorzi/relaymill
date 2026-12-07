@@ -6,16 +6,16 @@ class BroadcastRecipient < ApplicationRecord
   Review = Data.define(:status, :address)
 
   def review
-    self.class.review_for(broadcast, contact_id, channel_identity_id, address_version)
-  end
-
-  def self.review_for(broadcast, contact_id, channel_identity_id, address_version)
-    # A changed or deleted selection never falls back to another identity on the contact.
-    identity = ChannelIdentity.find_by(id: channel_identity_id, workspace_id: broadcast.workspace_id,
-      contact_id: contact_id, channel_type: broadcast.channel_type)
+    identity = self.class.frozen_identity(broadcast, contact_id, channel_identity_id)
     return Review.new(:identity_removed, nil) unless identity
 
     status = identity.recipient_status(topic: broadcast.topic, version: address_version)
     Review.new(status, identity.address_version == address_version ? identity.address : nil)
+  end
+
+  def self.frozen_identity(broadcast, contact_id, channel_identity_id)
+    # A changed or deleted selection never falls back to another identity on the contact.
+    ChannelIdentity.find_by(id: channel_identity_id, workspace_id: broadcast.workspace_id,
+      contact_id: contact_id, channel_type: broadcast.channel_type)
   end
 end

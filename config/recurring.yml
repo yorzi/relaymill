@@ -1,0 +1,4 @@
+production:
+  dispatch_scheduled_broadcasts:
+    class: DispatchScheduledBroadcastsJob
+    schedule: every minute

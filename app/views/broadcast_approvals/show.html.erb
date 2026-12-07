@@ -26,9 +26,26 @@
   <% end %>
   <% if @approval.status == "approved" %>
     <div class="review-actions">
+      <% if @approval.intent["scheduled_at_iso8601"] && !@approval.schedule_state && current_membership.role != "viewer" %>
+        <%= button_to "Schedule broadcast", schedule_workspace_broadcast_approval_path(@workspace, @broadcast, @approval) %>
+      <% end %>
       <%= button_to "Check frozen recipients", eligibility_workspace_broadcast_approval_path(@workspace, @broadcast, @approval), form: { data: { turbo: false } } %>
       <%= button_to "Revoke approval", revoke_workspace_broadcast_approval_path(@workspace, @broadcast, @approval) if current_membership.approver? %>
     </div>
+  <% end %>
+  <% if @approval.schedule_state %>
+    <section>
+      <h2>Delivery preparation</h2>
+      <p><%= if @approval.schedule_state == "sending"
+        "Due-time checks completed"
+      elsif @approval.status == "approved"
+        "Scheduled"
+      else
+        "Schedule inactive"
+      end %></p>
+      <% counts = @approval.delivery_counts %>
+      <p><%= counts.fetch("suppressed", 0) %> suppressed · <%= counts.fetch("claiming", 0) %> claimed locally</p>
+    </section>
   <% end %>
   <% if @checks %>
     <section>

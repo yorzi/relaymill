@@ -119,6 +119,90 @@ class BroadcastApprovalTest < ActiveSupport::TestCase
     assert_raises(BroadcastApproval::InvalidSubmission) { Broadcasts::Intent.digest({ "rules" => [ 2**53 + 1 ] }) }
   end
 
+  test "scheduling and the due worker enforce both consent gates and permanently pin the claimed scope" do
+    second = add_reader("birch")
+    third = add_reader("cedar")
+    @draft.update!(scheduled_at: 1.hour.from_now)
+    approval = submit
+    schedule = Broadcasts::Schedule.new(approval)
+    assert_equal :conflict, schedule.register!(@author)
+    approval.decide!(@reviewer, "approved")
+    assert_raises(BroadcastApproval::Forbidden) { schedule.register!(@reviewer) }
+    AddressSuppression.for_identity(@first).create!(reason: "complaint")
+    2.times { assert_equal :ok, schedule.register!(@author) }
+    first_row = Delivery.sole
+    assert_equal [ @first.id, "suppressed", "suppressed" ], [ first_row.channel_identity_id, first_row.status, first_row.suppression_reason ]
+    assert_equal "scheduled", @draft.status
+    assert_equal @author.id, approval.reload.scheduled_by_id
+    DispatchScheduledBroadcastsJob.perform_now
+    assert_equal "scheduled", approval.reload.schedule_state
+    TopicUnsubscribe.record!(TopicUnsubscribe.resolve(TopicUnsubscribe.issue(second, topic: "updates")))
+    travel_to(@draft.scheduled_at + 1.second) { 2.times { DispatchScheduledBroadcastsJob.perform_now } }
+    assert_equal "sending", approval.reload.schedule_state
+    assert_equal [ [ @first.id, "suppressed", "suppressed" ], [ second.id, "suppressed", "unsubscribed" ],
+      [ third.id, "claiming", nil ] ], Delivery.order(:contact_id).pluck(:channel_identity_id, :status, :suppression_reason)
+    assert_equal first_row.updated_at, first_row.reload.updated_at
+    assert_equal [ approval.id ], Delivery.distinct.pluck(:broadcast_approval_id)
+    refute @draft.update(subject: "Changed after claim")
+    @draft.reload
+    assert_raises(Broadcast::InvalidRecipient) { @draft.add_recipient!(contact_id: third.contact_id, identity_id: third.id) }
+    approval.revoke!(@reviewer)
+    assert_raises(BroadcastApproval::InvalidSubmission) { submit }
+    assert_equal "sending", @draft.status
+  end
+
+  test "a revoked schedule or a replacement segment member cannot start delivery preparation" do
+    @draft.update!(scheduled_at: 1.minute.ago)
+    first = submit
+    first.decide!(@reviewer, "approved")
+    Broadcasts::Schedule.new(first).register!(@author)
+    first.revoke!(@reviewer)
+    DispatchScheduledBroadcastsJob.perform_now
+    assert_empty Delivery.all
+    replacement = submit
+    replacement.decide!(@reviewer, "approved")
+    DispatchScheduledBroadcastsJob.perform_now
+    assert_nil replacement.reload.schedule_state
+    Broadcasts::Schedule.new(replacement).register!(@author)
+    @first.contact.update!(locale: "zh-CN")
+    add_reader("birch")
+    DispatchScheduledBroadcastsJob.perform_now
+    assert_equal "superseded", replacement.reload.status
+    assert_equal "draft", @draft.status
+    assert_empty Delivery.all
+  end
+
+  test "a failed claim rolls back the schedule transition and a later worker can complete it" do
+    @draft.update!(scheduled_at: 1.minute.ago)
+    approval = submit
+    approval.decide!(@reviewer, "approved")
+    Broadcasts::Schedule.new(approval).register!(@author)
+
+    ApplicationRecord.with_connection do |db|
+      db.execute("CREATE TEMP TRIGGER fail_claim BEFORE INSERT ON deliveries BEGIN SELECT RAISE(ABORT, 'interrupted'); END")
+      begin
+        error = assert_raises(ActiveRecord::StatementInvalid) { DispatchScheduledBroadcastsJob.perform_now }
+        assert_match(/interrupted/, error.message)
+        assert_equal "scheduled", approval.reload.schedule_state
+        assert_empty Delivery.all
+      ensure
+        db.execute("DROP TRIGGER fail_claim")
+      end
+    end
+
+    DispatchScheduledBroadcastsJob.perform_now
+    assert_equal "sending", approval.reload.schedule_state
+    assert_equal "claiming", Delivery.sole.status
+  end
+
+  test "an unscheduled approval stays out of the due scan" do
+    approval = submit
+    approval.decide!(@reviewer, "approved")
+    assert_equal :conflict, Broadcasts::Schedule.new(approval).register!(@author)
+    assert_nil approval.reload.schedule_state
+    assert_empty BroadcastApproval.due(Time.current)
+  end
+
   private
 
   def submit
