@@ -3,6 +3,7 @@ class ContactAdmin < RailsAiAdmin::Resource
   key :contacts
   title :name
   disable :update, :destroy
+  require_import_review
 
   fields do
     id :id

@@ -36,5 +36,10 @@ Rails.application.routes.draw do
     end
     post :select, on: :member
   end
-  mount RailsAiAdmin::Engine => "/admin", as: :admin
+  mount RailsAiAdmin::Engine => "/admin", as: :rails_ai_admin
+  # Keep the host's original URL helpers for callers outside a request as well.
+  direct :admin do |options|
+    options = url_options.merge(options)
+    route_for(:rails_ai_admin, options.reverse_merge(only_path: options[:host].blank?))
+  end
 end

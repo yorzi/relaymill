@@ -18,7 +18,13 @@ class AdminContactImportTest < ActionDispatch::IntegrationTest
 
   test "125 reviewed rows survive worker interruption and replay without conferring consent" do
     @other.contacts.create!(email: "reader-1@example.test")
-    draft = upload(125)
+    submit_file(125, mode: "check")
+    assert_response :success
+    assert_select 'button[value="review"]'
+    assert_select 'button[value="import"]', count: 0
+    assert_empty Contact.where(workspace: @workspace)
+    assert_empty RailsAiAdmin::ImportDraft.all
+    draft = upload(125, mode: "import")
     assert_equal 0, @workspace.contacts.count
     assert_equal 0, MarketingPermission.count
     assert_empty RailsAiAdmin::ImportRow.all
@@ -100,16 +106,20 @@ class AdminContactImportTest < ActionDispatch::IntegrationTest
   private
 
   def upload(count, mode: "review")
+    submit_file(count, mode: mode)
+    assert_response :see_other
+    follow_redirect!
+    assert_response :success
+    RailsAiAdmin::ImportDraft.sole
+  end
+
+  def submit_file(count, mode:)
     Tempfile.create([ "readers", ".csv" ]) do |file|
       file.puts "name,email,subscribed,workspace_id"
       count.times { |i| file.puts "Reader #{i + 1},reader-#{i + 1}@example.test,true,#{@other.id}" }
       file.flush
       post "/admin/contacts/imports", params: { mode: mode, file: Rack::Test::UploadedFile.new(file.path, "text/csv"), authenticity_token: csrf }
     end
-    assert_response :see_other
-    follow_redirect!
-    assert_response :success
-    RailsAiAdmin::ImportDraft.sole
   end
 
   def confirm(draft, digest)

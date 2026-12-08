@@ -77,10 +77,14 @@ bin/rails rails_ai_admin:doctor
 bundle exec bin/test-browser-s0 --admin-resources
 ```
 
-A documentation contribution could give the diagnostic's expected output for a single custom helper and identify which integrations require the conventional helper. Coverage here is limited to the exercised web routes and host pairing. [Rails AI Admin](https://github.com/yorzi/rails_ai_admin)
+**Resolved for this host in 1.0.0.pre.2.** The revised diagnostic identifies the features that use the conventional helper. Core now mounts once with `as: :rails_ai_admin` at the same `/admin` URL and retains the original `admin_path` URL helper for host callers. The doctor reports `[ok] mount`. A request test verifies that the query value is filtered from the admin request path and parameters. [Rails AI Admin](https://github.com/yorzi/rails_ai_admin)
 
-## rails_ai_admin 1.0.0.pre.1 offers two CSV write workflows
+## Contact CSV confirmation is supported upstream in rails_ai_admin 1.0.0.pre.2
 
-With Rails 8.1.4.1 and Ruby 4.0.10, the native CSV screen offers an immediate import after a successful check of more than 100 rows. It also supports creating a review draft and confirming the reviewed selection. These choices matter to hosts that require recorded human confirmation. RelayMill routes the immediate contact import action into the same review draft and uses the engine's existing confirmation, row receipts and recovery scan.
+Version 1.0.0.pre.1 offered an immediate CSV write after checking more than 100 rows. RelayMill previously redirected that action into a draft with a controller prepend. Version 1.0.0.pre.2 adds the per-resource `require_import_review` declaration. Core now declares it on `ContactAdmin` and has removed the prepend. After checking a large upload, the form offers review and hides the immediate write action. A client submitting the earlier action still receives a review draft.
 
-Reproduce the host behavior with `bin/rails test test/admin_contact_import_test.rb`. The repeated-address case submits the immediate action and observes a draft before any writes. A possible upstream contribution is a per-resource setting that requires review and presents the same workflow on the upload screen. No upstream issue has been filed. [Rails AI Admin](https://github.com/yorzi/rails_ai_admin)
+**Verified on Ruby 4.0.10.** Run `bin/rails test test/admin_contact_import_test.rb test/admin_resources_test.rb` for the 125-row check, legacy action, workspace isolation, interruption, replay and existing opt-outs. Run `bundle exec bin/test-browser-s0 --contact-import` for confirmation in Chromium and the final Solid Queue receipt. [Published package](https://rubygems.org/gems/rails_ai_admin/versions/1.0.0.pre.2)
+
+## Assistant model selection in rails_ai_admin 1.0.0.pre.2
+
+Source inspection of `RailsAiAdmin::Assistant.create_chat!` shows that new chats take their model and provider from the instance configuration. The host adapter can provide a RubyLLM context for the current actor and tenant. RelayMill's model settings support a different active preset in each workspace. A candidate upstream extension is an adapter hook for choosing the model and provider when a chat starts. The two-workspace chat and confirmation path still needs runtime qualification. [Published package](https://rubygems.org/gems/rails_ai_admin/versions/1.0.0.pre.2)

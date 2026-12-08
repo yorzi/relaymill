@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261208-05 — Adopt native mandatory contact CSV review
+
+Updated the locked admin engine to 1.0.0.pre.2 and removed the contact import controller prepend. The conventional engine mount helper enables admin request log filtering, with the original URL helper retained for callers. The large-file check now offers review, the legacy submit action creates a draft, and the existing interruption and unsubscribe regressions pass. Chromium confirmed all 125 records through Solid Queue.
+
 ### WORK-20261208-03 — Review and resume workspace contact CSV imports
 
 Workspace administrators review a mapped CSV before creating contacts. A local 125-row Chromium run with a Solid Queue worker reached the final receipt. Request tests lose a continuation after 25 rows, resume with the engine scan, replay completion, preserve an existing topic opt-out and stop the remaining rows after role loss. Imported identities have no marketing permission. The assistant portion of FR-12-AC-02 remains open.

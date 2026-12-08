@@ -12,6 +12,13 @@ class AdminResourcesTest < ActionDispatch::IntegrationTest
     post session_path, params: { email_address: @user.email_address, password: @password, authenticity_token: csrf }
   end
 
+  test "mounted admin requests redact search values from the logged URL" do
+    get "/admin/contacts", params: { q: "synthetic-private-query" }
+    assert_redirected_to "/admin/contacts"
+    assert_equal "[FILTERED]", request.filtered_parameters.fetch("q")
+    refute_includes request.filtered_path, "synthetic-private-query"
+  end
+
   test "all declared resource pages scope rows, including requests through their broadcast" do
     local = populate(@workspace, "Alder")
     foreign = populate(@other, "Birch")
