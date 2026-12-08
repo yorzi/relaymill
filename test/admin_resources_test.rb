@@ -73,7 +73,7 @@ class AdminResourcesTest < ActionDispatch::IntegrationTest
       get "/admin/#{key}/#{record.id}/edit"
       assert_response :not_found
       get "/admin/#{key}/imports/new"
-      assert_response :not_found
+      assert_response(key == :contacts ? :success : :not_found)
     end
   end
 

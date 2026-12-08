@@ -18,6 +18,12 @@ From the contact detail page, use **Add channel identity** to attach another add
 
 With Chromium and the host assets installed, run `bundle exec bin/test-browser-s0 --contacts` to create a synthetic contact, bind email and Slack, and reopen the saved record from the list.
 
+### Import a contact CSV
+
+In the active workspace, open **Administration → Contacts**, expand the list tools and choose the CSV import. Upload a header row with `email` and optionally `name` and `locale` (`en` or `zh-CN`). Choose review, inspect the column mapping and selected rows, then confirm. An address already registered in the workspace cannot create another identity. Exclude the row and refresh the review, or correct the file. Use a distinct address for each new contact. Imports create unsubscribed email identities. Topic consent is recorded separately.
+
+For more than 100 selected rows, run a Solid Queue worker listening on `rails_ai_admin`. Refresh the draft for created, waiting, failed and skipped counts. If a queued continuation is lost, run `bin/rails rails_ai_admin:imports:scan` with the worker running. Each chunk rechecks the admitting membership and resumes from queued rows. The interrupted-run request test is `bin/rails test test/admin_contact_import_test.rb`. A complete browser run with a local worker is `bundle exec bin/test-browser-s0 --contact-import`. [Review screen](docs/human/screenshots/admin/contact-import-review.png) · [Completed import](docs/human/screenshots/admin/contact-import-result.png)
+
 ### Use model credentials
 
 A workspace administrator can open **Model settings** from their active workspace, configure either preset and check saved model metadata.

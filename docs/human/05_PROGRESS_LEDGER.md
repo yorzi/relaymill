@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261208-03 — Review and resume workspace contact CSV imports
+
+Workspace administrators review a mapped CSV before creating contacts. A local 125-row Chromium run with a Solid Queue worker reached the final receipt. Request tests lose a continuation after 25 rows, resume with the engine scan, replay completion, preserve an existing topic opt-out and stop the remaining rows after role loss. Imported identities have no marketing permission. The assistant portion of FR-12-AC-02 remains open.
+
 ### WORK-20261208-01 — Govern workspace records through the mounted admin
 
 Registered eight operational resource types with scoped rows and explicit fields. The workspace name edit records its actor, workspace, changed field and UI origin. A two-workspace request suite exercised list and detail isolation, approval ownership through the broadcast, denied writes and revoked administrator access. Chromium renamed the active workspace and opened its history. The MCP fixture and storage qualification were rerun independently. Reviewed imports above 100 rows and assistant-confirmed changes remain open.

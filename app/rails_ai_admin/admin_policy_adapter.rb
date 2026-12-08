@@ -17,6 +17,8 @@ class AdminPolicyAdapter < RailsAiAdmin::Authorization::Adapter
     case action
     when :index, :show
       return false unless known?(resource)
+    when :create
+      return false unless resource.key == :contacts
     when :update
       return false unless resource.key == :workspaces
     else
@@ -33,10 +35,19 @@ class AdminPolicyAdapter < RailsAiAdmin::Authorization::Adapter
 
   def fields(context:, resource:, action:, record: nil)
     return [] unless administrator?(context)
+    if resource.key == :contacts
+      return %i[id name locale created_at] if action == :read
+      return %i[email name locale] if action == :write && record&.new_record?
+      return []
+    end
     return resource.fields.map(&:name) if action == :read && known?(resource)
     return [ :name ] if resource.key == :workspaces && action == :write
 
     []
+  end
+
+  def import_records?(context:, resource:)
+    resource.key == :contacts && administrator?(context)
   end
 
   def view_history?(context:, resource:, record:)

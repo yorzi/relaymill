@@ -4,7 +4,9 @@ class Contact < ApplicationRecord
   encrypts :email, deterministic: true
   validates :locale, inclusion: { in: %w[en zh-CN] }
   validates :name, length: { maximum: 255 }
+  before_validation :bind_primary_email, on: :create
   validate :has_identifier
+  validate :primary_email_available, on: :create
 
   def build_identity(channel_type:, address:)
     identity = channel_identities.build(workspace: workspace, channel_type: channel_type, address: address)
@@ -30,6 +32,29 @@ class Contact < ApplicationRecord
   end
 
   private
+
+  # Admin imports assign the email column directly. Keep the primary address and its
+  # channel identity in the same transaction, including when validation is retried.
+  def bind_primary_email
+    return if email.blank? && !@primary_from_email
+    return unless @primary_from_email || channel_identities.empty?
+
+    @primary_from_email ||= channel_identities.build(workspace: workspace, channel_type: "email")
+    @primary_from_email.address = email
+    self.email = @primary_from_email.normalized_address
+    self.email_domain = email&.split("@")&.last
+  end
+
+  def primary_email_available
+    return unless @primary_from_email
+    unless @primary_from_email.valid?
+      errors.add(:email, :invalid)
+      return
+    end
+    if ChannelIdentity.exists?(workspace_id: workspace_id, channel_type: "email", address_digest: @primary_from_email.address_digest)
+      errors.add(:email, "is already registered in this workspace")
+    end
+  end
 
   def has_identifier
     errors.add(:base, "An identity is required") if email.blank? && external_id.blank? && channel_identities.empty?

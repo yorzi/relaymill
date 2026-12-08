@@ -10,12 +10,13 @@ when [] then ["node", "test/s0/asset_navigation.mjs"]
 when ["--ses-channel"] then ["node", "test/s0/ses_channel.mjs"]
 when ["--unsubscribe"] then ["node", "test/s0/unsubscribe.mjs"]
 when ["--broadcast-draft"] then ["node", "test/s0/broadcast_draft.mjs"]
+when ["--contact-import"] then ["node", "test/s0/contact_import.mjs"]
 when ["--admin-resources"] then ["node", "test/s0/admin_resources.mjs"]
 when ["--segments"] then ["node", "test/s0/segments.mjs"]
 when ["--approval"] then ["node", "test/s0/broadcast_approval.mjs"]
 when ["--contacts"] then ["node", "test/s0/contacts.mjs"]
 when ["--ios-safari"] then [RbConfig.ruby, "test/s0/ios_navigation.rb"]
-else abort "Usage: bin/test-browser-s0 [--ios-safari | --ses-channel | --contacts | --unsubscribe | --broadcast-draft | --segments | --approval | --admin-resources]"
+else abort "Usage: bin/test-browser-s0 [--ios-safari | --ses-channel | --contacts | --unsubscribe | --broadcast-draft | --segments | --approval | --admin-resources | --contact-import]"
 end
 ENV["RAILS_ENV"] = "test"
 ENV["RELAYMILL_BROWSER_PASSWORD"] = SecureRandom.hex(32)
@@ -80,6 +81,12 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
     end
   end
 
+  if ARGV == ["--contact-import"]
+    RailsAiAdmin::ImportBatchJob.queue_adapter = :solid_queue
+    worker = SolidQueue::Worker.new(queues: [RailsAiAdmin.configuration.queue_name], threads: 1, polling_interval: 0.05)
+    worker.start
+  end
+
   failed_requests = Queue.new
   server = Puma::Server.new(lambda do |env|
     response = Rails.application.call(env)
@@ -92,10 +99,15 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
     origin = "http://127.0.0.1:#{server.connected_ports.fetch(0)}"
     success = system({ "RELAYMILL_BROWSER_ORIGIN" => origin }, *browser)
   ensure
+    worker&.stop
     server.stop(true)
     ActiveRecord::Base.connection_handler.clear_all_connections!
   end
   abort "HTTP errors: #{failed_requests.size} (first: #{failed_requests.pop})" unless failed_requests.empty?
   abort "Browser checks failed" unless success
+  if ARGV == ["--contact-import"]
+    abort "Unexpected import totals" unless Workspace.sole.contacts.count == 125 &&
+      ChannelIdentity.where(workspace: Workspace.sole, subscribed: false).count == 125 && MarketingPermission.count.zero?
+  end
   WebMock.assert_requested(setup_request, times: 1) if setup_request
 end

@@ -78,3 +78,9 @@ bundle exec bin/test-browser-s0 --admin-resources
 ```
 
 A documentation contribution could give the diagnostic's expected output for a single custom helper and identify which integrations require the conventional helper. Coverage here is limited to the exercised web routes and host pairing. [Rails AI Admin](https://github.com/yorzi/rails_ai_admin)
+
+## rails_ai_admin 1.0.0.pre.1 offers two CSV write workflows
+
+With Rails 8.1.4.1 and Ruby 4.0.10, the native CSV screen offers an immediate import after a successful check of more than 100 rows. It also supports creating a review draft and confirming the reviewed selection. These choices matter to hosts that require recorded human confirmation. RelayMill routes the immediate contact import action into the same review draft and uses the engine's existing confirmation, row receipts and recovery scan.
+
+Reproduce the host behavior with `bin/rails test test/admin_contact_import_test.rb`. The repeated-address case submits the immediate action and observes a draft before any writes. A possible upstream contribution is a per-resource setting that requires review and presents the same workflow on the upload screen. No upstream issue has been filed. [Rails AI Admin](https://github.com/yorzi/rails_ai_admin)

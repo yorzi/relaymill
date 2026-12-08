@@ -32,6 +32,7 @@
 | S1 · FR-02-AC-02 / FR-04-AC-02 · contact broadcasts | Register approved schedules and prepare frozen deliveries when due. | PASS · LOCAL · WORK-20261207-03 · `bin/rails test test/broadcast_approval_test.rb`. Also run `bundle exec bin/test-browser-s0 --approval` for the two-process due check. Local suppression and claim preparation only. |
 | S2 preview / S1 approval · FR-04-AC-01 / FR-10 · identity-specific plain-text preview | Preview personalized email for a specific workspace identity. | PASS · LOCAL · WORK-20261207-05 · `bundle exec bin/test-browser-s0 --approval`. Local Chromium, synthetic contacts, real Liquid rendering. Covers saved drafts and approval binding. |
 | S1 · FR-12-AC-01 · operational resources and workspace rename | Govern workspace records through the mounted admin. | PASS · LOCAL · WORK-20261208-01 · `bin/rails test test/admin_resources_test.rb`. 4 tests and 113 assertions, plus `bundle exec bin/test-browser-s0 --admin-resources` for the actual form and history page. |
+| S1 · FR-12-AC-02, CSV portion / FR-02-AC-02, reimport | Review and resume workspace contact CSV imports. | PASS · LOCAL · WORK-20261208-03 · `bin/rails test test/admin_contact_import_test.rb`. The mounted Chromium and Solid Queue check uses 125 synthetic rows. See the [review and recovery instructions](../../RE_ENTRY.md#import-a-contact-csv). |
 
 Record the revision, command, observed result and evidence scope for each run. FR-06-AC-01 also requires checks against the real application models in S1 and named desktop clients in S6.
 
