@@ -30,9 +30,9 @@ class BroadcastsController < ApplicationController
   end
 
   def update
-    input = params.expect(broadcast: %i[subject body_markdown scheduled_at segment_id channel_account_id])
+    input = params.expect(broadcast: %i[subject body_markdown email_format scheduled_at segment_id channel_account_id])
     @broadcast.with_lock do
-      attrs = input.slice(:subject, :body_markdown)
+      attrs = input.slice(:subject, :body_markdown, :email_format)
       attrs[:segment] = @workspace.segments.find(input[:segment_id]) if input[:segment_id].present?
       attrs[:segment] = nil if input.key?(:segment_id) && input[:segment_id].blank?
       attrs[:channel_account] = @workspace.channel_accounts.find(input[:channel_account_id]) if input[:channel_account_id].present?

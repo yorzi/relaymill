@@ -1,0 +1,22 @@
+<mjml>
+  <mj-head>
+    <mj-attributes>
+      <mj-all font-family="Arial, Helvetica, sans-serif" />
+    </mj-attributes>
+    <mj-style>
+      .letter h1, .letter h2, .letter h3 { font-family: Georgia, serif; color: #183e32; line-height: 1.2; }
+      .letter h1 { font-size: 30px; }
+      .letter h2 { font-size: 24px; }
+      .letter p, .letter ul, .letter ol { margin: 0 0 16px; }
+      .letter a { color: #17664f; text-decoration: underline; }
+      .letter blockquote { margin: 16px 0; padding-left: 14px; border-left: 3px solid #9cbaac; }
+    </mj-style>
+  </mj-head>
+  <mj-body background-color="#f1f4ef" width="600px">
+    <mj-section padding="16px 12px">
+      <mj-column background-color="#ffffff" border-top="4px solid #316652" padding="24px 12px">
+        <mj-text css-class="letter" font-size="16px" line-height="1.65" color="#263d34">RELAYMILL_LETTER_CONTENT</mj-text>
+      </mj-column>
+    </mj-section>
+  </mj-body>
+</mjml>

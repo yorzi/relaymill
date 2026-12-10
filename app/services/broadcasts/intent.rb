@@ -39,7 +39,9 @@ module Broadcasts
         "workspace_id" => broadcast.workspace_id.to_s, "broadcast_id" => broadcast.id.to_s,
         "channel_account_id" => broadcast.channel_account_id&.to_s, "channel_type" => broadcast.channel_type,
         "topic" => broadcast.topic, "subject" => broadcast.subject, "body_markdown" => broadcast.body_markdown,
-        "template_id" => nil, "template_revision_digest" => nil, "rendered_inputs_digest" => digest(input_digests),
+        "template_id" => ("studio_letter" if broadcast.email_format == "studio_letter"),
+        "template_revision_digest" => (StudioLetter::REVISION if broadcast.email_format == "studio_letter"),
+        "rendered_inputs_digest" => digest(input_digests),
         "segment_id" => broadcast.segment_id&.to_s, "segment_predicate_json" => broadcast.segment&.predicate,
         "recipient_snapshot_digest" => digest(snapshot), "target_kind" => "contact",
         "channel_destination_snapshot_digest" => nil, "scheduled_at_iso8601" => broadcast.scheduled_at&.utc&.iso8601(6)

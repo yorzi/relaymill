@@ -1,0 +1,10 @@
+{
+  "name": "relaymill-email-template-compiler",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "mjml": "5.4.1"
+  }
+}

@@ -1,13 +1,16 @@
 class Broadcast < ApplicationRecord
   class InvalidRecipient < StandardError; end
 
+  CONTENT_FIELDS = %w[subject body_markdown scheduled_at segment_id channel_account_id email_format].freeze
+
   belongs_to :segment, optional: true
   belongs_to :channel_account, optional: true
   belongs_to :workspace
+  validates :email_format, inclusion: { in: %w[plain_text studio_letter] }
   validates :subject, length: { maximum: 250 }
   validates :body_markdown, length: { maximum: 100_000 }
   has_many :broadcast_approvals
-  after_update :supersede_approvals, if: -> { (saved_changes.keys & %w[subject body_markdown scheduled_at segment_id channel_account_id]).any? }
+  after_update :supersede_approvals, if: -> { (saved_changes.keys & CONTENT_FIELDS).any? }
   has_many :broadcast_recipients
   validates :name, presence: true, length: { maximum: 160 }
   validates :topic, format: { with: MarketingPermission::TOPIC }
@@ -65,7 +68,7 @@ class Broadcast < ApplicationRecord
   end
 
   def preserve_started_content
-    if (changes.keys & %w[subject body_markdown scheduled_at segment_id channel_account_id]).any? && started?
+    if (changes.keys & CONTENT_FIELDS).any? && started?
       errors.add(:base, "This broadcast has started. Create a new draft.")
     end
   end

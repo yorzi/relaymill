@@ -14,6 +14,7 @@
   <section>
     <details open>
       <summary>Submitted message</summary>
+      <% if @approval.intent["template_id"] == "studio_letter" %><p class="field-help">Studio letter · HTML and plain text</p><% end %>
       <h2><%= @approval.intent.fetch("subject") %></h2>
       <p class="submitted-body"><%= @approval.intent.fetch("body_markdown") %></p>
     </details>

@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261210-01 — Render a studio letter and test it against the signed-in mailbox
+
+Operators can save an HTML format, review an identity's HTML or plain text at desktop and phone widths, and request a test addressed to their own login. The MJML layout is compiled offline, Commonmarker renders the authored Markdown, Liquid provides scoped identity fields and Premailer inlines CSS. Request tests cover scope, permission and superseded approval. Chromium confirmed both message parts against synthetic SES with zero production deliveries and no additional contacts. Marketing dispatch, provider receipts and final DKIM verification remain open.
+
 ### WORK-20261208-05 — Adopt native mandatory contact CSV review
 
 Updated the locked admin engine to 1.0.0.pre.2 and removed the contact import controller prepend. The conventional engine mount helper enables admin request log filtering, with the original URL helper retained for callers. The large-file check now offers review, the legacy submit action creates a draft, and the existing interruption and unsubscribe regressions pass. Chromium confirmed all 125 records through Solid Queue.

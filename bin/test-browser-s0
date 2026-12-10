@@ -63,6 +63,17 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
   end
 
   if ARGV == ["--approval"]
+    require "webmock"
+    WebMock.enable!
+    WebMock.disable_net_connect!
+    letter_request = WebMock.stub_request(:post, "https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails").with do |request|
+      mail = JSON.parse(request.body)
+      body = mail.dig("Content", "Simple", "Body")
+      mail["Destination"] == { "ToAddresses" => ["operator@example.test"] } &&
+        mail.dig("Content", "Simple", "Subject", "Data") == "[Test] December studio notes" &&
+        body.dig("Text", "Data").include?("Hello Test reader,") &&
+        Nokogiri::HTML5(body.dig("Html", "Data")).at_css("h2").text.strip == "Hello Test reader,"
+    end.to_return_json(body: { MessageId: "synthetic-test-copy" })
     workspace = Workspace.sole
     membership = workspace.memberships.sole
     membership.update!(approver: true)
@@ -90,6 +101,10 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
   failed_requests = Queue.new
   server = Puma::Server.new(lambda do |env|
     response = Rails.application.call(env)
+    if letter_request && env["PATH_INFO"].end_with?("/preview/test_email")
+      raise "Test copy created business records" unless Delivery.count.zero? && BroadcastApproval.count.zero? &&
+        Contact.count == 2 && ChannelIdentity.count == 2
+    end
     failed_requests << "#{response.first} #{env.fetch('PATH_INFO')}" if response.first >= 400
     response
   end)
@@ -109,5 +124,6 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
     abort "Unexpected import totals" unless Workspace.sole.contacts.count == 125 &&
       ChannelIdentity.where(workspace: Workspace.sole, subscribed: false).count == 125 && MarketingPermission.count.zero?
   end
+  WebMock.assert_requested(letter_request, times: 1) if letter_request
   WebMock.assert_requested(setup_request, times: 1) if setup_request
 end

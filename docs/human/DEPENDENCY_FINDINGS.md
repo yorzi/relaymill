@@ -88,3 +88,9 @@ Version 1.0.0.pre.1 offered an immediate CSV write after checking more than 100 
 ## Assistant model selection in rails_ai_admin 1.0.0.pre.2
 
 Source inspection of `RailsAiAdmin::Assistant.create_chat!` shows that new chats take their model and provider from the instance configuration. The host adapter can provide a RubyLLM context for the current actor and tenant. RelayMill's model settings support a different active preset in each workspace. A candidate upstream extension is an adapter hook for choosing the model and provider when a chat starts. The two-workspace chat and confirmation path still needs runtime qualification. [Published package](https://rubygems.org/gems/rails_ai_admin/versions/1.0.0.pre.2)
+
+## MJML template compiler · 2026-12-10
+
+MJML 5.4.1 compiled the fixed Studio letter layout successfully on Node 24.22.3. Installing its CLI also emitted deprecation notices for `glob@13.0.7` and `whatwg-encoding@3.1.1`. The isolated compiler lockfile's npm audit returned 43 moderate package findings, including transitive dependents, with no high or critical findings. Advisory entries originate in `css-what`, `glob` and `minimatch`. Test resolution with MJML 5.4.0 still reported 43 moderate findings. This is a dependency audit observation, with no exploit or runtime incident reproduced.
+
+Run `npm ci --prefix scripts/email-template`, `npm --prefix scripts/email-template audit` and `npm --prefix scripts/email-template ls css-what glob minimatch` to recheck the current advisory data and dependency paths. A candidate upstream contribution is to qualify updates against the compiler's CLI and CSS fixtures. RelayMill uses MJML for the repository-owned template at maintenance time. The deployed application loads its checked-in HTML and renders recipient data with Ruby. [MJML](https://github.com/mjmlio/mjml)

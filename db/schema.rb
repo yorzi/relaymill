@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_07_000600) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_000100) do
   create_table "address_suppressions", force: :cascade do |t|
     t.integer "workspace_id", null: false
     t.string "channel_type", null: false
@@ -75,6 +75,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000600) do
     t.string "subject"
     t.text "body_markdown"
     t.datetime "scheduled_at"
+    t.string "email_format", default: "plain_text", null: false
     t.index ["workspace_id", "id"], name: "index_broadcasts_on_workspace_id_and_id", unique: true
     t.index ["workspace_id"], name: "index_broadcasts_on_workspace_id"
   end

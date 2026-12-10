@@ -54,6 +54,55 @@ class BroadcastApprovalAccessTest < ActionDispatch::IntegrationTest
     assert_select "[role=alert]", text: /contact.name/
   end
 
+  test "studio letter previews both parts for the selected identity and binds the template to approval" do
+    reader = @workspace.contacts.sole
+    reader.update!(name: "Birch **Studio**")
+    alternate = reader.build_identity(channel_type: "email", address: "alternate@example.test")
+    reader.save!
+    body = "## Hello {{ contact.name }}\n\n**Inbox**: {{ contact.email }}\n\n[Programme](https://example.test/schedule)"
+    patch workspace_broadcast_path(@workspace, @draft), params: {
+      broadcast: { email_format: "studio_letter", body_markdown: body }, authenticity_token: @token
+    }
+    assert_response :see_other
+    assert_equal "studio_letter", @draft.reload.email_format
+    assert_equal "superseded", @approval.reload.status
+    preview = workspace_broadcast_preview_path(@workspace, @draft)
+    assert_no_difference [ "Delivery.count", "BroadcastRecipient.count", "BroadcastApproval.count" ] do
+      get preview, params: { identity_id: alternate.id }
+      assert_response :success
+      frame = css_select("iframe[sandbox]").sole
+      assert_equal "", frame["sandbox"]
+      letter = Nokogiri::HTML5(frame["srcdoc"])
+      assert_equal "Hello Birch **Studio**", letter.at_css("h2").text.strip
+      assert_match(/font-size:/, letter.at_css("h2")["style"])
+      assert_equal [ "Inbox" ], letter.css("strong").map { |node| node.text.strip }
+      assert_equal "https://example.test/schedule", letter.at_css("a")["href"]
+      assert_includes letter.text, alternate.address
+      get preview, params: { identity_id: alternate.id, part: "text" }
+      assert_response :success
+      assert_select "iframe", count: 0
+      assert_select ".mail-body", text: /Inbox: alternate@example.test/
+    end
+    approval = BroadcastApproval.submit!(@draft, @approval.submitted_by)
+    assert_equal "studio_letter", approval.intent.fetch("template_id")
+    assert_match(/\A[0-9a-f]{64}\z/, approval.intent.fetch("template_revision_digest"))
+    @draft.update!(email_format: "plain_text")
+    assert_equal "superseded", approval.reload.status
+  end
+
+  test "viewer and cross-workspace requests cannot send test copies" do
+    @member.update!(role: "viewer")
+    get workspace_broadcast_preview_path(@workspace, @draft)
+    assert_response :success
+    assert_select "button", text: "Send test to me", count: 0
+    post test_email_workspace_broadcast_preview_path(@workspace, @draft), params: { authenticity_token: @token }
+    assert_response :forbidden
+    other = Workspace.create!(name: "Other workspace")
+    post test_email_workspace_broadcast_preview_path(other, @draft), params: { authenticity_token: @token }
+    assert_response :not_found
+    assert_empty Delivery.all
+  end
+
   test "only an explicitly authorized member can approve the reviewed request" do
     assert_select "details[open]", text: /Synthetic content/
     attempt = approve_workspace_broadcast_approval_path(@workspace, @draft, @approval)

@@ -34,7 +34,11 @@ module Broadcasts
     end
 
     def render(identity)
-      @template.render!({ "contact" => self.class.values_for(identity, fields) }, strict_variables: true, strict_filters: true)
+      render_with(self.class.values_for(identity, fields))
+    end
+
+    def render_with(values)
+      @template.render!({ "contact" => values }, strict_variables: true, strict_filters: true)
     rescue Liquid::Error => error
       raise Invalid, error.message
     end

@@ -4,13 +4,19 @@ module RelayMill
   module Senders
     class AwsSes
       def self.setup_test(account:, user:)
+        test_message(account: account, user: user, subject: "RelayMill channel test",
+          text: "You requested a test of your workspace email channel.")
+      end
+
+      def self.test_message(account:, user:, subject:, text:, html: nil)
         client = client_for(account)
         return :configuration unless client
 
+        body = { text: { data: text, charset: "UTF-8" } }
+        body[:html] = { data: html, charset: "UTF-8" } if html
         response = client.send_email(from_email_address: account.from_address,
           destination: { to_addresses: [ user.email_address ] },
-          content: { simple: { subject: { data: "RelayMill channel test" },
-            body: { text: { data: "You requested a test of your workspace email channel." } } } })
+          content: { simple: { subject: { data: subject, charset: "UTF-8" }, body: body } })
         response.message_id.present? ? :accepted : :unknown
       rescue ActiveRecord::Encryption::Errors::Base, KeyError
         :configuration

@@ -4,6 +4,8 @@ ruby file: ".ruby-version"
 gem "rails", "~> 8.1.4", ">= 8.1.4.1"
 gem "json", "~> 3.2" # RFC 8785 canonical approval fingerprints
 gem "liquid", "~> 5.5", require: false
+gem "commonmarker", "~> 2.0", require: false
+gem "premailer", "~> 1.0", require: false
 gem "sqlite3", "~> 2.10"
 gem "bcrypt", "~> 3.1"
 gem "rack-attack", "~> 6.8"

@@ -76,3 +76,21 @@
 .settings-panel legend { font-weight: 650; margin-bottom: .5rem; }
 .settings-panel input:not([type=submit]), .settings-panel select { min-width: 0; width: 100%; max-width: 100%; }
 .settings-panel label { margin-top: .4rem; }
+
+.preview-parts { display: inline-flex; gap: .2rem; background: #edf2ed; padding: .2rem; border-radius: .5rem; margin: 0; }
+.preview-parts a { padding: .35rem .9rem; border-radius: .35rem; color: #42584c; font-size: .9rem; text-decoration: none; }
+.preview-parts a[aria-current=page] { background: white; color: #173d2f; font-weight: 650; box-shadow: 0 1px 3px #173d2f30; }
+.letter-frame { display: block; width: 100%; height: clamp(22rem, 55vh, 38rem); margin-top: 1.2rem; border: 1px solid #d8e2da; border-radius: .4rem; }
+@media (max-width: 680px) {
+  .mail-preview { padding: 1rem; }
+  .preview-columns { margin-top: 1rem; }
+  .mail-preview aside { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem; }
+  .mail-preview aside h2, .mail-preview aside p { grid-column: 1 / -1; }
+  .mail-preview aside p { margin: 0; }
+  .identity-choice { margin: 0; }
+  .mail-preview article { padding: 1rem; }
+}
+.test-copy { grid-column: 1 / -1; margin-top: 1.3rem; padding-top: .9rem; border-top: 1px solid #cfdcd4; }
+.test-copy form { margin: .5rem 0 0; }
+.test-copy button { padding: .4rem .8rem; color: #fff; background: #27533f; border-color: #27533f; font-weight: 600; }
+.test-result { grid-column: 1 / -1; }

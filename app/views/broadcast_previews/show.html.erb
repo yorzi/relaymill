@@ -7,29 +7,50 @@
   <div class="preview-columns">
     <aside aria-label="Preview identity">
       <h2>Preview as</h2>
-      <p>Choose an email identity to render the saved draft.</p>
+      <p>Select a recipient to check their copy.</p>
       <% @identities.each do |identity| %>
-        <%= link_to workspace_broadcast_preview_path(@workspace, @broadcast, identity_id: identity.id, after: params[:after].presence),
+        <%= link_to workspace_broadcast_preview_path(@workspace, @broadcast, identity_id: identity.id, after: params[:after].presence, part: params[:part].presence),
             class: "identity-choice", aria: { current: ("true" if identity == @identity) } do %>
           <strong><%= identity.contact.name.presence || "Contact ##{identity.contact_id}" %></strong>
           <span><%= identity.address %></span>
         <% end %>
       <% end %>
-      <%= link_to "First identities", workspace_broadcast_preview_path(@workspace, @broadcast) if params[:after].present? %>
-      <%= link_to "More identities", workspace_broadcast_preview_path(@workspace, @broadcast, after: @identities.last.id) if @more %>
+      <%= link_to "First identities", workspace_broadcast_preview_path(@workspace, @broadcast, part: params[:part].presence) if params[:after].present? %>
+      <%= link_to "More identities", workspace_broadcast_preview_path(@workspace, @broadcast, after: @identities.last.id, part: params[:part].presence) if @more %>
+      <% if current_membership.role != "viewer" && @broadcast.channel_account && @broadcast.subject.present? && @broadcast.body_markdown.present? %>
+        <section class="test-copy">
+          <h2>Test copy</h2>
+          <p>Uses “Test reader” and your address, <%= current_user.email_address %>.</p>
+          <%= button_to "Send test to me", test_email_workspace_broadcast_preview_path(@workspace, @broadcast), params: { identity_id: @identity&.id, after: params[:after], part: params[:part] }.compact %>
+        </section>
+      <% end %>
+      <% if flash[:notice] %><p class="test-result" role="status"><%= flash[:notice] %></p><% end %>
     </aside>
-    <article aria-label="Plain-text email">
-      <div class="mail-format">Plain-text email</div>
+    <% html = @message&.html && params[:part] != "text" %>
+    <article aria-label="<%= html ? "HTML email" : "Plain-text email" %>">
       <% if @render_error %>
         <h2>Preview unavailable</h2>
         <p role="alert"><%= @render_error %></p>
       <% elsif @identity %>
-        <h2><%= @subject.presence || "(No subject)" %></h2>
+        <% if @message.html %>
+          <% selected = { identity_id: @identity.id, after: params[:after].presence } %>
+          <nav class="preview-parts" aria-label="Email format">
+            <%= link_to "HTML", workspace_broadcast_preview_path(@workspace, @broadcast, **selected), aria: { current: ("page" if html) } %>
+            <%= link_to "Plain text", workspace_broadcast_preview_path(@workspace, @broadcast, **selected, part: "text"), aria: { current: ("page" unless html) } %>
+          </nav>
+        <% else %>
+          <div class="mail-format">Plain-text email</div>
+        <% end %>
+        <h2><%= @message.subject.presence || "(No subject)" %></h2>
         <dl>
           <dt>From</dt><dd><%= @broadcast.channel_account&.from_address || "No sender selected" %></dd>
           <dt>To</dt><dd><%= @identity.address %></dd>
         </dl>
-        <div class="mail-body"><%= @body.presence || "(No message body)" %></div>
+        <% if html %>
+          <iframe class="letter-frame" title="Rendered studio letter" sandbox="" referrerpolicy="no-referrer" srcdoc="<%= @message.html %>"></iframe>
+        <% else %>
+          <div class="mail-body"><%= @message.text.presence || "(No message body)" %></div>
+        <% end %>
       <% else %>
         <h2>No email identities yet</h2>
         <%= link_to "View contacts", workspace_contacts_path(@workspace) %>
