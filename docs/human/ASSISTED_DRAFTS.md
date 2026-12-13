@@ -37,3 +37,14 @@ Only the originating member sees their pending suggestions. Review dates, names,
 Run `bin/rails test test/draft_proposals_test.rb` with disposable test databases, followed by `bundle exec bin/test-browser-s0 --assistant` with compiled assets and Playwright Chromium. The latter issues a token through the UI, makes real loopback MCP calls, verifies the broadcast count before and after confirmation, revokes the token and confirms a Chinese suggestion using an intercepted model response. No customer records, paid inference or sends are needed.
 
 The host offers bearer authentication and two tools. OAuth, PKCE and dynamic registration are exercised only in the isolated S0 fixture. Third-party desktop clients, live model quality, streaming and provider-specific model compatibility require separate checks.
+
+## Record the separate approval workflow
+
+After preparing the development browser checks, run the following from Core. Playwright starts recording in a fresh signed-in context. It leaves the login screen and the recipient's private opt-out tab out of the video. Use only the synthetic fixture.
+
+```sh
+RELAYMILL_WALKTHROUGH_DIR="$PWD/tmp/walkthrough" bundle exec bin/test-browser-s0 --marketing
+ffmpeg -i tmp/walkthrough/walkthrough.webm -t 90 -c:v copy -an tmp/workflow.webm
+```
+
+The recorded run creates a manual draft and uses a preconfigured approver, two consenting readers, a past UTC time and an intercepted provider. One reader unsubscribes in a second tab before dispatch. Check that the video shows one suppression, one simulated acceptance and zero confirmed deliveries. The pauses give viewers time to read. The export uses the first 90 seconds. Verify the receipt is visible before distributing a new recording, as slower machines can reach that step later. Run the same command without the recording variable for the phone viewport checks.

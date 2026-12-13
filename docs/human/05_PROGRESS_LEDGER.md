@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261213-09 — Record the signed-in browser workflow with synthetic recipients
+
+The [recording option](ASSISTED_DRAFTS.md#record-the-separate-approval-workflow) uses a separate browser context after login. The real local UI submitted a two-person broadcast to an authorized reviewer and recorded a later opt-out. One simulated acceptance and zero confirmed deliveries remained. The mobile path also passed with recording turned off.
+
 ### WORK-20261213-08 — Test a local Core installation and persistent encrypted data
 
 The [local preview](LOCAL_PREVIEW.md) builds Core, runs Caddy, Puma and Solid Queue, and keeps the SQLite stores and instance keys between runs. The [acceptance check](../agent/06_ACCEPTANCE_MATRIX.md) refused missing and mismatched keys and confirmed the original encrypted contact after rebuilding. The timings apply to a warm Docker cache.
