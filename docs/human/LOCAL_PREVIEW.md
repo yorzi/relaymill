@@ -1,0 +1,35 @@
+# Try RelayMill Core on your computer
+
+Start a private local instance from a source checkout with Docker Compose.
+
+After reading this guide, you will know how to create the first workspace, verify persistence and stop the preview.
+
+## Start here
+
+Use a clean checkout, a running local Docker engine with Compose, a POSIX shell, OpenSSL and curl. Reserve port 8443. The first build needs internet access for base images, Debian packages, gems and npm packages. Do not enter customer data, live sending credentials or model keys into this trial.
+
+```sh
+./install.sh --local
+./install.sh --status
+```
+
+Only Caddy publishes a host port, on 127.0.0.1. The Rails host listens on a shared Unix socket. Web and Solid Queue use an internal Docker network. This build runs in the Rails production environment with four local SQLite stores and a separate worker. It excludes local credentials and developer files from the build context. The preview has no public DNS or outbound provider setup.
+
+1. Check for a successful health response. Caddy issues a local certificate for localhost. The script validates it against the exported local CA without changing your system trust settings. You can repeat the check from the repository root.
+
+   ```sh
+   curl --noproxy '*' --cacert storage/local-preview/root.crt --resolve localhost:8443:127.0.0.1 https://localhost:8443/up
+   ```
+
+2. Use a dedicated browser profile that trusts this instance's local CA. Open `https://localhost:8443/bootstrap/new`. The installer leaves the one-time credential in the private file `storage/local-preview/bootstrap`. Read it privately and use it within 15 minutes. Rerun the local installer to replace an expired, unused credential. Never paste the file into an issue.
+3. Supply a synthetic email address, a unique password of at least 12 characters and a workspace name. The bootstrap page closes after first use. First-operator access does not grant broadcast approval rights.
+4. Open **Contacts**, add a synthetic email contact, then rerun the installer and sign in. The first workspace and encrypted address should still be readable. The installer restarts the local services, so finish edits before rerunning it.
+5. Stop the services with `./install.sh --stop`. This retains the local data and keys. Store a protected copy of `storage/local-preview/instance.keys` separately from backups. Missing keys or a changed key fingerprint with existing data stop the installer. Restore the matching material before retrying. The fingerprint detects accidental mismatches and is not a signed backup manifest.
+
+## Repeat the acceptance check
+
+In a fresh checkout with no local instance, install the locked npm packages and Playwright Chromium, then run `test/local-preview.sh`. The script consumes the one-time setup credential and creates a synthetic operator. It checks missing and wrong keys, first setup, the workspace, a Stimulus control, the encrypted contact, fresh login after a rebuild, a closed bootstrap page, a running worker and scheduler, and zero deliveries. It stops the containers and retains the disposable test files under the ignored preview directory. The Node HTTPS check verifies the local CA. The isolated Chromium test context allows the local certificate without installing it system-wide.
+
+On 2026-12-13 the local run used Docker Engine 29.5.3, Compose 5.1.4, Ruby 4.0.10 on Linux ARM64 and Caddy 2.11.9. With base images and dependency layers cached, the script reached its first verified HTTPS 200 in 5 seconds with empty application storage and 4 seconds on repeat. Timing ends before operator creation. The initial build needed an explicit npx executable. The separate proxy network and Unix socket allowed the loopback port to work while keeping Rails on an internal network. A cold VPS install, a public certificate, external mail and hosted AI remain unmeasured.
+
+[Review assistant suggestions](ASSISTED_DRAFTS.md) or return to the [development checks](../../RE_ENTRY.md).

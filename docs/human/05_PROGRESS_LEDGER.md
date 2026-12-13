@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261213-08 — Test a local Core installation and persistent encrypted data
+
+The [local preview](LOCAL_PREVIEW.md) builds Core, runs Caddy, Puma and Solid Queue, and keeps the SQLite stores and instance keys between runs. The [acceptance check](../agent/06_ACCEPTANCE_MATRIX.md) refused missing and mismatched keys and confirmed the original encrypted contact after rebuilding. The timings apply to a warm Docker cache.
+
 ### WORK-20261213-07 — Connect workspace tools and model suggestions to human review
 
 Personal bearer tokens can read counts or suggest copy using the application MCP endpoint. Both that path and the two model presets feed an encrypted, private suggestion. Confirmation rechecks authority and saves one draft without an audience or sender. The [guide](ASSISTED_DRAFTS.md) covers credentials, limits and the [local checks](../agent/06_ACCEPTANCE_MATRIX.md). The full Rails suite passed 101 tests and 1,092 assertions. The Pro mounted recovery drill also passed.

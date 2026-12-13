@@ -4,6 +4,8 @@ Core owns the Rails host, account sessions, workspace memberships and first-oper
 
 ### Initialize an instance
 
+For the loopback Docker build, follow the [local preview guide](docs/human/LOCAL_PREVIEW.md). The following steps apply to the standalone Rails checkout.
+
 Prepare the databases with `bin/rails db:prepare`. On a private local terminal, run `bin/rails relaymill:bootstrap` and submit the displayed credential at `/bootstrap/new` within 15 minutes. Reissuing it invalidates the previous credential. Successful setup creates the operator, first workspace and administrator membership together and closes the bootstrap path.
 
 Ordinary accounts use `/registration/new` and `/session/new`. Configure `INVITE_CODES` as comma-separated operator-issued invitations, or explicitly enable open registration with `REGISTRATION_OPEN=true`. A new account can create a workspace. It starts without access to existing workspaces. Workspace selection and admin access recheck current membership.

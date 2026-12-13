@@ -1,0 +1,38 @@
+#!/bin/sh
+# Use only an unused checkout. Leave the test data for inspection.
+set -eu
+cd "$(dirname "$0")/.."
+root=storage/local-preview
+if [ -e "$root" ] || [ -n "$(docker ps -aq --filter label=com.docker.compose.project=relaymill-local)" ]; then
+  echo 'A preview already exists. Use a fresh checkout and stop the existing project first.' >&2
+  exit 1
+fi
+umask 077
+# Check the refusal paths before creating the real fixture.
+mkdir -p "$root/data"
+printf 'synthetic\n' > "$root/data/.instance"
+if ./install.sh --local > "$root/check" 2>&1 || ! grep -q 'Existing data has no key file' "$root/check"; then
+  echo 'Missing key was not rejected.' >&2; exit 1
+fi
+openssl rand -hex 32 > "$root/instance.keys"
+if ./install.sh --local > "$root/check" 2>&1 || ! grep -q 'Key mismatch' "$root/check"; then
+  echo 'Wrong key was not rejected.' >&2; exit 1
+fi
+unlink "$root/check"
+unlink "$root/instance.keys"
+unlink "$root/data/.instance"
+echo 'Missing and mismatched keys were rejected before startup.'
+trap './install.sh --stop' EXIT
+./install.sh --local
+node test/local-preview.mjs --initialize
+key_digest=$(openssl dgst -sha256 "$root/instance.keys")
+./install.sh --local
+test "$key_digest" = "$(openssl dgst -sha256 "$root/instance.keys")"
+node test/local-preview.mjs --resume
+export LOCAL_UID="$(id -u)" LOCAL_GID="$(id -g)"
+docker compose --project-name relaymill-local --file compose.yaml exec -T web bin/rails runner '
+  raise unless Contact.sole.encrypted_attribute?(:email) && Contact.sole.email == "winter-reader@example.test"
+  raise unless SolidQueue::Process.where(kind: "Worker").exists? && SolidQueue::Process.where(kind: "Scheduler").exists?
+  raise if Delivery.exists?
+  puts "Encrypted sample, worker, scheduler and zero deliveries verified"
+'

@@ -1,0 +1,67 @@
+// Test only a disposable, freshly installed local preview. This consumes bootstrap.
+import assert from "node:assert/strict"
+import { randomBytes } from "node:crypto"
+import { readFile, stat, writeFile } from "node:fs/promises"
+import { get } from "node:https"
+import { chromium } from "playwright"
+
+const mode = process.argv[2]
+assert.ok(["--initialize", "--resume"].includes(mode))
+const root = "storage/local-preview/"
+const origin = "https://localhost:8443"
+const ca = await readFile(root + "root.crt")
+await new Promise((resolve, reject) => {
+  get(origin + "/up", { ca, family: 4 }, response => {
+    response.resume()
+    if (response.statusCode === 200) resolve()
+    else reject(new Error("Health check failed"))
+  }).on("error", reject)
+})
+const keys = await stat(root + "instance.keys")
+assert.equal(keys.mode & 0o777, 0o600)
+const fixture = root + "test-password"
+if (mode === "--initialize") {
+  assert.equal((await stat(root + "bootstrap")).mode & 0o777, 0o600)
+  await writeFile(fixture, randomBytes(24).toString("hex"), { mode: 0o600, flag: "wx" })
+} else {
+  await assert.rejects(stat(root + "bootstrap"), { code: "ENOENT" })
+}
+const password = await readFile(fixture, "utf8")
+// Node verified the local CA above. Never change the browser's system trust store.
+const browser = await chromium.launch()
+try {
+  const page = await browser.newPage({ ignoreHTTPSErrors: true })
+  const errors = []
+  page.on("pageerror", e => errors.push(e.name))
+  page.on("response", r => { if (r.status() >= 400) errors.push([r.status(), new URL(r.url()).pathname]) })
+  page.setDefaultTimeout(8000)
+  await page.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort())
+  if (mode === "--initialize") {
+    await page.goto(origin + "/bootstrap/new")
+    await page.getByLabel("One-time setup credential").fill(await readFile(root + "bootstrap", "utf8"))
+    await page.getByLabel("First workspace name").fill("Local trial")
+  } else {
+    await page.goto(origin + "/session/new")
+  }
+  await page.getByLabel("Email", { exact: true }).fill("local-operator@example.test")
+  await page.getByLabel("Password").fill(password)
+  await page.getByRole("button", { name: mode === "--initialize" ? "Create operator and workspace" : "Sign in" }).click()
+  await page.getByRole("heading", { name: "Local trial" }).waitFor()
+  await page.getByRole("button", { name: "Show connection details" }).click()
+  await page.getByText("RelayMill Core is connected.").waitFor()
+  await page.getByRole("link", { name: "Contacts" }).click()
+  if (mode === "--initialize") {
+    await page.getByLabel("Contact name").fill("Local reader")
+    await page.getByLabel("Channel address").fill("winter-reader@example.test")
+    await page.getByRole("button", { name: "Create contact" }).click()
+  } else {
+    await page.getByRole("link", { name: "Local reader" }).click()
+  }
+  await page.getByText("winter-reader@example.test", { exact: true }).waitFor()
+  assert.deepEqual(errors, [])
+  const response = await page.goto(origin + "/bootstrap/new")
+  assert.equal(response.status(), 404)
+  console.log(mode, "trusted local /up, workspace, Stimulus, encrypted contact display and closed bootstrap passed")
+} finally {
+  await browser.close()
+}
