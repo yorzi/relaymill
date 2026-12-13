@@ -1,5 +1,11 @@
 # Progress ledger
 
+### WORK-20261213-01 — Recheck the admin candidate, MCP fixture and email compiler
+
+Moved the host from Rails AI Admin 1.0.0.pre.2 to 1.0.0.rc1 and the isolated MCP fixture to 1.13.1. Updated Liquid, URI, REXML, net-imap and action_text-trix within their patch lines. The host has no resource named `tasks` and leaves the engine's assistant and MCP endpoints disabled. No host migration was needed.
+
+On Ruby 4.0.10, `bin/rails test` passed 74 tests and 822 assertions. The [acceptance matrix](../agent/06_ACCEPTANCE_MATRIX.md) records the local browser and loopback checks. Bundler Audit found no matches in the host or fixture with advisory database `b1a41cd1`, and Brakeman reported zero warnings. Both npm audits returned zero findings after [isolating three overrides in the compiler](DEPENDENCY_FINDINGS.md#compiler-audit-follow-up--2026-12-13). Rebuilding preserved the studio letter HTML.
+
 ### WORK-20261210-01 — Render a studio letter and test it against the signed-in mailbox
 
 Operators can save an HTML format, review an identity's HTML or plain text at desktop and phone widths, and request a test addressed to their own login. The MJML layout is compiled offline, Commonmarker renders the authored Markdown, Liquid provides scoped identity fields and Premailer inlines CSS. Request tests cover scope, permission and superseded approval. Chromium confirmed both message parts against synthetic SES with zero production deliveries and no additional contacts. Marketing dispatch, provider receipts and final DKIM verification remain open.

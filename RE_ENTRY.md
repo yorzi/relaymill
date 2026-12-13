@@ -125,7 +125,7 @@ When a draft uses contact fields, submission fingerprints the referenced inputs 
 
 An editor or administrator with a saved subject, body and sender can choose **Send test to me**. The message uses the signed-in email, the sample name “Test reader” and a `[Test]` subject prefix. Test copies create no contacts, approvals or production deliveries. The automated workflow intercepts SES locally and checks the exact destination and both message parts. Inbox delivery and the production marketing path require separate qualification.
 
-The application uses the compiled MJML layout checked into `app/email_templates`. To revise it, run `npm ci --prefix scripts/email-template` and `npm --prefix scripts/email-template run build`, then review both the MJML and HTML changes. The optional compiler has a separate lockfile. See the [compiler audit record](docs/human/DEPENDENCY_FINDINGS.md#mjml-template-compiler--2026-12-10).
+The application uses the compiled MJML layout checked into `app/email_templates`. To revise it, use Node 24.21.0 or 22.22.3, run `npm ci --prefix scripts/email-template --engine-strict --ignore-scripts` and `npm --prefix scripts/email-template run build`, then review both the MJML and HTML changes. The optional compiler has a separate lockfile. See the [compiler audit and override checks](docs/human/DEPENDENCY_FINDINGS.md#compiler-audit-follow-up--2026-12-13).
 
 Run `bin/rails test test/broadcast_approval_access_test.rb test/broadcast_approval_test.rb`. The Chromium approval workflow switches preview identity, checks the resolved values and continues through review and scheduling. Set `RELAYMILL_SCREENSHOT_DIR` to capture the working pages. [Workspace, editor and email previews](docs/human/screenshots/email-preview/).
 

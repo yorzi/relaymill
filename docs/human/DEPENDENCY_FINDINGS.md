@@ -94,3 +94,18 @@ Source inspection of `RailsAiAdmin::Assistant.create_chat!` shows that new chats
 MJML 5.4.1 compiled the fixed Studio letter layout successfully on Node 24.22.3. Installing its CLI also emitted deprecation notices for `glob@13.0.7` and `whatwg-encoding@3.1.1`. The isolated compiler lockfile's npm audit returned 43 moderate package findings, including transitive dependents, with no high or critical findings. Advisory entries originate in `css-what`, `glob` and `minimatch`. Test resolution with MJML 5.4.0 still reported 43 moderate findings. This is a dependency audit observation, with no exploit or runtime incident reproduced.
 
 Run `npm ci --prefix scripts/email-template`, `npm --prefix scripts/email-template audit` and `npm --prefix scripts/email-template ls css-what glob minimatch` to recheck the current advisory data and dependency paths. A candidate upstream contribution is to qualify updates against the compiler's CLI and CSS fixtures. RelayMill uses MJML for the repository-owned template at maintenance time. The deployed application loads its checked-in HTML and renders recipient data with Ruby. [MJML](https://github.com/mjmlio/mjml)
+
+### Compiler audit follow-up · 2026-12-13
+
+MJML 5.4.1 still resolves older major versions through the CLI, formatter and selector libraries. The isolated compiler now overrides [css-what](https://github.com/advisories/GHSA-4x64-245j-54h4) to 8.1.0, [glob](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g) to 14.0.9 and [minimatch](https://github.com/advisories/GHSA-c859-jr93-m5j4) to 11.0.13. These pins exceed the parent packages' declared ranges. Remove each override when a clean resolution without it passes the audit and reproduces the template.
+
+On Node 24.21.0 and npm 11.19.0 the following checks passed with zero audit findings. The CLI also expanded the file pattern successfully. The checked-in HTML was byte-identical after rebuilding on Node 22.22.3 and 24.21.0. The existing `whatwg-encoding` deprecation remains. Both the previous and current clean installs warn about an optional CSS minifier when explicitly enabling minification. The repository build leaves that option off.
+
+```sh
+npm ci --prefix scripts/email-template --engine-strict --ignore-scripts
+npm --prefix scripts/email-template audit
+npm --prefix scripts/email-template ls css-what glob minimatch
+scripts/email-template/node_modules/.bin/mjml -v 'app/email_templates/*.mjml'
+npm --prefix scripts/email-template run build
+git diff --exit-code -- app/email_templates/studio_letter.html
+```

@@ -38,6 +38,12 @@
 
 Record the revision, command, observed result and evidence scope for each run. FR-06-AC-01 also requires checks against the real application models in S1 and named desktop clients in S6.
 
+### Dependency regression · 2026-12-13 · WORK-20261213-01
+
+On Core `7a32d06` with the updated locks, `bin/test-mcp-s0` passed 15 tests and 126 assertions with MCP 1.13.1. `bin/test-storage-s0` passed 3 tests and 98 assertions. `bin/rails zeitwerk:check`, `bin/vite build --force` and production asset precompilation passed. `RAILS_ENV=test bin/rails rails_ai_admin:doctor` found the standard mount on 1.0.0.rc1 and left six review items, including host permissions and the workspace navigation override.
+
+Run `bundle exec bin/test-browser-s0` with no argument, then separately with `--admin-resources`, `--contact-import` and `--approval`. Chromium 159.0.8154.6 passed desktop and touch navigation, the workspace edit and history check, a 125-row reviewed import, personalized previews and an intercepted SES test copy. Competing workers produced one local claim and one suppression. Marketing submission and provider receipts remain open.
+
 ### Local MCP qualification · 2026-12-06
 
 Ran `bin/test-mcp-s0` on Ruby 4.0.10, Rails 8.1.4.1, Doorkeeper 5.9.10 and the official `mcp` gem 1.13.0. The Rails request suite passed 14 tests with 90 assertions. The loopback SDK client passed 1 test with 36 assertions. No skips or failures.
