@@ -14,7 +14,8 @@ class ChannelIdentity < ApplicationRecord
   before_update :advance_address_version, if: -> { will_save_change_to_address_digest? || will_save_change_to_contact_id? }
 
   def topic_opted_out?(topic)
-    ContactTopicOptOut.for_identity(self).exists?(topic: topic) || Suppression.for_identity(self).exists?(topic: topic)
+    topics = [ topic, TopicUnsubscribe::ALL_TOPICS ]
+    ContactTopicOptOut.for_identity(self).exists?(topic: topics) || Suppression.for_identity(self).exists?(topic: topics)
   end
 
   def recipient_status(topic:, version:)
@@ -31,6 +32,13 @@ class ChannelIdentity < ApplicationRecord
     channel_type == "email" ? value&.downcase : value
   end
 
+  def self.digest_for(workspace_id, channel_type, address)
+    key = Rails.application.key_generator.generate_key("relaymill/contact-address-index/v1", 32)
+    # Raw SQLite clients bind binary strings as BLOBs. Match the stored TEXT
+    # both immediately after an update and after reloading the identity.
+    OpenSSL::HMAC.hexdigest("SHA256", key, [ workspace_id, channel_type, address ].to_json).encode(Encoding::UTF_8)
+  end
+
   private
 
   def advance_address_version
@@ -40,7 +48,6 @@ class ChannelIdentity < ApplicationRecord
 
   def prepare_address
     self.address = normalized_address
-    key = Rails.application.key_generator.generate_key("relaymill/contact-address-index/v1", 32)
-    self.address_digest = OpenSSL::HMAC.hexdigest("SHA256", key, [ workspace_id, channel_type, address ].to_json)
+    self.address_digest = self.class.digest_for(workspace_id, channel_type, address)
   end
 end

@@ -26,7 +26,13 @@ class Broadcast < ApplicationRecord
   end
 
   def status
-    return "sending" if started?
+    if started?
+      statuses = deliveries.where(marketing: true).distinct.pluck(:status)
+      return "sending" if statuses.empty? || statuses.include?("claiming")
+      return "awaiting_confirmation" if statuses.include?("unknown")
+      return "completed_with_failures" if statuses.include?("failed")
+      return statuses == [ "suppressed" ] ? "suppressed" : "sent"
+    end
     return "scheduled" if broadcast_approvals.exists?(status: "approved", schedule_state: "scheduled")
 
     "draft"

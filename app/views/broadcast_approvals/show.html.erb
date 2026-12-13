@@ -6,6 +6,13 @@
     <h2>Sending scope</h2>
     <dl>
       <div class="identity-row"><dt>Sender</dt><dd><%= @approval.sender.fetch("from_address") %></dd></div>
+      <% if (profile = @approval.intent["marketing"]) %>
+        <div class="identity-row"><dt>Delivery</dt><dd>Marketing email via Amazon SES</dd></div>
+        <div class="identity-row"><dt>Postal address</dt><dd><%= profile.fetch("postal_address") %></dd></div>
+        <div class="identity-row"><dt>Unsubscribe site</dt><dd><%= profile.fetch("public_origin") %></dd></div>
+      <% else %>
+        <div class="identity-row"><dt>Delivery</dt><dd>Local preparation only. No marketing email will be sent.</dd></div>
+      <% end %>
       <div class="identity-row"><dt>Topic</dt><dd><%= @approval.intent.fetch("topic") %></dd></div>
       <div class="identity-row"><dt>Recipients</dt><dd><%= pluralize(@approval.snapshot.size, "contact") %></dd></div>
       <div class="identity-row"><dt>Scheduled time</dt><dd><%= @approval.intent["scheduled_at_iso8601"] || "Unscheduled" %></dd></div>
@@ -46,6 +53,13 @@
       end %></p>
       <% counts = @approval.delivery_counts %>
       <p><%= counts.fetch("suppressed", 0) %> suppressed · <%= counts.fetch("claiming", 0) %> claimed locally</p>
+      <% if @approval.intent["marketing"] %>
+        <p><%= counts.fetch("provider_accepted", 0) %> accepted by SES · <%= counts.fetch("delivered", 0) %> delivered · <%= counts.fetch("failed", 0) %> failed</p>
+        <p><%= counts.fetch("bounced", 0) %> hard bounces · <%= counts.fetch("complained", 0) %> complaints</p>
+        <% if counts["unknown"] %>
+          <p role="status"><%= counts["unknown"] %> awaiting confirmation. Reconcile with SES before any retry.</p>
+        <% end %>
+      <% end %>
     </section>
   <% end %>
   <% if @checks %>

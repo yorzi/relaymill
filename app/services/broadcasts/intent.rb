@@ -35,7 +35,7 @@ module Broadcasts
     end
 
     def self.fields(broadcast, snapshot, input_digests)
-      {
+      fields = {
         "workspace_id" => broadcast.workspace_id.to_s, "broadcast_id" => broadcast.id.to_s,
         "channel_account_id" => broadcast.channel_account_id&.to_s, "channel_type" => broadcast.channel_type,
         "topic" => broadcast.topic, "subject" => broadcast.subject, "body_markdown" => broadcast.body_markdown,
@@ -46,6 +46,9 @@ module Broadcasts
         "recipient_snapshot_digest" => digest(snapshot), "target_kind" => "contact",
         "channel_destination_snapshot_digest" => nil, "scheduled_at_iso8601" => broadcast.scheduled_at&.utc&.iso8601(6)
       }
+      profile = MarketingProfile.for(broadcast.channel_account)
+      fields["marketing"] = profile if profile
+      fields
     end
   end
 end

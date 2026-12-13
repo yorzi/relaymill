@@ -1,4 +1,5 @@
 class TopicUnsubscribe
+  ALL_TOPICS = "*"
   PURPOSE = "relaymill/topic-unsubscribe/v1"
 
   def self.issue(identity, topic:)
@@ -30,6 +31,7 @@ class TopicUnsubscribe
   end
 
   def self.recorded?(target)
+    target = target.merge("topic" => [ target.fetch("topic"), ALL_TOPICS ])
     Suppression.exists?(target.except("contact_id")) ||
       (target["contact_id"] && ContactTopicOptOut.exists?(target.except("address_digest")))
   end

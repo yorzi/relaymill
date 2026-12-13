@@ -80,6 +80,27 @@ class TopicUnsubscribeTest < ActionDispatch::IntegrationTest
     assert_empty contact.topic_opt_outs.fetch(slack.address_digest)
   end
 
+  test "only an explicit all-email choice extends withdrawal across this workspace's topics" do
+    assert_no_difference("Suppression.count") { get unsubscribe_path(token: @token) }
+    assert_select "button[name=unsubscribe_all]"
+    post unsubscribe_path(token: @token), params: { unsubscribe_all: "yes" }
+    assert_response :success
+    assert @identity.topic_opted_out?("events")
+    assert @identity.topic_opted_out?("product-updates")
+    assert_not add_identity(Workspace.create!(name: "Other"), "email", @identity.address).topic_opted_out?("events")
+    assert_not add_identity(@workspace, "slack", @identity.address).topic_opted_out?("events")
+    get unsubscribe_path(token: @token)
+    assert_select "button", count: 0
+  end
+
+  test "updating subscription preserves the text digest used by raw SQLite backup checks" do
+    original = @identity.reload.address_digest
+    @identity.update!(subscribed: true)
+    assert_equal original, @identity.address_digest
+    assert_equal Encoding::UTF_8, @identity.address_digest.encoding
+    assert_equal @identity.address_digest, @identity.reload.address_digest
+  end
+
   test "address-only legacy links retain their original scope" do
     payload = TopicUnsubscribe.resolve(@token).except("contact_id")
     legacy = TopicUnsubscribe.send(:encryptor).encrypt_and_sign(payload, purpose: TopicUnsubscribe::PURPOSE)

@@ -1,5 +1,11 @@
 # Progress ledger
 
+### WORK-20261213-03 — Submit approved email claims once and reconcile signed SES events
+
+Bound the marketing profile to human review, retained local-only claims by default and checked each frozen identity again at submission. The sender adds a postal footer and HTTPS one-click unsubscribe headers. The landing page also offers a separate workspace-wide email opt-out. The worker commits an uncertain attempt before network I/O. Signed, account-scoped SES events can resolve it without a second send. Permanent bounces and complaints suppress the original address. Address digests now retain their SQLite text binding immediately after a subscription update.
+
+The [local checks](../agent/06_ACCEPTANCE_MATRIX.md#marketing-delivery--2026-12-13--work-20261213-03) used intercepted SDK calls, temporary stores and synthetic signing material. No live delivery, inbox verification, provider configuration or deployment was performed.
+
 ### WORK-20261213-01 — Recheck the admin candidate, MCP fixture and email compiler
 
 Moved the host from Rails AI Admin 1.0.0.pre.2 to 1.0.0.rc1 and the isolated MCP fixture to 1.13.1. Updated Liquid, URI, REXML, net-imap and action_text-trix within their patch lines. The host has no resource named `tasks` and leaves the engine's assistant and MCP endpoints disabled. No host migration was needed.

@@ -3,6 +3,22 @@ require "aws-sdk-sesv2"
 module RelayMill
   module Senders
     class AwsSes
+      def self.submit_marketing(account:, payload:)
+        client = client_for(account)
+        return [ "failed", nil ] unless client
+
+        response = client.send_email(payload)
+        message_id = response.message_id.presence
+        [ message_id ? "provider_accepted" : "unknown", message_id ]
+      rescue ActiveRecord::Encryption::Errors::Base, KeyError
+        [ "failed", nil ]
+      rescue Seahorse::Client::NetworkingError
+        [ "unknown", nil ]
+      rescue Aws::SESV2::Errors::ServiceError => error
+        code = error.context.http_response.status_code
+        [ [ 400, 401, 403, 404, 429 ].include?(code) ? "failed" : "unknown", nil ]
+      end
+
       def self.setup_test(account:, user:)
         test_message(account: account, user: user, subject: "RelayMill channel test",
           text: "You requested a test of your workspace email channel.")

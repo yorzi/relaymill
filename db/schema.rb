@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_000100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_000100) do
   create_table "address_suppressions", force: :cascade do |t|
     t.integer "workspace_id", null: false
     t.string "channel_type", null: false
@@ -148,9 +148,34 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_000100) do
     t.string "suppression_reason"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "marketing", default: false, null: false
     t.index ["broadcast_id", "contact_id", "channel_type"], name: "idx_on_broadcast_id_contact_id_channel_type_36446246b4", unique: true
-    t.check_constraint "(status = 'claiming' AND suppression_reason IS NULL) OR (status = 'suppressed' AND suppression_reason IS NOT NULL)"
+    t.index ["marketing", "status", "id"], name: "index_deliveries_on_marketing_and_status_and_id"
+    t.check_constraint "(status = 'suppressed' AND suppression_reason IS NOT NULL) OR (suppression_reason IS NULL AND (status = 'claiming' OR (marketing = 1 AND status IN ('unknown','failed','provider_accepted','delivered','bounced','complained'))))", name: "delivery_status"
     t.check_constraint "channel_type = 'email' AND address_version > 0"
+  end
+
+  create_table "delivery_attempts", force: :cascade do |t|
+    t.integer "delivery_id", null: false
+    t.string "reference", null: false
+    t.string "address_digest", null: false
+    t.string "topic_arn", null: false
+    t.string "provider_message_id"
+    t.string "outcome", null: false
+    t.datetime "started_at", null: false
+    t.datetime "responded_at"
+    t.index ["delivery_id"], name: "index_delivery_attempts_on_delivery_id", unique: true
+    t.index ["reference"], name: "index_delivery_attempts_on_reference", unique: true
+    t.index ["topic_arn", "provider_message_id"], name: "index_delivery_attempts_on_topic_arn_and_provider_message_id", unique: true
+  end
+
+  create_table "delivery_receipts", force: :cascade do |t|
+    t.integer "delivery_attempt_id", null: false
+    t.string "notification_id", null: false
+    t.string "event", null: false
+    t.datetime "received_at", null: false
+    t.index ["delivery_attempt_id", "notification_id"], name: "idx_on_delivery_attempt_id_notification_id_acaec8b6c5", unique: true
+    t.index ["delivery_attempt_id"], name: "index_delivery_receipts_on_delivery_attempt_id"
   end
 
   create_table "instance_bootstraps", force: :cascade do |t|
@@ -572,6 +597,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_000100) do
   add_foreign_key "deliveries", "broadcast_approvals", column: ["broadcast_id", "broadcast_approval_id"], primary_key: ["broadcast_id", "id"]
   add_foreign_key "deliveries", "broadcasts", column: ["workspace_id", "broadcast_id"], primary_key: ["workspace_id", "id"]
   add_foreign_key "deliveries", "channel_accounts", column: ["workspace_id", "channel_account_id"], primary_key: ["workspace_id", "id"]
+  add_foreign_key "delivery_attempts", "deliveries"
+  add_foreign_key "delivery_receipts", "delivery_attempts"
   add_foreign_key "instance_bootstraps", "users", column: "operator_id"
   add_foreign_key "llm_settings", "workspaces"
   add_foreign_key "marketing_permissions", "channel_identities", on_delete: :cascade

@@ -1,5 +1,6 @@
 Rails.application.routes.draw do
   root "workspaces#show"
+  post "/ses/notifications/:account_id", to: "ses_notifications#create", constraints: { account_id: /[1-9]\d*/ }, format: false
   get "/unsubscribe", to: "unsubscribes#show", as: :unsubscribe
   post "/unsubscribe", to: "unsubscribes#create"
   resource :session, only: %i[new create destroy]

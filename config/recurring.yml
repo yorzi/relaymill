@@ -2,3 +2,6 @@ production:
   dispatch_scheduled_broadcasts:
     class: DispatchScheduledBroadcastsJob
     schedule: every minute
+  submit_marketing_deliveries:
+    class: SubmitMarketingDeliveriesJob
+    schedule: every minute

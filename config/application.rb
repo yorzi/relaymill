@@ -17,5 +17,6 @@ module RelayMill
     config.solid_queue.connects_to = { database: { writing: :queue } }
     config.cache_store = :solid_cache_store
     config.filter_parameters += %i[email password invite_code passphrase token secret authorization api_key access_key credentials address contact.name permission.source predicate body_markdown subject external_id]
+    config.filter_parameters += [ /\A(?:Message|Signature|SigningCertURL|TopicArn)\z/i ]
   end
 end

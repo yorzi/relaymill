@@ -6,6 +6,7 @@ import { join } from "node:path"
 import { chromium } from "playwright"
 
 const origin = process.env.RELAYMILL_BROWSER_ORIGIN
+const marketing = process.argv.includes("--marketing")
 assert.equal(new URL(origin).hostname, "127.0.0.1")
 async function capture(page, file) {
   const dir = process.env.RELAYMILL_SCREENSHOT_DIR
@@ -61,6 +62,7 @@ try {
   await page.getByRole("link", { name: /Back to broadcast/ }).click()
   await page.getByRole("button", { name: "Submit for approval" }).click()
   await page.getByText("Pending", { exact: true }).waitFor()
+  await page.getByText(marketing ? "45 River Lane, Bay City" : /Local preparation only/).waitFor()
   await page.setViewportSize({ width: 390, height: 760 })
   assert.ok(await page.getByText(/The December edition includes/).isVisible())
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
@@ -82,14 +84,28 @@ try {
   await page.getByText("1 suppressed · 0 claimed locally").waitFor()
   assert.equal(process.env.RAILS_ENV, "test")
   const runWorker = () => promisify(execFile)("bin/rails", ["runner", "DispatchScheduledBroadcastsJob.perform_now"])
-  await Promise.all([runWorker(), runWorker()])
-  await page.reload()
-  await page.getByText("1 suppressed · 1 claimed locally").waitFor()
+  const queue = name => promisify(execFile)("bin/rails", ["runner", name + '.set(queue: "marketing_test").perform_later'])
+  const waitForReceipt = async text => {
+    for (let i = 0; i < 40; i++) {
+      await page.reload()
+      if (await page.getByText(text).isVisible()) return
+      await page.waitForTimeout(150)
+    }
+    throw new Error("Missing delivery receipt: " + text)
+  }
+  if (marketing) await queue("DispatchScheduledBroadcastsJob")
+  else await Promise.all([runWorker(), runWorker()])
+  await waitForReceipt("1 suppressed · 1 claimed locally")
   await capture(page, "due-time-checks.png")
+  if (marketing) {
+    await queue("SubmitMarketingDeliveriesJob")
+    await waitForReceipt("1 accepted by SES · 0 delivered · 0 failed")
+    await capture(page, "marketing-acceptance.png")
+  }
   await page.getByRole("button", { name: "Revoke approval" }).click()
   await page.getByText("Revoked", { exact: true }).waitFor()
   assert.equal(await page.getByRole("button", { name: "Check frozen recipients" }).count(), 0)
-  console.log("Chromium " + browser.version() + " submitted, approved, verified a suppressed delivery and a single local claim under competing workers, then revoked the frozen request")
+  console.log("Chromium " + browser.version() + (marketing ? " verified one suppression and one simulated SES acceptance via Solid Queue" : " verified one suppression and one local claim under competing workers") + ", then revoked approval")
 } finally {
   await browser.close()
 }

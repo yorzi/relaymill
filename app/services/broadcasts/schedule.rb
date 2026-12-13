@@ -42,6 +42,7 @@ module Broadcasts
         { workspace_id: @broadcast.workspace_id, broadcast_id: @broadcast.id, broadcast_approval_id: @approval.id,
           channel_account_id: @broadcast.channel_account_id, channel_type: @broadcast.channel_type,
           contact_id: row[:contact_id], channel_identity_id: row[:identity_id], address_version: row[:version],
+          marketing: @approval.intent.key?("marketing"),
           status: eligible ? "claiming" : "suppressed", suppression_reason: eligible ? nil : row[:status].to_s }
       end
       Delivery.insert_all(rows, unique_by: %i[broadcast_id contact_id channel_type]) unless rows.empty?

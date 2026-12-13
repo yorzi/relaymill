@@ -17,7 +17,7 @@
               <strong>Unsubscribed topics</strong>
               <ul>
                 <% opt_outs.fetch(identity.address_digest).each do |topic| %>
-                  <li><%= topic.tr("-", "_").humanize %></li>
+                  <li><%= topic == TopicUnsubscribe::ALL_TOPICS ? "All marketing email" : topic.tr("-", "_").humanize %></li>
                 <% end %>
               </ul>
             </dd>

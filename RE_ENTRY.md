@@ -71,7 +71,7 @@ See the [progress ledger](docs/human/05_PROGRESS_LEDGER.md) for changes since ad
 
 Apply the primary database migration. A trusted caller can issue an opaque token for a saved channel identity and a stable, lowercase topic key using `TopicUnsubscribe.issue(identity, topic: "product-updates")`. Put the token in the query parameter of the HTTPS `/unsubscribe` URL. GET shows the topic and channel. The recipient form and a form-encoded POST with `List-Unsubscribe=One-Click` both record the same opt-out without login or cookies. Suppression stays with the workspace, channel, address digest and topic if the contact is recreated.
 
-Retain the instance secret key base when restoring the database. It protects both tokens and address indexing. The marketing mail renderer, signed headers and the scheduling and delivery checks still require integration.
+Retain the instance secret key base when restoring the database. It protects both tokens and address indexing. A reader may also stop all marketing email from the workspace using the separate choice on the landing page. A one-click POST still applies only to the topic in the signed token.
 
 Run `bundle exec bin/test-browser-s0 --unsubscribe` with the host assets compiled to verify the anonymous form, mobile confirmation and the matching topic under the contact's email identity. Set `RELAYMILL_SCREENSHOT_DIR` to a local directory to capture those three pages. [View the synthetic browser captures](docs/human/screenshots/topic-unsubscribe/).
 
@@ -115,7 +115,27 @@ Save a UTC time before submitting the draft. After approval, a workspace editor 
 
 The Solid Queue production schedule checks for due broadcasts every minute. In a disposable local instance, run `bin/rails runner 'DispatchScheduledBroadcastsJob.perform_now'` to process due schedules. The job validates the approval again and records the original contact, identity and address version. The approval page shows counts under **Delivery preparation**. Each eligible recipient gets a single local claim. Each blocked recipient retains a suppression reason. After processing begins, create a new draft for message or audience changes.
 
-Verification covers local claims, rollback on interrupted writes, competing workers, and suppression at both checks. Provider submission, rendering and receipt reconciliation are pending. [Due-time check with synthetic recipients](docs/human/screenshots/broadcast-approval/due-time-checks.png).
+An approval marked **Local preparation only** stops at local claims even after marketing is enabled. A new marketing submission requires an operator-configured profile and fresh human approval. [Due-time check with synthetic recipients](docs/human/screenshots/broadcast-approval/due-time-checks.png).
+
+### Verify marketing delivery without sending real mail
+
+Run `bin/rails test test/marketing_delivery_test.rb test/topic_unsubscribe_test.rb` against a disposable test database. With assets built, run `bundle exec bin/test-browser-s0 --marketing`. The browser signs in to a synthetic workspace, tests a letter, approves two recipients and withdraws one. A local Solid Queue worker prepares both rows and submits one message to intercepted SES. The approval page distinguishes provider acceptance from delivery. Use `--approval` for the separate local-only race.
+
+The operator controls marketing through production Rails credentials. The default is off. Test and development ignore production profiles. Never use a real account to run these checks. Do not enable a live profile until the operator has confirmed the sender and postal address, inspected the final received message for a valid DKIM signature covering both unsubscribe headers, and verified SNS publishing, signing and routing for this account. The local tests cannot establish those facts.
+
+Under `ses_marketing`, each `channel_<id>` entry is scoped to one channel. Use the following fields only in the protected credentials store.
+
+| Fields | Meaning |
+|---|---|
+| `workspace_id`, `region`, `from_address`, `channel_revision` | Match the workspace ID, SES channel and its `updated_at.utc.iso8601(6)` string exactly. Requalify after rotating credentials. |
+| `public_origin`, `postal_address` | The instance's HTTPS origin without a path and the operator-verified mailing address for the footer. |
+| `configuration_set`, `topic_arn` | The SES configuration set and account's regional SNS topic. Limit the topic's publish policy to the expected SES account and identity. |
+| `signing_certificates` | Map each exact regional SNS signing certificate URL to its independently verified PEM chain. Provision rotations before removing older keys. The callback never downloads a certificate or follows a confirmation URL. |
+| `postal_address_verified`, `dkim_headers_verified`, `enabled` | Boolean operator attestations and activation. An enabled profile with missing evidence blocks submission. The flags record the operator's checks. They cannot validate a physical address or a delivered signature. |
+
+The approved fingerprint includes the footer, origin, sender revision, configuration set and topic. `SubmitMarketingDeliveriesJob` checks each marketing claim again, persists a unique attempt as `unknown` and commits before calling SES. A timeout, interruption or missing message ID leaves it awaiting reconciliation. No automatic resubmission or manual retry control is provided. Keep workers paused on a restored instance until later provider activity, deletions and consent changes have been reconciled.
+
+The HTTPS endpoint `POST /ses/notifications/<channel_account_id>` accepts signed SNS v2 notifications using operator-provisioned certificates and the system trust store. Confirm the subscription separately. A known message ID or the original `relaymill_attempt` tag must match the account, sender and single destination. A verified delivery, permanent bounce or complaint can arrive before the SDK response. Late events cannot clear a suppression. For background see [RFC 8058](https://www.rfc-editor.org/rfc/rfc8058.html), [SNS signature verification](https://docs.aws.amazon.com/sns/latest/dg/sns-verify-signature-of-message-verify-message-signature.html) and [SES notifications](https://docs.aws.amazon.com/ses/latest/dg/notification-contents.html).
 
 ### Preview a saved email as a contact
 

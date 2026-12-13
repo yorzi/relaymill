@@ -8,9 +8,12 @@ class UnsubscribesController < ActionController::Base
   end
 
   def create
-    return head :bad_request unless request.request_parameters["List-Unsubscribe"] == "One-Click"
+    stop_all = request.request_parameters["unsubscribe_all"] == "yes" && @target["channel_type"] == "email" &&
+      !request.request_parameters.key?("List-Unsubscribe")
+    return head :bad_request unless stop_all || request.request_parameters["List-Unsubscribe"] == "One-Click"
 
-    TopicUnsubscribe.record!(@target)
+    @all_topics ||= stop_all
+    TopicUnsubscribe.record!(stop_all ? @target.merge("topic" => TopicUnsubscribe::ALL_TOPICS) : @target)
     @unsubscribed = true
     render :show
   end
@@ -23,6 +26,8 @@ class UnsubscribesController < ActionController::Base
     @token = params[:token]
     @target = TopicUnsubscribe.resolve(@token)
     return head :not_found unless @target
+
+    @all_topics = TopicUnsubscribe.recorded?(@target.merge("topic" => TopicUnsubscribe::ALL_TOPICS))
 
     @workspace_name = Workspace.find(@target.fetch("workspace_id")).name
     @channel = ChannelIdentity::CHANNELS.fetch(@target.fetch("channel_type"))

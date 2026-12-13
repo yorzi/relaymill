@@ -38,6 +38,12 @@
 
 Record the revision, command, observed result and evidence scope for each run. FR-06-AC-01 also requires checks against the real application models in S1 and named desktop clients in S6.
 
+### Marketing delivery · 2026-12-13 · WORK-20261213-03
+
+S2/S3 partial · FR-02-AC-02, FR-04-AC-01/02, FR-07-AC-01/02, FR-10-AC-01 and NFR-01-AC-02. On Core base `a2c7362` with this change, `bin/rails test test/marketing_delivery_test.rb test/topic_unsubscribe_test.rb` passed 27 tests and 237 assertions. The full Rails run passed 95 tests and 997 assertions after a primary migration down/up cycle on an empty test store. The request tests exercise the actual SES SDK under WebMock, two competing callers, approval changes, permission withdrawal, ambiguous responses, synthetic RSA signatures, late and replayed events, a different workspace using the same sender and rejection of an unrelated recipient.
+
+Run `bundle exec bin/test-browser-s0 --marketing` for the Solid Queue path. Chromium 159.0.8154.6 observed one suppression, one simulated provider acceptance and zero confirmed deliveries. The `--approval` and `--unsubscribe` cases rechecked local-only scheduling and the recipient form. Live SNS subscription, certificate rotation, DKIM signing of the final delivered headers, inbox rendering, SMTP and operator-authorized retry are unverified or pending. [Configuration and limits](../../RE_ENTRY.md#verify-marketing-delivery-without-sending-real-mail)
+
 ### Dependency regression · 2026-12-13 · WORK-20261213-01
 
 On Core `7a32d06` with the updated locks, `bin/test-mcp-s0` passed 15 tests and 126 assertions with MCP 1.13.1. `bin/test-storage-s0` passed 3 tests and 98 assertions. `bin/rails zeitwerk:check`, `bin/vite build --force` and production asset precompilation passed. `RAILS_ENV=test bin/rails rails_ai_admin:doctor` found the standard mount on 1.0.0.rc1 and left six review items, including host permissions and the workspace navigation override.

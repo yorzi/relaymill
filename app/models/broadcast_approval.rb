@@ -101,7 +101,7 @@ class BroadcastApproval < ApplicationRecord
     inputs = Broadcasts::Intent.input_digests(broadcast, snapshot, previous: recipient_input_digests)
     inputs == recipient_input_digests && broadcast.channel_account&.slice(:provider, :region, :from_address) == sender &&
       Broadcasts::Intent.fields(broadcast, snapshot, inputs) == intent && Broadcasts::Intent.digest(intent) == intent_digest && audience_still_current?
-  rescue Broadcasts::ContactText::Invalid
+  rescue Broadcasts::ContactText::Invalid, InvalidSubmission
     false
   end
 

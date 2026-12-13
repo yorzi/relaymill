@@ -1,0 +1,32 @@
+module Broadcasts
+  class MarketingProfile
+    ORIGIN = %r{\Ahttps://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\z}
+    PLACEHOLDER = /\b(?:placeholder|your (?:postal )?address|tbd|todo|n\/?a|example|sample|lorem ipsum|test address|123 main st(?:reet)?)\b|占位|示例|待填|请填写|[{}<>\[\]]|[[:cntrl:]]/i
+
+    def self.settings(account)
+      Rails.application.config.x.ses_marketing["channel_#{account.id}".to_sym]
+    end
+
+    # Only the instance operator may attest to the sender, postal address and
+    # DKIM coverage of BOTH headers for this exact channel configuration.
+    def self.for(account)
+      config = settings(account)
+      return unless config && config[:enabled] == true
+
+      postal = config[:postal_address].is_a?(String) ? config[:postal_address].strip : ""
+      unless account.provider == "aws_ses" && config[:workspace_id] == account.workspace_id &&
+          config[:from_address] == account.from_address && config[:region] == account.region &&
+          config[:channel_revision] == account.updated_at.utc.iso8601(6) &&
+          config[:dkim_headers_verified] == true && config[:postal_address_verified] == true &&
+          postal.length.between?(8, 300) && postal.match?(/[[:alpha:]]/) && !postal.match?(PLACEHOLDER) &&
+          config[:public_origin].is_a?(String) && ORIGIN.match?(config[:public_origin]) &&
+          config[:configuration_set].is_a?(String) && config[:configuration_set].match?(/\A[a-zA-Z0-9_-]{1,64}\z/) &&
+          config[:topic_arn].is_a?(String) && config[:topic_arn].match?(/\Aarn:aws:sns:#{Regexp.escape(account.region)}:\d{12}:[a-zA-Z0-9_-]{1,256}\z/)
+        raise BroadcastApproval::InvalidSubmission, "Ask the operator to verify the marketing sender, postal address and unsubscribe settings."
+      end
+
+      { "postal_address" => postal, "public_origin" => config[:public_origin], "topic_arn" => config[:topic_arn],
+        "channel_revision" => config[:channel_revision], "configuration_set" => config[:configuration_set] }
+    end
+  end
+end
