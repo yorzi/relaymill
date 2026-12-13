@@ -1,5 +1,6 @@
 Rails.application.routes.draw do
   root "workspaces#show"
+  match "/mcp", to: ->(env) { McpEndpoint.call(env) }, via: %i[get post delete], format: false
   post "/ses/notifications/:account_id", to: "ses_notifications#create", constraints: { account_id: /[1-9]\d*/ }, format: false
   get "/unsubscribe", to: "unsubscribes#show", as: :unsubscribe
   post "/unsubscribe", to: "unsubscribes#create"
@@ -7,6 +8,11 @@ Rails.application.routes.draw do
   resource :registration, only: %i[new create]
   resource :bootstrap, only: %i[new create]
   resources :workspaces, only: :create do
+    resources :mcp_tokens, only: %i[index create destroy]
+    resources :draft_proposals, only: %i[index create] do
+      post :confirm, on: :member
+      post :discard, on: :member
+    end
     resources :segments, only: %i[index show create] do
       post :preview, on: :collection
     end

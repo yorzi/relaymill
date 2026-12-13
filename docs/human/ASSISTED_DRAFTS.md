@@ -1,0 +1,39 @@
+# Review a draft from an agent or a model
+
+Create one editable newsletter draft without sharing a contact list or scheduling a delivery.
+
+After reading this guide, you will know how to connect a workspace token, limit what a model sees, and review a suggestion before it changes the broadcast list.
+
+## Start with an agent
+
+1. Update the locked bundle and run `bin/rails db:prepare`. Sign in, select the intended workspace, then open **MCP access**. Note the displayed workspace ID.
+2. Choose **Read counts** for reporting or **Read counts and suggest drafts** for writing. Only editors and administrators can request writing access. Save the token once in your client's secret store. Each token expires after 30 days.
+3. Use your instance's `/mcp` endpoint with Streamable HTTP and a bearer authorization header. Use HTTPS outside local tests. For a non-loopback installation, set `RELAYMILL_MCP_HOST` to the host name the application receives. Keep origin checks enabled.
+4. Call `workspace_summary` with your own numeric `workspace_id`. It returns only the counts of contacts, segments and broadcasts. The total contact count includes people without marketing permission.
+5. To suggest copy, call `suggest_email_draft`. Replace the example workspace number with yours. Supply a unique request ID for each new suggestion. This is the argument object from the loopback browser flow, using the first workspace in the fixture.
+
+```json
+{
+  "workspace_id": 1,
+  "request_id": "one",
+  "topic": "notes",
+  "subject": "First issue",
+  "body_markdown": "Hello readers"
+}
+```
+
+The response contains a proposal ID. Reusing the same token and request ID with identical content returns that ID. Changing copy under an existing ID is rejected. Use **MCP access → Revoke token** when the client no longer needs it. Removal of a membership invalidates its tokens. A read-only credential cannot write even if the user is an administrator.
+
+## Write in the browser
+
+An administrator can select an OpenAI or Anthropic preset under **Model settings**. In **Draft suggestions**, check the provider and model, choose English or Simplified Chinese, enter a local topic key and supply just the source facts. The request includes the brief, language instructions, model and output limit. The application reads no contact rows for this request. The brief itself goes to the provider, so exclude personal information and secrets. Provider charges may apply. Leave the model unconfigured to continue manually or use an external agent.
+
+## Review before saving
+
+Only the originating member sees their pending suggestions. Review dates, names, claims and template fields. **Discard** closes a suggestion. **Save as draft** creates a broadcast once, records the member and confirmation time, and opens the editor. The new draft has no sender, audience, approval or schedule. Select these separately and follow the [approval flow](../../RE_ENTRY.md#schedule-an-approved-contact-broadcast). A revoked or expired writing token can no longer confirm a pending suggestion.
+
+## Reproduce the checks
+
+Run `bin/rails test test/draft_proposals_test.rb` with disposable test databases, followed by `bundle exec bin/test-browser-s0 --assistant` with compiled assets and Playwright Chromium. The latter issues a token through the UI, makes real loopback MCP calls, verifies the broadcast count before and after confirmation, revokes the token and confirms a Chinese suggestion using an intercepted model response. No customer records, paid inference or sends are needed.
+
+The host offers bearer authentication and two tools. OAuth, PKCE and dynamic registration are exercised only in the isolated S0 fixture. Third-party desktop clients, live model quality, streaming and provider-specific model compatibility require separate checks.

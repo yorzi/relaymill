@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261213-07 — Connect workspace tools and model suggestions to human review
+
+Personal bearer tokens can read counts or suggest copy using the application MCP endpoint. Both that path and the two model presets feed an encrypted, private suggestion. Confirmation rechecks authority and saves one draft without an audience or sender. The [guide](ASSISTED_DRAFTS.md) covers credentials, limits and the [local checks](../agent/06_ACCEPTANCE_MATRIX.md). The full Rails suite passed 101 tests and 1,092 assertions. The Pro mounted recovery drill also passed.
+
 ### WORK-20261213-03 — Submit approved email claims once and reconcile signed SES events
 
 Bound the marketing profile to human review, retained local-only claims by default and checked each frozen identity again at submission. The sender adds a postal footer and HTTPS one-click unsubscribe headers. The landing page also offers a separate workspace-wide email opt-out. The worker commits an uncertain attempt before network I/O. Signed, account-scoped SES events can resolve it without a second send. Permanent bounces and complaints suppress the original address. Address digests now retain their SQLite text binding immediately after a subscription update.

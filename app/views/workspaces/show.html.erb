@@ -7,6 +7,10 @@
     <%= link_to "Contacts", workspace_contacts_path(current_membership.workspace) if current_membership %>
     <%= link_to "Segments", workspace_segments_path(current_membership.workspace) if current_membership %>
     <%= link_to "Broadcast drafts", workspace_broadcasts_path(current_membership.workspace) if current_membership %>
+    <% if current_membership %>
+      <%= link_to "MCP access", workspace_mcp_tokens_path(current_membership.workspace) %>
+      <%= link_to "Draft suggestions", workspace_draft_proposals_path(current_membership.workspace) unless current_membership.role == "viewer" %>
+    <% end %>
     <% if current_membership&.role == "admin" %>
       <%= link_to "Email channel", workspace_ses_channel_path(current_membership.workspace) %>
       <%= link_to "Model settings", workspace_model_settings_path(current_membership.workspace) %>

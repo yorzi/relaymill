@@ -1,0 +1,30 @@
+<main class="contact-detail">
+  <%= link_to @workspace.name, root_path %>
+  <h1>Draft suggestions</h1>
+  <p>Check names, dates and claims. Saving creates an editable draft without recipients, sender, schedule or approval.</p>
+  <% if @setting %>
+    <section>
+      <h2>Write from a brief</h2>
+      <p>Only the brief, requested language, model ID and writing instructions go to <strong><%= LlmSetting::PROVIDERS.fetch(@setting.provider) %> · <%= @setting.model %></strong>. Leave out personal data and secrets. Provider charges may apply.</p>
+      <%= form_with scope: :suggestion, url: workspace_draft_proposals_path(@workspace) do |form| %>
+        <%= form.hidden_field :revision, value: @setting.cache_key_with_version %>
+        <%= form.label :topic, "Topic key (kept here)" %><%= form.text_field :topic, required: true, maxlength: 80 %>
+        <%= form.label :language, "Language" %><%= form.select :language, [["English", "en"], ["简体中文", "zh-CN"]] %>
+        <%= form.label :brief, "Facts to send to the model" %><%= form.text_area :brief, required: true, maxlength: 4000 %>
+        <%= form.submit "Send brief and suggest copy" %>
+      <% end %>
+    </section>
+  <% else %>
+    <p>To write from a brief, ask a workspace administrator to configure a model. You can still <%= link_to "write manually", workspace_broadcasts_path(@workspace) %> or use <%= link_to "MCP access", workspace_mcp_tokens_path(@workspace) %>.</p>
+  <% end %>
+  <h2>My pending suggestions</h2>
+  <% @proposals.each do |proposal| %>
+    <article style="overflow-wrap:anywhere">
+      <p><%= proposal.source %> · <%= proposal.topic %> · #<%= proposal.id %></p>
+      <h3><%= proposal.subject %></h3>
+      <p style="white-space:pre-wrap"><%= proposal.body_markdown %></p>
+      <%= button_to "Save as draft", confirm_workspace_draft_proposal_path(@workspace, proposal) %>
+      <%= button_to "Discard", discard_workspace_draft_proposal_path(@workspace, proposal) %>
+    </article>
+  <% end %>
+</main>

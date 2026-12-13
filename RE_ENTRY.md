@@ -1,6 +1,6 @@
 # Re-entry
 
-Core owns the Rails host, account sessions, workspace memberships and first-operator setup. Read the [baseline receipt](SPEC_BASELINE.md), [runtime decision](docs/agent/05_SPEC_DELTA_PROTOCOL.md#runtime-decision--2026-12-06) and [acceptance matrix](docs/agent/06_ACCEPTANCE_MATRIX.md). The application MCP integration and password recovery are pending.
+Core owns the Rails host, account sessions, workspace memberships and first-operator setup. Read the [baseline receipt](SPEC_BASELINE.md), [runtime decision](docs/agent/05_SPEC_DELTA_PROTOCOL.md#runtime-decision--2026-12-06) and [acceptance matrix](docs/agent/06_ACCEPTANCE_MATRIX.md). The application supports bearer-based draft suggestions. Host OAuth and password recovery remain pending.
 
 ### Initialize an instance
 
@@ -55,6 +55,8 @@ The storage check creates disposable SQLite files and runs the Solid Queue worke
 To exercise Apple's mobile browser on macOS, use a booted iOS Simulator with Safari WebDriver enabled. With the same precompiled assets, set `RELAYMILL_SIMULATOR_UDID` to that simulator's identifier and run `bundle exec bin/test-browser-s0 --ios-safari`.
 
 ### Run the MCP check
+
+See [assisted drafts](docs/human/ASSISTED_DRAFTS.md) for the application endpoint. The host test is `bundle exec bin/test-browser-s0 --assistant`.
 
 The S0 MCP qualification runs in a test-only Rails host with a temporary SQLite database. From the repository root, install the locked dependencies and run the checks:
 

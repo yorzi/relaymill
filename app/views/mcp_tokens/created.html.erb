@@ -1,0 +1,6 @@
+<main class="contact-detail" data-turbo-temporary>
+  <h1>Save this token now</h1>
+  <p>Store it privately in your client. It will not appear in the token list.</p>
+  <code style="overflow-wrap:anywhere"><%= @raw %></code>
+  <p><%= link_to "Return to MCP access", workspace_mcp_tokens_path(@workspace), data: { turbo: false } %></p>
+</main>

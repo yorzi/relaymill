@@ -1,0 +1,16 @@
+<main class="contact-detail">
+  <%= link_to @workspace.name, root_path %>
+  <h1>MCP access</h1>
+  <p>Connect your agent to <code>/mcp</code> with a personal bearer token. It expires in 30 days and only works in this workspace (ID <%= @workspace.id %>).</p>
+  <p>Read access returns counts only. Write access can suggest a draft. Only you can turn it into a draft here. Neither access level can approve or send a message.</p>
+  <%= form_with url: workspace_mcp_tokens_path(@workspace), data: { turbo: false } do |f| %>
+    <%= f.label :access, "Token access" %>
+    <%= f.select :access, [["Read counts", "read"]] + (current_membership.role == "viewer" ? [] : [["Read counts and suggest drafts", "write"]]) %>
+    <%= f.submit "Create token" %>
+  <% end %>
+  <h2>My active tokens</h2>
+  <% @tokens.each do |token| %>
+    <p>#<%= token.id %> · <%= token.writable? ? "Read and suggest" : "Read" %> · expires <%= token.expires_at.utc %></p>
+    <%= button_to "Revoke token ##{token.id}", workspace_mcp_token_path(@workspace, token), method: :delete %>
+  <% end %>
+</main>

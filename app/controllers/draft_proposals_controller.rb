@@ -1,0 +1,50 @@
+class DraftProposalsController < ApplicationController
+  before_action :require_workspace_member
+  before_action :require_editor
+
+  def index
+    @proposals = proposals.where(discarded_at: nil, confirmed_at: nil).order(id: :desc).limit(20)
+    @setting = @workspace.llm_settings.find_by(active: true)
+  end
+
+  def create
+    input = params.expect(suggestion: %i[brief language topic revision])
+    setting = @workspace.llm_settings.find_by!(active: true)
+    return head :conflict unless input[:revision] == setting.cache_key_with_version
+    return head :unprocessable_content unless MarketingPermission::TOPIC.match?(input[:topic].to_s)
+
+    copy = DraftWriter.call(setting, language: input[:language], brief: input[:brief])
+    DraftProposal.suggest!(current_membership, source: setting.provider, topic: input[:topic], **copy)
+    redirect_to workspace_draft_proposals_path(@workspace), status: :see_other
+  rescue DraftWriter::Failed, ActiveRecord::RecordInvalid
+    flash.now[:alert] = "No draft was created. Check the brief, response format or model settings."
+    index
+    render :index, status: :unprocessable_content
+  rescue DraftProposal::Unavailable
+    head :forbidden
+  end
+
+  def confirm
+    draft = proposals.find(params[:id]).resolve!(current_membership, confirm: true)
+    redirect_to workspace_broadcast_path(@workspace, draft), status: :see_other
+  rescue DraftProposal::Unavailable
+    head :conflict
+  end
+
+  def discard
+    proposals.find(params[:id]).resolve!(current_membership, confirm: false)
+    redirect_to workspace_draft_proposals_path(@workspace), status: :see_other
+  rescue DraftProposal::Unavailable
+    head :conflict
+  end
+
+  private
+
+  def proposals
+    DraftProposal.where(workspace: @workspace, membership: current_membership, user: current_user)
+  end
+
+  def require_editor
+    head :forbidden unless %w[admin editor].include?(current_membership.role)
+  end
+end

@@ -19,6 +19,7 @@ gem "solid_cache"
 gem "solid_cable"
 gem "rails_ai_admin", "1.0.0.rc1"
 gem "ruby_llm", "~> 2.2", require: false
+gem "mcp", "1.13.1", require: false
 gem "aws-sdk-sesv2", "~> 1", require: false
 group :test do
   gem "minitest"

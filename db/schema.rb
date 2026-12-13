@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_000100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_000200) do
   create_table "address_suppressions", force: :cascade do |t|
     t.integer "workspace_id", null: false
     t.string "channel_type", null: false
@@ -178,6 +178,29 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000100) do
     t.index ["delivery_attempt_id"], name: "index_delivery_receipts_on_delivery_attempt_id"
   end
 
+  create_table "draft_proposals", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.integer "user_id", null: false
+    t.integer "membership_id"
+    t.integer "mcp_token_id"
+    t.integer "broadcast_id"
+    t.string "source", null: false
+    t.string "request_id"
+    t.string "topic", null: false
+    t.text "subject", null: false
+    t.text "body_markdown", null: false
+    t.datetime "confirmed_at"
+    t.datetime "discarded_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["broadcast_id"], name: "index_draft_proposals_on_broadcast_id", unique: true
+    t.index ["mcp_token_id", "request_id"], name: "index_draft_proposals_on_mcp_token_id_and_request_id", unique: true
+    t.index ["mcp_token_id"], name: "index_draft_proposals_on_mcp_token_id"
+    t.index ["membership_id"], name: "index_draft_proposals_on_membership_id"
+    t.index ["user_id"], name: "index_draft_proposals_on_user_id"
+    t.index ["workspace_id"], name: "index_draft_proposals_on_workspace_id"
+  end
+
   create_table "instance_bootstraps", force: :cascade do |t|
     t.string "token_digest"
     t.datetime "expires_at", null: false
@@ -213,6 +236,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000100) do
     t.index ["recorded_by_id"], name: "index_marketing_permissions_on_recorded_by_id"
   end
 
+  create_table "mcp_tokens", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.integer "user_id", null: false
+    t.integer "membership_id", null: false
+    t.string "token_digest", null: false
+    t.boolean "writable", default: false, null: false
+    t.datetime "expires_at", null: false
+    t.datetime "revoked_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["membership_id"], name: "index_mcp_tokens_on_membership_id"
+    t.index ["token_digest"], name: "index_mcp_tokens_on_token_digest", unique: true
+    t.index ["user_id"], name: "index_mcp_tokens_on_user_id"
+    t.index ["workspace_id"], name: "index_mcp_tokens_on_workspace_id"
+  end
+
   create_table "memberships", force: :cascade do |t|
     t.integer "user_id", null: false
     t.integer "workspace_id", null: false
@@ -222,6 +261,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000100) do
     t.boolean "approver", default: false, null: false
     t.index ["user_id", "workspace_id"], name: "index_memberships_on_user_id_and_workspace_id", unique: true
     t.index ["user_id"], name: "index_memberships_on_user_id"
+    t.index ["workspace_id", "user_id", "id"], name: "index_memberships_on_workspace_id_and_user_id_and_id", unique: true
     t.index ["workspace_id"], name: "index_memberships_on_workspace_id"
     t.check_constraint "role IN ('admin','editor','viewer')"
   end
@@ -599,10 +639,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000100) do
   add_foreign_key "deliveries", "channel_accounts", column: ["workspace_id", "channel_account_id"], primary_key: ["workspace_id", "id"]
   add_foreign_key "delivery_attempts", "deliveries"
   add_foreign_key "delivery_receipts", "delivery_attempts"
+  add_foreign_key "draft_proposals", "broadcasts"
+  add_foreign_key "draft_proposals", "mcp_tokens", on_delete: :nullify
+  add_foreign_key "draft_proposals", "memberships", on_delete: :nullify
+  add_foreign_key "draft_proposals", "users"
+  add_foreign_key "draft_proposals", "workspaces"
   add_foreign_key "instance_bootstraps", "users", column: "operator_id"
   add_foreign_key "llm_settings", "workspaces"
   add_foreign_key "marketing_permissions", "channel_identities", on_delete: :cascade
   add_foreign_key "marketing_permissions", "users", column: "recorded_by_id"
+  add_foreign_key "mcp_tokens", "memberships", column: ["workspace_id", "user_id", "membership_id"], primary_key: ["workspace_id", "user_id", "id"], on_delete: :cascade
   add_foreign_key "memberships", "users"
   add_foreign_key "memberships", "workspaces"
   add_foreign_key "rails_ai_admin_batch_items", "rails_ai_admin_operation_runs", column: "operation_run_id"

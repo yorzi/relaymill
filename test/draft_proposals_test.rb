@@ -1,0 +1,187 @@
+require_relative "../config/environment"
+require "rails/test_help"
+require "webmock/minitest"
+
+class DraftProposalsTest < ActionDispatch::IntegrationTest
+  setup do
+    host! "localhost"
+    @workspace = Workspace.create!(name: "Aster")
+    @password = SecureRandom.hex(18)
+    @user = User.create!(email_address: "agent-writer@example.test", password: @password)
+    @member = @workspace.memberships.create!(user: @user, role: "editor")
+    @tokens = workspace_mcp_tokens_path(@workspace)
+    @suggestions = workspace_draft_proposals_path(@workspace)
+    @args = { workspace_id: @workspace.id, subject: "December news", topic: "updates",
+      body_markdown: "Hello {{ contact.name }} <b>reader</b>", request_id: "news01" }
+    get new_session_path
+    post session_path, params: { email_address: @user.email_address, password: @password, authenticity_token: csrf }
+    get @tokens
+    assert_response :ok
+    @csrf = csrf
+    @client = Rack::MockRequest.new(Rails.application)
+  end
+
+  test "the token is shown once, scoped and immediately revocable" do
+    post @tokens, params: { access: "read", authenticity_token: @csrf }
+    assert_response :created
+    assert_includes response.headers["Cache-Control"], "no-store"
+    @raw = css_select("code").first.text
+    token = McpToken.find_by!(membership: @member)
+    assert_equal Digest::SHA256.hexdigest(@raw), token.token_digest
+    get @tokens
+    assert_not_includes response.body, @raw
+    assert_equal 200, rpc("initialize", protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "local", version: "1" }).status
+    assert_equal %w[suggest_email_draft workspace_summary], result(rpc("tools/list"))["tools"].pluck("name").sort
+    @workspace.contacts.create!(email: "never-share@example.test")
+    own = tool("workspace_summary", workspace_id: @workspace.id)
+    assert_equal({ "contacts" => 1, "broadcasts" => 0, "segments" => 0 }, JSON.parse(content(own)))
+    assert_not_includes own.body, "never-share"
+    assert_equal 403, tool("suggest_email_draft", @args).status
+    assert_equal 0, DraftProposal.where(user: @user).count
+    delete workspace_mcp_token_path(@workspace, token), params: { authenticity_token: @csrf }
+    assert_response :see_other
+    assert_equal 401, rpc("tools/list").status
+  end
+
+  test "personal review is isolated and saves one unaddressed draft" do
+    @raw = McpToken.issue!(@member, writable: true)
+    other = Workspace.create!(name: "Hidden")
+    @user.memberships.create!(workspace: other, role: "admin")
+    assert result(tool("workspace_summary", workspace_id: other.id))["isError"]
+    assert result(tool("suggest_email_draft", @args.merge(workspace_id: other.id)))["isError"]
+    assert result(tool("suggest_email_draft", @args.merge(body_markdown: "{{ user.secret }}")))["isError"]
+    assert_no_difference [ "Broadcast.count", "BroadcastApproval.count", "Delivery.count" ] do
+      first = content(tool("suggest_email_draft", @args))
+      assert_equal first, content(tool("suggest_email_draft", @args))
+      assert result(tool("suggest_email_draft", @args.merge(subject: "Replacement")))["isError"]
+    end
+    proposal = DraftProposal.where(user: @user).sole
+    assert proposal.encrypted_attribute?(:body_markdown)
+    get @suggestions
+    assert_select "article h3", "December news"
+    assert_select "article b", count: 0
+    path = confirm_workspace_draft_proposal_path(@workspace, proposal)
+    post confirm_workspace_draft_proposal_path(other, proposal), params: { authenticity_token: @csrf }
+    assert_response :not_found
+    post path, params: { authenticity_token: @csrf, subject: "Forged" }
+    assert_response :see_other
+    draft = @workspace.broadcasts.sole
+    assert_equal @args[:subject], draft.subject
+    assert_equal @user, proposal.reload.user
+    assert_equal draft, proposal.broadcast
+    assert proposal.confirmed_at
+    assert_nil draft.channel_account
+    assert_nil draft.scheduled_at
+    assert_empty draft.broadcast_recipients
+    assert_empty draft.broadcast_approvals
+    post path, params: { authenticity_token: @csrf }
+    assert_response :conflict
+    assert_equal 1, @workspace.broadcasts.count
+  end
+
+  test "confirmation checks current role and credential despite a cached page" do
+    @raw = McpToken.issue!(@member, writable: true)
+    content(tool("suggest_email_draft", @args))
+    proposal = DraftProposal.where(user: @user).sole
+    path = confirm_workspace_draft_proposal_path(@workspace, proposal)
+    @member.update!(role: "viewer")
+    assert_equal 403, tool("suggest_email_draft", @args).status
+    post path, params: { authenticity_token: @csrf }
+    assert_response :forbidden
+    @member.update!(role: "editor")
+    proposal.mcp_token.update!(revoked_at: Time.current)
+    post path, params: { authenticity_token: @csrf }
+    assert_response :conflict
+    assert_empty @workspace.broadcasts
+    post discard_workspace_draft_proposal_path(@workspace, proposal), params: { authenticity_token: @csrf }
+    assert_response :see_other
+    assert proposal.reload.discarded_at
+  end
+
+  test "expiry, removal and a new membership do not grant access with an old credential" do
+    @raw = McpToken.issue!(@member, writable: true)
+    content(tool("suggest_email_draft", @args))
+    assert_raises(ActiveRecord::InvalidForeignKey) { @member.update!(workspace: Workspace.create!(name: "Unrelated")) }
+    @member.reload
+    travel 31.days do
+      assert_equal 401, rpc("tools/list").status
+    end
+    @member.destroy!
+    @user.memberships.create!(workspace: @workspace, role: "admin")
+    assert_equal 401, rpc("tools/list").status
+    get @suggestions
+    assert_select "article", count: 0
+    @raw = "invalid"
+    assert_equal 401, rpc("tools/list").status
+  end
+
+  test "a stale model selection cannot send the brief to a different provider" do
+    @workspace.configure_model!(provider: "openai", model: "first", api_key: SecureRandom.hex(16))
+    get @suggestions
+    revision = css_select("#suggestion_revision").first["value"]
+    @workspace.configure_model!(provider: "anthropic", model: "second", api_key: SecureRandom.hex(16))
+    @workspace.select_model!("anthropic")
+    post @suggestions, params: { authenticity_token: csrf,
+      suggestion: { brief: "News", topic: "notes", revision: revision, language: "en" } }
+    assert_response :conflict
+    assert_empty DraftProposal.where(user: @user)
+  end
+
+  private
+
+  def csrf
+    css_select('meta[name="csrf-token"]').first["content"]
+  end
+
+  def rpc(method, params = {})
+    @client.post("http://localhost/mcp", "HTTP_HOST" => "localhost",
+      "HTTP_ACCEPT" => "application/json, text/event-stream", "CONTENT_TYPE" => "application/json",
+      "HTTP_MCP_PROTOCOL_VERSION" => "2025-11-25", "HTTP_AUTHORIZATION" => "Bearer #{@raw}",
+      input: JSON.generate(jsonrpc: "2.0", method: method, id: 1, params: params))
+  end
+
+  def tool(name, arguments)
+    rpc("tools/call", name: name, arguments: arguments)
+  end
+
+  def result(reply)
+    assert_equal 200, reply.status
+    JSON.parse(reply.body).fetch("result")
+  end
+
+  def content(reply)
+    value = result(reply)
+    assert_not value["isError"]
+    value.fetch("content").first.fetch("text")
+  end
+end
+
+class DraftWriterTest < ActiveSupport::TestCase
+  self.use_transactional_tests = false
+  include WebMock::API
+
+  test "only explicit copy and language are passed to the two model presets" do
+    %w[openai anthropic].each do |provider|
+      key = SecureRandom.hex(20)
+      setting = LlmSetting.new(provider: provider, api_key: key, model: "synthetic")
+      openai = provider == "openai"
+      url = openai ? "https://api.openai.com/v1/chat/completions" : "https://api.anthropic.com/v1/messages"
+      message = "新闻\n\n冬季开课"
+      payload = openai ? { choices: [ { message: { content: message } } ] } : { content: [ { type: "text", text: message } ] }
+      captured = nil
+      stub_request(:post, url).to_return do |request|
+        captured = JSON.parse(request.body)
+        { status: 200, body: payload.to_json, headers: { "Content-Type" => "application/json" } }
+      end
+      assert_equal({ subject: "新闻", body_markdown: "冬季开课" }, DraftWriter.call(setting, language: "zh-CN", brief: "Winter class"))
+      assert_equal %w[max_tokens messages model], captured.except("system").keys.sort
+      instructions = openai ? captured["messages"].shift.fetch("content") : captured["system"]
+      assert_includes instructions, "zh-CN"
+      assert_equal [ { "role" => "user", "content" => "Winter class" } ], captured.fetch("messages")
+      assert_not_includes captured.to_json, key
+      stub_request(:post, url).to_timeout
+      assert_raises(DraftWriter::Failed) { DraftWriter.call(setting, language: "en", brief: "Facts") }
+      assert_requested :post, url, times: 2
+    end
+  end
+end
