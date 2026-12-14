@@ -15,6 +15,12 @@ All four probes validate the database paths, SQLite integrity, foreign keys, mig
 
 The candidate also creates and destroys one extra synthetic contact after the seed snapshot. Both candidate boots must see the deletion evidence and only the two original contacts. The historical code lacks the deletion table. That additional contact never existed in its snapshot, so this test does not demonstrate replay of an earlier contact deletion on an old build.
 
+## Preserve unsubscribe attribution
+
+The migration adds the optional link digest and first attributed withdrawal time to delivery attempts. Old attempts remain unassigned. The existing encrypted unsubscribe link continues to work on the previous application. Reversing this migration stops once a digest or withdrawal time exists. Never discard the newer primary to bypass this check.
+
+During a rollback retain the newer records separately and reconcile all withdrawals, including those arriving while the old version is active. Older versions can enforce an opt-out but cannot identify its originating attempt. Keep dispatch paused until the recipient preferences and post-snapshot delivery history have been checked. Use the [report checks](../../RE_ENTRY.md#review-unsubscribes) and the migration test on a disposable database.
+
 ## Preserve attempt history
 
 Migration `20261214000300` keeps existing attempt and receipt IDs. It allows one original attempt per delivery and one authorized successor per rejected attempt. It refuses reversal after storing refusal evidence or an authorization. Exercise this separately with `bin/rails test test/delivery_retry_migration_test.rb` against an isolated test environment. The migration test uses a disposable in-memory database with existing linked rows.

@@ -1,13 +1,12 @@
 module Broadcasts
   class MarketingMessage
-    def self.render(broadcast, identity, profile)
+    def self.render(broadcast, identity, profile, unsubscribe_token:)
       message = EmailMessage.render(broadcast, identity)
       if message.subject.blank? || message.subject.match?(/[[:cntrl:]]/) || message.text.blank?
         raise ContactText::Invalid, "Invalid marketing message"
       end
 
-      token = TopicUnsubscribe.issue(identity, topic: broadcast.topic)
-      path = Rails.application.routes.url_helpers.unsubscribe_path(token: token)
+      path = Rails.application.routes.url_helpers.unsubscribe_path(token: unsubscribe_token)
       url = profile.fetch("public_origin") + path
       postal = profile.fetch("postal_address")
       text = "#{message.text.rstrip}\n\n#{postal}\nUnsubscribe: #{url}"

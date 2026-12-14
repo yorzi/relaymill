@@ -10,6 +10,10 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
   ENDPOINT = "https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails"
 
   setup do
+    # This class commits its cache writes. Keep unrelated sign-ins out of
+    # the same rate-limit bucket, while retaining the limit within a test.
+    @cache_prefix = Rack::Attack.cache.prefix
+    Rack::Attack.cache.prefix = "marketing-check-#{SecureRandom.hex(6)}"
     @workspace = Workspace.create!(name: "Studio")
     @password = SecureRandom.hex(16)
     @user = User.create!(email_address: "#{SecureRandom.hex(8)}@example.test", password: @password)
@@ -34,6 +38,7 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
   end
 
   teardown do
+    Rack::Attack.cache.prefix = @cache_prefix
     Rails.application.config.x.smtp_channels = {}
     Rails.application.config.x.ses_marketing = {}
     # These checks need real transaction boundaries, so clean up only their own workspace.
@@ -42,7 +47,7 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     DeliveryReceipt.where(delivery_attempt_id: attempts.select(:id)).delete_all
     attempts.delete_all
     [ Delivery, BroadcastRecipient, Suppression, AddressSuppression, ContactTopicOptOut ].each { |model| model.where(workspace_id: @workspace.id).delete_all }
-    BroadcastApproval.where(broadcast_id: @broadcast.id).delete_all
+    BroadcastApproval.where(broadcast_id: @workspace.broadcasts.select(:id)).delete_all
     MarketingPermission.where(channel_identity_id: ChannelIdentity.where(workspace_id: @workspace.id).select(:id)).delete_all
     @workspace.destroy!
     @user.destroy!
@@ -84,6 +89,11 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     post URI(url).request_uri, params: { "List-Unsubscribe" => "One-Click" }
     assert_response :success
     assert @identity.topic_opted_out?("notes")
+    get @report_path, params: { results: "unsubscribed" }
+    assert_select "#delivery-report article p", text: /Unsubscribed through this message ·/
+    assert_select "#delivery-report article h3", text: /Accepted by SMTP/
+    assert_empty @delivery.delivery_attempt.delivery_receipts
+    assert_equal 1, Broadcasts::DeliveryReport.new(@approval).unsubscribed
   end
 
   test "SMTP holds an uncertain submission after the server reads DATA but disconnects" do
@@ -222,6 +232,133 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert @identity.topic_opted_out?("notes")
     refute @identity.topic_opted_out?("events")
+  end
+
+  test "one click attributes the retry once and keeps provider outcomes separate" do
+    reject_delivery
+    path = nil
+    stub_request(:post, ENDPOINT).to_return do |request|
+      fields = JSON.parse(request.body).dig("Content", "Simple", "Headers")
+      url = fields.find { |field| field["Name"] == "List-Unsubscribe" }.fetch("Value")[1...-1]
+      path = URI(url).request_uri
+      { body: { MessageId: "msg-1" }.to_json }
+    end
+    retried = retry_rejected
+    assert_not_equal @attempt.unsubscribe_digest, retried.unsubscribe_digest
+    get path
+    assert_response :success
+    assert_equal 0, Broadcasts::DeliveryReport.new(@approval).unsubscribed
+    assert_not @identity.topic_opted_out?("notes")
+    post path, params: { "List-Unsubscribe" => "One-Click", attempt_id: @attempt.id }
+    assert_response :success
+    at = retried.reload.unsubscribed_at
+    assert_predicate at, :present?
+    post path, params: { "List-Unsubscribe" => "One-Click" }
+    assert_equal at, retried.reload.unsubscribed_at
+    assert_nil @attempt.reload.unsubscribed_at
+    report = Broadcasts::DeliveryReport.new(@approval)
+    assert_equal 1, report.unsubscribed
+    assert_equal 1, report.accepted
+    assert_empty report.receipts
+    @attempt = retried
+    with_certificate do
+      post_notification(receipt("Complaint"))
+      assert_response :no_content
+    end
+    sign_in_for_report
+    get workspace_broadcast_path(@workspace, @broadcast)
+    assert_select ".delivery-summary dl div", text: /Unsubscribed\s*1/
+    get css_select(".delivery-summary a").find { |link| link.text == "1 unsubscribed" }["href"]
+    assert_select "#delivery-report article", count: 1
+    assert_select "#delivery-report article h3", text: /Complaint/
+    assert_select "#delivery-report .attempt-history", count: 2
+    assert_select "#delivery-report .attempt-history p", text: /Unsubscribed through this message ·/, count: 1
+    assert_select "#delivery-report .attempt-history p", text: /SES notification · Complaint/, count: 1
+    [ retried.unsubscribe_digest, URI.decode_www_form(URI(path).query).to_h.fetch("token") ].each do |value|
+      refute_includes response.body, value
+    end
+    assert_requested :post, ENDPOINT, times: 2
+  end
+
+  test "a topic withdrawal credits the originating broadcast only, even if another link is submitted" do
+    prepare_delivery
+    first, _, payload = Broadcasts::SubmitDelivery.new(@delivery).claim
+    first.record_response!("provider_accepted", "first")
+    other = @broadcast.dup
+    other.save!
+    other.add_recipient!(contact_id: @identity.contact_id, identity_id: @identity.id)
+    second_approval = schedule_broadcast(other)
+    DispatchScheduledBroadcastsJob.perform_now
+    second, _, other_payload = Broadcasts::SubmitDelivery.new(other.deliveries.sole).claim
+    second.record_response!("provider_accepted", "second")
+    [ payload, other_payload ].each do |message|
+      url = message.dig(:content, :simple, :headers).first.fetch(:value)[1...-1]
+      post URI(url).request_uri, params: { "List-Unsubscribe" => "One-Click" }
+      assert_response :success
+    end
+    assert_equal 1, Broadcasts::DeliveryReport.new(@approval).unsubscribed
+    assert_equal 0, Broadcasts::DeliveryReport.new(second_approval).unsubscribed
+    assert_nil second.reload.unsubscribed_at
+    assert_empty Broadcasts::DeliveryReport.new(second_approval, filter: "unsubscribed").rows
+  end
+
+  test "concurrent copies of one post store one opt-out and one attribution" do
+    prepare_delivery
+    attempt, _, payload = Broadcasts::SubmitDelivery.new(@delivery).claim
+    url = URI(payload.dig(:content, :simple, :headers).first.fetch(:value)[1...-1])
+    token = URI.decode_www_form(url.query).to_h.fetch("token")
+    ready = Queue.new
+    start = Queue.new
+    workers = 2.times.map do
+      Thread.new do
+        ApplicationRecord.connection_pool.with_connection do
+          target = TopicUnsubscribe.resolve(token)
+          ready << true
+          start.pop
+          TopicUnsubscribe.record!(target, token: token)
+        end
+      end
+    end
+    2.times { ready.pop }
+    2.times { start << true }
+    workers.each(&:value)
+    assert_equal 1, ContactTopicOptOut.for_identity(@identity).count
+    assert_equal 1, Suppression.for_identity(@identity).count
+    assert_predicate attempt.reload.unsubscribed_at, :present?
+    assert_equal 1, Broadcasts::DeliveryReport.new(@approval).unsubscribed
+  end
+
+  test "all-topics opt-out on a late link does not turn an uncertain result into acceptance" do
+    prepare_delivery
+    attempt, _, payload = Broadcasts::SubmitDelivery.new(@delivery).claim
+    path = URI(payload.dig(:content, :simple, :headers).first.fetch(:value)[1...-1]).request_uri
+    @identity.update!(address: "new-address@example.test")
+    post path, params: { unsubscribe_all: "yes" }
+    assert_response :success
+    assert @identity.topic_opted_out?("events")
+    assert_equal attempt.address_digest, Suppression.where(workspace: @workspace).sole.address_digest
+    report = Broadcasts::DeliveryReport.new(@approval, filter: "unsubscribed")
+    assert_equal [ @delivery ], report.rows
+    assert_equal 1, report.unsubscribed
+    assert_equal 0, report.accepted
+    assert_equal 1, report.current["unknown"]
+    assert_empty report.receipts
+    post path, params: { "List-Unsubscribe" => "One-Click" }
+    assert_equal 1, Broadcasts::DeliveryReport.new(@approval).unsubscribed
+  end
+
+  test "preexisting withdrawals and old links are never inferred from the last attempt" do
+    prepare_delivery
+    attempt, _, payload = Broadcasts::SubmitDelivery.new(@delivery).claim
+    path = URI(payload.dig(:content, :simple, :headers).first.fetch(:value)[1...-1]).request_uri
+    older = TopicUnsubscribe.issue(@identity, topic: "notes")
+    post unsubscribe_path(token: older), params: { "List-Unsubscribe" => "One-Click" }
+    assert_response :success
+    post path, params: { "List-Unsubscribe" => "One-Click" }
+    assert_response :success
+    assert @identity.topic_opted_out?("notes")
+    assert_nil attempt.reload.unsubscribed_at
+    assert_equal 0, Broadcasts::DeliveryReport.new(@approval).unsubscribed
   end
 
   test "a recovery pause preserves a due schedule until dispatch resumes" do
@@ -762,8 +899,8 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
       refute_includes response.body, value
     end
     get workspace_broadcast_path(@workspace, @broadcast)
-    assert_select ".delivery-summary dl dd", count: 6
-    assert_equal %w[1 1 0 1 0 0], css_select(".delivery-summary dd").map(&:text)
+    assert_select ".delivery-summary dl dd", count: 7
+    assert_equal %w[1 1 0 1 0 0 0], css_select(".delivery-summary dd").map(&:text)
     assert_select ".delivery-summary [role=status]", count: 0
     assert_select ".delivery-summary a", text: "View delivery report", count: 1
     assert_requested :post, ENDPOINT, times: 1
@@ -1059,8 +1196,8 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_not_requested :post, ENDPOINT
   end
 
-  def schedule_broadcast
-    approval = BroadcastApproval.submit!(@broadcast, @user)
+  def schedule_broadcast(broadcast = @broadcast)
+    approval = BroadcastApproval.submit!(broadcast, @user)
     assert_equal :ok, approval.decide!(@user, "approved")
     assert_equal :ok, Broadcasts::Schedule.new(approval).register!(@user)
     approval

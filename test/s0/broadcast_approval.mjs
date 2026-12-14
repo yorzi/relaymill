@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { promisify } from "node:util"
 import { execFile } from "node:child_process"
-import { mkdir } from "node:fs/promises"
+import { mkdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { chromium } from "playwright"
 
@@ -317,7 +317,18 @@ try {
     assert.doesNotMatch(await summary.innerText(), /@example|synthetic-marketing/)
     if (marketing) {
       await page.getByText(/Email broadcast · Submission complete/).waitFor()
-      assert.deepEqual(await summary.locator("dd").allTextContents(), ["1", "0", "0", "0", "0", "1"])
+      assert.deepEqual(await summary.locator("dd").allTextContents(), ["1", "0", "0", "0", "0", "0", "1"])
+      const path = await readFile(join(process.env.RELAYMILL_STORAGE_DIR, "accepted-link"), "utf8")
+      const withdrawal = new URL(path, origin)
+      assert.equal(withdrawal.origin, origin)
+      assert.equal(withdrawal.pathname, "/unsubscribe")
+      await recipient.goto(withdrawal.href)
+      await recipient.getByRole("button", { name: "Unsubscribe", exact: true }).press("Enter")
+      await recipient.getByRole("heading", { name: "You’re unsubscribed" }).waitFor()
+      await recipient.close()
+      await summary.getByRole("link", { name: "Refresh report" }).press("Enter")
+      await summary.getByRole("link", { name: "1 unsubscribed" }).waitFor()
+      assert.deepEqual(await summary.locator("dd").allTextContents(), ["1", "0", "0", "0", "1", "0", "1"])
       await capture(page, "broadcast-summary-mobile.png")
       await checkRefresh(page, summary)
       const plain = await browser.newPage({ javaScriptEnabled: false, storageState: await page.context().storageState() })
@@ -336,7 +347,18 @@ try {
       await expired.getByRole("button", { name: "Sign in" }).waitFor()
       assert.equal(await expired.locator(".delivery-summary").count(), 0)
       await expired.close()
-      await summary.getByRole("link", { name: "1 suppressed" }).click()
+      await summary.getByRole("link", { name: "1 unsubscribed" }).press("Enter")
+      const report = page.locator("#delivery-report")
+      await report.getByText(/Showing recipients who opted out/).waitFor()
+      assert.equal(await report.getByRole("article").count(), 1)
+      const withdrawn = report.locator(".attempt-history").filter({ hasText: "Unsubscribed through this message" })
+      await withdrawn.getByText(/Local result · Accepted by SES/).waitFor()
+      assert.equal(await withdrawn.count(), 1)
+      assert.equal(await report.locator(".attempt-history").count(), retryCheck ? 2 : 1)
+      assert.doesNotMatch(await report.innerText(), /@example|synthetic-marketing|token=/)
+      await checkWidths(page)
+      await capture(page, "unsubscribed-mobile.png")
+      await report.getByRole("link", { name: "Show only suppressed" }).click()
       await page.getByText("Showing suppressed recipients.").waitFor()
       assert.equal(await page.locator("#delivery-report article").count(), 1)
       await page.locator("#delivery-report article").getByText(/Unsubscribed ·/).waitFor()
@@ -354,6 +376,7 @@ try {
     await video.saveAs(join(recording, "walkthrough.webm"))
     await video.delete()
   }
+  if (marketing && !recording) console.log("Verified message-specific opt-out, refreshed counts and separate suppression filter at 360 px")
   const outcome = retryCheck ? "one refusal and one authorized retry of the same delivery at 360 px" :
     marketing ? "one suppression and one simulated SES acceptance via Solid Queue" : "one suppression and one local claim under competing workers"
   console.log("Chromium " + browser.version() + " verified " + outcome + ", then revoked approval")

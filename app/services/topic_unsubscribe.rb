@@ -17,8 +17,15 @@ class TopicUnsubscribe
     nil
   end
 
-  def self.record!(target)
+  # The encrypted link is randomized on each submission. Its digest can
+  # identify the originating attempt without storing a working link.
+  def self.digest(token)
+    Digest::SHA256.hexdigest(token)
+  end
+
+  def self.record!(target, token: nil)
     Suppression.transaction do
+      attribute = token && !recorded?(target)
       address_scope = target.except("contact_id")
       Suppression.insert_all([ address_scope ], unique_by: :index_suppressions_on_target)
       contact_id = target["contact_id"]
@@ -27,8 +34,20 @@ class TopicUnsubscribe
         scope = target.except("address_digest").merge("contact_id" => contact_id)
         ContactTopicOptOut.insert_all([ scope ], unique_by: :index_contact_opt_outs_on_scope)
       end
+      attribute_to_attempt(target, token) if attribute
     end
   end
+
+  def self.attribute_to_attempt(target, token)
+    deliveries = Delivery.where(target.slice("workspace_id", "contact_id", "channel_type")).where(marketing: true)
+    attempt = DeliveryAttempt.find_by(unsubscribe_digest: digest(token), address_digest: target["address_digest"],
+      delivery_id: deliveries.select(:id))
+    return unless attempt
+    return if DeliveryAttempt.where(delivery_id: attempt.delivery_id).where.not(unsubscribed_at: nil).exists?
+
+    attempt.update!(unsubscribed_at: Time.current)
+  end
+  private_class_method :attribute_to_attempt
 
   def self.recorded?(target)
     target = target.merge("topic" => [ target.fetch("topic"), ALL_TOPICS ])

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_000300) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_000400) do
   create_table "address_suppressions", force: :cascade do |t|
     t.integer "workspace_id", null: false
     t.string "channel_type", null: false
@@ -176,11 +176,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_000300) do
     t.string "rejection_code"
     t.integer "retry_of_id"
     t.integer "authorized_by_id"
+    t.string "unsubscribe_digest"
+    t.datetime "unsubscribed_at"
     t.index ["delivery_id", "id"], name: "index_delivery_attempts_on_delivery_id_and_id", unique: true
     t.index ["delivery_id"], name: "one_initial_attempt", unique: true, where: "retry_of_id IS NULL"
+    t.index ["delivery_id"], name: "one_unsubscribe_per_delivery", unique: true, where: "unsubscribed_at IS NOT NULL"
     t.index ["reference"], name: "index_delivery_attempts_on_reference", unique: true
     t.index ["retry_of_id"], name: "index_delivery_attempts_on_retry_of_id", unique: true
     t.index ["topic_arn", "provider_message_id"], name: "index_delivery_attempts_on_topic_arn_and_provider_message_id", unique: true
+    t.index ["unsubscribe_digest"], name: "index_delivery_attempts_on_unsubscribe_digest", unique: true, where: "unsubscribe_digest IS NOT NULL"
     t.check_constraint "(retry_of_id IS NULL) = (authorized_by_id IS NULL)", name: "retry_authorization"
   end
 

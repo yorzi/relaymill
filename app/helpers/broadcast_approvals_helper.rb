@@ -1,7 +1,7 @@
 module BroadcastApprovalsHelper
   def delivery_filter_label(filter)
     { "unconfirmed" => "unconfirmed", "awaiting_feedback" => "accepted without feedback",
-      "failed" => "failed", "suppressed" => "suppressed" }.fetch(filter)
+      "failed" => "failed", "suppressed" => "suppressed", "unsubscribed" => "unsubscribed" }.fetch(filter)
   end
 
   def delivery_result(status, provider)

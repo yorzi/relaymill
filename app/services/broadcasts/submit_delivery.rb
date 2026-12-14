@@ -62,7 +62,8 @@ module Broadcasts
         identity = BroadcastRecipient.frozen_identity(broadcast, @delivery.contact_id, @delivery.channel_identity_id)
         return if @request && @delivery.delivery_attempt.address_digest != identity.address_digest
 
-        message = MarketingMessage.render(broadcast, identity, profile)
+        token = TopicUnsubscribe.issue(identity, topic: broadcast.topic)
+        message = MarketingMessage.render(broadcast, identity, profile, unsubscribe_token: token)
         # Persist the uncertain outcome before leaving the transaction. A crash
         # after this point must never turn the same attempt back into a claim.
         reference = SecureRandom.uuid
@@ -74,7 +75,7 @@ module Broadcasts
         end
         @delivery.update!(status: "unknown")
         attempt = @delivery.delivery_attempts.create!(reference: reference, outcome: "unknown", started_at: Time.current,
-          retry_of_id: @request&.attempt_id, authorized_by_id: @request&.user&.id,
+          unsubscribe_digest: TopicUnsubscribe.digest(token), retry_of_id: @request&.attempt_id, authorized_by_id: @request&.user&.id,
           address_digest: identity.address_digest, topic_arn: account.smtp? ? "" : profile.fetch("topic_arn"))
         [ attempt, account, payload ]
       rescue ContactText::Invalid

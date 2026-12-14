@@ -1,6 +1,7 @@
 require_relative "../config/environment"
 require "rails/test_help"
 require_relative "../db/migrate/20261214000300_preserve_authorized_delivery_retries"
+require_relative "../db/migrate/20261214000400_attribute_broadcast_unsubscribes"
 
 class DeliveryRetryMigrationTest < ActiveSupport::TestCase
   self.use_transactional_tests = false
@@ -35,6 +36,36 @@ class DeliveryRetryMigrationTest < ActiveSupport::TestCase
       end
       assert_raises(ActiveRecord::IrreversibleMigration) { migration.exec_migration(connection, :down) }
       assert_equal 2, connection.select_value("SELECT COUNT(*) FROM delivery_attempts")
+      verify_history(connection)
+    end
+  ensure
+    History.remove_connection
+  end
+
+  test "unsubscribe migration preserves a retry chain and will not discard a link or duplicate attribution" do
+    History.establish_connection(adapter: "sqlite3", database: ":memory:")
+    History.connection_pool.with_connection do |connection|
+      seed_history(connection)
+      retry_migration = PreserveAuthorizedDeliveryRetries.new
+      retry_migration.suppress_messages { retry_migration.exec_migration(connection, :up) }
+      connection.execute("INSERT INTO delivery_attempts (delivery_id, reference, retry_of_id, authorized_by_id) VALUES (1, 'next', 1, 1)")
+      migration = AttributeBroadcastUnsubscribes.new
+      migration.suppress_messages do
+        %i[up down up].each do |direction|
+          migration.exec_migration(connection, direction)
+          verify_history(connection)
+          assert_equal [ [ 1, 1 ] ], connection.select_rows("SELECT retry_of_id, authorized_by_id FROM delivery_attempts WHERE id = 2")
+        end
+      end
+      connection.execute("UPDATE delivery_attempts SET unsubscribe_digest = 'first' WHERE id = 1")
+      assert_raises(ActiveRecord::IrreversibleMigration) { migration.exec_migration(connection, :down) }
+      assert_raises(ActiveRecord::RecordNotUnique) do
+        connection.execute("UPDATE delivery_attempts SET unsubscribe_digest = 'first' WHERE id = 2")
+      end
+      connection.execute("UPDATE delivery_attempts SET unsubscribe_digest = 'second', unsubscribed_at = CURRENT_TIMESTAMP WHERE id = 2")
+      assert_raises(ActiveRecord::RecordNotUnique) do
+        connection.execute("UPDATE delivery_attempts SET unsubscribed_at = CURRENT_TIMESTAMP WHERE id = 1")
+      end
       verify_history(connection)
     end
   ensure

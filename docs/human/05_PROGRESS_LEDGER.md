@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-80 — Attribute confirmed opt-outs to the original broadcast message
+
+[Message withdrawals](../../RE_ENTRY.md#review-unsubscribes) use a digest of each existing encrypted link. The preference and first attribution commit together. Legacy links still withdraw, repeated or concurrent requests cannot inflate counts, and an unknown submission stays unknown. A retry, a changed address and a late complaint retained their distinct evidence. The migration preserved a retry chain and linked receipt. Chromium checked both filters and refreshed the summary at 360 px. The first full run exposed committed test sign-ins sharing the same Rack::Attack counter. Isolated the counter in the nontransactional marketing suite and kept the production rule. Seeds 6583 and 1186 each passed 151 tests and 1,927 assertions. No real mail or tracking traffic. Recovery of newer attempt fields needs matching tooling.
+
 ### WORK-20261214-77 — Authorize one refused broadcast attempt without reopening the audience
 
 [One-recipient retries](../../RE_ENTRY.md#authorize-one-retry) require approval and scheduling permissions, confirmation of the latest refused attempt and fresh permission checks. Typed SES refusals and temporary SMTP submission refusals are eligible. Generic failures and unknown results remain held. The transaction preserves a linked history and its operator before the call. A signed event can close a retry opportunity or add suppression after a local refusal. The [migration check](UPGRADE_DRILL.md#preserve-attempt-history) retained a linked receipt and refused unsafe reversal. The suite passed 145 tests and 1,832 assertions. The first browser run waited for a link inside collapsed results. Opening that section reproduced the actual flow. Chromium 159 then passed all three approval modes. No provider was contacted. Sequence retries and live reconciliation remain open.

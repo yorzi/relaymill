@@ -6,6 +6,7 @@
   <p><%= pluralize(report.receipts.fetch("bounced", 0), "hard bounce") %> · <%= pluralize(report.receipts.fetch("complained", 0), "complaint") %></p>
   <p class="field-help">Each recipient counts once per event. A delivery means the receiving mail server accepted the message. A later complaint counts separately.</p>
 <% end %>
+<p><%= report.unsubscribed %> unsubscribed through this broadcast</p>
 <% if report.current["unknown"] %>
   <p role="status"><%= report.current["unknown"] %> awaiting confirmation. Check <%= report.provider_name %> before sending again. RelayMill will hold these attempts.</p>
 <% end %>
@@ -27,6 +28,8 @@
       <p>Showing accepted submissions without delivery feedback.</p>
     <% elsif report.filter == "failed" %>
       <p>Showing failed submissions.</p>
+    <% elsif report.filter == "unsubscribed" %>
+      <p>Showing recipients who opted out through this broadcast. Provider results are shown separately.</p>
     <% elsif report.filter == "suppressed" %>
       <p>Showing suppressed recipients.</p>
     <% end %>
@@ -52,6 +55,9 @@
                 <% if attempt.rejection_code %><p>Refusal · <%= attempt.rejection_code %></p><% end %>
               <% else %>
                 <p>No local result recorded.</p>
+              <% end %>
+              <% if attempt.unsubscribed_at %>
+                <p>Unsubscribed through this message · <%= delivery_time(attempt.unsubscribed_at) %></p>
               <% end %>
               <% report.first_receipts(attempt).each do |event, time| %>
                 <p>SES notification · <%= delivery_result(event, report.provider_name) %> · <%= delivery_time(time) %></p>

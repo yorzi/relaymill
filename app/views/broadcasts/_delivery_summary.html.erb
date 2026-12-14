@@ -12,6 +12,7 @@
           <div><dt>Hard bounces</dt><dd><%= report.receipts.fetch("bounced", 0) %></dd></div>
           <div><dt>Complaints</dt><dd><%= report.receipts.fetch("complained", 0) %></dd></div>
         <% end %>
+        <div><dt>Unsubscribed</dt><dd><%= report.unsubscribed %></dd></div>
         <div><dt>Failed</dt><dd><%= report.current.fetch("failed", 0) %></dd></div>
         <div><dt>Suppressed</dt><dd><%= report.current.fetch("suppressed", 0) %></dd></div>
       </dl>
@@ -20,6 +21,7 @@
       <% else %>
         <p class="field-help">Delivered means the receiving server accepted the message. Inbox placement is unknown. One contact can appear in several counts.</p>
       <% end %>
+      <p class="field-help">Unsubscribed counts new opt-outs through this broadcast’s links. Suppressed counts recipients skipped before sending.</p>
       <% if report.current["claiming"] %>
         <p><%= report.current["claiming"] %> claimed locally</p>
       <% end %>

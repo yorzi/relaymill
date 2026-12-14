@@ -117,7 +117,14 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
         marketing_request.to_return_json(status: 400, headers: { "x-amzn-errortype" => "MessageRejected" },
           body: { message: "local refusal" }).then
       end
-      marketing_request.to_return_json(body: { MessageId: "synthetic-marketing" })
+      marketing_request.to_return do |request|
+        fields = JSON.parse(request.body).dig("Content", "Simple", "Headers")
+        link = fields.find { |field| field["Name"] == "List-Unsubscribe" }.fetch("Value")
+        uri = URI(link[1...-1])
+        raise "Unexpected withdrawal URL" unless uri.host == "studio.example.test" && uri.path == "/unsubscribe"
+        File.write(File.join(dir, "accepted-link"), uri.request_uri, mode: "wx", perm: 0o600)
+        { body: { MessageId: "synthetic-marketing" }.to_json }
+      end
       worker = SolidQueue::Worker.new(queues: ["marketing_test"], threads: 1, polling_interval: 0.05)
       worker.start
     end
@@ -173,6 +180,10 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
   end
   WebMock.assert_requested(letter_request, times: 1) if letter_request
   WebMock.assert_requested(marketing_request, times: retry_check ? 2 : 1) if marketing_request
+  if marketing_request && (retry_check || !ENV["RELAYMILL_WALKTHROUGH_DIR"])
+    abort "Missing message withdrawal" unless DeliveryAttempt.where.not(unsubscribed_at: nil).sole.outcome == "provider_accepted" &&
+      Delivery.where(status: "suppressed").one? && ContactTopicOptOut.count == 2 && DeliveryReceipt.none?
+  end
   if retry_check
     first, second = DeliveryAttempt.order(:id)
     abort "Missing authorized retry" unless DeliveryAttempt.count == 2 && first.confirmed_rejection? &&

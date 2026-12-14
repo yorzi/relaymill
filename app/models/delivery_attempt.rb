@@ -1,7 +1,7 @@
 class DeliveryAttempt < ApplicationRecord
   belongs_to :delivery
   has_many :delivery_receipts
-  attr_readonly :delivery_id, :reference, :address_digest, :topic_arn, :started_at, :retry_of_id, :authorized_by_id
+  attr_readonly :delivery_id, :reference, :address_digest, :topic_arn, :started_at, :retry_of_id, :authorized_by_id, :unsubscribe_digest
 
   def confirmed_rejection?
     return false unless outcome == "failed" && responded_at && provider_message_id.nil?

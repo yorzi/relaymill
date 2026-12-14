@@ -13,7 +13,8 @@ class UnsubscribesController < ActionController::Base
     return head :bad_request unless stop_all || request.request_parameters["List-Unsubscribe"] == "One-Click"
 
     @all_topics ||= stop_all
-    TopicUnsubscribe.record!(stop_all ? @target.merge("topic" => TopicUnsubscribe::ALL_TOPICS) : @target)
+    target = stop_all ? @target.merge("topic" => TopicUnsubscribe::ALL_TOPICS) : @target
+    TopicUnsubscribe.record!(target, token: @token)
     @unsubscribed = true
     render :show
   end

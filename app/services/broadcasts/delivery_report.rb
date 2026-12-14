@@ -3,11 +3,11 @@ module Broadcasts
     PAGE_SIZE = 25
     FILTERS = { "unconfirmed" => "unknown", "awaiting_feedback" => "provider_accepted",
       "failed" => "failed", "suppressed" => "suppressed" }.freeze
-    attr_reader :current, :accepted, :receipts, :rows, :more, :filter, :after, :read_at
+    attr_reader :current, :accepted, :unsubscribed, :receipts, :rows, :more, :filter, :after, :read_at
 
     def initialize(approval, filter: nil, after: nil, details: true)
       @smtp = approval.sender["provider"] == "smtp"
-      @filter = filter if filters.key?(filter)
+      @filter = filter if filters.key?(filter) || filter == "unsubscribed"
       @after = after.to_s.to_i.clamp(0, 2**63 - 1)
       scope = approval.delivery_rows
       # Keep counts and details on the same snapshot while callbacks arrive.
@@ -18,6 +18,8 @@ module Broadcasts
           attempts = DeliveryAttempt.where(delivery_id: scope.select(:id))
           @accepted = attempts.where.not(provider_message_id: nil).or(attempts.where(outcome: "provider_accepted"))
             .distinct.count(:delivery_id)
+          @withdrawals = attempts.where.not(unsubscribed_at: nil)
+          @unsubscribed = @withdrawals.distinct.count(:delivery_id)
           @receipts = DeliveryReceipt.joins(:delivery_attempt).where(delivery_attempt_id: attempts.select(:id))
             .group(:event).distinct.count("delivery_attempts.delivery_id")
           load_page(scope) if details
@@ -38,9 +40,11 @@ module Broadcasts
     end
 
     def available_filters
-      filters.filter_map do |key, status|
+      choices = filters.filter_map do |key, status|
         [ key, current[status] ] if key != filter && current[status]
       end
+      choices << [ "unsubscribed", unsubscribed ] if unsubscribed&.positive? && filter != "unsubscribed"
+      choices
     end
 
     private
@@ -50,7 +54,11 @@ module Broadcasts
     end
 
     def load_page(scope)
-      scope = scope.where(status: FILTERS.fetch(filter)) if filter
+      if filter == "unsubscribed"
+        scope = scope.where(id: @withdrawals.select(:delivery_id))
+      elsif filter
+        scope = scope.where(status: FILTERS.fetch(filter))
+      end
       @rows = scope.where("id > ?", after).order(:id).limit(PAGE_SIZE + 1).preload(:delivery_attempts).to_a
       @more = rows.size > PAGE_SIZE
       rows.pop if more

@@ -11,6 +11,8 @@ class Delivery < ApplicationRecord
   end
 
   def retryable?
-    marketing? && status == "failed" && delivery_attempts.any? && delivery_attempts.all?(&:confirmed_rejection?)
+    marketing? && status == "failed" && delivery_attempts.any? && delivery_attempts.all? do |attempt|
+      attempt.confirmed_rejection? && attempt.unsubscribed_at.nil?
+    end
   end
 end
