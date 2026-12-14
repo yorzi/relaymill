@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-39 — Rehearse a fresh build without clearing shared Docker caches
+
+The optional `--no-cache` flag requests fresh BuildKit steps without pruning the engine. The [rebuild](LOCAL_PREVIEW.md#rebuild-without-docker-step-caches) from 25b14a0 verified 138 gem archives on the host after two direct container attempts received HTTP 403. The package completed in 170 seconds. Default packaging was also exercised on ca486ae. Missing, duplicate and misplaced option forms were rejected. Ruby lint passed. The archive contains the same runtime files as the candidate checkout.
+
 ### WORK-20261214-38 — Check shared host resources before transferring a preview
 
 Moved the handoff probe into the [Core source workflow](LOCAL_PREVIEW.md#check-the-shared-linux-host-before-first-transfer). It checks Linux prerequisites, an existing directory, loopback port availability, Docker locality, platform and conflicting trial resources. A blocked prerequisite returns a distinct status from items requiring ownership review. Both shell suites passed. On Linux amd64 the check identified the two retained trial volumes and an active loopback listener without modifying them. The ca486ae runtime stays unchanged.

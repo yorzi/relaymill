@@ -49,6 +49,8 @@ out=$(mktemp -d)
 bin/package-preview "$out/core.tar.gz"
 ```
 
+To repeat dependency installation without reusing BuildKit's build-step cache, use `bin/package-preview --no-cache "$out/core.tar.gz"` with a new output path. This requires no global cache cleanup. Existing base images and the local Caddy image may still be reused. Report package preparation, transfer, target import and first healthy startup separately.
+
 The helper uses the committed files at HEAD. It fetches gem archives over HTTPS, verifies SHA-256 values in `Gemfile.lock`, and fills an isolated npm cache from `package-lock.json`. Both dependency installation steps inside BuildKit run with networking disabled. The builder still needs access to base images, Debian and the package registries. The regular source install keeps its online dependency path.
 
 Record the printed Core revision, platform and SHA-256. Keep the digest in a trusted location separate from the transfer. The archive is private, includes software dependencies and embeds the application source inside the Core image. Do not put it in a website directory.
@@ -117,5 +119,11 @@ With source extracted under `umask 077`, the original image failed to read `bin/
 With the corrected image layers cached, `test/local-preview.sh` measured 40 seconds to verified local HTTPS with empty application storage and 38 seconds on reinstall. Missing and mismatched keys stopped startup. After reinstall the operator signed in again and read the same encrypted address. Bootstrap returned 404, the worker and scheduler were registered, and there were zero deliveries. The test stopped the stack. Public DNS, public TLS, a clean VPS install and live sends remain unverified.
 
 In a separate run, an independent HTTP fixture held 127.0.0.1:8443. With `RELAYMILL_LOCAL_PORT=18443 RELAYMILL_PAUSE_DISPATCH=1 test/local-preview.sh` and the same offline build method, local HTTPS took 31 seconds on installation and 23 on reinstall. The test checked the actual Docker binding, encrypted contact, worker, scheduler and zero deliveries. The original fixture returned the same response before the test and after the preview stopped. This used synthetic data on the cloud development machine. The target VPS still needs its own checks.
+
+### Rebuild without Docker step caches
+
+On the same Linux amd64 host, two clean `docker buildx build --no-cache` attempts from 25b14a0 stopped at `gem install bundler` with HTTP 403. Do not relax TLS or change system trust. When the host has registry access but the build container does not, use the [prefetched build](#on-the-build-machine).
+
+The optional `--no-cache` package command completed in 170 seconds. It fetched and checked 138 gem archives, populated a fresh npm cache and installed the dependencies with networking disabled in the corresponding build steps. The base images and Caddy were already present. This measures packaging on this builder. Measure transfer and startup on the intended host independently.
 
 [Review assistant suggestions](ASSISTED_DRAFTS.md) or return to the [development checks](../../RE_ENTRY.md).

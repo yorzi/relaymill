@@ -13,7 +13,8 @@ def capture(*command)
   result.strip
 end
 
-abort "Usage: bin/package-preview OUTPUT.tar.gz" unless ARGV.one? && ARGV.first.end_with?(".tar.gz")
+cache_options = ARGV.first == "--no-cache" ? [ ARGV.shift ] : []
+abort "Usage: bin/package-preview [--no-cache] OUTPUT.tar.gz" unless ARGV.one? && ARGV.first.end_with?(".tar.gz")
 output = File.expand_path(ARGV.first)
 abort "Choose a new archive path" if File.exist?(output) || File.symlink?(output)
 Dir.chdir(File.expand_path("..", __dir__))
@@ -75,7 +76,7 @@ Dir.mktmpdir("relaymill-build-", File.dirname(output)) do |root|
     "--cache", cache, chdir: root, exception: true)
   File.rename(File.join(cache, "_cacache"), File.join(context, "npm"))
   id = File.join(root, "id")
-  system("docker", "buildx", "build", "--load", "--platform", platform, "--iidfile", id,
+  system("docker", "buildx", "build", *cache_options, "--load", "--platform", platform, "--iidfile", id,
     "--build-arg", "DEPENDENCIES=prefetched", "--build-context", "relaymill_packages=#{context}", source, exception: true)
   web = File.read(id).strip
   images = [ web, proxy ]
