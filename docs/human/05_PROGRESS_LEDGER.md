@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-96 — Refresh bilingual segment previews after a reviewed contact import
+
+The [segment checks](../../RE_ENTRY.md#build-a-dynamic-contact-segment) passed 28 focused tests with 339 assertions and 214 overall with 3,117. Chromium 159 checked both languages, zero matches, presence checks without an operand, nested conditions and 360 px layout. Refreshing an unsaved filter after a reviewed CSV retained the name and condition and showed 125 matches and ten examples. Admin-only navigation reuses the mounted import policy. Malformed rules returned localized errors before a contact query. All data synthetic. Natural language authoring and live customer imports are outside this evidence.
+
 ### WORK-20261214-95 — Reconcile saved segment counts with topic permission before approval
 
 The [import and draft check](../../RE_ENTRY.md#check-a-segment-after-import) passed 21 focused tests with 223 assertions. All 212 tests passed with 3,067 assertions. The nested preview matched all 501 approved IDs across two batches. Withdrawing the last address then blocked a fresh submission. The interrupted import showed 0, 25 and 125 matches, all without permission. Chromium 159 checked 125 additional synthetic rows through operator confirmation and Solid Queue, three aligned totals at 360 px, ten links and a disabled submission. The approval, marketing, retry and manual draft flows also passed. No external sends.

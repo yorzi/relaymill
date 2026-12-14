@@ -5,7 +5,7 @@
       <%= button_to workspace.name, select_workspace_path(workspace) %>
     <% end %>
     <%= link_to "Contacts", workspace_contacts_path(current_membership.workspace) if current_membership %>
-    <%= link_to "Segments", workspace_segments_path(current_membership.workspace) if current_membership %>
+    <%= link_to t("segments.title", locale: current_user.locale), workspace_segments_path(current_membership.workspace) if current_membership %>
     <%= link_to "Broadcast drafts", workspace_broadcasts_path(current_membership.workspace) if current_membership %>
     <% if current_membership %>
       <%= link_to t("flow.title", locale: current_user.locale), workspace_sequences_path(current_membership.workspace) %>

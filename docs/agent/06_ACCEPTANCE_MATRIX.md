@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S1 · FR-03-AC-01/02, SCR-03 | Run the [bilingual builder checks](../../RE_ENTRY.md#build-a-dynamic-contact-segment). | PASS · LOCAL · WORK-20261214-96 · Chromium preview and saved membership agreed in English and Chinese. Refresh retained an unsaved condition across 125 imported contacts. Editor and viewer had no import link. |
 | S1/S2 · FR-03-AC-01, FR-02-AC-02, FR-12-AC-02 CSV | Follow the [saved audience checks](../../RE_ENTRY.md#check-a-segment-after-import). | PASS · LOCAL · WORK-20261214-95 · 501 members, changed permission after preview, interrupted and resumed import, 125 matches without consent. No real data. |
 | S2 · FR-04-AC-02/03/04, D-019 · ordered email steps | Follow the [dispatch and recovery checks](../human/SEQUENCES.md#review-step-outcomes). | PASS · LOCAL · WORK-20261214-92 · Simulated SES, signed synthetic events and loopback SMTP. Per-member holds, original times, confirmations, retries, expired work, prior approval isolation and migration checks. Live delivery still pending. |
 | S2 · FR-04-AC-03 and FR-10-AC-03 partial · email sequences | Run the [enrollment and review drill](../human/SEQUENCES.md). | PASS · LOCAL · WORK-20261214-89 · Verified synthetic SES delivery source, two-step previews, one approval and two places under contention, replacement and withdrawal. Sequence dispatch and D-019 remain open. |

@@ -1,5 +1,7 @@
 class SegmentsController < ApplicationController
   before_action :require_workspace_member
+  before_action :no_store
+  around_action :use_operator_language
   before_action :require_editor, only: :create
   rescue_from Segments::InvalidPredicateError, with: :invalid_predicate
 
@@ -26,11 +28,15 @@ class SegmentsController < ApplicationController
     if segment.save
       render json: { location: workspace_segment_path(@workspace, segment) }, status: :created
     else
-      render json: { error: segment.errors.full_messages.to_sentence, path: "name" }, status: :unprocessable_content
+      render json: { error: t("segments.bad_name"), path: "name" }, status: :unprocessable_content
     end
   end
 
   private
+
+  def use_operator_language(&action)
+    I18n.with_locale(current_user.locale, &action)
+  end
 
   def draft
     input = params[:segment]

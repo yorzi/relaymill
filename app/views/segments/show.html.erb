@@ -1,19 +1,27 @@
-<main class="segment-page">
-  <%= link_to "Segments", workspace_segments_path(@workspace) %>
+<% content_for :head do %><meta name="turbo-cache-control" content="no-cache"><% end %>
+<main class="segment-page" lang="<%= I18n.locale %>">
+  <%= link_to t("segments.title"), workspace_segments_path(@workspace) %>
   <h1><%= @segment.name %></h1>
   <div class="segment-grid">
     <section class="segment-card">
-      <h2>Saved conditions</h2>
+      <h2><%= t("segments.conditions") %></h2>
       <%= render "conditions", group: @segment.predicate %>
     </section>
-    <section class="segment-card">
-      <h2>Matching contacts</h2>
-      <p class="match-count"><%= pluralize(@preview[:count], "contact") %></p>
-      <% if @preview[:count].zero? %><p>No contacts match these conditions.</p><% end %>
-      <ol><% @preview[:samples].each do |sample| %>
-        <li><%= link_to sample[:name], workspace_contact_path(@workspace, sample[:id]) %></li>
-      <% end %></ol>
-      <%= link_to "Refresh matches", workspace_segment_path(@workspace, @segment) %>
+    <section class="segment-card segment-matches">
+      <h2><%= t("segments.matched") %></h2>
+      <% count = @preview.fetch(:count) %>
+      <p class="match-count"><%= count == 1 ? t("segments.builder.one") : t("segments.builder.many").sub("{count}", count.to_s) %></p>
+      <% if count.zero? %>
+        <p><%= t("segments.empty") %></p>
+        <p class="audience-warning"><%= t("segments.stop") %></p>
+      <% else %>
+        <p class="field-help"><%= t("segments.samples") %></p>
+        <ol><% @preview[:samples].each do |sample| %>
+          <li><%= link_to sample[:name], workspace_contact_path(@workspace, sample[:id]) %></li>
+        <% end %></ol>
+      <% end %>
+      <%= link_to t("segments.refresh"), workspace_segment_path(@workspace, @segment) %>
+      <%= render "help" %>
     </section>
   </div>
 </main>

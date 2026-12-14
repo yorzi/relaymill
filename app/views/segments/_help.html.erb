@@ -1,0 +1,4 @@
+<p class="field-help"><%= t("segments.hint") %></p>
+<% if current_membership.role == "admin" %>
+  <%= link_to t("segments.import_csv"), "/admin/contacts/imports/new", target: "_blank", rel: "noopener", data: { turbo: false } %>
+<% end %>
