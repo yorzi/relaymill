@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-06 — Check the closed bootstrap URL without navigating to an empty 404
+
+Chromium 156 reported a navigation failure for the empty response. The test now checks the HTTP status in the same cookie context without following redirects. `test/local-preview.sh` passed in the [Linux cloud rehearsal](LOCAL_PREVIEW.md#linux-cloud-rehearsal--2026-12-14) with cached layers. The original synthetic contact remained readable after reinstall and no deliveries occurred. Registry access and public VPS testing remain separate.
+
 ### WORK-20261214-05 — Keep the runtime image usable with a private checkout
 
 For S5 NFR-03-AC-01, a Linux archive extracted under `umask 077` reproduced `Permission denied -- bin/rails` during database preparation. After normalizing modes on the two final image copies, the non-root build check and `db:prepare` passed. The [preview guide](LOCAL_PREVIEW.md) records the BuildKit prerequisite. The isolated build used verified local gem and npm caches after a registry 403. This check covers file access only.

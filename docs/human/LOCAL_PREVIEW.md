@@ -34,4 +34,14 @@ In a fresh checkout with no local instance, install the locked npm packages and 
 
 On 2026-12-13 the local run used Docker Engine 29.5.3, Compose 5.1.4, Ruby 4.0.10 on Linux ARM64 and Caddy 2.11.9. With base images and dependency layers cached, the script reached its first verified HTTPS 200 in 5 seconds with empty application storage and 4 seconds on repeat. Timing ends before operator creation. The initial build needed an explicit npx executable. The separate proxy network and Unix socket allowed the loopback port to work while keeping Rails on an internal network. A cold VPS install, a public certificate, external mail and hosted AI remain unmeasured.
 
+## Linux cloud rehearsal · 2026-12-14
+
+On Debian 13 x86-64 with rootless Docker 29.9.2, Compose 2.40.3 and Chromium 156, the first clean build fetched the base images and Debian packages. The RubyGems request during Bundler installation returned HTTP 403. There is no successful uncached time for the unmodified online install on this host.
+
+The test used a disposable build context. We downloaded the Linux gem archives from RubyGems and checked them against the SHA-256 entries in the lockfiles. We populated a fresh npm cache with `npm ci`. Only the rehearsal Dockerfile mounted those caches for local Bundler installation and `npm ci --offline`. The final image excluded the cache directory. No registry or certificate settings were changed.
+
+With source extracted under `umask 077`, the original image failed to read `bin/rails` as the runtime user. The corrected image prepared the four databases. For a repeat check, use a fresh private checkout, the normal online build on a host with registry access, and the acceptance command above. An empty 404 can fail Chromium navigation, so the final bootstrap assertion uses the browser context's HTTP client with redirects disabled.
+
+With the corrected image layers cached, `test/local-preview.sh` measured 40 seconds to verified local HTTPS with empty application storage and 38 seconds on reinstall. Missing and mismatched keys stopped startup. After reinstall the operator signed in again and read the same encrypted address. Bootstrap returned 404, the worker and scheduler were registered, and there were zero deliveries. The test stopped the stack. Public DNS, public TLS, a clean VPS install and live sends remain unverified.
+
 [Review assistant suggestions](ASSISTED_DRAFTS.md) or return to the [development checks](../../RE_ENTRY.md).

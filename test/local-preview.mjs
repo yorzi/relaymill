@@ -59,7 +59,9 @@ try {
   }
   await page.getByText("winter-reader@example.test", { exact: true }).waitFor()
   assert.deepEqual(errors, [])
-  const response = await page.goto(origin + "/bootstrap/new")
+  // Chromium can turn an empty 404 navigation into ERR_HTTP_RESPONSE_CODE_FAILURE.
+  // Keep the operator's cookies and assert the original HTTP status directly.
+  const response = await page.request.get(origin + "/bootstrap/new", { maxRedirects: 0 })
   assert.equal(response.status(), 404)
   console.log(mode, "trusted local /up, workspace, Stimulus, encrypted contact display and closed bootstrap passed")
 } finally {
