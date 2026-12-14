@@ -7,6 +7,7 @@ require "json"
 require "open3"
 require "optparse"
 require "tmpdir"
+require_relative "../scripts/preview_npm"
 
 def capture(*command)
   result, status = Open3.capture2(*command)
@@ -96,9 +97,7 @@ Dir.mktmpdir("relaymill-build-", File.dirname(output)) do |root|
   # the user's normal cache and host node_modules out of the build context.
   FileUtils.cp(%w[package.json package-lock.json].map { |file| File.join(source, file) }, root)
   cache = File.join(root, "cache")
-  system("npm", "ci", "--ignore-scripts", "--include=dev", "--no-audit", "--no-fund",
-    "--os=linux", "--cpu=#{npm_cpu}", "--libc=glibc",
-    "--cache", cache, chdir: root, exception: true)
+  PreviewNpm.prefetch(root, npm_cpu, cache)
   File.rename(File.join(cache, "_cacache"), File.join(context, "npm"))
   metadata = File.join(root, "build.json")
   system("docker", "buildx", "build", *cache_options, "--load", "--provenance=false", "--platform", platform, "--metadata-file", metadata,

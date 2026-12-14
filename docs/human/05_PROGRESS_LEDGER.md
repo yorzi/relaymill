@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-57 — Check Linux build bindings before shipping the isolated npm cache
+
+A successful npm install omitted the amd64 Rolldown binding and caused the container asset build to fail. The [packager](LOCAL_PREVIEW.md#on-the-build-machine) now includes optional packages explicitly, checks both GNU bindings against the lockfile and retries incomplete installs with a bounded, private cache. All six simulated cases and both installer preflight suites passed. The subsequent amd64 build compiled the production assets and passed the packaged upgrade and rollback. No application files or lockfiles changed.
+
 ### WORK-20261214-55 — Show local marketing setup findings to the instance operator
 
 The [marketing checks](SES_QUALIFICATION.md#review-the-local-marketing-settings) reuse submission validation without exposing operator values. Missing receipt certificate material is an advisory only. The panel makes no network request, changes no settings and is absent for ordinary workspace administrators. Chromium exercised the 360 px channel view. Core passed 117 tests and 1,378 assertions with no skips. Settings alone never establish delivery.

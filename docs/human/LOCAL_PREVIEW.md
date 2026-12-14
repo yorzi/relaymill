@@ -59,6 +59,10 @@ The archive contains two untagged images. The builder checks the exported IDs an
 
 Record the printed Core revision, platform and SHA-256. Keep the digest in a trusted location separate from the transfer. The archive is private, includes software dependencies and embeds the application source inside the Core image. Do not put it in a website directory.
 
+If npm exits successfully but omits a target-specific Rolldown or Lightning CSS binding, the helper checks the locked version and presence of a nonempty native file before starting Docker. It retries at most twice using the same isolated npm cache. A nonzero npm exit stops packaging immediately. If retries are exhausted, inspect the target platform and registry availability. Preserve both lockfiles. This check cannot prove that the module loads. The image still has to compile the production assets.
+
+Run `test/preview-npm.sh` for six simulated cache outcomes without network access. On 2026-12-14 an amd64 build of Core `ed68384` failed during Vite compilation after a 24-package prefetch omitted the GNU x64 Rolldown binding. The next build with explicit optional dependencies and the preflight installed 25 packages and compiled the assets. A transient retry was exercised with the test double only.
+
 ### Check the shared Linux host before first transfer
 
 Use the source-only `bin/check-preview-host` on the approved Linux trial host. It uses the current account, a local Docker Unix socket and the Linux `ss` tool. Pick an existing private parent directory. The default port and target platform are 18443 and linux/amd64. Match the platform argument to the archive. For example, after confirming the host and directory independently, replace the alias and path below.
