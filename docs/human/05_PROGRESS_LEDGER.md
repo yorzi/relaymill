@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-102 — Bind a test submission to the reviewed operator copy
+
+[Test copy checks](../../RE_ENTRY.md#review-a-test-copy-before-sending) reproduced a stale preview submitting one edited message to intercepted SES. The same regression now expects zero submissions. English and Chinese previews separate the sample operator from contact rendering, including when no contact exists. Intercepted SES parts matched the preview. Loopback SMTP matched both decoded parts after normalizing transport line endings and outer whitespace. A pending approval stayed pending. Twelve operational counts remained stable, including attempts, links and jobs. Paused, changed and missing revisions did not send. A timeout made one call. Passed 72 focused tests with 1,108 assertions, 226 total with 3,424 and four Chromium workflows. No real email, inbox, DNS or credential change.
+
 ### WORK-20261214-99 — Review bilingual segment suggestions before applying filters
 
 The [segment suggestion drill](ASSISTED_DRAFTS.md#review-a-segment-suggestion) passed 27 focused tests with 506 assertions, 221 overall with 3,283 and six Chromium scenarios including both locales, manual editing, CSV import and MCP draft review. Intercepted OpenAI and Anthropic requests carried structural tokens and typed references. Keys, values, contacts and counts stayed local. Lost access, a changed preset, recovery pause or invalid output stopped before counting. Timeout left manual preview available. At 360 px the operator discarded, applied, undid, edited two matches to one and explicitly saved. Test and production assets built. Synthetic data only. Live model quality, streaming and changes to MCP permissions are outside this check.

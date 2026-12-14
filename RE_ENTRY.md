@@ -210,7 +210,15 @@ Open **Preview saved email** from a broadcast and select an email identity. Each
 
 When a draft uses contact fields, submission fingerprints the referenced inputs per frozen recipient. A change to a referenced value for an eligible recipient requires fresh approval. Losing eligibility preserves the approved fingerprint for the blocked recipient. Existing static messages keep the empty-input fingerprint. The HTML layout and renderer revision are included in the approval intent. Changing email format requires a new approval.
 
-An editor or administrator with a saved subject, body and sender can choose **Send test to me**. The message uses the signed-in email, the sample name “Test reader” and a `[Test]` subject prefix. Test copies create no contacts, approvals or production deliveries. The automated workflow intercepts SES locally and checks the exact destination and both message parts. Inbox delivery and the production marketing path require separate qualification.
+### Review a test copy before sending
+
+From **Preview saved email**, select **Review my test copy**. Editors and administrators can preview the operator copy before adding a contact. Review the actual subject with its `[Test]` prefix, sender, optional SMTP reply address and your sign-in address. Check both HTML and plain text for a studio letter. The preview uses “Test reader”, your email and your account language. **Return to contact preview** restores the previous identity and format.
+
+Previewing is local. **Send test to me** requires a saved sender, subject and message and submits to the configured provider. Use it only with authorization for that channel and destination. Recheck the preview if the rendered parts, format, sender settings, login address or language have changed. An older or missing revision cannot send. Recovery mode still allows local preview. After an uncertain response check the provider before considering another test.
+
+Test copies do not add marketing headers, tracking, unsubscribe links, approvals or delivery records. They do not check permission to send a campaign or confirm inbox delivery. The fixed channel check in setup uses a separate message.
+
+Run `bin/rails test test/marketing_delivery_test.rb test/broadcast_approval_access_test.rb test/ses_setup_test_email_test.rb test/smtp_channel_test.rb`. With browser assets built, run `bin/test-browser-s0` separately with `--approval`, `--marketing`, `--retry-delivery` and `--broadcast-draft`. These use loopback SMTP and intercepted SES. Compare the submitted operator copy with the two preview parts, verify the original approval remains pending and check for unchanged business and queue counts. In the marketing scenario the later approved copy must still target the intended contact with the required headers.
 
 The application uses the compiled MJML layout checked into `app/email_templates`. To revise it, use Node 24.21.0 or 22.22.3, run `npm ci --prefix scripts/email-template --engine-strict --ignore-scripts` and `npm --prefix scripts/email-template run build`, then review both the MJML and HTML changes. The optional compiler has a separate lockfile. See the [compiler audit and override checks](docs/human/DEPENDENCY_FINDINGS.md#compiler-audit-follow-up--2026-12-13).
 

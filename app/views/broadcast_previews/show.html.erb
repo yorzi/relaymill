@@ -1,63 +1,87 @@
-<main class="mail-preview">
+<% content_for :head do %><meta name="turbo-cache-control" content="no-cache"><% end %>
+<% options = @navigation.merge(part: params[:part].presence).compact %>
+<% options[:copy] = "test" if @test_mode %>
+<main class="mail-preview" lang="<%= I18n.locale %>">
   <header>
-    <%= link_to "← Back to broadcast", workspace_broadcast_path(@workspace, @broadcast) %>
-    <h1>Email preview</h1>
+    <%= link_to t("mail_preview.back"), workspace_broadcast_path(@workspace, @broadcast) %>
+    <h1><%= t(@test_mode ? "mail_preview.test" : "mail_preview.title") %></h1>
     <p><%= @broadcast.name %> · <%= @workspace.name %></p>
   </header>
   <div class="preview-columns">
-    <aside aria-label="Preview identity">
-      <h2>Preview as</h2>
-      <p>Select a recipient to check their copy.</p>
-      <% @identities.each do |identity| %>
-        <%= link_to workspace_broadcast_preview_path(@workspace, @broadcast, identity_id: identity.id, after: params[:after].presence, part: params[:part].presence),
-            class: "identity-choice", aria: { current: ("true" if identity == @identity) } do %>
-          <strong><%= identity.contact.name.presence || "Contact ##{identity.contact_id}" %></strong>
-          <span><%= identity.address %></span>
-        <% end %>
-      <% end %>
-      <%= link_to "First identities", workspace_broadcast_preview_path(@workspace, @broadcast, part: params[:part].presence) if params[:after].present? %>
-      <%= link_to "More identities", workspace_broadcast_preview_path(@workspace, @broadcast, after: @identities.last.id, part: params[:part].presence) if @more %>
-      <% if current_membership.role != "viewer" && @broadcast.channel_account && @broadcast.subject.present? && @broadcast.body_markdown.present? %>
-        <section class="test-copy">
-          <h2>Test copy</h2>
-          <% if Broadcasts.dispatch_paused? %>
-            <p><%= I18n.t!("channel_tests.paused_hint", locale: current_user.locale) %></p>
-          <% else %>
-            <p>Uses “Test reader” and your address, <%= current_user.email_address %>.</p>
-            <%= button_to "Send test to me", test_email_workspace_broadcast_preview_path(@workspace, @broadcast), params: { identity_id: @identity&.id, after: params[:after], part: params[:part] }.compact %>
-          <% end %>
+    <aside aria-label="<%= t("mail_preview.identity") %>">
+      <% if @test_mode %>
+        <%= link_to t("mail_preview.return"), workspace_broadcast_preview_path(@workspace, @broadcast, **options.except(:copy)) %>
+        <section class="copy-check">
+          <h2><%= t("mail_preview.destination", address: current_user.email_address) %></h2>
+          <p><%= t("mail_preview.isolation") %></p>
         </section>
+      <% else %>
+        <h2><%= t("mail_preview.choose") %></h2>
+        <p><%= t("mail_preview.select") %></p>
+        <% @identities.each do |identity| %>
+          <%= link_to workspace_broadcast_preview_path(@workspace, @broadcast, **options.merge(identity_id: identity.id)),
+              class: "identity-choice", aria: { current: ("true" if identity == @identity) } do %>
+            <strong><%= identity.contact.name.presence || t("mail_preview.contact", id: identity.contact_id) %></strong>
+            <span><%= identity.address %></span>
+          <% end %>
+        <% end %>
+        <%= link_to t("mail_preview.first"), workspace_broadcast_preview_path(@workspace, @broadcast, part: params[:part].presence) if params[:after].present? %>
+        <%= link_to t("mail_preview.more"), workspace_broadcast_preview_path(@workspace, @broadcast, after: @identities.last.id, part: params[:part].presence) if @more %>
+        <% if @can_test %>
+          <section class="test-copy">
+            <h2><%= t("mail_preview.test") %></h2>
+            <p><%= t("mail_preview.description") %></p>
+            <% if Broadcasts.dispatch_paused? %><p><%= t("channel_tests.paused_hint") %></p><% end %>
+            <%= link_to t("mail_preview.review"), workspace_broadcast_preview_path(@workspace, @broadcast, **options.merge(copy: "test")) %>
+          </section>
+        <% end %>
       <% end %>
       <% if flash[:notice] %><p class="test-result" role="status"><%= flash[:notice] %></p><% end %>
     </aside>
     <% html = @message&.html && params[:part] != "text" %>
-    <article aria-label="<%= html ? "HTML email" : "Plain-text email" %>">
+    <article aria-label="<%= t(html ? "mail_preview.html" : "mail_preview.text") %>">
       <% if @render_error %>
-        <h2>Preview unavailable</h2>
+        <h2><%= t("mail_preview.unavailable") %></h2>
         <p role="alert"><%= @render_error %></p>
-      <% elsif @identity %>
+      <% elsif @message %>
         <% if @message.html %>
-          <% selected = { identity_id: @identity.id, after: params[:after].presence } %>
-          <nav class="preview-parts" aria-label="Email format">
+          <% selected = options.except(:part) %>
+          <% selected[:identity_id] = @identity.id if @identity %>
+          <nav class="preview-parts" aria-label="<%= t("mail_preview.format") %>">
             <%= link_to "HTML", workspace_broadcast_preview_path(@workspace, @broadcast, **selected), aria: { current: ("page" if html) } %>
-            <%= link_to "Plain text", workspace_broadcast_preview_path(@workspace, @broadcast, **selected, part: "text"), aria: { current: ("page" unless html) } %>
+            <%= link_to t("mail_preview.plain"), workspace_broadcast_preview_path(@workspace, @broadcast, **selected, part: "text"), aria: { current: ("page" unless html) } %>
           </nav>
         <% else %>
-          <div class="mail-format">Plain-text email</div>
+          <div class="mail-format"><%= t("mail_preview.text") %></div>
         <% end %>
-        <h2><%= @message.subject.presence || "(No subject)" %></h2>
+        <h2><%= @message.subject.presence || t("mail_preview.subject") %></h2>
         <dl>
-          <dt>From</dt><dd><%= @broadcast.channel_account&.from_address || "No sender selected" %></dd>
-          <dt>To</dt><dd><%= @identity.address %></dd>
+          <dt><%= t("mail_preview.sender") %></dt><dd><%= @broadcast.channel_account&.sender_label || t("mail_preview.missing") %></dd>
+          <% if @broadcast.channel_account&.reply_to.present? %>
+            <dt><%= t("mail_preview.reply") %></dt><dd><%= @broadcast.channel_account.reply_to %></dd>
+          <% end %>
+          <dt><%= t("mail_preview.recipient") %></dt><dd><%= @test_mode ? current_user.email_address : @identity.address %></dd>
         </dl>
         <% if html %>
-          <iframe class="letter-frame" title="Rendered studio letter" sandbox="" referrerpolicy="no-referrer" srcdoc="<%= @message.html %>"></iframe>
+          <iframe class="letter-frame" title="<%= t("mail_preview.frame") %>" sandbox="" referrerpolicy="no-referrer" srcdoc="<%= @message.html %>"></iframe>
         <% else %>
-          <div class="mail-body"><%= @message.text.presence || "(No message body)" %></div>
+          <div class="mail-body"><%= @message.text.presence || t("mail_preview.empty_body") %></div>
+        <% end %>
+        <% if @test_copy %>
+          <section class="test-copy">
+            <% if Broadcasts.dispatch_paused? %>
+              <p><%= t("channel_tests.paused_hint") %></p>
+            <% elsif !@test_copy.ready? %>
+              <p><%= t("mail_preview.incomplete") %></p>
+            <% else %>
+              <%= button_to t("mail_preview.submit"), test_email_workspace_broadcast_preview_path(@workspace, @broadcast),
+                params: options.merge(revision: @test_copy.revision) %>
+            <% end %>
+          </section>
         <% end %>
       <% else %>
-        <h2>No email identities yet</h2>
-        <%= link_to "View contacts", workspace_contacts_path(@workspace) %>
+        <h2><%= t("mail_preview.empty") %></h2>
+        <%= link_to t("mail_preview.contacts"), workspace_contacts_path(@workspace) %>
       <% end %>
     </article>
   </div>

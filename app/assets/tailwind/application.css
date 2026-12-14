@@ -192,6 +192,10 @@
 .preview-link { display: inline-block; margin: .5rem 0; font-weight: 600; }
 .field-help { font-size: .86rem; color: #445e53; }
 .mail-preview { max-width: 70rem; padding: clamp(1.2rem, 4vw, 3rem); color: #19372d; }
+.mail-preview header, .mail-preview aside { overflow-wrap: anywhere; }
+.mail-preview aside > a:not(.identity-choice) { grid-column: 1 / -1; }
+.mail-preview .copy-check { grid-column: 1 / -1; padding: 1rem; border-radius: .5rem; margin-top: .8rem; background: #e8f3ec; }
+.mail-preview .copy-check p { margin: .6rem 0 0; }
 .mail-preview header { padding-bottom: 1.3rem; border-bottom: 1px solid #cfdcd4; }
 .mail-preview header a { font-size: .9rem; }
 .mail-preview h1 { margin-top: 1rem; font-size: clamp(2rem, 4vw, 3rem); line-height: 1.12; letter-spacing: -.04em; }
@@ -205,7 +209,7 @@
 .mail-preview article { padding: clamp(1.25rem, 3vw, 2.4rem); border: 1px solid #ccd9d0; border-top: 4px solid #285a45; border-radius: .55rem; overflow-wrap: anywhere; }
 .mail-format { color: #496457; font-size: .85rem; font-weight: 600; }
 .mail-preview article h2 { margin: .8rem 0 1rem; font: 600 clamp(1.45rem, 3vw, 2.1rem)/1.2 Georgia, serif; }
-.mail-preview dl { display: grid; grid-template-columns: auto 1fr; gap: .2rem 1rem; font-size: .9rem; }
+.mail-preview dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .2rem 1rem; font-size: .9rem; }
 .mail-preview dt { color: #53675c; }
 .mail-body { margin-top: 1.2rem; padding-top: 1.4rem; border-top: 1px solid #d8e2da; white-space: pre-wrap; line-height: 1.7; }
 @media (max-width: 680px) { .preview-columns { grid-template-columns: minmax(0, 1fr); gap: 1rem; } }

@@ -10,6 +10,8 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
   include WebMock::API
   include SignedNotification
   ENDPOINT = "https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails"
+  TEST_COPY_COUNTS = %w[Contact ChannelIdentity MarketingPermission BroadcastRecipient BroadcastApproval
+    Delivery DeliveryAttempt DeliveryReceipt BroadcastLink ClickEvent OpenEvent SolidQueue::Job].map { |name| "#{name}.count" }.freeze
 
   setup do
     # This class commits its cache writes. Keep unrelated sign-ins out of
@@ -156,6 +158,126 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_equal "approval_invalid", @delivery.suppression_reason
   end
 
+  test "a changed saved body cannot replace the reviewed test copy" do
+    sign_in_for_report
+    get workspace_broadcast_preview_path(@workspace, @broadcast, copy: "test")
+    token = css_select("meta[name=csrf-token]").sole["content"]
+    revision = css_select('.test-copy input[name="revision"]').first&.[]("value")
+    request = stub_request(:post, ENDPOINT).to_return_json(body: { MessageId: "unexpected" })
+    @broadcast.update!(body_markdown: "Updated by another editor")
+    post test_email_workspace_broadcast_preview_path(@workspace, @broadcast),
+      params: { authenticity_token: token, revision: revision }
+    assert_not_requested request
+    assert_response :see_other
+    follow_redirect!
+    assert_select "[role=alert]", text: /Review the updated test copy/
+    assert_select ".test-copy button", count: 1
+  end
+
+  test "SES sends the exact operator preview, independent of contact selection and marketing state" do
+    @settings[:tracking_enabled] = true
+    @user.update!(locale: "zh-CN")
+    @broadcast.update!(subject: "你好 {{ contact.name }}", body_markdown:
+      "## {{ contact.email }}\n\n**{{ contact.locale }}** [详情](https://example.test/story)")
+    @approval = BroadcastApproval.submit!(@broadcast, @user)
+    sign_in_for_report
+    target = workspace_broadcast_preview_path(@workspace, @broadcast)
+    captured = html = text = nil
+    request = stub_request(:post, ENDPOINT).to_return do |call|
+      captured = JSON.parse(call.body)
+      { status: 200, headers: { "Content-Type" => "application/json" }, body: { MessageId: "only-test" }.to_json }
+    end
+    assert_no_difference TEST_COPY_COUNTS do
+      get target, params: { identity_id: @identity.id }
+      assert_select ".test-copy button", count: 0
+      assert_select ".test-copy a", text: "核对我的测试副本"
+      get css_select(".test-copy a").sole["href"]
+      assert_response :success
+      assert_select "main[lang='zh-CN']"
+      assert_includes response.headers["Cache-Control"], "no-store"
+      assert_not_includes response.body, @identity.address
+      assert_select "article h2", text: "[Test] 你好 Test reader"
+      html = css_select("iframe[sandbox]").sole["srcdoc"]
+      assert_includes html, @user.email_address
+      assert_match(/font-size:/, Nokogiri::HTML5(html).at_css("h2")["style"])
+      revision = css_select(".test-copy input[name=revision]").sole["value"]
+      get css_select("nav.preview-parts a").last["href"]
+      text = css_select(".mail-body").sole.text
+      assert_includes text, "zh-CN"
+      assert_equal revision, css_select(".test-copy input[name=revision]").sole["value"]
+      assert_not_requested request
+      post test_email_workspace_broadcast_preview_path(@workspace, @broadcast), params: {
+        authenticity_token: css_select("meta[name=csrf-token]").sole["content"],
+        revision: revision, copy: "test", part: "text", identity_id: @identity.id,
+        to: @identity.address, subject: "different", body_markdown: "different"
+      }
+      assert_response :see_other
+      follow_redirect!
+      assert_select "[role=status]", text: /已受理测试邮件/
+      assert_equal text, css_select(".mail-body").sole.text
+      assert_equal "pending", @approval.reload.status
+    end
+    assert_requested request, times: 1
+    assert_equal %w[Content Destination FromEmailAddress], captured.keys.sort
+    assert_equal({ "ToAddresses" => [ @user.email_address ] }, captured["Destination"])
+    assert_equal @account.from_address, captured["FromEmailAddress"]
+    simple = captured.dig("Content", "Simple")
+    assert_equal %w[Body Subject], simple.keys.sort
+    assert_equal "[Test] 你好 Test reader", simple.dig("Subject", "Data")
+    assert_equal html, simple.dig("Body", "Html", "Data")
+    assert_equal text, simple.dig("Body", "Text", "Data")
+    refute_match(/secondary@|primary@|unsubscribe|\/mail\/|River Lane|Alder/, captured.to_json)
+  end
+
+  test "stale sender, locale, email address, missing revision and recovery pause never call a provider" do
+    sign_in_for_report
+    path = workspace_broadcast_preview_path(@workspace, @broadcast, copy: "test")
+    send_path = test_email_workspace_broadcast_preview_path(@workspace, @broadcast)
+    request = stub_request(:post, ENDPOINT).to_return_json(body: { MessageId: "unexpected" })
+    [ -> { @account.touch }, -> { @user.update!(locale: "zh-CN") },
+      -> { @user.update!(email_address: "#{SecureRandom.hex(8)}@example.test") },
+      -> { @broadcast.update!(email_format: "plain_text") } ].each do |change|
+      get path
+      token = css_select("meta[name=csrf-token]").sole["content"]
+      revision = css_select(".test-copy input[name=revision]").sole["value"]
+      change.call
+      post send_path, params: { authenticity_token: token, revision: revision, copy: "test" }
+      assert_response :see_other
+      follow_redirect!
+      assert_select "[role=alert]", text: /未发信|No message was sent/
+    end
+    get path
+    token = css_select("meta[name=csrf-token]").sole["content"]
+    revision = css_select(".test-copy input[name=revision]").sole["value"]
+    post send_path, params: { authenticity_token: token }
+    assert_response :see_other
+    with_dispatch_pause do
+      post send_path, params: { authenticity_token: token, revision: revision, copy: "test" }
+      assert_redirected_to path
+      follow_redirect!
+      assert_select ".test-copy button", count: 0
+      assert_select "[role=status]", text: /已停发/
+    end
+    assert_not_requested request
+  end
+
+  test "a timeout on a plain test copy reports uncertainty without creating retry or approval records" do
+    @broadcast.update!(email_format: "plain_text")
+    sign_in_for_report
+    request = stub_request(:post, ENDPOINT).with do |call|
+      JSON.parse(call.body).dig("Content", "Simple", "Body").keys == [ "Text" ]
+    end.to_timeout
+    assert_no_difference TEST_COPY_COUNTS do
+      get workspace_broadcast_preview_path(@workspace, @broadcast, copy: "test")
+      post test_email_workspace_broadcast_preview_path(@workspace, @broadcast), params: {
+        authenticity_token: css_select("meta[name=csrf-token]").sole["content"],
+        revision: css_select(".test-copy input[name=revision]").sole["value"] }
+      follow_redirect!
+      assert_select "[role=status]", text: /acceptance is unknown/
+    end
+    assert_requested request, times: 1
+  end
+
   test "SMTP test copies go only to the signed-in user and pause applies before any connection" do
     use_smtp(port: 465)
     sender = RelayMill::Senders::Registry.fetch(:smtp)
@@ -173,11 +295,31 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "SMTP accepted the test email"
     assert_equal "<#{@user.email_address}>", server.recipient
     assert_equal [ @user.email_address ], Mail.read_from_string(server.message).to
-    preview = LocalSmtp.new(@smtp).run do
-      post test_email_workspace_broadcast_preview_path(@workspace, @broadcast), params: { authenticity_token: csrf, identity_id: @identity.id }
+    get workspace_broadcast_preview_path(@workspace, @broadcast, copy: "test")
+    assert_select "dd", text: @smtp[:reply_to]
+    html = css_select("iframe").sole["srcdoc"]
+    revision = css_select(".test-copy input[name=revision]").sole["value"]
+    get css_select("nav.preview-parts a").last["href"]
+    text = css_select(".mail-body").sole.text
+    preview = LocalSmtp.new(@smtp)
+    assert_no_difference TEST_COPY_COUNTS do
+      preview.run do
+        post test_email_workspace_broadcast_preview_path(@workspace, @broadcast),
+          params: { authenticity_token: csrf, revision: revision, identity_id: @identity.id, to: @identity.address }
+      end
+      follow_redirect!
+      assert_select "[role=status]", text: /SMTP accepted the test email/
     end
     assert_equal "<#{@user.email_address}>", preview.recipient
-    assert_equal "[Test] Hi Test reader", Mail.read_from_string(preview.message).subject
+    mail = Mail.read_from_string(preview.message)
+    assert_equal "[Test] Hi Test reader", mail.subject
+    assert_equal [ @user.email_address ], mail.to
+    assert_equal [ @smtp[:reply_to] ], mail.reply_to
+    assert_equal [ @account.from_address ], mail.from
+    assert_nil mail["List-Unsubscribe"]
+    assert_nil mail["List-Unsubscribe-Post"]
+    assert_equal html.strip, mail.html_part.decoded.gsub("\r\n", "\n").strip
+    assert_equal text.strip, mail.text_part.decoded.gsub("\r\n", "\n").strip
     refute_includes preview.message, @identity.address
     assert_empty @broadcast.deliveries
   end

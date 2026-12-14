@@ -17,7 +17,7 @@ Keep dispatch paused until the operator has approved the intended activity. Run 
 
 Restart web and worker processes consistently after credential changes. Open **Email channel → SMTP** in the active workspace. Check the address and reply destination, then choose **Activate SMTP sender**. Activation only saves the identity and an encrypted keyed fingerprint. A change to the endpoint, identity or credentials prevents the old connection from being used. Reactivation supersedes active approvals. The operator can read the new channel revision in the panel.
 
-For an authorized controlled test, use **Send SMTP test to me**. The preview test also addresses the signed-in user only. Both actions observe the dispatch pause. A setup message does not exercise the marketing footer, permissions or unsubscribe headers.
+For an authorized controlled test, use **Send SMTP test to me**. For a saved broadcast, [review the operator copy](../../RE_ENTRY.md#review-a-test-copy-before-sending), including the SMTP sender and Reply-To, before a separately authorized test. A rotated connection or changed reply address requires a fresh preview. Both actions observe the dispatch pause. A setup message does not exercise the marketing footer, permissions or unsubscribe headers.
 
 ## Marketing gate
 

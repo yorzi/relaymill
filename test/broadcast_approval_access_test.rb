@@ -107,11 +107,35 @@ class BroadcastApprovalAccessTest < ActionDispatch::IntegrationTest
     ENV["RELAYMILL_PAUSE_DISPATCH"] = previous
   end
 
+  test "an editor can review a test before the first contact and see why a draft cannot be sent" do
+    workspace = Workspace.create!(name: "Empty")
+    workspace.memberships.create!(user: @member.user, role: "editor")
+    draft = workspace.broadcasts.create!(name: "First issue", topic: "updates", channel_type: "email",
+      subject: "Hi {{ contact.name }}", body_markdown: "{{ contact.email }}")
+    post "/workspaces/#{workspace.id}/select", params: { authenticity_token: @token }
+    assert_response :see_other
+    assert_no_difference [ "Contact.count", "ChannelIdentity.count", "Delivery.count", "BroadcastApproval.count" ] do
+      get workspace_broadcast_preview_path(workspace, draft)
+      assert_select "h2", text: "No email identities yet"
+      get css_select(".test-copy a").sole["href"]
+      assert_select "article h2", text: "[Test] Hi Test reader"
+      assert_select ".mail-body", text: @member.user.email_address
+      assert_select ".test-copy p", text: /Save a sender/
+      assert_select ".test-copy button", count: 0
+      draft.update!(channel_account: workspace.configure_ses!(region: "eu-west-1", from_address: "sender@example.test",
+        access_key_id: SecureRandom.hex(16), secret_access_key: SecureRandom.hex(16)))
+      get workspace_broadcast_preview_path(workspace, draft, copy: "test")
+      assert_select ".test-copy button", text: "Send test to me"
+    end
+  end
+
   test "viewer and cross-workspace requests cannot send test copies" do
     @member.update!(role: "viewer")
     get workspace_broadcast_preview_path(@workspace, @draft)
     assert_response :success
-    assert_select "button", text: "Send test to me", count: 0
+    assert_select ".test-copy", count: 0
+    get workspace_broadcast_preview_path(@workspace, @draft, copy: "test")
+    assert_response :forbidden
     post test_email_workspace_broadcast_preview_path(@workspace, @draft), params: { authenticity_token: @token }
     assert_response :forbidden
     other = Workspace.create!(name: "Other workspace")
