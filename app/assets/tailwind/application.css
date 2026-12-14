@@ -59,6 +59,11 @@
 .review-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
 .delivery-rows, .delivery-rows article { margin-top: .8rem; border-top: 1px solid #dce4df; padding-top: .8rem; }
 .delivery-rows h3 { font-weight: 600; }
+.attempt-history { padding: .5rem 0; }
+.attempt-history + .attempt-history { border-top: 1px dashed #bccdc5; }
+.retry-delivery { background: #f4f8f6; padding: .8rem; border-radius: .5rem; }
+.retry-delivery label { display: block; padding: .8rem 0; }
+.retry-delivery input[type=checkbox] { width: 1.15rem; height: 1.15rem; vertical-align: middle; }
 .delivery-rows a { display: inline-block; margin: .5rem 1rem 0 0; }
 #delivery-report .field-help { margin: .5rem 0; }
 #delivery-report [role=status], .delivery-summary [role=status] { background: #fff5dc; border-left: .18rem solid #a66518; padding: .7rem; }

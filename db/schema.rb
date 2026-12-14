@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_000200) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_000300) do
   create_table "address_suppressions", force: :cascade do |t|
     t.integer "workspace_id", null: false
     t.string "channel_type", null: false
@@ -173,9 +173,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_000200) do
     t.string "outcome", null: false
     t.datetime "started_at", null: false
     t.datetime "responded_at"
-    t.index ["delivery_id"], name: "index_delivery_attempts_on_delivery_id", unique: true
+    t.string "rejection_code"
+    t.integer "retry_of_id"
+    t.integer "authorized_by_id"
+    t.index ["delivery_id", "id"], name: "index_delivery_attempts_on_delivery_id_and_id", unique: true
+    t.index ["delivery_id"], name: "one_initial_attempt", unique: true, where: "retry_of_id IS NULL"
     t.index ["reference"], name: "index_delivery_attempts_on_reference", unique: true
+    t.index ["retry_of_id"], name: "index_delivery_attempts_on_retry_of_id", unique: true
     t.index ["topic_arn", "provider_message_id"], name: "index_delivery_attempts_on_topic_arn_and_provider_message_id", unique: true
+    t.check_constraint "(retry_of_id IS NULL) = (authorized_by_id IS NULL)", name: "retry_authorization"
   end
 
   create_table "delivery_receipts", force: :cascade do |t|
@@ -648,6 +654,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_000200) do
   add_foreign_key "deliveries", "broadcasts", column: ["workspace_id", "broadcast_id"], primary_key: ["workspace_id", "id"]
   add_foreign_key "deliveries", "channel_accounts", column: ["workspace_id", "channel_account_id"], primary_key: ["workspace_id", "id"]
   add_foreign_key "delivery_attempts", "deliveries"
+  add_foreign_key "delivery_attempts", "delivery_attempts", column: ["delivery_id", "retry_of_id"], primary_key: ["delivery_id", "id"]
+  add_foreign_key "delivery_attempts", "users", column: "authorized_by_id"
   add_foreign_key "delivery_receipts", "delivery_attempts"
   add_foreign_key "draft_proposals", "broadcasts"
   add_foreign_key "draft_proposals", "mcp_tokens", on_delete: :nullify

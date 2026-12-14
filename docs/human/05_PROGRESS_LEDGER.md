@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-77 — Authorize one refused broadcast attempt without reopening the audience
+
+[One-recipient retries](../../RE_ENTRY.md#authorize-one-retry) require approval and scheduling permissions, confirmation of the latest refused attempt and fresh permission checks. Typed SES refusals and temporary SMTP submission refusals are eligible. Generic failures and unknown results remain held. The transaction preserves a linked history and its operator before the call. A signed event can close a retry opportunity or add suppression after a local refusal. The [migration check](UPGRADE_DRILL.md#preserve-attempt-history) retained a linked receipt and refused unsafe reversal. The suite passed 145 tests and 1,832 assertions. The first browser run waited for a link inside collapsed results. Opening that section reproduced the actual flow. Chromium 159 then passed all three approval modes. No provider was contacted. Sequence retries and live reconciliation remain open.
+
 ### WORK-20261214-74 — Activate a workspace SMTP sender and record acceptance without delivery claims
 
 The [SMTP procedure](SMTP_QUALIFICATION.md) covers both TLS modes, single-mailbox activation, credential rotation, marketing checks and rollback. The existing permission and approval path selects the adapter. Timeout or disconnect after DATA held one attempt. Losing QUIT after acceptance preserved the result. Both MIME parts included the same working withdrawal link. A saved SMTP identity blocked destructive migration reversal. The isolated suite passed 134 tests and 1,681 assertions. Chromium exercised same-address sender selection, SES submission and local-only review. No external delivery, relay signature or inbox was tested.

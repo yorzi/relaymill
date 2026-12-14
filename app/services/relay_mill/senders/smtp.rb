@@ -21,10 +21,11 @@ module RelayMill
         addresses = payload.dig(:destination, :to_addresses)
         return [ "failed", nil ] unless addresses.is_a?(Array) && addresses.size == 1 && payload[:from_email_address] == account.from_address
 
-        result = submit(account, addresses.first, payload.dig(:content, :simple))
+        rejection = nil
+        result = submit(account, addresses.first, payload.dig(:content, :simple)) { |code| rejection = code }
         # A successful DATA reply is acceptance. There is no event identifier.
         outcome = { smtp_accepted: "provider_accepted", unknown: "unknown" }.fetch(result, "failed")
-        [ outcome, nil ]
+        [ outcome, nil, rejection ]
       end
 
       def self.submit(account, recipient, message)
@@ -36,6 +37,12 @@ module RelayMill
         accepted = false
         settings.connect do |smtp|
           accepted = smtp.send_message(encoded, account.from_address, recipient).status == "250"
+        rescue Net::SMTPServerBusy => error
+          # Record a temporary refusal during message submission only. A
+          # greeting, authentication or QUIT error cannot qualify a retry.
+          code = error.response&.status
+          yield "SMTP-#{code}" if block_given? && %w[450 451 452].include?(code)
+          raise
         end
         accepted ? :smtp_accepted : :unknown
       rescue ActiveRecord::Encryption::Errors::Base

@@ -13,11 +13,11 @@ when ["--broadcast-draft"] then ["node", "test/s0/broadcast_draft.mjs"]
 when ["--contact-import"] then ["node", "test/s0/contact_import.mjs"]
 when ["--admin-resources"] then ["node", "test/s0/admin_resources.mjs"]
 when ["--segments"] then ["node", "test/s0/segments.mjs"]
-when ["--approval"], ["--marketing"] then ["node", "test/s0/broadcast_approval.mjs", ARGV.first]
+when ["--approval"], ["--marketing"], ["--retry-delivery"] then ["node", "test/s0/broadcast_approval.mjs", ARGV.first]
 when ["--contacts"] then ["node", "test/s0/contacts.mjs"]
 when ["--assistant"] then ["node", "test/s0/assistant.mjs"]
 when ["--ios-safari"] then [RbConfig.ruby, "test/s0/ios_navigation.rb"]
-else abort "Usage: bin/test-browser-s0 [--ios-safari | --ses-channel | --contacts | --unsubscribe | --broadcast-draft | --segments | --approval | --marketing | --admin-resources | --contact-import | --assistant]"
+else abort "Usage: bin/test-browser-s0 [--ios-safari | --ses-channel | --contacts | --unsubscribe | --broadcast-draft | --segments | --approval | --marketing | --retry-delivery | --admin-resources | --contact-import | --assistant]"
 end
 ENV["RAILS_ENV"] = "test"
 ENV["RELAYMILL_BROWSER_PASSWORD"] = SecureRandom.hex(32)
@@ -80,7 +80,8 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
     end
   end
 
-  if [%w[--approval], %w[--marketing]].include?(ARGV)
+  retry_check = ARGV == %w[--retry-delivery]
+  if retry_check || [%w[--approval], %w[--marketing]].include?(ARGV)
     require "webmock"
     WebMock.enable!
     WebMock.disable_net_connect!
@@ -97,7 +98,7 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
     membership.update!(approver: true)
     account = workspace.configure_ses!(region: "eu-west-1", from_address: "news@example.test",
       access_key_id: SecureRandom.hex(16), secret_access_key: SecureRandom.hex(24))
-    if ARGV == ["--marketing"]
+    if retry_check || ARGV == ["--marketing"]
       Rails.application.config.x.ses_marketing = { "channel_#{account.id}".to_sym => {
         enabled: true, workspace_id: workspace.id, region: account.region, from_address: account.from_address,
         channel_revision: account.updated_at.utc.iso8601(6), public_origin: "https://studio.example.test",
@@ -111,7 +112,12 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
           simple.dig("Body", "Html", "Data").include?("Hello Sample Birch,") &&
           simple.dig("Body", "Text", "Data").include?("45 River Lane, Bay City") &&
           simple.fetch("Headers").map { |item| item["Name"] } == %w[List-Unsubscribe List-Unsubscribe-Post]
-      end.to_return_json(body: { MessageId: "synthetic-marketing" })
+      end
+      if retry_check
+        marketing_request.to_return_json(status: 400, headers: { "x-amzn-errortype" => "MessageRejected" },
+          body: { message: "local refusal" }).then
+      end
+      marketing_request.to_return_json(body: { MessageId: "synthetic-marketing" })
       worker = SolidQueue::Worker.new(queues: ["marketing_test"], threads: 1, polling_interval: 0.05)
       worker.start
     end
@@ -166,6 +172,12 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
       ChannelIdentity.where(workspace: Workspace.sole, subscribed: false).count == 125 && MarketingPermission.count.zero?
   end
   WebMock.assert_requested(letter_request, times: 1) if letter_request
-  WebMock.assert_requested(marketing_request, times: 1) if marketing_request
+  WebMock.assert_requested(marketing_request, times: retry_check ? 2 : 1) if marketing_request
+  if retry_check
+    first, second = DeliveryAttempt.order(:id)
+    abort "Missing authorized retry" unless DeliveryAttempt.count == 2 && first.confirmed_rejection? &&
+      second.retry_of_id == first.id && second.authorized_by_id == membership.user_id &&
+      second.outcome == "provider_accepted" && first.delivery_id == second.delivery_id
+  end
   WebMock.assert_requested(setup_request, times: 1) if setup_request
 end

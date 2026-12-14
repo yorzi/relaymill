@@ -24,7 +24,9 @@ module Ses
       delivery.with_lock do
         attempt.reload
         return false if attempt.provider_message_id && attempt.provider_message_id != mail["messageId"]
-        return false unless PRIORITY.include?(delivery.status)
+        # A verified event can contradict a local rejection, even on an
+        # earlier attempt. Keep the original response but close the retry path.
+        return false unless delivery.status == "failed" || PRIORITY.include?(delivery.status)
         return true if attempt.delivery_receipts.exists?(notification_id: @notification_id)
 
         attempt.update!(provider_message_id: mail["messageId"]) unless attempt.provider_message_id
@@ -34,7 +36,7 @@ module Ses
             address_digest: digest, reason: status == "bounced" ? "hard_bounce" : "complaint" } ],
             unique_by: :index_address_suppressions_on_target)
         end
-        delivery.update!(status: status) if PRIORITY.index(status) > PRIORITY.index(delivery.status)
+        delivery.update!(status: status) if delivery.status == "failed" || PRIORITY.index(status) > PRIORITY.index(delivery.status)
         true
       end
     rescue ActiveRecord::RecordNotUnique

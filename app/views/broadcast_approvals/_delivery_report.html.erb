@@ -1,5 +1,6 @@
 <section id="delivery-report" data-controller="report" data-approval-status="<%= @approval.status %>">
   <h2><%= @approval.intent["marketing"] ? "Delivery results" : "Delivery preparation" %></h2>
+  <% if flash[:retry_result] %><p role="status"><%= flash[:retry_result] %></p><% end %>
   <% report = Broadcasts::DeliveryReport.new(@approval, filter: params[:results], after: params[:after]) %>
   <% if @approval.intent["marketing"] %>
     <%= render "shared/report_refresh", report: report, path: workspace_broadcast_approval_path(@workspace, @broadcast, @approval,

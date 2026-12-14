@@ -6,8 +6,9 @@ import { join } from "node:path"
 import { chromium } from "playwright"
 
 const origin = process.env.RELAYMILL_BROWSER_ORIGIN
-const marketing = process.argv.includes("--marketing")
-const recording = marketing && process.env.RELAYMILL_WALKTHROUGH_DIR
+const retryCheck = process.argv.includes("--retry-delivery")
+const marketing = retryCheck || process.argv.includes("--marketing")
+const recording = !retryCheck && marketing && process.env.RELAYMILL_WALKTHROUGH_DIR
 let started
 async function cue(seconds, target) {
   if (!recording) return
@@ -257,6 +258,28 @@ try {
   await cue(82, page.getByText("1 suppressed · 1 claimed locally"))
   if (marketing) {
     await queue("SubmitMarketingDeliveriesJob")
+    if (retryCheck) {
+      await waitForReceipt("0 accepted by SES · 0 delivered · 1 failed")
+      await page.setViewportSize({ width: 360, height: 780 })
+      const report = page.locator("#delivery-report")
+      await report.getByText("Recipient results", { exact: true }).click()
+      await report.getByRole("link", { name: "Show only failed" }).click()
+      await report.getByText("Refusal · MessageRejected").waitFor()
+      const confirm = report.getByRole("checkbox", { name: /I authorize one more attempt/ })
+      const retry = report.getByRole("button", { name: "Retry this delivery" })
+      await retry.click()
+      assert.equal(await confirm.evaluate(input => input.validity.valueMissing), true)
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+      await capture(page, "retry-confirm.png")
+      await confirm.press("Space")
+      await retry.press("Enter")
+      await report.getByText(/One new attempt recorded/).waitFor()
+      await report.getByText(/Retry of #\d+ authorized by user #\d+/).waitFor()
+      assert.equal(await report.locator(".attempt-history").count(), 2)
+      assert.equal(await retry.count(), 0)
+      await capture(page, "retry-result.png")
+      await page.goto(page.url().split("?")[0].split("#")[0])
+    }
     await waitForReceipt("1 accepted by SES · 0 delivered · 0 failed")
     await capture(page, "marketing-acceptance.png")
     await cue(91, page.getByText("1 accepted by SES · 0 delivered · 0 failed"))
@@ -331,7 +354,9 @@ try {
     await video.saveAs(join(recording, "walkthrough.webm"))
     await video.delete()
   }
-  console.log("Chromium " + browser.version() + (marketing ? " verified one suppression and one simulated SES acceptance via Solid Queue" : " verified one suppression and one local claim under competing workers") + ", then revoked approval")
+  const outcome = retryCheck ? "one refusal and one authorized retry of the same delivery at 360 px" :
+    marketing ? "one suppression and one simulated SES acceptance via Solid Queue" : "one suppression and one local claim under competing workers"
+  console.log("Chromium " + browser.version() + " verified " + outcome + ", then revoked approval")
 } finally {
   await browser.close()
 }

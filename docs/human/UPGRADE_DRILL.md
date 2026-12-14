@@ -15,6 +15,12 @@ All four probes validate the database paths, SQLite integrity, foreign keys, mig
 
 The candidate also creates and destroys one extra synthetic contact after the seed snapshot. Both candidate boots must see the deletion evidence and only the two original contacts. The historical code lacks the deletion table. That additional contact never existed in its snapshot, so this test does not demonstrate replay of an earlier contact deletion on an old build.
 
+## Preserve attempt history
+
+Migration `20261214000300` keeps existing attempt and receipt IDs. It allows one original attempt per delivery and one authorized successor per rejected attempt. It refuses reversal after storing refusal evidence or an authorization. Exercise this separately with `bin/rails test test/delivery_retry_migration_test.rb` against an isolated test environment. The migration test uses a disposable in-memory database with existing linked rows.
+
+Keep dispatch paused during upgrade and rollback. A release that assumes one attempt per delivery cannot interpret a newer chain. Use a matching snapshot and reconcile every later submission, rejection, withdrawal and complaint. Any recovery tool must retain the previous attempt ID, authorizing user ID and refusal code alongside each original attempt and compare this evidence before cutover. Treat missing history as unresolved. An old snapshot alone cannot authorize a retry.
+
 ## Preserve contact deletion evidence
 
 When the application destroys a contact, the same transaction records the workspace, original contact ID, deletion time and a keyed fingerprint of the persisted contact, identities, permission records and contact-specific opt-outs. Recovery uses these fields to reject changes to a candidate for deletion. The record contains no copy of the deleted address or message. Keep it private. The original instance keys and a matching application version are required. Workspace removal also removes its deletion records. Direct SQL, callback-free deletes and removals before this migration leave no such proof.

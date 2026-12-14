@@ -12,8 +12,11 @@
 <% if !report.smtp? && report.current["provider_accepted"] %>
   <p><%= report.current["provider_accepted"] %> accepted without delivery feedback. SES has not reported delivery, a hard bounce or a complaint. Do not resend based on a missing report.</p>
 <% end %>
+<% if report.current["failed"] %>
+  <p class="field-help">Open recipient results to review failed attempts. A failure alone does not authorize another send.</p>
+<% end %>
 <% if report.current.any? || report.filter || report.after.positive? %>
-  <details class="delivery-rows" <%= "open" if report.filter || report.after.positive? %>>
+  <details class="delivery-rows" <%= "open" if report.filter || report.after.positive? || flash[:retry_result] %>>
     <summary>Recipient results</summary>
     <% if report.filter || report.after.positive? %>
       <%= link_to "All results", workspace_broadcast_approval_path(@workspace, @broadcast, @approval, anchor: "delivery-report") %>
@@ -37,15 +40,36 @@
         <p class="field-help">Identity #<%= row.channel_identity_id %> · Version <%= row.address_version %></p>
         <% if row.suppression_reason %>
           <p><%= suppression_explanation(row.suppression_reason) %> · <%= delivery_time(row.updated_at) %></p>
-        <% elsif (attempt = row.delivery_attempt) %>
-          <p>Attempt started · <%= delivery_time(attempt.started_at) %></p>
-          <% if attempt.responded_at %>
-            <p>Local result · <%= attempt.outcome == "unknown" ? "Inconclusive" : delivery_result(attempt.outcome, report.provider_name) %> · <%= delivery_time(attempt.responded_at) %></p>
-          <% else %>
-            <p>No local result recorded.</p>
+        <% elsif row.delivery_attempts.any? %>
+          <% row.delivery_attempts.each do |attempt| %>
+            <div class="attempt-history">
+              <p>Attempt #<%= attempt.id %> · <%= delivery_time(attempt.started_at) %></p>
+              <% if attempt.retry_of_id %>
+                <p>Retry of #<%= attempt.retry_of_id %> authorized by user #<%= attempt.authorized_by_id %></p>
+              <% end %>
+              <% if attempt.responded_at %>
+                <p>Local result · <%= attempt.outcome == "unknown" ? "Inconclusive" : delivery_result(attempt.outcome, report.provider_name) %> · <%= delivery_time(attempt.responded_at) %></p>
+                <% if attempt.rejection_code %><p>Refusal · <%= attempt.rejection_code %></p><% end %>
+              <% else %>
+                <p>No local result recorded.</p>
+              <% end %>
+              <% report.first_receipts(attempt).each do |event, time| %>
+                <p>SES notification · <%= delivery_result(event, report.provider_name) %> · <%= delivery_time(time) %></p>
+              <% end %>
+            </div>
           <% end %>
-          <% report.first_receipts(attempt).each do |event, time| %>
-            <p>SES notification · <%= delivery_result(event, report.provider_name) %> · <%= delivery_time(time) %></p>
+          <% if row.status == "failed" && !row.retryable? %>
+            <p>Retry unavailable. Verify the result with the provider.</p>
+          <% elsif row.retryable? && current_membership.can_retry_delivery? && @approval.status == "approved" &&
+              @approval.schedule_state == "sending" && @approval.id == row.broadcast_approval_id && !Broadcasts.dispatch_paused? %>
+            <%= form_with url: retry_delivery_workspace_broadcast_approval_path(@workspace, @broadcast, @approval),
+                class: "retry-delivery", data: { turbo: false } do |form| %>
+              <%= form.hidden_field :delivery_id, value: row.id, id: nil %>
+              <%= form.hidden_field :attempt_id, value: row.delivery_attempt.id, id: nil %>
+              <p>The provider refused this attempt. Check the cause first. RelayMill will recheck approval and permission before sending.</p>
+              <label><%= form.check_box :confirm, required: true, id: nil %> I authorize one more attempt for contact #<%= row.contact_id %>.</label>
+              <%= form.submit "Retry this delivery" %>
+            <% end %>
           <% end %>
         <% elsif row.status == "failed" %>
           <p>Failed before submission.</p>

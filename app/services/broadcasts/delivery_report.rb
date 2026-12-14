@@ -16,9 +16,10 @@ module Broadcasts
         @current = scope.group(:status).count
         if approval.intent["marketing"]
           attempts = DeliveryAttempt.where(delivery_id: scope.select(:id))
-          @accepted = attempts.where.not(provider_message_id: nil).or(attempts.where(outcome: "provider_accepted")).count
-          @receipts = DeliveryReceipt.where(delivery_attempt_id: attempts.select(:id))
-            .group(:event).distinct.count(:delivery_attempt_id)
+          @accepted = attempts.where.not(provider_message_id: nil).or(attempts.where(outcome: "provider_accepted"))
+            .distinct.count(:delivery_id)
+          @receipts = DeliveryReceipt.joins(:delivery_attempt).where(delivery_attempt_id: attempts.select(:id))
+            .group(:event).distinct.count("delivery_attempts.delivery_id")
           load_page(scope) if details
         end
       end
@@ -50,11 +51,11 @@ module Broadcasts
 
     def load_page(scope)
       scope = scope.where(status: FILTERS.fetch(filter)) if filter
-      @rows = scope.where("id > ?", after).order(:id).limit(PAGE_SIZE + 1).preload(:delivery_attempt).to_a
+      @rows = scope.where("id > ?", after).order(:id).limit(PAGE_SIZE + 1).preload(:delivery_attempts).to_a
       @more = rows.size > PAGE_SIZE
       rows.pop if more
 
-      ids = rows.filter_map { |row| row.delivery_attempt&.id }
+      ids = rows.flat_map { |row| row.delivery_attempts.map(&:id) }
       @by_attempt = {}
       times = DeliveryReceipt.where(delivery_attempt_id: ids).group(:delivery_attempt_id, :event).minimum(:received_at)
       times.each do |(id, event), time|

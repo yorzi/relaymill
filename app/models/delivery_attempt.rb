@@ -1,15 +1,26 @@
 class DeliveryAttempt < ApplicationRecord
   belongs_to :delivery
   has_many :delivery_receipts
-  attr_readonly :delivery_id, :reference, :address_digest, :topic_arn, :started_at
+  attr_readonly :delivery_id, :reference, :address_digest, :topic_arn, :started_at, :retry_of_id, :authorized_by_id
 
-  def record_response!(result, message_id)
+  def confirmed_rejection?
+    return false unless outcome == "failed" && responded_at && provider_message_id.nil?
+
+    if topic_arn.empty?
+      %w[SMTP-450 SMTP-451 SMTP-452].include?(rejection_code)
+    else
+      %w[MessageRejected TooManyRequestsException SendingPausedException].include?(rejection_code)
+    end
+  end
+
+  def record_response!(result, message_id, rejection_code: nil)
     delivery.with_lock do
       reload
       return if responded_at || (provider_message_id && message_id && provider_message_id != message_id)
 
       # A signed event may have supplied the ID even when the SDK returned none.
-      update!(outcome: result, provider_message_id: provider_message_id || message_id, responded_at: Time.current)
+      update!(outcome: result, provider_message_id: provider_message_id || message_id,
+        rejection_code: (rejection_code if result == "failed"), responded_at: Time.current)
       delivery.update!(status: result) if delivery.status == "unknown"
     end
   end

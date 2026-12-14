@@ -415,6 +415,204 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_requested :post, ENDPOINT, times: 1
   end
 
+  test "retry requires an explicit confirmation and retains both attempts for the original approved recipient" do
+    reject_delivery
+    sign_in_for_report
+    get @report_path, params: { results: "failed" }
+    assert_select ".retry-delivery input[name=confirm][required]"
+    assert_select "#delivery-report p", text: /Refusal · MessageRejected/
+    refute_includes response.body, "private provider detail"
+    @retry_params = { delivery_id: @delivery.id, attempt_id: @attempt.id,
+      authenticity_token: css_select('meta[name="csrf-token"]').sole["content"] }
+    path = retry_delivery_workspace_broadcast_approval_path(@workspace, @broadcast, @approval)
+    post path, params: @retry_params
+    assert_response :unprocessable_content
+    @retry_params[:confirm] = "1"
+    post path, params: @retry_params.merge(delivery_id: -1)
+    assert_response :not_found
+    post path, params: @retry_params.merge(attempt_id: -1)
+    follow_redirect!
+    assert_select "#delivery-report [role=status]", text: /No new attempt/
+    assert_requested :post, ENDPOINT, times: 1
+    stub_request(:post, ENDPOINT).to_return do |request|
+      mail = JSON.parse(request.body)
+      assert_equal [ @identity.address ], mail.dig("Destination", "ToAddresses")
+      assert_equal 0, ApplicationRecord.connection_pool.with_connection(&:open_transactions)
+      assert_equal "unknown", @delivery.reload.status
+      assert_equal 2, @delivery.delivery_attempts.count
+      assert_equal @delivery.delivery_attempt.reference, mail.fetch("EmailTags").sole.fetch("Value")
+      { body: { MessageId: "second" }.to_json }
+    end
+    post path, params: @retry_params
+    assert_response :see_other
+    follow_redirect!
+    assert_select "#delivery-report [role=status]", text: /One new attempt recorded/
+    assert_select "#delivery-report details[open] .attempt-history", count: 2
+    assert_select "#delivery-report p", text: "Retry of ##{@attempt.id} authorized by user ##{@user.id}"
+    assert_select "#delivery-report .retry-delivery", count: 0
+    assert_equal @delivery, @broadcast.deliveries.sole
+    assert_equal "provider_accepted", @delivery.reload.status
+    assert_equal "failed", @attempt.reload.outcome
+    second = @delivery.delivery_attempt
+    assert_equal [ @attempt.id, @user.id, "second" ], [ second.retry_of_id, second.authorized_by_id, second.provider_message_id ]
+    refute_equal @attempt.reference, second.reference
+    post path, params: @retry_params
+    follow_redirect!
+    assert_select "#delivery-report [role=status]", text: /No new attempt/
+    submit
+    assert_requested :post, ENDPOINT, times: 2
+  end
+
+  test "neither an unknown nor a generic failure qualifies as a confirmed rejection" do
+    prepare_delivery
+    stub_request(:post, ENDPOINT).to_return(status: 400)
+    submit
+    @attempt = @delivery.reload.delivery_attempt
+    assert_nil @attempt.rejection_code
+    assert_nil retry_rejected
+    assert_equal "failed", @delivery.reload.status
+    assert_requested :post, ENDPOINT, times: 1
+  end
+
+  test "the original authority and recipient must both remain valid" do
+    reject_delivery
+    membership = @workspace.memberships.find_by!(user: @user)
+    sign_in_for_report
+    get @report_path
+    token = css_select('meta[name="csrf-token"]').sole["content"]
+    [ [ "viewer", true ], [ "admin", false ], [ "editor", false ] ].each do |role, approver|
+      membership.update!(role: role, approver: approver)
+      get @report_path
+      assert_select ".retry-delivery", count: 0
+      post retry_delivery_workspace_broadcast_approval_path(@workspace, @broadcast, @approval),
+        params: { delivery_id: @delivery.id, attempt_id: @attempt.id, confirm: "1", authenticity_token: token }
+      assert_response :forbidden
+      assert_raises(BroadcastApproval::Forbidden) { retry_rejected }
+    end
+    membership.update!(role: "editor", approver: true)
+    with_dispatch_pause do
+      get @report_path
+      assert_select ".retry-delivery", count: 0
+      assert_nil retry_rejected
+    end
+    AddressSuppression.create!(workspace: @workspace, address_digest: @identity.address_digest, channel_type: "email", reason: "manual")
+    assert_nil retry_rejected
+    AddressSuppression.where(workspace: @workspace).delete_all
+    TopicUnsubscribe.record!(TopicUnsubscribe.resolve(TopicUnsubscribe.issue(@identity, topic: "notes")))
+    assert_nil retry_rejected
+    assert_equal "failed", @delivery.reload.status
+    assert_equal @attempt, @delivery.delivery_attempts.sole
+    assert_requested :post, ENDPOINT, times: 1
+  end
+
+  test "another workspace administrator cannot retry even with the original identifiers" do
+    reject_delivery
+    other = Workspace.create!(name: "Other")
+    outsider = User.create!(email_address: "#{SecureRandom.hex(8)}@example.test", password: SecureRandom.hex(18))
+    other.memberships.create!(user: outsider, role: "admin", approver: true)
+    assert_raises(BroadcastApproval::Forbidden) do
+      Broadcasts::SubmitDelivery.retry_failed(@delivery, attempt_id: @attempt.id, user: outsider)
+    end
+    assert_requested :post, ENDPOINT, times: 1
+  ensure
+    other&.destroy!
+    outsider&.destroy!
+  end
+
+  test "superseded approvals cannot authorize a retry" do
+    reject_delivery
+    @settings[:public_origin] = "https://changed.example.test"
+    assert_nil retry_rejected
+    assert_equal "superseded", @approval.reload.status
+    assert_requested :post, ENDPOINT, times: 1
+  end
+
+  test "revocation blocks a previously eligible retry" do
+    reject_delivery
+    assert_equal :ok, @approval.revoke!(@user)
+    assert_nil retry_rejected
+    assert_equal "failed", @delivery.reload.status
+    assert_requested :post, ENDPOINT, times: 1
+  end
+
+  test "concurrent retries and an old browser submission cannot retry a later rejection" do
+    reject_delivery
+    ready = Concurrent::CountDownLatch.new(2)
+    threads = 2.times.map do
+      Thread.new do
+        ApplicationRecord.connection_pool.with_connection do
+          delivery = Delivery.find(@delivery.id)
+          ready.count_down
+          raise "retry stalled" unless ready.wait(5)
+          Broadcasts::SubmitDelivery.retry_failed(delivery, attempt_id: @attempt.id, user: @user)
+        end
+      end
+    end
+    second = threads.map(&:value).compact.sole
+    assert_equal "failed", second.outcome
+    assert_nil retry_rejected
+    submit
+    assert_requested :post, ENDPOINT, times: 2
+    stub_request(:post, ENDPOINT).to_timeout
+    third = Broadcasts::SubmitDelivery.retry_failed(@delivery, attempt_id: second.id, user: @user)
+    assert_equal "unknown", third.outcome
+    assert_nil Broadcasts::SubmitDelivery.retry_failed(@delivery, attempt_id: third.id, user: @user)
+    2.times { submit }
+    assert_equal [ nil, @attempt.id, second.id ], @delivery.delivery_attempts.pluck(:retry_of_id)
+    assert_requested :post, ENDPOINT, times: 3
+  end
+
+  test "a signed late acceptance contradicting a rejection holds the original delivery" do
+    reject_delivery
+    with_certificate do
+      post_notification(receipt("Send"))
+      assert_response :no_content
+    end
+    assert_nil retry_rejected
+    assert_equal "failed", @attempt.reload.outcome
+    assert_equal "provider_accepted", @delivery.reload.status
+    assert_equal 1, Broadcasts::DeliveryReport.new(@approval).accepted
+    assert_requested :post, ENDPOINT, times: 1
+  end
+
+  test "verified feedback on two references counts one recipient and never clears a prior complaint" do
+    reject_delivery
+    stub_request(:post, ENDPOINT).to_return_json(body: { MessageId: "second" })
+    second = retry_rejected
+    with_certificate do
+      post_notification(receipt("Delivery"))
+      assert_response :no_content
+      post_notification(receipt("Complaint"))
+      assert_response :no_content
+      @attempt = second
+      event = receipt("Delivery")
+      event["mail"]["messageId"] = "second"
+      post_notification(event)
+      assert_response :no_content
+    end
+    assert_equal "complained", @delivery.reload.status
+    assert AddressSuppression.for_identity(@identity).exists?
+    report = Broadcasts::DeliveryReport.new(@approval)
+    assert_equal 1, report.accepted
+    assert_equal({ "delivered" => 1, "complained" => 1 }, report.receipts)
+    assert_equal 2, report.rows.sole.delivery_attempts.size
+    assert_requested :post, ENDPOINT, times: 2
+  end
+
+  test "SMTP temporary submission refusal permits one explicit retry and a timeout permits none" do
+    use_smtp
+    prepare_delivery
+    LocalSmtp.new(@smtp, reply: :temporary).run { 2.times { submit } }
+    @attempt = @delivery.reload.delivery_attempt
+    assert_equal "SMTP-451", @attempt.rejection_code
+    LocalSmtp.new(@smtp, reply: :drop).run { assert retry_rejected }
+    assert_equal "unknown", @delivery.reload.status
+    @attempt = @delivery.delivery_attempt
+    assert_nil retry_rejected
+    submit
+    assert_equal 2, @delivery.delivery_attempts.count
+  end
+
   test "competing workers share a single submission" do
     prepare_delivery
     stub_request(:post, ENDPOINT).to_return_json(body: { MessageId: "msg-race" })
@@ -770,6 +968,21 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     identity.marketing_permissions.create!(address_version: 1, topic: "notes", granted_at: 1.day.ago, recorded_by: @user, source: "Fixture")
     @broadcast.add_recipient!(contact_id: contact.id, identity_id: identity.id)
     identity
+  end
+
+  def reject_delivery
+    prepare_delivery
+    stub_request(:post, ENDPOINT).to_return_json(status: 400, headers: { "x-amzn-errortype" => "MessageRejected" },
+      body: { message: "private provider detail" })
+    2.times { submit }
+    @attempt = @delivery.reload.delivery_attempt
+    assert_equal "failed", @delivery.status
+    assert_equal "MessageRejected", @attempt.rejection_code
+    assert_requested :post, ENDPOINT, times: 1
+  end
+
+  def retry_rejected
+    Broadcasts::SubmitDelivery.retry_failed(@delivery, attempt_id: @attempt.id, user: @user)
   end
 
   def use_smtp(**overrides)

@@ -106,7 +106,7 @@ class LocalSmtp
     return if @reply == :drop
     return tls.gets if @reply == :timeout
 
-    tls.write(@reply == :reject ? "550 Refused\r\n" : "250 Accepted\r\n")
+    tls.write({ reject: "550 Refused\r\n", temporary: "451 Please try later\r\n" }.fetch(@reply, "250 Accepted\r\n"))
     return if @reply == :quit_drop
 
     tls.write("221 Bye\r\n") if tls.gets == "QUIT\r\n"

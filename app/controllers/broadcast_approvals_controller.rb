@@ -54,6 +54,21 @@ class BroadcastApprovalsController < ApplicationController
     end
   end
 
+  def retry_delivery
+    raise BroadcastApproval::Forbidden unless current_membership.can_retry_delivery?
+    return head :unprocessable_content unless params[:confirm] == "1"
+
+    delivery = @broadcast.deliveries.find_by!(id: params.expect(:delivery_id), broadcast_approval: @approval)
+    attempt = Broadcasts::SubmitDelivery.retry_failed(delivery, attempt_id: params.expect(:attempt_id), user: current_user)
+    message = if attempt
+      "One new attempt recorded for contact ##{delivery.contact_id}. Review the result below."
+    else
+      "No new attempt. Check sending status, approval, permission and recent results."
+    end
+    redirect_to workspace_broadcast_approval_path(@workspace, @broadcast, @approval,
+      after: delivery.id - 1, anchor: "delivery-report"), status: :see_other, flash: { retry_result: message }
+  end
+
   private
 
   def load_broadcast

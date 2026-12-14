@@ -26,6 +26,7 @@ Rails.application.routes.draw do
         post :reject, on: :member
         post :revoke, on: :member
         post :schedule, on: :member
+        post :retry_delivery, on: :member
         post :eligibility, on: :member
       end
       post :add_recipient, on: :member
