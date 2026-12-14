@@ -65,11 +65,20 @@ seed_legacy_broadcast if phase == "seed"
 upgraded = %w[upgrade restart].include?(phase)
 connection = ActiveRecord::Base.connection
 raise "Migrations pending" if ActiveRecord::Base.connection_pool.migration_context.needs_migration?
-%w[delivery_attempts delivery_receipts draft_proposals mcp_tokens].each do |table|
+%w[contact_deletions delivery_attempts delivery_receipts draft_proposals mcp_tokens].each do |table|
   raise "Wrong schema for #{table}" unless connection.table_exists?(table) == upgraded
 end
 raise "Bootstrap reopened" unless InstanceBootstrap.sole.operator_id?
 raise "Missing contacts" unless Contact.count == 2
+if phase == "upgrade"
+  retired = Workspace.sole.contacts.create!(email: "retired@example.test")
+  retired.destroy!
+end
+if upgraded
+  deletion = ContactDeletion.sole
+  raise "Missing deletion evidence" unless deletion.workspace_id == Workspace.sole.id &&
+    deletion.fingerprint.size == 64 && !Contact.exists?(deletion.contact_id)
+end
 %w[first second].each do |name|
   contact = Contact.find_by!(email: "#{name}@example.test")
   identity = contact.channel_identities.sole

@@ -1,6 +1,7 @@
 class Contact < ApplicationRecord
   belongs_to :workspace
   has_many :channel_identities, inverse_of: :contact, dependent: :destroy
+  before_destroy(prepend: true) { ContactDeletion.record!(id) }
   encrypts :email, deterministic: true
   validates :locale, inclusion: { in: %w[en zh-CN] }
   validates :name, length: { maximum: 255 }

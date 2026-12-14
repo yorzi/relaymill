@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_000200) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_000100) do
   create_table "address_suppressions", force: :cascade do |t|
     t.integer "workspace_id", null: false
     t.string "channel_type", null: false
@@ -106,6 +106,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000200) do
     t.index ["contact_id"], name: "index_channel_identities_on_contact_id"
     t.index ["workspace_id", "channel_type", "address_digest"], name: "idx_on_workspace_id_channel_type_address_digest_ecd82050ea", unique: true
     t.index ["workspace_id"], name: "index_channel_identities_on_workspace_id"
+  end
+
+  create_table "contact_deletions", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.integer "contact_id", null: false
+    t.string "fingerprint", null: false
+    t.datetime "deleted_at", null: false
+    t.index ["workspace_id", "contact_id"], name: "index_contact_deletions_on_workspace_id_and_contact_id", unique: true
   end
 
   create_table "contact_topic_opt_outs", force: :cascade do |t|
@@ -632,6 +640,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000200) do
   add_foreign_key "channel_accounts", "workspaces"
   add_foreign_key "channel_identities", "contacts", column: ["workspace_id", "contact_id"], primary_key: ["workspace_id", "id"]
   add_foreign_key "channel_identities", "workspaces"
+  add_foreign_key "contact_deletions", "workspaces", on_delete: :cascade
   add_foreign_key "contact_topic_opt_outs", "contacts", column: ["workspace_id", "contact_id"], primary_key: ["workspace_id", "id"], on_delete: :cascade
   add_foreign_key "contacts", "workspaces"
   add_foreign_key "deliveries", "broadcast_approvals", column: ["broadcast_id", "broadcast_approval_id"], primary_key: ["broadcast_id", "id"]

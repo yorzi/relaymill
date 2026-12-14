@@ -13,6 +13,14 @@ The drill uses temporary Git archives and SQLite databases, synthetic keys, no w
 
 All four probes validate the database paths, SQLite integrity, foreign keys, migration state, closed bootstrap and delivery history. WebMock checks for zero HTTP requests during each probe. Require all four phase summaries and a successful exit.
 
+The candidate also creates and destroys one extra synthetic contact after the seed snapshot. Both candidate boots must see the deletion evidence and only the two original contacts. The historical code lacks the deletion table. That additional contact never existed in its snapshot, so this test does not demonstrate replay of an earlier contact deletion on an old build.
+
+## Preserve contact deletion evidence
+
+When the application destroys a contact, the same transaction records the workspace, original contact ID, deletion time and a keyed fingerprint of the persisted contact, identities, permission records and contact-specific opt-outs. Recovery uses these fields to reject changes to a candidate for deletion. The record contains no copy of the deleted address or message. Keep it private. The original instance keys and a matching application version are required. Workspace removal also removes its deletion records. Direct SQL, callback-free deletes and removals before this migration leave no such proof.
+
+Never infer a deletion from a missing row or an address match. Preserve independent evidence before retiring a source. A schema downgrade refuses to discard a populated deletion table. For a rollback use a separate copy of the earlier snapshot, reconcile later changes and keep dispatch paused if evidence is missing.
+
 ## Rehearse the packaged runtime
 
 Use the first full image ID from a trusted [Core preview](LOCAL_PREVIEW.md#transfer-a-private-core-preview) already loaded on a local Docker engine. Match it to the recorded revision and archive digest. No image is pulled. On a builder with a different CPU, configure target emulation first.

@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-70 — Retain minimal contact deletion evidence in the destroy transaction
+
+A contact destroy now stores its workspace, original ID, timestamp and keyed fingerprint of the persisted contact and dependents. The callback runs before associated rows disappear. No web role, endpoint or deletion permission changed. The [upgrade drill](UPGRADE_DRILL.md#preserve-contact-deletion-evidence) describes rollback and direct SQL limits. The full suite passed 124 tests and 1,508 assertions. In an empty isolated test store the migration reversed and reapplied, then refused to drop a populated table. Independent export and recovery require a compatible operator tool.
+
 ### WORK-20261214-67 — Keep the last read visible during a delivery report outage
 
 The [marketing report](../../RE_ENTRY.md#review-delivery-results) has a UTC read time and a single read-only refresh link on the summary and recipient page. A short response omits the frozen list and recipient checks. A failed read keeps the last results. A change of approval or access returns to the regular GET. The first session-expiry test exposed fragment-only navigation that left the old page visible. Removing the fragment fixed both that case and the script-free fallback. Chromium 159 exercised both workflows and the paired engine checks passed. Core passed 120 tests and 1,486 assertions. SES was intercepted locally. Tracking, real receipts, sequence results and assistive technology remain open.
