@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-23 — Check the one-click header list in a private mailbox sample offline
+
+The [operator guide](SES_QUALIFICATION.md) distinguishes a DKIM signature verification from the source-only header inspection. The targeted synthetic suites passed 35 tests and 409 assertions. Full Rails passed 109 tests and 1,264 assertions. RuboCop passed all three changed Ruby files. No provider access, mailbox data, external send or activation was involved. The Core runtime image from 325cb2a is unchanged.
+
 ### WORK-20261214-22 — Explain delivery outcomes without losing earlier confirmations
 
 The [approval report](../agent/06_ACCEPTANCE_MATRIX.md#delivery-results--2026-12-14--work-20261214-22) now counts distinct attempts per event and shows a read-only page of 25 recipient results, including an unconfirmed filter. The prior summary lost evidence after a complaint. Full Rails tests passed 106 tests and 1,194 assertions. Zeitwerk, RuboCop, asset precompilation and the marketing, approval and opt-out browser runs passed. The 360 px screenshot exposed overlapping labels, which now stack. Synthetic data only.

@@ -1,6 +1,7 @@
 require_relative "../config/environment"
 require "rails/test_help"
 require "webmock/minitest"
+require "open3"
 
 class MarketingDeliveryTest < ActionDispatch::IntegrationTest
   self.use_transactional_tests = false
@@ -67,6 +68,14 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_equal "Hi Alder", message.dig("Subject", "Data")
     headers = message.fetch("Headers").to_h { |h| h.values_at("Name", "Value") }
     assert_equal "List-Unsubscribe=One-Click", headers.fetch("List-Unsubscribe-Post")
+    fields = headers.map { |name, value| "#{name}: #{value}\r\n" }.join
+    sample = "From: #{@account.from_address}\r\n#{fields}" \
+      "DKIM-Signature: v=1; a=rsa-sha256; d=example.test; s=demo; b=synthetic; bh=synthetic;\r\n" \
+      " h=From:List-Unsubscribe:List-Unsubscribe-Post\r\n\r\n"
+    output, status = Open3.capture2e(Rails.root.join("bin/check-one-click-headers").to_s,
+      "example.test", "demo", "studio.example.test", stdin_data: sample)
+    assert_predicate status, :success?, output
+    refute_includes output, headers.fetch("List-Unsubscribe")
     url = headers.fetch("List-Unsubscribe")[1...-1]
     assert url.start_with?("https://studio.example.test/unsubscribe?token=")
     %w[Html Text].each do |part|

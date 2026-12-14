@@ -1,0 +1,34 @@
+# Qualify one-click unsubscribe and SES receipts
+
+Keep marketing disabled until the [operator requirements](../../RE_ENTRY.md#verify-marketing-delivery-without-sending-real-mail) are met. The local rehearsal needs synthetic recipients only.
+
+```sh
+bin/rails test test/marketing_delivery_test.rb test/one_click_headers_test.rb test/topic_unsubscribe_test.rb
+bundle exec bin/test-browser-s0 --marketing
+```
+
+The request tests feed the actual unsubscribe fields from an intercepted SES request into the offline checker with a synthetic signature header. They separately exercise a topic opt-out, signed synthetic notifications, a timeout and an early delivery confirmation. The browser requires precompiled assets. Neither run uses a real provider.
+
+## Before a live trial
+
+1. Record the approved workspace, sender identity and domain, region, configuration set, isolated test recipients, message count, budget and trial window. Any external submission needs explicit authorization. Confirm control of the recipient mailboxes and exclude customer audiences.
+2. Verify the sender, postal address, SPF, DKIM, DMARC and HTTPS unsubscribe origin. Check that the regional SNS subscription delivers signed v2 notifications for the intended configuration set. Provision the signing certificates and confirm how rotations will be handled.
+3. Obtain a separately authorized qualification message using the same sender, regional SES configuration and unsubscribe fields. A setup email or a draft test copy lacks the required marketing fields. If a representative sample is unavailable, leave the marketing profile off. Never attest to DKIM coverage just to enable the send.
+
+## Inspect the original message locally
+
+Use an original, unforwarded message from a controlled mailbox. Keep it in protected storage. Treat even the headers as private because they contain an actionable unsubscribe link. Use a trusted receiver's verification details or an independent DKIM verifier to establish a valid signature on this exact message. Identify its signing domain (`d=`) and selector (`s=`). Check sender alignment separately. A pasted authentication result can be misleading.
+
+From the Core source checkout, pass the verified signing domain, selector and expected unsubscribe host. The following names are synthetic.
+
+```sh
+bin/check-one-click-headers sender.example.test key1 studio.example.test < sample.eml
+```
+
+The check reads up to 128 KiB of headers from standard input, stops at the blank line, makes no requests and prints no message fields. It expects RelayMill's single HTTPS URL and exact one-click POST value. The selected signature must list `From`, `List-Unsubscribe` and `List-Unsubscribe-Post` together in its `h=` list. Multiple signatures from the selected domain and selector require manual review. A match covers header structure only. The tool cannot verify a signature, inspect the message body, decrypt the token or test the endpoint.
+
+## Confirm the approved trial
+
+After the prerequisites and authorizations are in place, compare the [approval report](../../RE_ENTRY.md#verify-marketing-delivery-without-sending-real-mail) with provider evidence and the original received message. Record UTC times for SES acceptance, receiving server delivery and mailbox observation separately. Repeat the signed header check on the final message. Check the footer, both body parts and the one-click action with the designated test identity. Confirm that a subsequent eligibility check blocks the same topic. Keep any bounce or complaint exercise within the approved provider test facilities.
+
+Stop on unexpected recipients, missing suppressions, uncertain submissions or missing evidence. Retain the attempt for reconciliation. Pausing dispatch holds future claims and due work. In-flight requests and manual test sends are separate. Record the code versions, outcome counts, verification results, outstanding exceptions and cleanup in the private trial log. Keep addresses, raw messages, tokens, keys and provider identifiers out of Git.

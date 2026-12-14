@@ -1,0 +1,78 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Inspect the header list of an independently verified DKIM signature.
+# Never visit the link, display message data or trust an Authentication-Results field.
+class OneClickHeaders
+  LIMIT = 128 * 1024
+  REQUIRED = %w[from list-unsubscribe list-unsubscribe-post].freeze
+  LABEL = /[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?/i
+
+  def self.check(input, domain, selector, host)
+    abort "Expected a signing domain, selector and HTTPS host." unless
+      [ domain, host ].all? { |name| name.bytesize <= 253 && name.match?(/\A#{LABEL}(?:\.#{LABEL})+\z/) } &&
+      selector.bytesize <= 253 && selector.match?(/\A#{LABEL}(?:\.#{LABEL})*\z/)
+
+    headers = read_headers(input)
+    REQUIRED.each do |name|
+      abort "Expected exactly one #{name} field." unless headers[name].one? && !headers[name].first.empty?
+    end
+    link = headers["list-unsubscribe"].first
+    unless link.match?(%r{\A<(?i:https://#{Regexp.escape(host)})/unsubscribe\?token=[A-Za-z0-9_-]{1,2048}>\z})
+      abort "Expected one RelayMill HTTPS unsubscribe link on the selected host."
+    end
+    unless headers["list-unsubscribe-post"].first == "List-Unsubscribe=One-Click"
+      abort "Unexpected one-click POST value."
+    end
+
+    matches = headers["dkim-signature"].filter_map do |value|
+      tags = signature_tags(value)
+      tags if tags["d"]&.casecmp?(domain) && tags["s"]&.casecmp?(selector)
+    end
+    abort "Expected one DKIM signature for the verified domain and selector." unless matches.one?
+    tags = matches.first
+    unless tags["v"] == "1" && %w[a b bh h].all? { |key| !tags[key].to_s.empty? }
+      abort "Incomplete DKIM signature fields."
+    end
+    covered = tags.fetch("h").split(":").map { |name| name.strip.downcase }
+    abort "The selected signature must list From and both unsubscribe fields together." unless (REQUIRED - covered).empty?
+  end
+
+  def self.read_headers(input)
+    fields = Hash.new { |hash, key| hash[key] = [] }
+    name = nil
+    remaining = LIMIT
+    while (line = input.gets(remaining + 1))
+      remaining -= line.bytesize
+      abort "Header section too large." if remaining.negative?
+      return fields if line == "\r\n" || line == "\n"
+
+      line = line.chomp
+      abort "Invalid header characters." if line.match?(/[\x00-\x08\x0a-\x1f\x7f]/)
+      if line.start_with?(" ", "\t") && name
+        value = fields[name].last
+        value << " " unless value.empty?
+        value << line.strip
+      else
+        key, separator, value = line.partition(":")
+        abort "Invalid header line." if separator.empty? || !key.match?(/\A[!-9;-~]+\z/)
+        name = key.downcase
+        fields[name] << value.strip
+      end
+    end
+    abort "Missing blank line at the end of the headers."
+  end
+
+  def self.signature_tags(value)
+    value.split(";").each_with_object({}) do |pair, tags|
+      key, separator, data = pair.strip.partition("=")
+      key = key.strip
+      abort "Invalid or repeated DKIM tag." if separator.empty? || key.empty? || tags.key?(key)
+      tags[key] = data.strip
+    end
+  end
+end
+
+abort "Usage: bin/check-one-click-headers DKIM_DOMAIN SELECTOR UNSUBSCRIBE_HOST < message.eml" unless ARGV.size == 3
+OneClickHeaders.check($stdin.binmode, *ARGV)
+puts "One-click fields and signed header list match. DKIM signature validity requires independent verification."

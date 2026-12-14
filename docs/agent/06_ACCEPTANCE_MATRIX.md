@@ -46,6 +46,10 @@
 
 Record the revision, command, observed result and evidence scope for each run. FR-06-AC-01 also requires checks against the real application models in S1 and named desktop clients in S6.
 
+### One-click header inspection · 2026-12-14 · WORK-20261214-23
+
+S2/S3 partial · FR-02-AC-02 and FR-07-AC-01/02. Use the [SES qualification guide](../human/SES_QUALIFICATION.md). The offline check accepted both unsubscribe fields emitted by the intercepted SDK request under one synthetic signature header. It rejected split coverage, ambiguous fields, unrecognized hosts, an unrelated selector, a claimed pass without a signature and oversized headers. Tests checked the absence of sample identifiers and links in diagnostics. This checks declared coverage only. Independent signature verification and a separately approved mailbox trial remain open.
+
 ### Delivery results · 2026-12-14 · WORK-20261214-22
 
 S2/S3 partial · FR-04-AC-02 and FR-07-AC-01/02. Run `bin/rails test test/marketing_delivery_test.rb test/broadcast_approval_access_test.rb` on fresh test storage. On de96f22 a complaint displaced the earlier acceptance and delivery from the approval totals. Signed synthetic events with distinct notification IDs now count the recipient once in each confirmed category, even when the send event arrives last. A permanent bounce alone does not count as delivery. The 26-recipient case checks pagination, the unresolved filter, a previous approval and workspace isolation. A local SDK result remains visible alongside later receipts. No retry action was introduced.
