@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-47 — Keep production migrations from rewriting shipped schema files
+
+The pre-fix 14da2b5 preview migrated both legacy versions and then failed writing db/schema.rb on its read-only root. Production now skips automatic schema dumps. In a disposable Core c438719 tree with this change and the a2c7362 primary schema, two production preparations completed without pending migrations or changes to any of the four read-only schema files. Development schema generation is unchanged. The image-level drill follows separately.
+
 ### WORK-20261214-46 — Exercise install and reinstall over a private browser tunnel
 
 The [remote browser check](LOCAL_PREVIEW.md#check-a-remote-loopback-trial-from-a-browser) accepts bootstrap only on stdin and keeps host keys off the client. Both phases passed on the [shared trial](LOCAL_PREVIEW.md#shared-linux-trial--2026-12-14), including a fresh sign-in after reinstall. The original site stayed healthy. The trial stack was stopped. Local regression also passed 115 Rails tests with 1,329 assertions and the paired Pro browser check. No public listener or live mail.

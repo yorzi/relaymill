@@ -4,6 +4,8 @@ Rails.application.configure do
   config.consider_all_requests_local = false
   config.log_level = :info
   config.force_ssl = true
+  # The image ships its schema. Upgrades can write only to instance storage.
+  config.active_record.dump_schema_after_migration = false
   if ENV["RELAYMILL_KEY_FILE"].present?
     keys = File.readlines(ENV.fetch("RELAYMILL_KEY_FILE"), chomp: true)
     unless keys.length == 4 && keys.uniq.length == 4 && keys.all? { |key| key.match?(/\A[a-f0-9]{64}\z/) }
