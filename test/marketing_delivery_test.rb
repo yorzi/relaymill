@@ -447,11 +447,17 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     @workspace.memberships.find_by!(user: @user).update!(role: "viewer", approver: false)
     get path
     assert_select ".delivery-summary p", text: "1 claimed locally"
+    assert_equal "no-store", response.headers["Cache-Control"]
+    assert_select 'meta[name="turbo-cache-control"][content="no-cache"]'
+    refresh = css_select(".delivery-summary .report-refresh a").sole["href"]
+    assert_equal path, refresh
     assert_nil Broadcasts::DeliveryReport.new(@approval, details: false).rows
     stub_request(:post, ENDPOINT).to_timeout
     submit
-    get path
+    get refresh, headers: { "X-RelayMill-Report" => "refresh" }
     assert_response :success
+    assert_select "#broadcast-status", text: /Awaiting confirmation/
+    assert_select ".recipient-review, form, main", count: 0
     assert_select ".delivery-summary [role=status]", text: /Submission uncertain/
     assert_select ".delivery-summary p", text: "2 contacts in the approved audience"
     assert_select ".delivery-summary button", count: 0
@@ -465,6 +471,8 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
       assert_select "#delivery-report details[open] h3", text: /#{result}/
     end
     get workspace_broadcast_path(@workspace.id + 1, @broadcast)
+    assert_response :not_found
+    get workspace_broadcast_path(@workspace.id + 1, @broadcast), headers: { "X-RelayMill-Report" => "refresh" }
     assert_response :not_found
     assert_requested :post, ENDPOINT, times: 1
   end
@@ -490,9 +498,15 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
       assert_select "#delivery-report details[open] article", count: 1
       assert_select "#delivery-report article h3", text: "Contact ##{@identity.contact_id} · Accepted by SES"
       assert_select "#delivery-report article button", count: 0
+      refresh = css_select("#delivery-report .report-refresh a").sole["href"]
+      assert_equal filter["href"].delete_suffix("#delivery-report"), refresh
+      assert_equal "no-store", response.headers["Cache-Control"]
+      assert_select 'meta[name="turbo-cache-control"][content="no-cache"]'
+      assert_select "#delivery-report .report-refresh time[datetime]", text: /UTC/
       post_notification(receipt("Delivery"))
       assert_response :no_content
-      get filter["href"]
+      get refresh, headers: { "X-RelayMill-Report" => "refresh" }
+      assert_select ".approval-message, form, main, code", count: 0
       assert_select "#delivery-report article", count: 0
       assert_select "#delivery-report p", text: "No matching results on this page."
       assert_select "#delivery-report p", text: "1 accepted by SES · 1 delivered · 0 failed"
@@ -574,12 +588,15 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     more = css_select("#delivery-report a").find { |link| link.text == "More results" }
     [ more, filter ].each do |link|
       get link["href"]
+      assert_equal link["href"].delete_suffix("#delivery-report"), css_select("#delivery-report .report-refresh a").sole["href"]
       assert_select "#delivery-report details[open] article", count: 1
       assert_select "#delivery-report h3", text: "Contact ##{last.contact_id} · Awaiting confirmation"
       assert_select "#delivery-report p", text: "No local result recorded."
       assert_select "#delivery-report button", count: 0
     end
     get workspace_broadcast_approval_path(@workspace.id + 1, @broadcast, @approval), params: { results: "unconfirmed" }
+    assert_response :not_found
+    get workspace_broadcast_approval_path(@workspace.id + 1, @broadcast, @approval), headers: { "X-RelayMill-Report" => "refresh" }
     assert_response :not_found
     assert_not_requested :post, ENDPOINT
   end

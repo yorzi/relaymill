@@ -3,7 +3,7 @@ module Broadcasts
     PAGE_SIZE = 25
     FILTERS = { "unconfirmed" => "unknown", "awaiting_feedback" => "provider_accepted",
       "failed" => "failed", "suppressed" => "suppressed" }.freeze
-    attr_reader :current, :accepted, :receipts, :rows, :more, :filter, :after
+    attr_reader :current, :accepted, :receipts, :rows, :more, :filter, :after, :read_at
 
     def initialize(approval, filter: nil, after: nil, details: true)
       @filter = filter if FILTERS.key?(filter)
@@ -11,6 +11,7 @@ module Broadcasts
       scope = approval.delivery_rows
       # Keep counts and details on the same snapshot while callbacks arrive.
       Delivery.transaction do
+        @read_at = Time.current
         @current = scope.group(:status).count
         if approval.intent["marketing"]
           attempts = DeliveryAttempt.where(delivery_id: scope.select(:id))

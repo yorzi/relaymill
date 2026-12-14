@@ -1,0 +1,21 @@
+<section id="delivery-report" data-controller="report" data-approval-status="<%= @approval.status %>">
+  <h2><%= @approval.intent["marketing"] ? "Delivery results" : "Delivery preparation" %></h2>
+  <% report = Broadcasts::DeliveryReport.new(@approval, filter: params[:results], after: params[:after]) %>
+  <% if @approval.intent["marketing"] %>
+    <%= render "shared/report_refresh", report: report, path: workspace_broadcast_approval_path(@workspace, @broadcast, @approval,
+      results: report.filter, after: report.after.nonzero?) %>
+  <% end %>
+  <div class="report-data">
+    <p><%= if @approval.schedule_state == "sending"
+      "Due-time checks completed"
+    elsif @approval.status == "approved"
+      "Scheduled"
+    else
+      "Schedule inactive"
+    end %></p>
+    <p><%= report.current.fetch("suppressed", 0) %> suppressed · <%= report.current.fetch("claiming", 0) %> claimed locally</p>
+    <% if @approval.intent["marketing"] %>
+      <%= render "delivery_results", report: report %>
+    <% end %>
+  </div>
+</section>

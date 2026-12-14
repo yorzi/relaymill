@@ -68,8 +68,13 @@
 .delivery-summary dt { font-size: .875rem; }
 .delivery-summary dd { font-size: 1.45rem; font-variant-numeric: tabular-nums; font-weight: 600; }
 .delivery-summary ul { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
-.delivery-summary > a { display: inline-block; margin-top: .8rem; font-weight: 600; }
+.delivery-summary .report-data > a { display: inline-block; margin-top: .8rem; font-weight: 600; }
 .delivery-summary .field-help { margin-block: .7rem; }
+.report-refresh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1rem; margin: .3rem 0 .7rem; color: #486355; font-size: .875rem; }
+.report-refresh time { display: inline-block; font-variant-numeric: tabular-nums; }
+.report-refresh a { display: inline-block; padding-block: .35rem; font-weight: 600; }
+.report-message:not(:empty) { margin-bottom: .65rem; color: #165843; }
+.report-message[data-error] { color: #89380e; background: #fff5dc; border-left: .18rem solid #a66518; padding: .7rem; }
 @media (max-width: 36rem) {
   .delivery-summary dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .approval-review .identity-row { grid-template-columns: minmax(0, 1fr); }

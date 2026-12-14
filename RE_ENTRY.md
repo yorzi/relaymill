@@ -150,6 +150,8 @@ The approved fingerprint includes the footer, origin, sender revision, configura
 
 ### Review delivery results
 
+Use **Refresh report** on a marketing summary or its recipient results to read the latest records. **Last read** is the UTC time RelayMill read the report. Receipt times are shown separately. If the read fails, the page keeps the previous results and time. Try the same link again when connected. A refresh preserves the current filter and page, and cannot schedule or retry a delivery. With JavaScript disabled the link reloads the full page.
+
 After the due-time job starts a broadcast, open it from **Broadcast drafts**. **Delivery summary** counts accepted, delivered, bounced, complained, failed and suppressed recipients for that approval. Follow a count link to isolate uncertain submissions, missing feedback, failures or suppressions. **Local preparation** shows only claims and suppressions. For segment audiences, the manual address list can be empty even when the approval includes contacts. Check the approved count and snapshot before interpreting results.
 
 Choose **View delivery report** or open the request in **Approval history** and expand **Recipient results**. Each row shows the frozen contact, identity and version, the current result and, when available, the suppression reason, local attempt and first receipt of each type in UTC. Receipt times reflect arrival at RelayMill. The receiving mail server can accept a message that later generates a complaint. Each event counts once per attempt, so adding the event totals can exceed the audience size. SES acceptance alone gives no evidence of mailbox delivery or inbox placement.

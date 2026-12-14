@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-67 — Keep the last read visible during a delivery report outage
+
+The [marketing report](../../RE_ENTRY.md#review-delivery-results) has a UTC read time and a single read-only refresh link on the summary and recipient page. A short response omits the frozen list and recipient checks. A failed read keeps the last results. A change of approval or access returns to the regular GET. The first session-expiry test exposed fragment-only navigation that left the old page visible. Removing the fragment fixed both that case and the script-free fallback. Chromium 159 exercised both workflows and the paired engine checks passed. Core passed 120 tests and 1,486 assertions. SES was intercepted locally. Tracking, real receipts, sequence results and assistive technology remain open.
+
 ### WORK-20261214-65 — Check fifty simultaneous Solid Queue delivery jobs against foreground reads
 
 The [storage rehearsal](../../RE_ENTRY.md) adds an explicit concurrent mode in temporary test databases. Each job reaches a barrier before the first writer starts. The foreground verifies that all original delivery states remain visible while the first write is held. Three consecutive concurrent runs and the default three-thread path passed. Application worker and database defaults are unchanged. No external provider was called.

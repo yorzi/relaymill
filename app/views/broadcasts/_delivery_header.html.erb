@@ -1,0 +1,5 @@
+<% label = status == "sent" ? "Submission complete" : status.humanize %>
+<% label = "Local preparation only" if @dispatch && !@dispatch.intent["marketing"] %>
+<p id="broadcast-status">Email broadcast · <%= label %> · <%= @broadcast.topic %></p>
+<%= link_to "Preview saved email", workspace_broadcast_preview_path(@workspace, @broadcast), class: "preview-link" %>
+<%= render "delivery_summary", approval: @dispatch, report: @summary if @dispatch %>

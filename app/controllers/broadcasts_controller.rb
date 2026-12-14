@@ -13,9 +13,15 @@ class BroadcastsController < ApplicationController
 
   def show
     @dispatch = @broadcast.broadcast_approvals.find_by(schedule_state: "sending")
+    no_store if @dispatch
     @summary = Broadcasts::DeliveryReport.new(@dispatch, details: false) if @dispatch
+    @after = params[:after].to_s.to_i.clamp(0, 2**63 - 1).nonzero?
+    if @dispatch && request.get? && request.headers["X-RelayMill-Report"] == "refresh"
+      return render partial: "delivery_header", locals: { status: @broadcast.status }
+    end
+
     @recipients = @broadcast.broadcast_recipients.order(:id)
-    @recipients = @recipients.where("id > ?", params[:after].to_i) if params[:after].present?
+    @recipients = @recipients.where("id > ?", @after) if @after
     @recipients = @recipients.includes(:contact, :broadcast).limit(51).to_a
     @more = @recipients.size > 50
     @recipients.pop if @more

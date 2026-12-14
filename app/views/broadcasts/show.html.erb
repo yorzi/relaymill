@@ -2,11 +2,7 @@
   <%= link_to "Broadcast drafts", workspace_broadcasts_path(@workspace) %>
   <h1><%= @broadcast.name %></h1>
   <% status = @broadcast.status %>
-  <% label = status == "sent" ? "Submission complete" : status.humanize %>
-  <% label = "Local preparation only" if @dispatch && !@dispatch.intent["marketing"] %>
-  <p>Email broadcast · <%= label %> · <%= @broadcast.topic %></p>
-  <%= link_to "Preview saved email", workspace_broadcast_preview_path(@workspace, @broadcast), class: "preview-link" %>
-  <%= render "delivery_summary", approval: @dispatch, report: @summary if @dispatch %>
+  <%= render "delivery_header", status: status %>
   <% editable = %w[draft scheduled].include?(status) && current_membership.role != "viewer" %>
   <%= render "composition" if editable %>
   <section aria-labelledby="audience-heading">
@@ -27,7 +23,7 @@
       </dl>
     <% end %>
     <%= link_to "More recipients", workspace_broadcast_path(@workspace, @broadcast, after: @recipients.last.id) if @more %>
-    <%= link_to "Refresh recipient checks", workspace_broadcast_path(@workspace, @broadcast, after: params[:after].presence) if @recipients.any? %>
+    <%= link_to "Refresh recipient checks", workspace_broadcast_path(@workspace, @broadcast, after: @after) if @recipients.any? %>
   </section>
   <section>
     <h2>Approval history</h2>
