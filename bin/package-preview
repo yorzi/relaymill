@@ -1,0 +1,107 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "digest"
+require "fileutils"
+require "json"
+require "open3"
+require "tmpdir"
+
+def capture(*command)
+  result, status = Open3.capture2(*command)
+  abort "#{command.first} failed" unless status.success?
+  result.strip
+end
+
+abort "Usage: bin/package-preview OUTPUT.tar.gz" unless ARGV.one? && ARGV.first.end_with?(".tar.gz")
+output = File.expand_path(ARGV.first)
+abort "Choose a new archive path" if File.exist?(output) || File.symlink?(output)
+Dir.chdir(File.expand_path("..", __dir__))
+system("./install.sh", "--check", exception: true)
+revision = capture("git", "rev-parse", "--verify", "HEAD")
+cpu = RUBY_PLATFORM[/\A(x86_64|aarch64)-linux/, 1]
+abort "Build on x86-64 or arm64 Linux with glibc" unless cpu && !RUBY_PLATFORM.include?("musl")
+platform = cpu == "x86_64" ? "linux/amd64" : "linux/arm64"
+abort "Select a matching Linux Docker engine" unless capture("docker", "version", "--format", "{{.Server.Os}}/{{.Server.Arch}}") == platform
+proxy = capture("docker", "image", "inspect", "--format", "{{.Id}}", "caddy:2-alpine")
+
+lock = capture("git", "show", "#{revision}:Gemfile.lock")
+checksums = lock[/^CHECKSUMS\n(.+?)\n\n/m, 1] or abort "Missing locked checksums"
+packages = checksums.lines.filter_map do |line|
+  match = line.chomp.match(/\A  ([\w.-]+) \(([\w.-]+)\) sha256=([0-9a-f]{64})\z/) or abort "Invalid locked checksum"
+  name, version, digest = match.captures
+  next if version.include?("-darwin")
+  next if version.include?("-linux") && !version.include?("-#{cpu}-linux")
+  [ "#{name}-#{version}.gem", digest ]
+end
+abort "Missing locked Bundler" unless packages.any? { |name, _| name == "bundler-4.0.24.gem" }
+
+File.umask(0o077)
+Dir.mktmpdir("relaymill-build-", File.dirname(output)) do |root|
+  source = File.join(root, "source")
+  Dir.mkdir(source)
+  archive = File.join(root, "source.tar")
+  system("git", "archive", "--output", archive, revision, exception: true)
+  system("tar", "-xf", archive, "-C", source, exception: true)
+  context = File.join(root, "packages")
+  gems = File.join(context, "gems")
+  FileUtils.mkdir_p(gems)
+  queue = Queue.new
+  packages.each { |package| queue << package }
+  queue.close
+  workers = 4.times.map do
+    Thread.new do
+      while (package = queue.pop)
+        name, expected = package
+        path = File.join(gems, name)
+        system("curl", "-q", "--fail", "--silent", "--show-error", "--retry", "2",
+          "--max-time", "120", "--output", path, "https://rubygems.org/gems/#{name}", exception: true)
+        raise "Checksum mismatch for #{name}" unless Digest::SHA256.file(path).hexdigest == expected
+      end
+    rescue StandardError => error
+      queue.clear
+      error
+    end
+  end
+  failures = workers.filter_map(&:value)
+  raise failures.first if failures.any?
+  puts "Verified #{packages.size} locked gem archives for #{platform}"
+
+  # Use a fresh cache containing just this lockfile's packages. Keep logs,
+  # the user's normal cache and host node_modules out of the build context.
+  FileUtils.cp(%w[package.json package-lock.json].map { |file| File.join(source, file) }, root)
+  cache = File.join(root, "cache")
+  system("npm", "ci", "--ignore-scripts", "--include=dev", "--no-audit", "--no-fund",
+    "--cache", cache, chdir: root, exception: true)
+  File.rename(File.join(cache, "_cacache"), File.join(context, "npm"))
+  id = File.join(root, "id")
+  system("docker", "buildx", "build", "--load", "--platform", platform, "--iidfile", id,
+    "--build-arg", "DEPENDENCIES=prefetched", "--build-context", "relaymill_packages=#{context}", source, exception: true)
+  web = File.read(id).strip
+  images = [ web, proxy ]
+  images.each do |image|
+    abort "Unexpected image ID" unless image.match?(/\Asha256:[a-f0-9]{64}\z/)
+    info = capture("docker", "image", "inspect", "--format", "{{.Id}} {{.Os}}/{{.Architecture}}", image)
+    abort "Incorrect image platform" unless info == "#{image} #{platform}"
+  end
+
+  # Save by content ID so loading the archive leaves existing tags alone.
+  kit = File.join(root, "kit")
+  FileUtils.mkdir_p(File.join(kit, "deploy/local"))
+  %w[install.sh compose.yaml deploy/local/Caddyfile LICENSE].each do |file|
+    FileUtils.cp(File.join(source, file), File.join(kit, file))
+  end
+  File.write(File.join(kit, "REVISION"), "#{revision}\n#{platform}\n")
+  File.write(File.join(kit, "deploy/local/images"), images.join("\n") + "\n")
+  saved = File.join(kit, "images.tar")
+  system("docker", "image", "save", "--output", saved, *images, exception: true)
+  manifest = JSON.parse(capture("tar", "-xOf", saved, "manifest.json"))
+  ids = manifest.map { |entry| "sha256:#{File.basename(entry.fetch('Config'), '.json')}" }
+  abort "Unexpected images in export" unless ids.sort == images.sort
+  abort "Image export contains tags" if manifest.any? { |entry| Array(entry["RepoTags"]).any? }
+  package = File.join(root, "preview.tar.gz")
+  system("tar", "-czf", package, "-C", kit, ".", exception: true)
+  File.link(package, output)
+  puts "Core #{revision} #{platform}"
+  puts "#{Digest::SHA256.file(output).hexdigest}  #{output}"
+end

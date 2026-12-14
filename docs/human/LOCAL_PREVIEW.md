@@ -4,6 +4,8 @@ Start a private local instance from a source checkout with Docker Compose.
 
 After reading this guide, you will know how to create the first workspace, verify persistence and stop the preview.
 
+For a shared test server, [build the two images on another machine](#transfer-a-private-core-preview) before you start. The target can then install without a compiler, package registry or application checkout.
+
 ## Start here
 
 Use a clean checkout, a running local Docker engine with Compose and a BuildKit frontend supporting symbolic `COPY --chmod` (Dockerfile 1.14 or newer), a POSIX shell, OpenSSL and curl. Reserve a free loopback port. The default is 8443. The first build needs internet access for base images, Debian packages, gems and npm packages. Do not enter customer data, live sending credentials or model keys into this trial.
@@ -33,6 +35,52 @@ Only Caddy publishes a host port, on 127.0.0.1. The Rails host listens on a shar
 3. Supply a synthetic email address, a unique password of at least 12 characters and a workspace name. The bootstrap page closes after first use. First-operator access does not grant broadcast approval rights.
 4. Open **Contacts**, add a synthetic email contact, then rerun the installer and sign in. The first workspace and encrypted address should still be readable. The installer restarts the local services, so finish edits before rerunning it.
 5. Stop the services with `./install.sh --stop`. This retains the local data and keys. Store a protected copy of `storage/local-preview/instance.keys` separately from backups. Missing keys or a changed key fingerprint with existing data stop the installer. Restore the matching material before retrying. The fingerprint detects accidental mismatches and is not a signed backup manifest.
+
+## Transfer a private Core preview
+
+Use this workflow for a temporary, loopback-only trial with synthetic data. The archive includes the Core runtime and Caddy. It contains no instance keys or databases. The installer forces `RELAYMILL_PAUSE_DISPATCH=1` on the web and worker processes for this trial. Keep real credentials and personal data out of it. The [pause has limits](UPGRADE_DRILL.md#pause-scheduled-broadcasts-during-recovery).
+
+### On the build machine
+
+Use a clean Core Git checkout, Ruby 4.0.10, Node 24 with npm, tar, curl, Docker with Compose and Buildx, and a local Linux engine matching the target architecture. The helper supports glibc Linux on x86-64 and arm64. Only x86-64 has been tested for this workflow. Ensure the intended Caddy image is available under `caddy:2-alpine` on the builder. To fetch it on a new builder, run `docker pull caddy:2-alpine`. Keep the output outside the checkout.
+
+```sh
+out=$(mktemp -d)
+bin/package-preview "$out/core.tar.gz"
+```
+
+The helper uses the committed files at HEAD. It fetches gem archives over HTTPS, verifies SHA-256 values in `Gemfile.lock`, and fills an isolated npm cache from `package-lock.json`. Both dependency installation steps inside BuildKit run with networking disabled. The builder still needs access to base images, Debian and the package registries. The regular source install keeps its online dependency path.
+
+Record the printed Core revision, platform and SHA-256. Keep the digest in a trusted location separate from the transfer. The archive is private, includes software dependencies and embeds the application source inside the Core image. Do not put it in a website directory.
+
+### On the trial machine
+
+Reserve an empty private directory, a free loopback port and the `relaymill-local` Compose project. Check free disk space for the compressed archive, extracted files, Docker layers and instance storage. Use Docker with Compose, tar, OpenSSL and curl. Verify that the Docker context is local and the archive digest matches the builder's trusted record **before** extracting or loading images. Compare the second line of `REVISION` with the engine platform and confirm the intended revision before import.
+
+```sh
+sha256sum core.tar.gz
+trial=$(mktemp -d)
+tar -xzf core.tar.gz -C "$trial"
+cd "$trial"
+cat REVISION
+docker version --format '{{.Server.Os}}/{{.Server.Arch}}'
+```
+
+The following steps import the two images by ID without assigning names to them. The installer checks both IDs and platforms before creating keys or stopping services. The archive has no Dockerfile. Keep the image list, installer and Compose files together.
+
+```sh
+docker image load --input images.tar
+export RELAYMILL_LOCAL_PORT=18443
+./install.sh --check
+./install.sh --local
+./install.sh --status
+```
+
+Follow the bootstrap and reinstall steps above. Reinstall in the same directory with the same port. Stop with `./install.sh --stop`, which retains the images, data and keys. Check any existing sites again. Do not prune shared Docker resources. Review local test data retention separately.
+
+### Test the archive on a disposable Docker engine
+
+With the Core checkout's npm packages and Playwright Chromium available, run `RELAYMILL_LOCAL_PORT=18443 test/packaged-preview.sh PATH_TO_ARCHIVE EXPECTED_SHA256`. The check prints the temporary directory and leaves it private for inspection. It verifies the digest, loads the images, runs the normal synthetic acceptance check without a Dockerfile, checks the three containers' image IDs and both pause settings, then stops the project. Record transfer and import times separately from startup.
 
 ## Repeat the acceptance check
 

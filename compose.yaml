@@ -1,6 +1,6 @@
 name: relaymill-local
 x-core: &core
-  image: relaymill-rehearsal:local
+  image: "${RELAYMILL_LOCAL_WEB_IMAGE:-relaymill-rehearsal:local}"
   user: "${LOCAL_UID:?Run ./install.sh}:${LOCAL_GID:?Run ./install.sh}"
   environment:
     RELAYMILL_KEY_FILE: /run/secrets/instance_keys
@@ -27,7 +27,7 @@ services:
     <<: *core
     command: ["bin/jobs", "start"]
   proxy:
-    image: caddy:2-alpine
+    image: "${RELAYMILL_LOCAL_PROXY_IMAGE:-caddy:2-alpine}"
     ports:
       - target: 8443
         published: "${RELAYMILL_LOCAL_PORT-8443}"

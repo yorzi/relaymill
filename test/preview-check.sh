@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp install.sh "$work/"
+touch "$work/Dockerfile"
 cat > "$work/docker" <<'DOCKER'
 #!/bin/sh
 case "$1" in
@@ -14,6 +15,11 @@ case "$1" in
     printf '%s\n' "${TEST_OWNER:-}"
     ;;
   version) echo '29.9.2 linux/amd64' ;;
+  image)
+    [ "$2" = inspect ] || { touch unexpected; exit 1; }
+    [ "${TEST_IMAGE:-ok}" != missing ] || exit 1
+    printf '%s %s\n' "${TEST_ID:-$5}" "${TEST_PLATFORM:-linux/amd64}"
+    ;;
   compose)
     case "$*" in
       'compose version --short') echo '2.40.3' ;;
@@ -26,6 +32,7 @@ DOCKER
 chmod +x "$work/docker"
 export PATH="$work:$PATH"
 unset DOCKER_CONTEXT DOCKER_HOST TEST_ENDPOINT TEST_OWNER TEST_QUERY TEST_CONFIG RELAYMILL_LOCAL_PORT
+unset TEST_IMAGE TEST_ID TEST_PLATFORM
 cd "$work"
 refuses() {
   expected=$1
@@ -56,6 +63,26 @@ for mode in --check --local --stop --status; do
   TEST_QUERY=error refuses 'Cannot check which checkout' "$mode"
 done
 [ ! -e storage ] && [ ! -e unexpected ] || exit 1
+mkdir -p deploy/local
+web=$(printf 'sha256:%064d' 1)
+proxy=$(printf 'sha256:%064d' 2)
+printf '%s\n' "$web" > deploy/local/images
+refuses 'Invalid local image list' --local
+printf '%s\n' "$web" caddy:2-alpine > deploy/local/images
+refuses 'full sha256 IDs' --local
+printf '%s\n' "$web" "$web" > deploy/local/images
+refuses 'must differ' --local
+printf '%s\n' "$web" "$proxy" > deploy/local/images
+./install.sh --check >result
+grep -q 'Dispatch paused' result
+TEST_IMAGE=missing refuses 'Load both preview images' --local
+TEST_PLATFORM=linux/arm64 refuses 'architecture mismatch' --local
+TEST_ID="$proxy" refuses 'ID or architecture mismatch' --local
+[ ! -e storage ] && [ ! -e unexpected ] || exit 1
+mv deploy/local/images images
+mv Dockerfile Dockerfile.old
+refuses 'Missing local image list' --local
+mv Dockerfile.old Dockerfile
 mkdir -p storage/local-preview/.installing
 refuses 'Another local install' --check
 [ -d storage/local-preview/.installing ] && [ ! -e unexpected ] || exit 1

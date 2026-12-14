@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-16 — Build and transfer a paused Core trial by image ID
+
+The [packaged trial](LOCAL_PREVIEW.md#transfer-a-private-core-preview) keeps compilation on the build host. A disposable Linux amd64 fixture on 15a9b56 verified 138 locked archives, installed from fresh host caches, exported both images without tags and loaded them on the same engine. Local HTTPS took 17 seconds and 24 seconds after import. Chromium, image identity, pause settings and zero deliveries passed. An altered gem and an existing archive path stopped packaging. The preflight suite rejected missing, invalid and mismatched images. Buildx checks and RuboCop passed. Recorded times exclude the build, transfer and image import.
+
 ### WORK-20261214-14 — Select a loopback port without moving another site
 
 The [shared-port rehearsal](LOCAL_PREVIEW.md#linux-cloud-rehearsal--2026-12-14) held an independent HTTP fixture on 8443 while the local preview used 127.0.0.1:18443. The install and reinstall took 31 and 23 seconds to trusted local HTTPS with cached dependencies. Chromium and the operator data checks passed. The fixture responded before the run and after teardown. Both Compose port mappings and the read-only validation suite passed. No public listener or real VPS was used.

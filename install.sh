@@ -22,6 +22,25 @@ case "$port" in
   ''|0*|*[!0-9]*|??????*) fail 'RELAYMILL_LOCAL_PORT must be a decimal port from 1024 to 65535.' ;;
 esac
 [ "$port" -ge 1024 ] && [ "$port" -le 65535 ] || fail 'RELAYMILL_LOCAL_PORT must be a decimal port from 1024 to 65535.'
+prebuilt=false
+if [ -f deploy/local/images ]; then
+  prebuilt=true
+  {
+    read -r RELAYMILL_LOCAL_WEB_IMAGE && read -r RELAYMILL_LOCAL_PROXY_IMAGE &&
+      ! read -r extra || fail 'Invalid local image list.'
+  } < deploy/local/images
+  export RELAYMILL_LOCAL_WEB_IMAGE RELAYMILL_LOCAL_PROXY_IMAGE
+  export RELAYMILL_PAUSE_DISPATCH=1
+  for image in "$RELAYMILL_LOCAL_WEB_IMAGE" "$RELAYMILL_LOCAL_PROXY_IMAGE"; do
+    [ "${#image}" -eq 71 ] && printf '%s\n' "$image" | grep -Eq '^sha256:[a-f0-9]{64}$' ||
+      fail 'Provide both local images as full sha256 IDs.'
+  done
+  [ "$RELAYMILL_LOCAL_WEB_IMAGE" != "$RELAYMILL_LOCAL_PROXY_IMAGE" ] || fail 'Web and proxy image IDs must differ.'
+else
+  [ -f Dockerfile ] || fail 'Missing local image list or Dockerfile.'
+  # A Compose .env file cannot choose the installer mode.
+  export RELAYMILL_LOCAL_WEB_IMAGE=relaymill-rehearsal:local RELAYMILL_LOCAL_PROXY_IMAGE=caddy:2-alpine
+fi
 command -v docker >/dev/null || fail 'Install Docker with Compose before running the local preview.'
 # The Docker CLI gives an explicit context precedence over DOCKER_HOST.
 endpoint=${DOCKER_HOST:-}
@@ -45,6 +64,14 @@ engine=$(docker version --format '{{.Server.Version}} {{.Server.Os}}/{{.Server.A
 compose_version=$(docker compose version --short) || fail 'Install the Docker Compose plugin.'
 command -v openssl >/dev/null || fail 'Install OpenSSL for local key generation.'
 command -v curl >/dev/null || fail 'Install curl for the local HTTPS check.'
+if [ "$prebuilt" = true ]; then
+  for image in "$RELAYMILL_LOCAL_WEB_IMAGE" "$RELAYMILL_LOCAL_PROXY_IMAGE"; do
+    actual=$(docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$image") ||
+      fail 'Load both preview images into this local Docker engine first.'
+    [ "$actual" = "$image ${engine##* }" ] || fail 'Local image ID or architecture mismatch.'
+  done
+  printf 'Both local image IDs and platforms verified. Build and pull skipped. Dispatch paused.\n'
+fi
 compose config --quiet || fail 'Compose configuration validation failed.'
 if [ "$mode" = --check ]; then
   [ ! -e "$root/.installing" ] || fail 'Another local install is in progress.'
@@ -72,11 +99,13 @@ else
   [ -z "$(ls -A "$root/data")" ] || fail 'Missing instance fingerprint. Check the backup before continuing.'
   printf '%s\n' "$fingerprint" > "$stamp"
 fi
-compose build web
-compose pull --policy missing proxy
+if [ "$prebuilt" = false ]; then
+  compose build web
+  compose pull --policy missing proxy
+fi
 compose down
-compose run --rm --no-deps web bin/rails db:prepare
-compose up -d --no-build web worker proxy
+compose run --rm --no-deps --pull never web bin/rails db:prepare
+compose up -d --no-build --pull never web worker proxy
 attempt=0
 until compose cp proxy:/data/caddy/pki/authorities/local/root.crt "$root/root.crt" >/dev/null 2>&1 &&
   curl --silent --noproxy '*' --cacert "$root/root.crt" --max-time 3 --resolve "localhost:$port:127.0.0.1" "https://localhost:$port/up" -o /dev/null -w '%{http_code}' | grep -qx 200; do

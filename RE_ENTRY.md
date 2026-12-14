@@ -6,7 +6,7 @@ Core owns the Rails host, account sessions, workspace memberships and first-oper
 
 Before restoring a snapshot, read the [dispatch pause and reconciliation procedure](docs/human/UPGRADE_DRILL.md#pause-scheduled-broadcasts-during-recovery). Set `RELAYMILL_PAUSE_DISPATCH=1` before any recovery process starts.
 
-For the loopback Docker build, follow the [local preview guide](docs/human/LOCAL_PREVIEW.md). The following steps apply to the standalone Rails checkout.
+For the loopback Docker build, follow the [local preview guide](docs/human/LOCAL_PREVIEW.md). For a trial without compiling on the target, [package a Core preview](docs/human/LOCAL_PREVIEW.md#transfer-a-private-core-preview) on a matching Linux builder. The following steps apply to the standalone Rails checkout.
 
 Prepare the databases with `bin/rails db:prepare`. On a private local terminal, run `bin/rails relaymill:bootstrap` and submit the displayed credential at `/bootstrap/new` within 15 minutes. Reissuing it invalidates the previous credential. Successful setup creates the operator, first workspace and administrator membership together and closes the bootstrap path.
 
