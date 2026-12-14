@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-21 — Keep local completion evidence after an early delivery notification
+
+The [signed receipt race](../agent/06_ACCEPTANCE_MATRIX.md#early-delivery-evidence--2026-12-14--work-20261214-21) failed before the fix. Marketing and unsubscribe tests passed 30 tests and 265 assertions after it. RuboCop passed both changed Ruby files. The SDK result and verified receipt remain separate. Live SES and SNS are pending.
+
 ### WORK-20261214-16 — Build and transfer a paused Core trial by image ID
 
 The [packaged trial](LOCAL_PREVIEW.md#transfer-a-private-core-preview) keeps compilation on the build host. A disposable Linux amd64 fixture on 15a9b56 verified 138 locked archives, installed from fresh host caches, exported both images without tags and loaded them on the same engine. Local HTTPS took 17 seconds and 24 seconds after import. Chromium, image identity, pause settings and zero deliveries passed. An altered gem and an existing archive path stopped packaging. The preflight suite rejected missing, invalid and mismatched images. Buildx checks and RuboCop passed. Recorded times exclude the build, transfer and image import.

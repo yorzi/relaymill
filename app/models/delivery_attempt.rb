@@ -6,10 +6,10 @@ class DeliveryAttempt < ApplicationRecord
   def record_response!(result, message_id)
     delivery.with_lock do
       reload
-      # A signed event can arrive before the SDK returns.
-      return if responded_at || (provider_message_id && provider_message_id != message_id)
+      return if responded_at || (provider_message_id && message_id && provider_message_id != message_id)
 
-      update!(outcome: result, provider_message_id: message_id, responded_at: Time.current)
+      # A signed event may have supplied the ID even when the SDK returned none.
+      update!(outcome: result, provider_message_id: provider_message_id || message_id, responded_at: Time.current)
       delivery.update!(status: result) if delivery.status == "unknown"
     end
   end

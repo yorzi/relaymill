@@ -342,6 +342,29 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "an early verified receipt survives an inconclusive SDK return and records both outcomes" do
+    prepare_delivery
+    with_certificate do
+      stub_request(:post, ENDPOINT).to_return do
+        @attempt = @delivery.reload.delivery_attempt
+        post_notification(receipt("Delivery"))
+        assert_response :no_content
+        assert_nil @attempt.reload.responded_at
+        { status: 503 }
+      end
+      2.times { submit }
+      assert_requested :post, ENDPOINT, times: 1
+      assert_equal "delivered", @delivery.reload.status
+      assert_equal "msg-1", @attempt.reload.provider_message_id
+      assert_equal "unknown", @attempt.outcome
+      assert_predicate @attempt.responded_at, :present?
+      assert_no_changes -> { @attempt.reload.responded_at } do
+        @attempt.record_response!("provider_accepted", "msg-1")
+      end
+      assert_equal "unknown", @attempt.outcome
+    end
+  end
+
   private
 
   def with_dispatch_pause

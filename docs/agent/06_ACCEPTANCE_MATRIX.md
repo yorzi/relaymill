@@ -46,6 +46,10 @@
 
 Record the revision, command, observed result and evidence scope for each run. FR-06-AC-01 also requires checks against the real application models in S1 and named desktop clients in S6.
 
+### Early delivery evidence · 2026-12-14 · WORK-20261214-21
+
+S2/S3 partial · FR-07-AC-01/02. Run `bin/rails test test/marketing_delivery_test.rb test/topic_unsubscribe_test.rb` on a disposable test database. A signed synthetic delivery during the SDK request followed by HTTP 503 left the local return time empty on 8f81eae. With this fix the attempt retains the message ID, uncertain SDK outcome and return time. Delivery stays confirmed and repeating the worker submits nothing further. WebMock intercepted the only provider request. No live account or provider timing was tested.
+
 ### Marketing delivery · 2026-12-13 · WORK-20261213-03
 
 S2/S3 partial · FR-02-AC-02, FR-04-AC-01/02, FR-07-AC-01/02, FR-10-AC-01 and NFR-01-AC-02. On Core base `a2c7362` with this change, `bin/rails test test/marketing_delivery_test.rb test/topic_unsubscribe_test.rb` passed 27 tests and 237 assertions. The full Rails run passed 95 tests and 997 assertions after a primary migration down/up cycle on an empty test store. The request tests exercise the actual SES SDK under WebMock, two competing callers, approval changes, permission withdrawal, ambiguous responses, synthetic RSA signatures, late and replayed events, a different workspace using the same sender and rejection of an unrelated recipient.
