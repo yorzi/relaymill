@@ -1,0 +1,56 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "fileutils"
+require "json"
+require "securerandom"
+require "tmpdir"
+
+Dir.chdir(File.expand_path("..", __dir__))
+previous = "a2c736249ed964ccf678c891e64a2f5d5cd403d1"
+candidate = IO.popen(%w[git rev-parse --verify HEAD], &:read).strip
+abort "Core HEAD required" unless $?.success?
+probe = File.expand_path("test/upgrade/probe.rb")
+
+Dir.mktmpdir("relaymill-upgrade-") do |root|
+  %w[live restored].each { |name| Dir.mkdir(File.join(root, name)) }
+  { "previous" => previous, "candidate" => candidate }.each do |name, commit|
+    path = File.join(root, name)
+    Dir.mkdir(path)
+    archive = File.join(root, "#{name}.tar")
+    abort "Missing Core history for #{commit}" unless system("git", "archive", "-o", archive, commit)
+    system("tar", "-xf", archive, "-C", path, exception: true)
+    puts "#{name}: #{commit}"
+  end
+
+  # Share synthetic key material across child boots without putting it in an archive.
+  keys = %w[primary_key deterministic_key key_derivation_salt secret_key_base].to_h { |key| [ key, SecureRandom.hex(32) ] }
+  # A later unsubscribe must survive outside the snapshot. Keep the synthetic
+  # link in a private pipe rather than in either database or the test log.
+  reader, writer = IO.pipe
+  run = lambda do |version, store, phase|
+    path = File.join(root, version)
+    env = {
+      "BUNDLE_GEMFILE" => File.join(path, "Gemfile"), "BUNDLE_FROZEN" => "true",
+      "RAILS_ENV" => "test", "RELAYMILL_STORAGE_DIR" => File.join(root, store),
+      "SCHEMA" => nil, "DATABASE_URL" => nil, "PRIMARY_DATABASE_URL" => nil,
+      "QUEUE_DATABASE_URL" => nil, "CACHE_DATABASE_URL" => nil, "CABLE_DATABASE_URL" => nil
+    }
+    system(env, "bin/rails", "db:prepare", chdir: path, exception: true)
+    options = { chdir: path }
+    options[3] = writer if phase == "upgrade"
+    options[3] = reader if phase == "rollback"
+    IO.popen(env, [ RbConfig.ruby, probe, phase ], "w", options) { |io| io.write(keys.to_json) }
+    abort "#{phase} failed" unless $?.success?
+  end
+
+  run.call("previous", "live", "seed")
+  run.call("candidate", "live", "upgrade")
+  writer.close
+  run.call("candidate", "live", "restart")
+  FileUtils.cp(File.join(root, "snapshot.sqlite3"), File.join(root, "restored", "test_primary.sqlite3"))
+  run.call("previous", "restored", "rollback")
+ensure
+  reader&.close
+  writer&.close
+end

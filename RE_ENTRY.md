@@ -49,10 +49,11 @@ bin/vite build
 RAILS_ENV=production SECRET_KEY_BASE_DUMMY=1 bin/rails assets:precompile
 bin/rails test
 bin/test-storage-s0
+bin/test-upgrade
 bundle exec bin/test-browser-s0
 ```
 
-The storage check creates disposable SQLite files and runs the Solid Queue worker. The browser check starts Puma on a loopback port, signs in a temporary test operator and exercises the precompiled assets on desktop and touch viewports. Both commands clean up their own resources. The browser fixture claims its operator using the same service as the web form.
+The storage check creates disposable SQLite files and runs the Solid Queue worker. The [upgrade drill](docs/human/UPGRADE_DRILL.md) runs against committed HEAD and requires the historical Core revision in Git. The browser check starts Puma on a loopback port, signs in a temporary test operator and exercises the precompiled assets on desktop and touch viewports. The commands clean up their own resources. The browser fixture claims its operator using the same service as the web form.
 
 To exercise Apple's mobile browser on macOS, use a booted iOS Simulator with Safari WebDriver enabled. With the same precompiled assets, set `RELAYMILL_SIMULATOR_UDID` to that simulator's identifier and run `bundle exec bin/test-browser-s0 --ios-safari`.
 

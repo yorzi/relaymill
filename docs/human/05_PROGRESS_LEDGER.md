@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-09 — Rehearse cross-version upgrades and replay a later withdrawal
+
+The [upgrade drill](UPGRADE_DRILL.md) migrated a2c7362 to 8e4a0e6, repeated preparation and restored the old application from a separate primary snapshot with fresh auxiliary databases. Legacy claims produced no submission attempts. Replaying an independently supplied later unsubscribe twice retained exactly two opt-outs. A disposable copy with an empty event pipe failed at rollback as expected. Both Ruby files passed RuboCop and the approval and marketing suites passed 33 tests and 251 assertions. Only synthetic test stores were used.
+
 ### WORK-20261214-07 — Check local Docker prerequisites before starting the preview
 
 `./install.sh --check` reported Docker 29.9.2 on Linux amd64 and Compose 2.40.3 without creating preview storage. The previous ownership pipeline could hide a Docker query failure. `test/preview-check.sh` passed with a Docker double, including failed queries in all four modes, context precedence, a conflicting owner and a failed Compose validation. The [guide](LOCAL_PREVIEW.md) distinguishes these checks from installation and public VPS qualification.
