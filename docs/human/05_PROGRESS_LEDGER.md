@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-32 — Hold manual SES test messages during recovery
+
+On 394a420 the simulator accepted a setup email with dispatch paused. The SES adapter now declines both kinds of test message before constructing a client. The Core settings and preview screens show the pause in the user's language. See the [recovery limits](UPGRADE_DRILL.md#pause-scheduled-broadcasts-during-recovery). Full Rails passed 112 tests and 1,301 assertions. Four changed Ruby files passed RuboCop. No live sends.
+
 ### WORK-20261214-23 — Check the one-click header list in a private mailbox sample offline
 
 The [operator guide](SES_QUALIFICATION.md) distinguishes a DKIM signature verification from the source-only header inspection. The targeted synthetic suites passed 35 tests and 409 assertions. Full Rails passed 109 tests and 1,264 assertions. RuboCop passed all three changed Ruby files. No provider access, mailbox data, external send or activation was involved. The Core runtime image from 325cb2a is unchanged.

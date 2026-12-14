@@ -20,8 +20,12 @@
       <% if current_membership.role != "viewer" && @broadcast.channel_account && @broadcast.subject.present? && @broadcast.body_markdown.present? %>
         <section class="test-copy">
           <h2>Test copy</h2>
-          <p>Uses “Test reader” and your address, <%= current_user.email_address %>.</p>
-          <%= button_to "Send test to me", test_email_workspace_broadcast_preview_path(@workspace, @broadcast), params: { identity_id: @identity&.id, after: params[:after], part: params[:part] }.compact %>
+          <% if Broadcasts.dispatch_paused? %>
+            <p><%= I18n.t!("channel_tests.paused_hint", locale: current_user.locale) %></p>
+          <% else %>
+            <p>Uses “Test reader” and your address, <%= current_user.email_address %>.</p>
+            <%= button_to "Send test to me", test_email_workspace_broadcast_preview_path(@workspace, @broadcast), params: { identity_id: @identity&.id, after: params[:after], part: params[:part] }.compact %>
+          <% end %>
         </section>
       <% end %>
       <% if flash[:notice] %><p class="test-result" role="status"><%= flash[:notice] %></p><% end %>

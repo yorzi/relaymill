@@ -25,6 +25,23 @@ class SesSetupTestEmailTest < ActiveSupport::TestCase
     assert_requested request, times: 1
   end
 
+  test "dispatch pause holds channel diagnostics and preview copies before any SES request" do
+    previous = ENV["RELAYMILL_PAUSE_DISPATCH"]
+    request = stub_request(:post, @url).to_return_json(body: { MessageId: "synthetic-id" })
+    sender = RelayMill::Senders::Registry.fetch(:aws_ses)
+    [ "1", "", "true" ].each do |flag|
+      ENV["RELAYMILL_PAUSE_DISPATCH"] = flag
+      assert_equal :paused, deliver
+      assert_equal :paused, sender.test_message(account: @account, user: @user, subject: "Draft", text: "Preview")
+    end
+    assert_not_requested request
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = "0"
+    assert_equal :accepted, deliver
+    assert_requested request, times: 1
+  ensure
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = previous
+  end
+
   test "separates rejection and uncertain acceptance without retrying" do
     stub_request(:post, @url).to_return_json(status: 400, body: { message: "Invalid sender" })
     assert_equal :rejected, deliver

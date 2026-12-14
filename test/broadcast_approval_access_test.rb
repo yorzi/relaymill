@@ -90,6 +90,23 @@ class BroadcastApprovalAccessTest < ActionDispatch::IntegrationTest
     assert_equal "superseded", approval.reload.status
   end
 
+  test "a paused preview preserves the selected reader and declines a stale copy request" do
+    previous = ENV["RELAYMILL_PAUSE_DISPATCH"]
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = "1"
+    identity = @workspace.contacts.sole.channel_identities.sole
+    assert_no_difference [ "Delivery.count", "DeliveryAttempt.count" ] do
+      post test_email_workspace_broadcast_preview_path(@workspace, @draft),
+        params: { authenticity_token: @token, identity_id: identity.id, part: "text" }
+      assert_redirected_to workspace_broadcast_preview_path(@workspace, @draft, identity_id: identity.id, part: "text")
+      follow_redirect!
+      assert_select ".test-copy button", count: 0
+      assert_select ".test-copy p", text: /Test emails are unavailable/
+      assert_select "[role=status]", text: /No test email was sent/
+    end
+  ensure
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = previous
+  end
+
   test "viewer and cross-workspace requests cannot send test copies" do
     @member.update!(role: "viewer")
     get workspace_broadcast_preview_path(@workspace, @draft)

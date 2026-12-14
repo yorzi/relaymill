@@ -38,6 +38,22 @@ class SesChannelTest < ActionDispatch::IntegrationTest
     assert_equal new_keys.stringify_keys, account.reload.credentials
   end
 
+  test "a paused channel hides the test action and declines a stale submission" do
+    previous = ENV["RELAYMILL_PAUSE_DISPATCH"]
+    save(@workspace, @keys)
+    follow_redirect!
+    assert_select "button", text: "Send test email to me"
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = "1"
+    post test_email_workspace_ses_channel_path(@workspace), params: { authenticity_token: @csrf }
+    assert_redirected_to workspace_ses_channel_path(@workspace)
+    follow_redirect!
+    assert_select "[role=status]", text: /No test email was sent/
+    assert_select "button", text: "Send test email to me", count: 0
+    assert_select "p", text: /Test emails are unavailable/
+  ensure
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = previous
+  end
+
   test "rejects invalid settings, stale workspace and demoted membership" do
     save(@workspace, @keys.merge(region: "unknown"))
     assert_response :unprocessable_content

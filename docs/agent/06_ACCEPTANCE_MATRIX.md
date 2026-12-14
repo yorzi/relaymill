@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S4/S5 · NFR-03-AC-02 · paused email tests | Run `bin/rails test test/ses_setup_test_email_test.rb test/ses_channel_test.rb test/broadcast_approval_access_test.rb test/marketing_delivery_test.rb` against disposable storage. | PASS · LOCAL · WORK-20261214-32 · 37 tests and 430 assertions. Setup and preview tests stopped before SES on a paused instance. A stale form kept the preview selection. Unpaused submission used WebMock. |
 | S0 · FR-06-AC-01, local protocol | Negotiate the MCP version, list tools, read and write within the selected workspace using a workspace token and OAuth authorization code with DCR and PKCE S256. Both credentials enforce scope, membership and workspace boundaries. | PASS locally, 2026-12-06. [Reproduce](../../RE_ENTRY.md). |
 | S0 · NFR-01-AC-01 | Verify independent primary, queue, cache and cable SQLite files with WAL. Simultaneous delivery and reads must complete without unhandled busy errors. | PASS locally · 2026-12-06 · [storage qualification](#storage-and-outbound-io--2026-12-06) |
 | S0 · NFR-01-AC-02 | Assert transaction depth is zero when a sender or model adapter performs network I/O. | PASS locally · 2026-12-06 · [storage qualification](#storage-and-outbound-io--2026-12-06) |

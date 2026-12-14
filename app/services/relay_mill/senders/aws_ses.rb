@@ -25,6 +25,8 @@ module RelayMill
       end
 
       def self.test_message(account:, user:, subject:, text:, html: nil)
+        return :paused if Broadcasts.dispatch_paused?
+
         client = client_for(account)
         return :configuration unless client
 
