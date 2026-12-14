@@ -1,5 +1,11 @@
 # Progress ledger
 
+### WORK-20261214-42 — Reduce repeated audience queries during delivery
+
+On Core 062eca6 the [53-reader rehearsal](SES_QUALIFICATION.md#check-withdrawals-between-submission-batches) counted 31,097 SELECTs across two submission scans. Loading pinned identities and contact inputs in slices and limiting the final eligibility decision to the current claim reduced this to 1,103 with the same seed. The full approval and target consent are checked again for each claim. A late withdrawal, revocation, replay and another reader's changed input all behaved as required. A separate test crossed the 500-row input boundary.
+
+Core passed 115 tests and 1,329 assertions. Five Ruby files passed lint. Chromium 156 passed approval, simulated marketing and unsubscribe flows. Pro 54e8af6 passed all three host modes and the browser backup comparison. No live emails or production rate measurement.
+
 ### WORK-20261214-39 — Rehearse a fresh build without clearing shared Docker caches
 
 The optional `--no-cache` flag requests fresh BuildKit steps without pruning the engine. The [rebuild](LOCAL_PREVIEW.md#rebuild-without-docker-step-caches) from 25b14a0 verified 138 gem archives on the host after two direct container attempts received HTTP 403. The package completed in 170 seconds. Default packaging was also exercised on ca486ae. Missing, duplicate and misplaced option forms were rejected. Ruby lint passed. The archive contains the same runtime files as the candidate checkout.

@@ -226,6 +226,24 @@ class BroadcastApprovalTest < ActiveSupport::TestCase
     assert_raises(BroadcastApproval::InvalidSubmission) { submit }
   end
 
+  test "input checks cover the next slice and preserve the exact contact and identity pair" do
+    @draft.update!(subject: "Hi {{ contact.name }}", body_markdown: "{{ contact.locale }} {{ contact.email }}")
+    readers = [ @first ] + Array.new(500) { |index| add_reader("sample#{index}") }
+    snapshot = readers.map { |identity| [ identity.contact_id.to_s, identity.id.to_s, "1" ] }
+    inputs = Broadcasts::Intent.input_digests(@draft, snapshot)
+    assert_equal 501, inputs.size
+    last = readers.last
+    expected = Broadcasts::Intent.digest("name" => "sample499", "locale" => "en", "email_digest" => last.address_digest)
+    assert_equal expected, inputs.fetch(last.contact_id.to_s)
+    mismatched = [ [ @first.contact_id.to_s, last.id.to_s, "1" ] ]
+    assert_raises(Broadcasts::ContactText::Invalid) { Broadcasts::Intent.input_digests(@draft, mismatched) }
+
+    last.contact.update!(name: nil)
+    assert_raises(Broadcasts::ContactText::Invalid) { Broadcasts::Intent.input_digests(@draft, snapshot, previous: inputs) }
+    last.update!(subscribed: false)
+    assert_equal inputs, Broadcasts::Intent.input_digests(@draft, snapshot, previous: inputs)
+  end
+
   private
 
   def submit

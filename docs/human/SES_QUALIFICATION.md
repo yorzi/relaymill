@@ -9,6 +9,21 @@ bundle exec bin/test-browser-s0 --marketing
 
 The request tests feed the actual unsubscribe fields from an intercepted SES request into the offline checker with a synthetic signature header. They separately exercise a topic opt-out, signed synthetic notifications, a timeout and an early delivery confirmation. The browser requires precompiled assets. Neither run uses a real provider.
 
+## Check withdrawals between submission batches
+
+Use disposable test storage with the locked dependencies and precompiled assets. The SDK requests are intercepted. The first command counts uncached SELECTs during two submission scans, excluding fixture setup, scheduling and the due scan.
+
+```sh
+REPORT_DISPATCH_QUERIES=1 bin/rails test test/marketing_delivery_test.rb -i '/second_submission_batch|editing_another/' --seed 11182
+bin/rails test test/broadcast_approval_test.rb
+```
+
+With 53 synthetic readers, the first 50 submissions trigger a withdrawal for reader 51 and removal of their name. Reader 52 remains eligible. Revocation at that point stops reader 53. Repeating the job leaves 51 distinct attempts. A separate test changes a different eligible reader's name before the first claim and requires the whole approval to be superseded. The approval suite checks personalized inputs across the 500-row read boundary.
+
+On Linux amd64 with Ruby 4.0.10 and Rails 8.1.4.1, running the same marketing test file on Core `062eca6` counted 31,097 SELECTs, including 5,508 permission reads. With the change, the same seed counted 1,103 and 51 respectively. Counts can vary with schema caches and test order. A claim still validates the whole frozen intent and current audience inside the lock. It then checks the selected identity's current status before creating an attempt. No eligibility result is cached across claims.
+
+This fixture measures query volume. Every claim may still read and hash the personalized inputs for the full audience. Measure elapsed time, contention, memory use and sending quotas separately before promising a campaign size or throughput.
+
 ## Before a live trial
 
 1. Record the approved workspace, sender identity and domain, region, configuration set, isolated test recipients, message count, budget and trial window. Any external submission needs explicit authorization. Confirm control of the recipient mailboxes and exclude customer audiences.

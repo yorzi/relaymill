@@ -74,7 +74,7 @@ class BroadcastApproval < ApplicationRecord
     broadcast.deliveries.where(workspace_id: broadcast.workspace_id, contact_id: snapshot.map(&:first), broadcast_approval_id: ..id)
   end
 
-  def check_frozen_recipients!
+  def check_frozen_recipients!(only_contact_id: nil)
     broadcast.with_lock do
       reload
       return unless status == "approved"
@@ -83,7 +83,11 @@ class BroadcastApproval < ApplicationRecord
         return
       end
 
-      snapshot.map do |contact_id, identity_id, version|
+      # A claim still validates the entire approval above. Only this recipient
+      # needs a fresh delivery decision. Scheduling checks the whole audience.
+      snapshot.filter_map do |contact_id, identity_id, version|
+        next if only_contact_id && contact_id.to_i != only_contact_id
+
         { contact_id: contact_id, identity_id: identity_id, version: version, status: frozen_status(contact_id, identity_id, version) }
       end
     end

@@ -28,7 +28,7 @@ module Broadcasts
           return suppress(:inactive_schedule)
         end
 
-        checks = approval.check_frozen_recipients!
+        checks = approval.check_frozen_recipients!(only_contact_id: @delivery.contact_id)
         return suppress(:approval_invalid) unless checks
 
         recipient = checks.find do |row|

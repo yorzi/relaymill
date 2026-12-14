@@ -20,19 +20,42 @@ module Broadcasts
       fields = [ broadcast.subject, broadcast.body_markdown ].flat_map { |source| ContactText.new(source).fields }.uniq
       return {} if fields.empty?
 
-      snapshot.to_h do |contact_id, identity_id, version|
-        identity = BroadcastRecipient.frozen_identity(broadcast, contact_id, identity_id)
-        fingerprint = if previous && identity&.recipient_status(topic: broadcast.topic, version: version.to_i) != :permission_recorded
-          # Withdrawal keeps the approved inputs for this blocked recipient.
-          previous[contact_id]
-        else
-          values = ContactText.values_for(identity, fields - [ "email" ])
-          values["email_digest"] = identity.address_digest if fields.include?("email")
-          digest(values)
+      contact_fields = fields - [ "email" ]
+      include_email = fields.include?("email")
+      scope = ChannelIdentity.where(workspace_id: broadcast.workspace_id, channel_type: broadcast.channel_type)
+      scope = scope.preload(:contact) if contact_fields.any?
+      inputs = {}
+      snapshot.each_slice(500) do |rows|
+        identities = scope.where(id: rows.map(&:second)).index_by { |identity| [ identity.contact_id.to_s, identity.id.to_s ] }
+        rows.each do |contact_id, identity_id, version|
+          identity = identities[[ contact_id, identity_id ]]
+          original = previous&.[](contact_id)
+          inputs[contact_id] = fingerprint(identity, contact_fields, include_email, original) do
+            identity&.recipient_status(topic: broadcast.topic, version: version.to_i) != :permission_recorded
+          end
         end
-        [ contact_id, fingerprint ]
       end
+      inputs
     end
+
+    # Recheck eligibility here only for changed or missing inputs. A blocked
+    # reader retains the approved digest. A claim separately checks consent
+    # even when the personalized inputs still match.
+    def self.fingerprint(identity, contact_fields, include_email, original, &blocked)
+      raise ContactText::Invalid, "The selected identity is unavailable." unless identity
+
+      values = ContactText.values_for(identity, contact_fields)
+      values["email_digest"] = identity.address_digest if include_email
+      current = digest(values)
+      return original if original && current != original && blocked.call
+
+      current
+    rescue ContactText::Invalid
+      raise unless original && blocked.call
+
+      original
+    end
+    private_class_method :fingerprint
 
     def self.fields(broadcast, snapshot, input_digests)
       fields = {

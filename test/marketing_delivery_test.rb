@@ -390,15 +390,60 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_requested :post, ENDPOINT, times: 1
   end
 
-  test "recipient results page through the approval and find unconfirmed attempts without submitting" do
-    Broadcasts::DeliveryReport::PAGE_SIZE.times do |index|
-      contact = @workspace.contacts.build(name: "Sample")
-      identity = contact.build_identity(channel_type: "email", address: "sample#{index}@example.test")
-      identity.subscribed = true
-      contact.save!
-      identity.marketing_permissions.create!(address_version: 1, topic: "notes", granted_at: 1.day.ago, recorded_by: @user, source: "Fixture")
-      @broadcast.add_recipient!(contact_id: contact.id, identity_id: identity.id)
+  test "a second submission batch respects a late withdrawal and revocation without polling every permission per claim" do
+    52.times { |index| add_sample(index) }
+    approval = schedule_broadcast
+    DispatchScheduledBroadcastsJob.perform_now
+    deliveries = @broadcast.deliveries.order(:id).to_a
+    assert_equal 53, deliveries.size
+    withdrawn = ChannelIdentity.find(deliveries.fetch(50).channel_identity_id)
+    submitted = []
+    stub_request(:post, ENDPOINT).to_return do |request|
+      submitted << JSON.parse(request.body).dig("Destination", "ToAddresses").sole
+      case submitted.size
+      when 50
+        TopicUnsubscribe.record!(TopicUnsubscribe.resolve(TopicUnsubscribe.issue(withdrawn, topic: "notes")))
+        withdrawn.contact.update!(name: nil)
+      when 51
+        assert_equal :ok, approval.revoke!(@user)
+      end
+      { body: { MessageId: "msg-#{submitted.size}" }.to_json }
     end
+    permission_reads = 0
+    selects = 0
+    count = lambda do |*, payload|
+      sql = payload[:sql]
+      next if payload[:cached] || !sql.start_with?("SELECT")
+      selects += 1
+      permission_reads += 1 if sql.include?('FROM "marketing_permissions"')
+    end
+    ActiveSupport::Notifications.subscribed(count, "sql.active_record") { 2.times { submit } }
+    assert_equal 51, submitted.uniq.size
+    assert_requested :post, ENDPOINT, times: 51
+    refute_includes submitted, withdrawn.address
+    assert_equal "unsubscribed", deliveries.fetch(50).reload.suppression_reason
+    assert_equal "provider_accepted", deliveries.fetch(51).reload.status
+    assert_equal "approval_invalid", deliveries.last.reload.suppression_reason
+    assert_equal 51, DeliveryAttempt.where(delivery: deliveries).count
+    warn "SELECTs=#{selects} permission_reads=#{permission_reads}" if ENV["REPORT_DISPATCH_QUERIES"] == "1"
+    assert_operator permission_reads, :>, 0
+    assert_operator permission_reads, :<=, deliveries.size
+    assert_operator selects, :<, deliveries.size**2
+  end
+
+  test "editing another eligible reader's personalized input invalidates the first claim" do
+    other = add_sample(1)
+    approval = schedule_broadcast
+    DispatchScheduledBroadcastsJob.perform_now
+    other.contact.update!(name: "Birch")
+    submit
+    assert_equal "superseded", approval.reload.status
+    assert_equal [ "approval_invalid" ], @broadcast.deliveries.distinct.pluck(:suppression_reason)
+    assert_not_requested :post, ENDPOINT
+  end
+
+  test "recipient results page through the approval and find unconfirmed attempts without submitting" do
+    Broadcasts::DeliveryReport::PAGE_SIZE.times { |index| add_sample(index) }
     previous = schedule_broadcast
     previous.revoke!(@user)
     @approval = schedule_broadcast
@@ -450,6 +495,16 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  def add_sample(index)
+    contact = @workspace.contacts.build(name: "Sample")
+    identity = contact.build_identity(channel_type: "email", address: "sample#{index}@example.test")
+    identity.subscribed = true
+    contact.save!
+    identity.marketing_permissions.create!(address_version: 1, topic: "notes", granted_at: 1.day.ago, recorded_by: @user, source: "Fixture")
+    @broadcast.add_recipient!(contact_id: contact.id, identity_id: identity.id)
+    identity
+  end
 
   def sign_in_for_report
     @report_path = workspace_broadcast_approval_path(@workspace, @broadcast, @approval)
