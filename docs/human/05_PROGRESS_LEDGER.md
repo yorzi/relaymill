@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-07 — Check local Docker prerequisites before starting the preview
+
+`./install.sh --check` reported Docker 29.9.2 on Linux amd64 and Compose 2.40.3 without creating preview storage. The previous ownership pipeline could hide a Docker query failure. `test/preview-check.sh` passed with a Docker double, including failed queries in all four modes, context precedence, a conflicting owner and a failed Compose validation. The [guide](LOCAL_PREVIEW.md) distinguishes these checks from installation and public VPS qualification.
+
 ### WORK-20261214-06 — Check the closed bootstrap URL without navigating to an empty 404
 
 Chromium 156 reported a navigation failure for the empty response. The test now checks the HTTP status in the same cookie context without following redirects. `test/local-preview.sh` passed in the [Linux cloud rehearsal](LOCAL_PREVIEW.md#linux-cloud-rehearsal--2026-12-14) with cached layers. The original synthetic contact remained readable after reinstall and no deliveries occurred. Registry access and public VPS testing remain separate.

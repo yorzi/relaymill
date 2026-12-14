@@ -10,6 +10,10 @@ Use a clean checkout, a running local Docker engine with Compose and a BuildKit 
 
 The runtime image makes its application files readable and preserves executable entry points even when the checkout was created with `umask 077`. The build checks access as UID 1000. Keep the host data directory private and the instance keys at mode 0600. Changing host key permissions does not fix an unreadable image entry point.
 
+Start with `./install.sh --check`. It checks the selected local Docker engine, project ownership, Compose configuration and availability of curl and OpenSSL. It makes no containers, directories or keys. If Docker cannot list the project's containers, all modes stop before making changes. On a remote test machine run the command from a shell **on that machine** with a local Docker socket.
+
+The check does not download images, verify registry access, reserve port 8443 or validate existing data. Record its reported versions before the first build. Use an untouched checkout for the automated acceptance test below, or start an interactive trial with these commands.
+
 ```sh
 ./install.sh --local
 ./install.sh --status
@@ -29,6 +33,8 @@ Only Caddy publishes a host port, on 127.0.0.1. The Rails host listens on a shar
 5. Stop the services with `./install.sh --stop`. This retains the local data and keys. Store a protected copy of `storage/local-preview/instance.keys` separately from backups. Missing keys or a changed key fingerprint with existing data stop the installer. Restore the matching material before retrying. The fingerprint detects accidental mismatches and is not a signed backup manifest.
 
 ## Repeat the acceptance check
+
+Run `test/preview-check.sh` to exercise the read-only checks, conflicting Docker settings and failed ownership queries without a live daemon.
 
 In a fresh checkout with no local instance, install the locked npm packages and Playwright Chromium, then run `test/local-preview.sh`. The script consumes the one-time setup credential and creates a synthetic operator. It checks missing and wrong keys, first setup, the workspace, a Stimulus control, the encrypted contact, fresh login after a rebuild, a closed bootstrap page, a running worker and scheduler, and zero deliveries. It stops the containers and retains the disposable test files under the ignored preview directory. The Node HTTPS check verifies the local CA. The isolated Chromium test context allows the local certificate without installing it system-wide.
 

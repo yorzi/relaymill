@@ -9,22 +9,44 @@ keys=$root/instance.keys
 stamp=$root/data/.instance
 compose() { docker compose --project-name relaymill-local --file compose.yaml "$@"; }
 fail() { printf '%s\n' "$1" >&2; exit 1; }
-case "${DOCKER_HOST:-$(docker context inspect --format '{{.Endpoints.docker.Host}}')}" in
+usage() { fail 'Usage: ./install.sh [--check|--local|--status|--stop]'; }
+[ "$#" -le 1 ] || usage
+mode=--local
+if [ "$#" -eq 1 ]; then mode=$1; fi
+case "$mode" in --check|--local|--status|--stop) ;; *) usage ;; esac
+command -v docker >/dev/null || fail 'Install Docker with Compose before running the local preview.'
+# The Docker CLI gives an explicit context precedence over DOCKER_HOST.
+endpoint=${DOCKER_HOST:-}
+if [ -n "${DOCKER_CONTEXT:-}" ] || [ -z "$endpoint" ]; then
+  endpoint=$(docker context inspect --format '{{.Endpoints.docker.Host}}') || fail 'Cannot inspect the active Docker context.'
+fi
+case "$endpoint" in
   unix://*) ;;
   *) fail 'Select a local Docker engine for this trial.' ;;
 esac
-owners=$(docker ps -a --filter label=com.docker.compose.project=relaymill-local --format '{{.Label "com.docker.compose.project.working_dir"}}' | sort -u)
+owners=$(docker ps -a --filter label=com.docker.compose.project=relaymill-local --format '{{.Label "com.docker.compose.project.working_dir"}}') ||
+  fail 'Cannot check which checkout owns relaymill-local. Check local Docker access.'
+owners=$(printf '%s\n' "$owners" | sort -u)
 [ -z "$owners" ] || [ "$owners" = "$(pwd -P)" ] || fail 'Another checkout owns relaymill-local.'
-case "${1:---local}" in
+case "$mode" in
   --stop) compose down; exit ;;
   --status) compose ps; exit ;;
-  --local) ;;
-  *) fail 'Usage: ./install.sh [--local|--status|--stop]' ;;
 esac
 start=$(date +%s)
-docker version >/dev/null
-docker compose version >/dev/null
-command -v openssl >/dev/null
+engine=$(docker version --format '{{.Server.Version}} {{.Server.Os}}/{{.Server.Arch}}') || fail 'Cannot read the Docker engine version.'
+compose_version=$(docker compose version --short) || fail 'Install the Docker Compose plugin.'
+command -v openssl >/dev/null || fail 'Install OpenSSL for local key generation.'
+command -v curl >/dev/null || fail 'Install curl for the local HTTPS check.'
+compose config --quiet || fail 'Compose configuration validation failed.'
+if [ "$mode" = --check ]; then
+  [ ! -e "$root/.installing" ] || fail 'Another local install is in progress.'
+  printf 'Docker %s, Compose %s. Local engine and Compose configuration checked.\n' "$engine" "$compose_version"
+  if [ -e "$root" ]; then
+    printf 'Preview directory already exists. Use a fresh checkout for test/local-preview.sh.\n'
+  fi
+  printf 'Build, registry access, port 8443, data and HTTPS have not been tested.\n'
+  exit 0
+fi
 mkdir -p "$root/data"
 mkdir "$root/.installing" || fail 'Another local install is in progress.'
 trap 'rmdir "$root/.installing"' EXIT
