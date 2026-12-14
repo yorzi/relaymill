@@ -1,32 +1,54 @@
 <main class="contact-detail approval-review">
   <%= link_to @broadcast.name, workspace_broadcast_path(@workspace, @broadcast) %>
   <h1>Broadcast approval</h1>
-  <p role="status"><%= @approval.status.humanize %></p>
+  <div class="approval-version">
+    <span role="status"><%= @approval.status.humanize %></span>
+    <span>Request #<%= @approval.id %></span>
+  </div>
+  <% changed = @approval.status == "superseded" || @preview == :changed %>
+  <% if changed %>
+    <p role="alert">This is an earlier submission. The content, sender or audience has changed. Review a new request before approving.</p>
+  <% end %>
+  <% profile = @approval.intent["marketing"] %>
+  <section class="approval-message" aria-labelledby="scope-title">
+    <h2 id="scope-title">Sending scope</h2>
+    <p class="approval-scope"><%= pluralize(@approval.snapshot.size, "contact") %> · <%= @approval.intent.fetch("topic") %> · <%= profile ? "Marketing email" : "Local preparation only" %></p>
+    <details open class="message-preview">
+      <% if @preview && !changed %>
+        <summary>Message preview</summary>
+        <p class="field-help">Plain text for contact #<%= @approval.snapshot.first.first %><%= " · Before the footer" if profile %></p>
+        <h2><%= @preview.subject %></h2>
+        <p class="submitted-body"><%= @preview.text %></p>
+      <% else %>
+        <summary>Submitted source</summary>
+        <h2><%= @approval.intent.fetch("subject") %></h2>
+        <p class="submitted-body"><%= @approval.intent.fetch("body_markdown") %></p>
+      <% end %>
+    </details>
+    <% if @preview && !changed %>
+      <details class="message-source">
+        <summary>Submitted source</summary>
+        <h2><%= @approval.intent.fetch("subject") %></h2>
+        <p><%= @approval.intent.fetch("body_markdown") %></p>
+      </details>
+    <% end %>
+  </section>
   <section>
-    <h2>Sending scope</h2>
+    <h2>Delivery settings</h2>
+    <% if @approval.intent["template_id"] == "studio_letter" %><p class="field-help">Studio letter · HTML and plain text</p><% end %>
     <dl>
       <div class="identity-row"><dt>Sender</dt><dd><%= @approval.sender.fetch("from_address") %></dd></div>
-      <% if (profile = @approval.intent["marketing"]) %>
+      <% if profile %>
         <div class="identity-row"><dt>Delivery</dt><dd>Marketing email via Amazon SES</dd></div>
         <div class="identity-row"><dt>Postal address</dt><dd><%= profile.fetch("postal_address") %></dd></div>
         <div class="identity-row"><dt>Unsubscribe site</dt><dd><%= profile.fetch("public_origin") %></dd></div>
       <% else %>
         <div class="identity-row"><dt>Delivery</dt><dd>Local preparation only. No marketing email will be sent.</dd></div>
       <% end %>
-      <div class="identity-row"><dt>Topic</dt><dd><%= @approval.intent.fetch("topic") %></dd></div>
-      <div class="identity-row"><dt>Recipients</dt><dd><%= pluralize(@approval.snapshot.size, "contact") %></dd></div>
       <div class="identity-row"><dt>Scheduled time</dt><dd><%= @approval.intent["scheduled_at_iso8601"] || "Unscheduled" %></dd></div>
     </dl>
   </section>
-  <section>
-    <details open>
-      <summary>Submitted message</summary>
-      <% if @approval.intent["template_id"] == "studio_letter" %><p class="field-help">Studio letter · HTML and plain text</p><% end %>
-      <h2><%= @approval.intent.fetch("subject") %></h2>
-      <p class="submitted-body"><%= @approval.intent.fetch("body_markdown") %></p>
-    </details>
-  </section>
-  <% if @approval.status == "pending" && current_membership.approver? %>
+  <% if @approval.status == "pending" && current_membership.approver? && !changed %>
     <div class="review-actions">
       <%= button_to "Approve broadcast", approve_workspace_broadcast_approval_path(@workspace, @broadcast, @approval) %>
       <%= button_to "Reject broadcast", reject_workspace_broadcast_approval_path(@workspace, @broadcast, @approval) %>

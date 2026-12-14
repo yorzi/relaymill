@@ -5,6 +5,10 @@ class BroadcastApprovalsController < ApplicationController
   rescue_from BroadcastApproval::Forbidden, with: -> { head :forbidden }
 
   def show
+    if @approval.status == "pending" && current_membership.approver?
+      no_store
+      @preview = @approval.pending_message
+    end
   end
 
   def create

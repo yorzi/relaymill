@@ -138,4 +138,53 @@ class BroadcastApprovalAccessTest < ActionDispatch::IntegrationTest
     assert_response :conflict
     assert_equal "superseded", @approval.reload.status
   end
+
+  test "pending preview renders an eligible frozen identity only for an approver and detects stale input" do
+    @draft.update!(subject: "Hi {{ contact.name }}", body_markdown: "## Dear {{ contact.name }}\n\nVersion A for {{ contact.email }}",
+      email_format: "studio_letter")
+    approval = BroadcastApproval.submit!(@draft, @approval.submitted_by)
+    path = workspace_broadcast_approval_path(@workspace, @draft, approval)
+    get path
+    assert_select ".message-preview summary", text: "Submitted source"
+    refute_includes response.body, "reader@example.test"
+    @member.update!(approver: true)
+    assert_no_difference [ "Delivery.count", "DeliveryAttempt.count", "BroadcastApproval.count" ] do
+      get path
+      assert_response :success
+      assert_includes response.headers["Cache-Control"], "no-store"
+      assert_select ".message-preview[open] h2", text: "Hi Example reader"
+      assert_select ".submitted-body", text: /Version A for reader@example.test/
+      assert_select ".submitted-body", text: /\{\{|## Dear/, count: 0
+      assert_select ".message-source:not([open]) p", text: /## Dear \{\{ contact.name \}\}/
+      assert_select ".message-preview iframe, .message-preview img, .message-preview a", count: 0
+      assert_select "button", text: "Approve broadcast"
+    end
+    assert_equal "pending", approval.reload.status
+    @workspace.contacts.sole.update!(name: "New name")
+    get path
+    assert_select "[role=alert]", text: /earlier submission/
+    assert_select "button", text: "Approve broadcast", count: 0
+    refute_includes response.body, "New name"
+    assert_equal "pending", approval.reload.status
+    post approve_workspace_broadcast_approval_path(@workspace, @draft, approval), params: { authenticity_token: @token }
+    assert_response :conflict
+    assert_equal "superseded", approval.reload.status
+    get path
+    assert_select ".message-preview summary", text: "Submitted source"
+    assert_select "[role=alert]", text: /earlier submission/
+    refute_includes response.body, "reader@example.test"
+  end
+
+  test "a withdrawn address never supplies personalization for a preview" do
+    @member.update!(approver: true)
+    @draft.update!(body_markdown: "For {{ contact.email }}")
+    approval = BroadcastApproval.submit!(@draft, @approval.submitted_by)
+    identity = @workspace.contacts.sole.channel_identities.sole
+    TopicUnsubscribe.record!(TopicUnsubscribe.resolve(TopicUnsubscribe.issue(identity, topic: @draft.topic)))
+    get workspace_broadcast_approval_path(@workspace, @draft, approval)
+    assert_response :success
+    assert_select ".message-preview summary", text: "Submitted source"
+    refute_includes response.body, identity.address
+    assert_equal "pending", approval.reload.status
+  end
 end

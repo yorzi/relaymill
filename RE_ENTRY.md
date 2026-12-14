@@ -112,9 +112,11 @@ A workspace administrator or editor can submit. An instance operator can provisi
 
 Changing submitted details supersedes the old request. Resubmission evaluates the segment again. Matching requests reuse the existing pending or approved record. Recipient withdrawal reduces eligibility within the frozen audience. A request with an approved UTC time can proceed to scheduling.
 
+On a pending request, an approver can read the subject and rendered plain text for the first frozen identity under **Sending scope**. The sample uses the submitted renderer before any marketing footer is added. Check the sender, footer settings and schedule under **Delivery settings**. Expand **Submitted source** to inspect the original variables. If the first identity is no longer eligible, the page shows the source without substituting another recipient. A changed submission displays a warning and hides approval controls. Decisions revalidate the request independently. Other members and completed requests show the source only.
+
 Open an approved request and select **Check frozen recipients** to see the current eligibility of each original address version. A subsequent topic opt-out blocks that identity. A reviewer can **Revoke approval**. Revocation preserves the original decision and records the revoking user and time. The revoked request no longer permits an eligibility check.
 
-Run `bin/rails test test/broadcast_approval_test.rb` and, with compiled assets, `bundle exec bin/test-browser-s0 --approval`. The browser submits a synthetic two-contact segment, approves it, withdraws one contact's permission, checks both original identities and revokes the approval. [Mobile review and desktop eligibility screenshots](docs/human/screenshots/broadcast-approval/).
+Run `bin/rails test test/broadcast_approval_test.rb test/broadcast_approval_access_test.rb` and, with compiled assets, `bundle exec bin/test-browser-s0 --approval`. The browser submits a synthetic two-contact segment, approves it, withdraws one contact's permission, checks both original identities and revokes the approval. Repeat with `--marketing` for the intercepted SES flow. Both runs check login, editor and approval widths, the greeting in the initial 360 × 640 viewport and keyboard operation. Set `RELAYMILL_SCREENSHOT_DIR` to a private directory to inspect the current sample. [Earlier review screens](docs/human/screenshots/broadcast-approval/) predate the rendered sample.
 
 ### Schedule an approved contact broadcast
 

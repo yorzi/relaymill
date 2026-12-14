@@ -74,6 +74,24 @@ class BroadcastApproval < ApplicationRecord
     broadcast.deliveries.where(workspace_id: broadcast.workspace_id, contact_id: snapshot.map(&:first), broadcast_approval_id: ..id)
   end
 
+  # Use the submitted content only while the sender, audience, template and
+  # personalization fingerprints still match. Never substitute a new address.
+  def pending_message
+    return unless status == "pending"
+
+    self.class.transaction do
+      next :changed unless matches_draft?
+
+      contact_id, identity_id, version = snapshot.first
+      identity = BroadcastRecipient.frozen_identity(broadcast, contact_id, identity_id)
+      next unless identity&.recipient_status(topic: broadcast.topic, version: version.to_i) == :permission_recorded
+
+      Broadcasts::EmailMessage.render(broadcast, identity)
+    end
+  rescue Broadcasts::ContactText::Invalid
+    :changed
+  end
+
   def check_frozen_recipients!(only_contact_id: nil)
     broadcast.with_lock do
       reload

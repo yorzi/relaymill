@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-63 — Put the rendered email opening and sending scope together on mobile
+
+The [pending review](../../RE_ENTRY.md#submit-a-core-broadcast-for-human-review) displays a plain-text sample for the authorized approver after rechecking the frozen inputs. Source remains available. Changed submissions hide approval controls and the decision still rechecks current inputs. Chromium 159 verified keyboard sign-in, collapse, expansion and approval on the two email paths. Core passed 120 tests and 1,468 assertions. Sequences, Omni, device testing and screen reader review remain open.
+
 ### WORK-20261214-60 — Show delivery evidence directly on a started broadcast
 
 The [broadcast summary](../../RE_ENTRY.md#review-delivery-results) uses the started request and skips loading the recipient page. Local-only approvals show preparation counts. Segment selection is distinct from the manual address list. Eligible workspace members can follow status links to the existing report. The full suite passed with 118 tests and 1,414 assertions. Chromium checked the draft, local-only and intercepted marketing paths. No real sends or permission changes.

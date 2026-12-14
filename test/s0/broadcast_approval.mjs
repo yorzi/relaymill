@@ -23,14 +23,76 @@ async function capture(page, file) {
   await page.screenshot({ path: join(dir, file), fullPage: true })
 }
 
+async function tabTo(page, locator) {
+  await locator.waitFor()
+  for (let step = 0; step < 20; step++) {
+    if (await locator.evaluate(node => node === document.activeElement)) return
+    await page.keyboard.press("Tab")
+  }
+  throw new Error("Control was not reachable by keyboard")
+}
+
+async function checkWidths(page) {
+  const previous = page.viewportSize()
+  for (const width of [360, 768, 1440]) {
+    await page.setViewportSize({ width, height: 640 })
+    assert.equal(await page.locator("h1").count(), 1)
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      "Page overflow at " + width + " px")
+  }
+  await page.setViewportSize(previous)
+}
+
+async function checkMobileReview(page) {
+  await checkWidths(page)
+  await page.setViewportSize({ width: 360, height: 640 })
+  const scope = page.locator(".approval-scope")
+  const message = page.locator(".message-preview")
+  const summary = message.locator("summary")
+  const approve = page.getByRole("button", { name: "Approve broadcast" })
+  await page.evaluate(() => document.fonts.ready)
+  assert.match(await scope.innerText(), /2 contacts · studio-notes/)
+  assert.ok(await scope.evaluate(el => el.getBoundingClientRect().top >= 0 && el.getBoundingClientRect().bottom <= innerHeight))
+  assert.equal(await message.evaluate(el => el.open), true)
+  const body = message.locator(".submitted-body")
+  assert.match(await body.innerText(), /hello sample alder/i)
+  assert.doesNotMatch(await body.innerText(), /{{|## Hello/)
+  assert.ok(await body.evaluate(el => {
+    const range = document.createRange()
+    const start = el.textContent.toLowerCase().indexOf("hello sample alder")
+    range.setStart(el.firstChild, start)
+    range.setEnd(el.firstChild, start + "hello sample alder".length)
+    const firstLine = range.getClientRects()[0]
+    return firstLine.top >= 0 && firstLine.bottom <= innerHeight
+  }), "First line is below the initial viewport")
+  assert.ok((await approve.boundingBox()).y > (await body.evaluate(el => el.getBoundingClientRect().bottom)))
+  await capture(page, "submitted-mobile.png")
+  await tabTo(page, summary)
+  await page.keyboard.press("Enter")
+  assert.equal(await body.isVisible(), false)
+  await page.keyboard.press("Space")
+  assert.equal(await body.isVisible(), true)
+  await page.locator("html").evaluate(el => { el.style.fontSize = "200%" })
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  assert.ok(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight))
+  await page.locator("html").evaluate(el => { el.style.removeProperty("font-size") })
+  assert.equal(await page.getByRole("status").innerText(), "Pending")
+  await tabTo(page, approve)
+  await page.keyboard.press("Enter")
+}
+
 const browser = await chromium.launch()
 try {
   let page = await browser.newPage({ viewport: { width: 960, height: 780 } })
   await page.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort())
   await page.goto(origin)
-  await page.getByLabel("Email", { exact: true }).fill("operator@example.test")
-  await page.getByLabel("Password").fill(process.env.RELAYMILL_BROWSER_PASSWORD)
-  await page.getByRole("button", { name: "Sign in" }).click()
+  if (!recording) await checkWidths(page)
+  await tabTo(page, page.getByLabel("Email", { exact: true }))
+  await page.keyboard.type("operator@example.test")
+  await tabTo(page, page.getByLabel("Password"))
+  await page.keyboard.type(process.env.RELAYMILL_BROWSER_PASSWORD)
+  await tabTo(page, page.getByRole("button", { name: "Sign in" }))
+  await page.keyboard.press("Enter")
   if (recording) {
     // Start with a separate, signed-in context. Never record login, tokens or the opt-out URL.
     await page.getByRole("link", { name: "Broadcast drafts" }).waitFor()
@@ -60,6 +122,7 @@ try {
   await cue(19)
   await page.getByRole("button", { name: "Save draft details" }).click()
   await page.getByRole("link", { name: "Preview saved email" }).waitFor()
+  if (!recording) await checkWidths(page)
   await capture(page, "editor.png")
   await cue(24, page.getByRole("link", { name: "Preview saved email" }))
   await page.getByRole("link", { name: "Preview saved email" }).click()
@@ -91,13 +154,14 @@ try {
   await cue(52, page.getByRole("button", { name: "Submit for approval" }))
   await page.getByRole("button", { name: "Submit for approval" }).click()
   await page.getByText("Pending", { exact: true }).waitFor()
-  await page.getByText(marketing ? "45 River Lane, Bay City" : /Local preparation only/).waitFor()
-  if (!recording) await page.setViewportSize({ width: 390, height: 760 })
-  assert.ok(await page.getByText(/The December edition includes/).isVisible())
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-  await capture(page, "submitted-mobile.png")
-  await cue(59, page.getByRole("button", { name: "Approve broadcast" }))
-  await page.getByRole("button", { name: "Approve broadcast" }).click()
+  await page.getByText(marketing ? "45 River Lane, Bay City" : /No marketing email will be sent/).waitFor()
+  assert.match(await page.locator(".submitted-body").innerText(), /The December edition includes/)
+  if (recording) {
+    await cue(59, page.getByRole("button", { name: "Approve broadcast" }))
+    await page.getByRole("button", { name: "Approve broadcast" }).click()
+  } else {
+    await checkMobileReview(page)
+  }
   await page.getByText("Approved", { exact: true }).waitFor()
 
   const recipient = await browser.newPage()

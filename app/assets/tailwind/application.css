@@ -46,9 +46,16 @@
 .segment-page [role=alert] { color: #89380e; }
 @media (max-width: 720px) { .segment-grid { grid-template-columns: 1fr; } }
 .contact-detail textarea { border: 1px solid #879a91; border-radius: .35rem; padding: .5rem; width: 100%; }
-.approval-review details { overflow-wrap: anywhere; }
+.approval-review { overflow-wrap: anywhere; }
+.approval-review h1 { margin: .4rem 0; font-size: 1.65rem; }
+.approval-version { display: flex; align-items: baseline; flex-wrap: wrap; gap: .25rem 1rem; color: #445e53; }
+.approval-version [role=status] { font-weight: 650; color: #165843; }
+.approval-review [role=alert] { color: #89380e; margin-top: 1rem; }
+.approval-message .message-preview { margin-top: .85rem; border-top: 1px solid #d2ddd7; padding-top: .85rem; }
+.approval-message .message-preview h2 { margin: .7rem 0 .25rem; }
 .approval-review summary { cursor: pointer; font-weight: 600; }
-.approval-review .submitted-body { white-space: pre-wrap; }
+.approval-review .submitted-body, .approval-review .message-source p { white-space: pre-wrap; }
+.approval-review .message-source { margin-top: .8rem; }
 .review-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
 .delivery-rows, .delivery-rows article { margin-top: .8rem; border-top: 1px solid #dce4df; padding-top: .8rem; }
 .delivery-rows h3 { font-weight: 600; }
