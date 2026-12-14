@@ -136,6 +136,21 @@ try {
     await waitForReceipt("1 accepted by SES · 0 delivered · 0 failed")
     await capture(page, "marketing-acceptance.png")
     await cue(91, page.getByText("1 accepted by SES · 0 delivered · 0 failed"))
+    if (!recording) {
+      await page.setViewportSize({ width: 360, height: 780 })
+      const report = page.locator("#delivery-report")
+      await report.getByText("Recipient results", { exact: true }).click()
+      await report.getByText(/Unsubscribed ·/).waitFor()
+      await report.getByText(/Local result · Accepted by SES/).waitFor()
+      assert.equal(await report.getByRole("article").count(), 2)
+      assert.doesNotMatch(await report.innerText(), /@example|synthetic-marketing/)
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
+      assert.equal(await page.locator(".identity-row dt").evaluateAll(labels => labels.every(label =>
+        label.getBoundingClientRect().bottom <= label.nextElementSibling.getBoundingClientRect().top)), true)
+      await capture(page, "recipient-results-mobile.png")
+    }
+  } else {
+    assert.equal(await page.getByText("Recipient results", { exact: true }).count(), 0)
   }
   await page.getByRole("button", { name: "Revoke approval" }).click()
   await page.getByText("Revoked", { exact: true }).waitFor()

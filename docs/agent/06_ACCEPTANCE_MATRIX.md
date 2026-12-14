@@ -46,6 +46,12 @@
 
 Record the revision, command, observed result and evidence scope for each run. FR-06-AC-01 also requires checks against the real application models in S1 and named desktop clients in S6.
 
+### Delivery results · 2026-12-14 · WORK-20261214-22
+
+S2/S3 partial · FR-04-AC-02 and FR-07-AC-01/02. Run `bin/rails test test/marketing_delivery_test.rb test/broadcast_approval_access_test.rb` on fresh test storage. On de96f22 a complaint displaced the earlier acceptance and delivery from the approval totals. Signed synthetic events with distinct notification IDs now count the recipient once in each confirmed category, even when the send event arrives last. A permanent bounce alone does not count as delivery. The 26-recipient case checks pagination, the unresolved filter, a previous approval and workspace isolation. A local SDK result remains visible alongside later receipts. No retry action was introduced.
+
+After precompiling assets run `bundle exec bin/test-browser-s0` separately with `--marketing`, `--approval` and `--unsubscribe`. Chromium 156 verified the unsubscribe skip, local claim, simulated acceptance and recipient preference. On a 360 px viewport Chrome verified the stacked labels and the two marketing results without horizontal overflow. Live SES, recipient mailboxes and attribution of subsequent opt-outs remain unverified.
+
 ### Early delivery evidence · 2026-12-14 · WORK-20261214-21
 
 S2/S3 partial · FR-07-AC-01/02. Run `bin/rails test test/marketing_delivery_test.rb test/topic_unsubscribe_test.rb` on a disposable test database. A signed synthetic delivery during the SDK request followed by HTTP 503 left the local return time empty on 8f81eae. With this fix the attempt retains the message ID, uncertain SDK outcome and return time. Delivery stays confirmed and repeating the worker submits nothing further. WebMock intercepted the only provider request. No live account or provider timing was tested.

@@ -1,0 +1,43 @@
+module Broadcasts
+  class DeliveryReport
+    PAGE_SIZE = 25
+    attr_reader :current, :accepted, :receipts, :rows, :more, :unconfirmed, :after
+
+    def initialize(approval, unconfirmed: false, after: nil)
+      @unconfirmed = unconfirmed
+      @after = after.to_s.to_i.clamp(0, 2**63 - 1)
+      scope = approval.delivery_rows
+      # Keep counts and details on the same snapshot while callbacks arrive.
+      Delivery.transaction do
+        @current = scope.group(:status).count
+        if approval.intent["marketing"]
+          attempts = DeliveryAttempt.where(delivery_id: scope.select(:id))
+          @accepted = attempts.where.not(provider_message_id: nil).count
+          @receipts = DeliveryReceipt.where(delivery_attempt_id: attempts.select(:id))
+            .group(:event).distinct.count(:delivery_attempt_id)
+          load_page(scope)
+        end
+      end
+    end
+
+    def first_receipts(attempt)
+      @by_attempt.fetch(attempt.id, []).sort_by(&:last)
+    end
+
+    private
+
+    def load_page(scope)
+      scope = scope.where(status: "unknown") if unconfirmed
+      @rows = scope.where("id > ?", after).order(:id).limit(PAGE_SIZE + 1).preload(:delivery_attempt).to_a
+      @more = rows.size > PAGE_SIZE
+      rows.pop if more
+
+      ids = rows.filter_map { |row| row.delivery_attempt&.id }
+      @by_attempt = {}
+      times = DeliveryReceipt.where(delivery_attempt_id: ids).group(:delivery_attempt_id, :event).minimum(:received_at)
+      times.each do |(id, event), time|
+        (@by_attempt[id] ||= []) << [ event, time ]
+      end
+    end
+  end
+end

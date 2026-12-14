@@ -1,0 +1,17 @@
+module BroadcastApprovalsHelper
+  def delivery_result(status)
+    { "unknown" => "Awaiting confirmation", "provider_accepted" => "Accepted by SES", "bounced" => "Hard bounce",
+      "complained" => "Complaint", "claiming" => "Claimed locally", "delivered" => "Delivered", "failed" => "Failed",
+      "suppressed" => "Suppressed" }.fetch(status, "Unavailable")
+  end
+
+  def suppression_explanation(reason)
+    { "unsubscribed" => "Unsubscribed", "suppressed" => "Address suppressed", "address_changed" => "Address changed",
+      "no_permission" => "No permission", "identity_removed" => "Identity removed", "approval_invalid" => "Approval no longer valid",
+      "inactive_schedule" => "Inactive schedule", "target_mismatch" => "Recipient or sender changed" }.fetch(reason, "Blocked")
+  end
+
+  def delivery_time(time)
+    time_tag(time, time.utc.strftime("%Y-%m-%d %H:%M:%S UTC"))
+  end
+end

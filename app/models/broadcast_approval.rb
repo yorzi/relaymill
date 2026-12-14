@@ -69,10 +69,9 @@ class BroadcastApproval < ApplicationRecord
     end
   end
 
-  def delivery_counts
+  def delivery_rows
     # A prior suppression is final for this broadcast/contact/channel, including after resubmission.
-    rows = broadcast.deliveries.where(contact_id: snapshot.map(&:first))
-    rows.where(broadcast_approval_id: ..id).group(:status).count
+    broadcast.deliveries.where(workspace_id: broadcast.workspace_id, contact_id: snapshot.map(&:first), broadcast_approval_id: ..id)
   end
 
   def check_frozen_recipients!

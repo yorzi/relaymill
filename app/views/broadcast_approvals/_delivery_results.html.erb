@@ -1,0 +1,43 @@
+<p><span><%= report.accepted %> accepted by SES</span> · <span><%= report.receipts.fetch("delivered", 0) %> delivered</span> · <span><%= report.current.fetch("failed", 0) %> failed</span></p>
+<p><%= pluralize(report.receipts.fetch("bounced", 0), "hard bounce") %> · <%= pluralize(report.receipts.fetch("complained", 0), "complaint") %></p>
+<p class="field-help">Each recipient counts once per event. A delivery means the receiving mail server accepted the message. A later complaint counts separately.</p>
+<% if report.current["unknown"] %>
+  <p role="status"><%= report.current["unknown"] %> awaiting confirmation. Check SES before sending again. RelayMill will hold these attempts.</p>
+<% end %>
+<% if report.current.any? || report.unconfirmed || report.after.positive? %>
+  <details class="delivery-rows" <%= "open" if report.unconfirmed || report.after.positive? %>>
+    <summary>Recipient results</summary>
+    <% if report.unconfirmed || report.after.positive? %>
+      <%= link_to "All results", workspace_broadcast_approval_path(@workspace, @broadcast, @approval, anchor: "delivery-report") %>
+    <% end %>
+    <% if !report.unconfirmed && report.current["unknown"] %>
+      <%= link_to "Show only unconfirmed", workspace_broadcast_approval_path(@workspace, @broadcast, @approval, results: "unconfirmed", anchor: "delivery-report") %>
+    <% end %>
+    <% if report.rows.empty? %><p>No matching results on this page.</p><% end %>
+    <% report.rows.each do |row| %>
+      <article>
+        <h3>Contact #<%= row.contact_id %> · <%= delivery_result(row.status) %></h3>
+        <p class="field-help">Identity #<%= row.channel_identity_id %> · Version <%= row.address_version %></p>
+        <% if row.suppression_reason %>
+          <p><%= suppression_explanation(row.suppression_reason) %> · <%= delivery_time(row.updated_at) %></p>
+        <% elsif (attempt = row.delivery_attempt) %>
+          <p>Attempt started · <%= delivery_time(attempt.started_at) %></p>
+          <% if attempt.responded_at %>
+            <p>Local result · <%= attempt.outcome == "unknown" ? "Inconclusive" : delivery_result(attempt.outcome) %> · <%= delivery_time(attempt.responded_at) %></p>
+          <% else %>
+            <p>No local result recorded.</p>
+          <% end %>
+          <% report.first_receipts(attempt).each do |event, time| %>
+            <p>SES notification · <%= delivery_result(event) %> · <%= delivery_time(time) %></p>
+          <% end %>
+        <% elsif row.status == "failed" %>
+          <p>Failed before submission.</p>
+        <% end %>
+      </article>
+    <% end %>
+    <% if report.more %>
+      <%= link_to "More results", workspace_broadcast_approval_path(@workspace, @broadcast, @approval,
+        results: ("unconfirmed" if report.unconfirmed), after: report.rows.last.id, anchor: "delivery-report") %>
+    <% end %>
+  </details>
+<% end %>

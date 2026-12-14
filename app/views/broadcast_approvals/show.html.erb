@@ -42,8 +42,8 @@
     </div>
   <% end %>
   <% if @approval.schedule_state %>
-    <section>
-      <h2>Delivery preparation</h2>
+    <section id="delivery-report">
+      <h2><%= @approval.intent["marketing"] ? "Delivery results" : "Delivery preparation" %></h2>
       <p><%= if @approval.schedule_state == "sending"
         "Due-time checks completed"
       elsif @approval.status == "approved"
@@ -51,14 +51,10 @@
       else
         "Schedule inactive"
       end %></p>
-      <% counts = @approval.delivery_counts %>
-      <p><%= counts.fetch("suppressed", 0) %> suppressed · <%= counts.fetch("claiming", 0) %> claimed locally</p>
+      <% report = Broadcasts::DeliveryReport.new(@approval, unconfirmed: params[:results] == "unconfirmed", after: params[:after]) %>
+      <p><%= report.current.fetch("suppressed", 0) %> suppressed · <%= report.current.fetch("claiming", 0) %> claimed locally</p>
       <% if @approval.intent["marketing"] %>
-        <p><%= counts.fetch("provider_accepted", 0) %> accepted by SES · <%= counts.fetch("delivered", 0) %> delivered · <%= counts.fetch("failed", 0) %> failed</p>
-        <p><%= counts.fetch("bounced", 0) %> hard bounces · <%= counts.fetch("complained", 0) %> complaints</p>
-        <% if counts["unknown"] %>
-          <p role="status"><%= counts["unknown"] %> awaiting confirmation. Reconcile with SES before any retry.</p>
-        <% end %>
+        <%= render "delivery_results", report: report %>
       <% end %>
     </section>
   <% end %>

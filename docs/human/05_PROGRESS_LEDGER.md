@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-22 — Explain delivery outcomes without losing earlier confirmations
+
+The [approval report](../agent/06_ACCEPTANCE_MATRIX.md#delivery-results--2026-12-14--work-20261214-22) now counts distinct attempts per event and shows a read-only page of 25 recipient results, including an unconfirmed filter. The prior summary lost evidence after a complaint. Full Rails tests passed 106 tests and 1,194 assertions. Zeitwerk, RuboCop, asset precompilation and the marketing, approval and opt-out browser runs passed. The 360 px screenshot exposed overlapping labels, which now stack. Synthetic data only.
+
 ### WORK-20261214-21 — Keep local completion evidence after an early delivery notification
 
 The [signed receipt race](../agent/06_ACCEPTANCE_MATRIX.md#early-delivery-evidence--2026-12-14--work-20261214-21) failed before the fix. Marketing and unsubscribe tests passed 30 tests and 265 assertions after it. RuboCop passed both changed Ruby files. The SDK result and verified receipt remain separate. Live SES and SNS are pending.

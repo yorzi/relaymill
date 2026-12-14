@@ -9,7 +9,8 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
 
   setup do
     @workspace = Workspace.create!(name: "Studio")
-    @user = User.create!(email_address: "#{SecureRandom.hex(8)}@example.test", password: SecureRandom.hex(16))
+    @password = SecureRandom.hex(16)
+    @user = User.create!(email_address: "#{SecureRandom.hex(8)}@example.test", password: @password)
     @workspace.memberships.create!(user: @user, role: "admin", approver: true)
     @account = @workspace.configure_ses!(region: "eu-west-1", from_address: "studio@example.test",
       access_key_id: SecureRandom.hex(10), secret_access_key: SecureRandom.hex(20))
@@ -324,6 +325,12 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
       entry = AddressSuppression.find_by!(workspace_id: @workspace.id, address_digest: @attempt.address_digest)
       assert_equal "hard_bounce", entry.reason
       assert_equal 1, @attempt.delivery_receipts.count
+      sign_in_for_report
+      get @report_path
+      assert_select "#delivery-report p", text: "1 accepted by SES · 0 delivered · 0 failed"
+      assert_select "#delivery-report p", text: "1 hard bounce · 0 complaints"
+      assert_select "#delivery-report article", text: /Hard bounce/
+      refute_includes response.body, @identity.address
     end
   end
 
@@ -340,6 +347,74 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
       assert_equal "delivered", @delivery.reload.status
       assert_equal "provider_accepted", @attempt.reload.outcome
     end
+  end
+
+  test "approval results preserve each confirmed step despite later complaints and duplicate delivery events" do
+    prepare_delivery
+    stub_request(:post, ENDPOINT).to_timeout
+    submit
+    @attempt = @delivery.reload.delivery_attempt
+    sign_in_for_report
+    get @report_path
+    assert_response :success
+    assert_select "p", text: /1 awaiting confirmation/
+    with_certificate do
+      %w[Delivery Complaint Delivery Send].each do |event|
+        post_notification(receipt(event))
+        assert_response :no_content
+      end
+    end
+    get @report_path
+    assert_response :success
+    assert_select "p", text: "1 accepted by SES · 1 delivered · 0 failed"
+    assert_select "p", text: "0 hard bounces · 1 complaint"
+    assert_select "p", text: /awaiting confirmation/, count: 0
+    assert_select "#delivery-report article h3", text: "Contact ##{@identity.contact_id} · Complaint"
+    assert_select "#delivery-report article p", text: /Local result · Inconclusive/, count: 1
+    assert_select "#delivery-report article p", text: /SES notification · Delivered/, count: 1
+    assert_select "#delivery-report article p", text: /SES notification · Complaint/, count: 1
+    assert_select "#delivery-report article time", count: 5
+    [ @identity.address, @attempt.reference, @attempt.address_digest, @attempt.topic_arn,
+      @attempt.reload.provider_message_id, *@attempt.delivery_receipts.pluck(:notification_id) ].each do |value|
+      refute_includes response.body, value
+    end
+    assert_requested :post, ENDPOINT, times: 1
+  end
+
+  test "recipient results page through the approval and find unconfirmed attempts without submitting" do
+    Broadcasts::DeliveryReport::PAGE_SIZE.times do |index|
+      contact = @workspace.contacts.build(name: "Sample")
+      identity = contact.build_identity(channel_type: "email", address: "sample#{index}@example.test")
+      identity.subscribed = true
+      contact.save!
+      identity.marketing_permissions.create!(address_version: 1, topic: "notes", granted_at: 1.day.ago, recorded_by: @user, source: "Fixture")
+      @broadcast.add_recipient!(contact_id: contact.id, identity_id: identity.id)
+    end
+    previous = schedule_broadcast
+    previous.revoke!(@user)
+    @approval = schedule_broadcast
+    DispatchScheduledBroadcastsJob.perform_now
+    last = @broadcast.deliveries.order(:id).last
+    assert Broadcasts::SubmitDelivery.new(last).claim
+    @workspace.memberships.sole.update!(role: "viewer", approver: false)
+    sign_in_for_report
+    get workspace_broadcast_approval_path(@workspace, @broadcast, previous)
+    assert_select "#delivery-report article", count: 0
+    get @report_path
+    assert_select "#delivery-report article", count: Broadcasts::DeliveryReport::PAGE_SIZE
+    assert_select "#delivery-report p", text: /1 awaiting confirmation/
+    filter = css_select("#delivery-report a").find { |link| link.text == "Show only unconfirmed" }
+    more = css_select("#delivery-report a").find { |link| link.text == "More results" }
+    [ more, filter ].each do |link|
+      get link["href"]
+      assert_select "#delivery-report details[open] article", count: 1
+      assert_select "#delivery-report h3", text: "Contact ##{last.contact_id} · Awaiting confirmation"
+      assert_select "#delivery-report p", text: "No local result recorded."
+      assert_select "#delivery-report button", count: 0
+    end
+    get workspace_broadcast_approval_path(@workspace.id + 1, @broadcast, @approval), params: { results: "unconfirmed" }
+    assert_response :not_found
+    assert_not_requested :post, ENDPOINT
   end
 
   test "an early verified receipt survives an inconclusive SDK return and records both outcomes" do
@@ -366,6 +441,14 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  def sign_in_for_report
+    @report_path = workspace_broadcast_approval_path(@workspace, @broadcast, @approval)
+    get new_session_path
+    token = css_select('meta[name="csrf-token"]').sole["content"]
+    post session_path, params: { email_address: @user.email_address, password: @password, authenticity_token: token }
+    assert_response :redirect
+  end
 
   def with_dispatch_pause
     previous = ENV["RELAYMILL_PAUSE_DISPATCH"]
@@ -422,10 +505,15 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_not_requested :post, ENDPOINT
   end
 
+  def schedule_broadcast
+    approval = BroadcastApproval.submit!(@broadcast, @user)
+    assert_equal :ok, approval.decide!(@user, "approved")
+    assert_equal :ok, Broadcasts::Schedule.new(approval).register!(@user)
+    approval
+  end
+
   def prepare_delivery
-    @approval = BroadcastApproval.submit!(@broadcast, @user)
-    assert_equal :ok, @approval.decide!(@user, "approved")
-    assert_equal :ok, Broadcasts::Schedule.new(@approval).register!(@user)
+    @approval = schedule_broadcast
     DispatchScheduledBroadcastsJob.perform_now
     @delivery = @broadcast.deliveries.sole
   end
