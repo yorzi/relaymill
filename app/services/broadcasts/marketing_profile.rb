@@ -13,20 +13,47 @@ module Broadcasts
       config = settings(account)
       return unless config && config[:enabled] == true
 
-      postal = config[:postal_address].is_a?(String) ? config[:postal_address].strip : ""
-      unless account.provider == "aws_ses" && config[:workspace_id] == account.workspace_id &&
-          config[:from_address] == account.from_address && config[:region] == account.region &&
-          config[:channel_revision] == account.updated_at.utc.iso8601(6) &&
-          config[:dkim_headers_verified] == true && config[:postal_address_verified] == true &&
-          postal.length.between?(8, 300) && postal.match?(/[[:alpha:]]/) && !postal.match?(PLACEHOLDER) &&
-          config[:public_origin].is_a?(String) && ORIGIN.match?(config[:public_origin]) &&
-          config[:configuration_set].is_a?(String) && config[:configuration_set].match?(/\A[a-zA-Z0-9_-]{1,64}\z/) &&
-          config[:topic_arn].is_a?(String) && config[:topic_arn].match?(/\Aarn:aws:sns:#{Regexp.escape(account.region)}:\d{12}:[a-zA-Z0-9_-]{1,256}\z/)
+      if issues(account, config).any?
         raise BroadcastApproval::InvalidSubmission, "Ask the operator to verify the marketing sender, postal address and unsubscribe settings."
       end
 
-      { "postal_address" => postal, "public_origin" => config[:public_origin], "topic_arn" => config[:topic_arn],
+      { "postal_address" => config[:postal_address].strip, "public_origin" => config[:public_origin], "topic_arn" => config[:topic_arn],
         "channel_revision" => config[:channel_revision], "configuration_set" => config[:configuration_set] }
     end
+
+    # Local checks only. Never return operator configuration to the view.
+    def self.diagnostics(account)
+      config = settings(account)
+      return [ :disabled ] unless config && config[:enabled] == true
+
+      findings = issues(account, config)
+      # Certificate provisioning is checked independently on the receipt path.
+      certificates = config[:signing_certificates]
+      findings << :receipts unless certificates.is_a?(Hash) && certificates.values.any? { |pem| pem.is_a?(String) && pem.present? }
+      findings
+    end
+
+    def self.issues(account, config)
+      findings = []
+      unless account.provider == "aws_ses" && config[:workspace_id] == account.workspace_id &&
+          config[:from_address] == account.from_address && config[:region] == account.region &&
+          config[:channel_revision] == account.updated_at.utc.iso8601(6)
+        findings << :sender
+      end
+      postal = config[:postal_address].is_a?(String) ? config[:postal_address].strip : ""
+      unless config[:postal_address_verified] == true && postal.length.between?(8, 300) &&
+          postal.match?(/[[:alpha:]]/) && !postal.match?(PLACEHOLDER)
+        findings << :postal
+      end
+      findings << :dkim unless config[:dkim_headers_verified] == true
+      findings << :origin unless config[:public_origin].is_a?(String) && ORIGIN.match?(config[:public_origin])
+      set = config[:configuration_set]
+      findings << :configuration_set unless set.is_a?(String) && set.match?(/\A[a-zA-Z0-9_-]{1,64}\z/)
+      topic = config[:topic_arn]
+      findings << :topic unless topic.is_a?(String) && account.region.is_a?(String) &&
+        topic.match?(/\Aarn:aws:sns:#{Regexp.escape(account.region)}:\d{12}:[a-zA-Z0-9_-]{1,256}\z/)
+      findings
+    end
+    private_class_method :issues
   end
 end

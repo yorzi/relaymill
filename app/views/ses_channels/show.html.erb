@@ -10,5 +10,6 @@
     <% else %>
       <%= button_to "Send test email to me", test_email_workspace_ses_channel_path(@workspace) %>
     <% end %>
+    <%= render "ses_channels/marketing_check", account: @account %>
   <% end %>
 </main>

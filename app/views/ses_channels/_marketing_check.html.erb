@@ -1,0 +1,16 @@
+<% if current_user.instance_operator? %>
+  <% findings = Broadcasts::MarketingProfile.diagnostics(account) %>
+  <section id="marketing-check" class="local-checks" aria-labelledby="marketing-heading" tabindex="-1">
+    <h2 id="marketing-heading"><%= I18n.t!("marketing_check.title", locale: current_user.locale) %></h2>
+    <% if findings.empty? %>
+      <p><%= I18n.t!("marketing_check.checked", locale: current_user.locale) %></p>
+    <% else %>
+      <ul>
+        <% findings.each do |finding| %>
+          <li><%= I18n.t!("marketing_check.#{finding}", locale: current_user.locale) %></li>
+        <% end %>
+      </ul>
+    <% end %>
+    <p class="field-help"><%= I18n.t!("marketing_check.scope", locale: current_user.locale) %></p>
+  </section>
+<% end %>

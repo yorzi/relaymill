@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-55 — Show local marketing setup findings to the instance operator
+
+The [marketing checks](SES_QUALIFICATION.md#review-the-local-marketing-settings) reuse submission validation without exposing operator values. Missing receipt certificate material is an advisory only. The panel makes no network request, changes no settings and is absent for ordinary workspace administrators. Chromium exercised the 360 px channel view. Core passed 117 tests and 1,378 assertions with no skips. Settings alone never establish delivery.
+
 ### WORK-20261214-52 — Separate pending delivery feedback from unconfirmed submissions
 
 The [approval report](SES_QUALIFICATION.md#separate-unconfirmed-submissions-from-missing-delivery-feedback) now filters confirmed SES acceptances without delivery feedback independently of inconclusive submissions. A late signed receipt removes the row without sending again. The first 360 px check loaded an older precompiled stylesheet. Recompiling the current assets restored the stacked layout. Both browser modes passed and 116 Rails tests made 1,352 assertions with no failures or skips. No live delivery or inbox evidence.

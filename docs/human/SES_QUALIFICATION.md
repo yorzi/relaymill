@@ -9,6 +9,14 @@ bundle exec bin/test-browser-s0 --marketing
 
 The request tests feed the actual unsubscribe fields from an intercepted SES request into the offline checker with a synthetic signature header. They separately exercise a topic opt-out, signed synthetic notifications, a timeout and an early delivery confirmation. The browser requires precompiled assets. Neither run uses a real provider.
 
+## Review the local marketing settings
+
+After saving a channel, an instance operator who administers that workspace can open **Email channel** and read **Marketing email checks**. Other workspace administrators retain their existing channel controls without this operator panel. A setup email is independent of the marketing profile.
+
+The panel uses the approval checks for the workspace and saved sender revision, postal address, DKIM attestation, unsubscribe origin, SES configuration set and regional SNS topic. It also warns when there is no signing certificate material for receipts. This additional warning has no effect on approval rules. Presence alone cannot prove that a certificate is valid or that a message is signed. Check dispatch pause, receipt processing, the selected signing certificates and an independent original message before any authorized trial. Opening the panel makes no provider request and never displays operator configuration values.
+
+Run `bin/rails test test/marketing_delivery_test.rb test/ses_channel_test.rb` and `bin/test-browser-s0 --ses-channel` with rebuilt assets. Verify disabled settings, a changed channel, each missing attestation and the separately intercepted account and test actions.
+
 ## Separate unconfirmed submissions from missing delivery feedback
 
 On a scheduled marketing approval, open **Recipient results**. **Show only unconfirmed** lists attempts for which acceptance is unknown. **Show only accepted without feedback** lists messages already accepted by SES without a recorded delivery, hard bounce or complaint. A Send notification can establish acceptance. A later delivery, bounce or complaint moves the row out of this second filter. A late Send notification cannot undo a stronger result. Counts above the list always cover the whole approval. Neither filter sends or retries a message. Missing feedback alone is not evidence of failure.

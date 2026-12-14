@@ -128,6 +128,40 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_not_requested :post, ENDPOINT
   end
 
+  test "operator sees actionable local findings without disclosing settings or changing submission eligibility" do
+    bootstrap = InstanceBootstrap.create!(id: 1, operator: @user, expires_at: 1.minute.ago)
+    get new_session_path
+    token = css_select('meta[name="csrf-token"]').sole["content"]
+    post session_path, params: { email_address: @user.email_address, password: @password, authenticity_token: token }
+    path = workspace_ses_channel_path(@workspace)
+    get path
+    assert_select "#marketing-check li", count: 1, text: /signing certificates/
+    profile = Broadcasts::MarketingProfile.for(@account)
+    @settings[:signing_certificates] = { "synthetic-url" => "private-fixture" }
+    assert_equal profile, Broadcasts::MarketingProfile.for(@account)
+    get path
+    assert_select "#marketing-check p", text: /passed the local checks/
+    [ @settings[:configuration_set], @settings[:topic_arn], @settings[:postal_address], @settings[:public_origin],
+      "synthetic-url", "private-fixture" ].each do |value|
+      refute_includes css_select("#marketing-check").sole.text, value
+    end
+    @user.update!(locale: "zh-CN")
+    @settings.merge!(channel_revision: "outdated", postal_address: nil, dkim_headers_verified: false,
+      public_origin: "https://studio.example.test/path", configuration_set: "has spaces", topic_arn: "wrong region")
+    get path
+    assert_select "#marketing-check li", count: 6
+    assert_select "#marketing-check li", text: /最新保存的通道/
+    assert_select "#marketing-check li", text: /DKIM/
+    assert_raises(BroadcastApproval::InvalidSubmission) { Broadcasts::MarketingProfile.for(@account) }
+    @settings[:enabled] = false
+    get path
+    assert_select "#marketing-check li", count: 1, text: /未启用营销投递/
+    assert_nil Broadcasts::MarketingProfile.for(@account)
+    assert_not_requested :any, %r{https://email\..*amazonaws\.com/}
+  ensure
+    bootstrap&.destroy!
+  end
+
   test "unverified postal or signing settings and untrusted origins fail closed" do
     [ { postal_address: "" }, { postal_address: "YOUR POSTAL ADDRESS" }, { public_origin: "http://studio.example.test" },
       { public_origin: "https://a.example.test/other" }, { dkim_headers_verified: false }, { postal_address_verified: false },

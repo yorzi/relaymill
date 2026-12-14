@@ -1,0 +1,26 @@
+en:
+  marketing_check:
+    title: "Marketing email checks"
+    disabled: "Marketing is off for this channel. A setup email only tests the connection."
+    sender: "Recheck the workspace, sender and region against the latest saved channel."
+    postal: "Verify the physical mailing address shown in the email footer."
+    dkim: "Verify that the DKIM signature covers both unsubscribe headers on a received sample."
+    origin: "Set the HTTPS unsubscribe origin without a path."
+    configuration_set: "Check the SES configuration set name."
+    topic: "Check the SNS topic for this region."
+    receipts: "Configure the signing certificates used to verify SNS notifications."
+    checked: "The saved settings passed the local checks. Verify the sender and receipts separately."
+    scope: "This panel reads local settings only. It does not test DNS, verify certificates, contact SES or authorize a send."
+zh-CN:
+  marketing_check:
+    title: "营销邮件检查"
+    disabled: "此通道未启用营销投递。设置时的测试邮件仅用于检查连接。"
+    sender: "请按最新保存的通道重新核对工作空间、发件地址和区域。"
+    postal: "请确认邮件页脚中的实际邮寄地址。"
+    dkim: "请用收到的邮件样本核实 DKIM 签名覆盖了两个退订头。"
+    origin: "请设置不含路径的 HTTPS 退订站点地址。"
+    configuration_set: "请核对 SES 配置集名称。"
+    topic: "请核对当前区域的 SNS 主题。"
+    receipts: "请配置用于验证 SNS 通知的签名证书。"
+    checked: "已保存的配置通过本地检查。发信身份和回执仍需单独验证。"
+    scope: "这里仅读取本地配置，不查询 DNS、不验证证书、不访问 SES，也不授权发送。"

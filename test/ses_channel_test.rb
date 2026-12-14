@@ -21,6 +21,7 @@ class SesChannelTest < ActionDispatch::IntegrationTest
     assert_response :redirect
     follow_redirect!
     account = @workspace.channel_accounts.sole
+    assert_select "#marketing-check", count: 0
     assert_equal @keys.stringify_keys, account.credentials
     assert account.encrypted_attribute?(:credentials)
     @keys.each_value do |value|
