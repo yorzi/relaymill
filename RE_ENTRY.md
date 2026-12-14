@@ -57,6 +57,8 @@ bundle exec bin/test-browser-s0
 
 The storage check creates disposable SQLite files and runs the Solid Queue worker. The [upgrade drill](docs/human/UPGRADE_DRILL.md) runs against committed HEAD and requires the historical Core revision in Git. The browser check starts Puma on a loopback port, signs in a temporary test operator and exercises the precompiled assets on desktop and touch viewports. The commands clean up their own resources. The browser fixture claims its operator using the same service as the web form.
 
+Use `bin/test-storage-s0 --concurrent` for the 50-worker storage check. The test worker starts 50 threads and uses a 56-connection pool limit per store in its own test process. It waits for all 50 jobs to read their rows. One writer then holds a transaction while other writers compete and the foreground reads 50 uncached segment counts. The foreground must see all 50 deliveries in their original state. The worker must finish all jobs with no open transaction at the synthetic sender, failed job or unhandled worker error. Run this separately from other heavy checks. Production concurrency and actual provider capacity require their own measurements.
+
 To exercise Apple's mobile browser on macOS, use a booted iOS Simulator with Safari WebDriver enabled. With the same precompiled assets, set `RELAYMILL_SIMULATOR_UDID` to that simulator's identifier and run `bundle exec bin/test-browser-s0 --ios-safari`.
 
 ### Run the MCP check

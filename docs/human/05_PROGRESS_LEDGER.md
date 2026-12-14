@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-65 — Check fifty simultaneous Solid Queue delivery jobs against foreground reads
+
+The [storage rehearsal](../../RE_ENTRY.md) adds an explicit concurrent mode in temporary test databases. Each job reaches a barrier before the first writer starts. The foreground verifies that all original delivery states remain visible while the first write is held. Three consecutive concurrent runs and the default three-thread path passed. Application worker and database defaults are unchanged. No external provider was called.
+
 ### WORK-20261214-63 — Put the rendered email opening and sending scope together on mobile
 
 The [pending review](../../RE_ENTRY.md#submit-a-core-broadcast-for-human-review) displays a plain-text sample for the authorized approver after rechecking the frozen inputs. Source remains available. Changed submissions hide approval controls and the decision still rechecks current inputs. Chromium 159 verified keyboard sign-in, collapse, expansion and approval on the two email paths. Core passed 120 tests and 1,468 assertions. Sequences, Omni, device testing and screen reader review remain open.

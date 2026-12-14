@@ -61,10 +61,19 @@ module StorageQualification
   class DeliveryJob < ActiveJob::Base
     self.queue_adapter = :solid_queue
     queue_as :storage_qualification
-    class_attribute :write_started, :reads_finished
+    class_attribute :write_started, :reads_finished, :ready, :release
 
     def perform(id, synchronize_reader)
       delivery = Delivery.find(id)
+      if self.class.ready
+        self.class.ready.count_down
+        raise "Concurrent workers timed out" unless self.class.release.wait(25)
+        # Keep all 50 jobs active during the foreground read window. Other
+        # writers may contend only after the first transaction has started.
+        unless synchronize_reader || self.class.write_started.wait(10)
+          raise "Concurrent writer never started"
+        end
+      end
       delivery.with_lock do
         delivery.update!(state: "sending")
         if synchronize_reader
@@ -82,6 +91,7 @@ class StorageQualificationTest < Minitest::Test
   include StorageQualification
   JOBS = 50
   READS = 50
+  CONCURRENT = ENV["RELAYMILL_TEST_CONCURRENT"] == "1"
 
   def models
     { "primary" => ActiveRecord::Base, "queue" => SolidQueue::Record,
@@ -163,20 +173,30 @@ class StorageQualificationTest < Minitest::Test
     deliveries = contacts.rows.flatten.map { |id| Delivery.create!(contact_id: id, state: "queued") }
     DeliveryJob.write_started = Concurrent::CountDownLatch.new(1)
     DeliveryJob.reads_finished = Concurrent::CountDownLatch.new(1)
+    if CONCURRENT
+      DeliveryJob.ready = Concurrent::CountDownLatch.new(JOBS)
+      DeliveryJob.release = Concurrent::CountDownLatch.new(1)
+    end
     jobs = deliveries.map { |d| DeliveryJob.perform_later(d.id, d == deliveries.first) }
     ids = jobs.map(&:job_id)
     assert_equal JOBS, SolidQueue::Job.where(active_job_id: ids).count
     errors = WorkerErrors.new
     Rails.error.subscribe(errors)
-    worker = SolidQueue::Worker.new(queues: [ "storage_qualification" ], threads: 3, polling_interval: 0.02)
+    worker = SolidQueue::Worker.new(queues: [ "storage_qualification" ], threads: CONCURRENT ? JOBS : 3, polling_interval: 0.02)
     worker.start
     begin
+      if CONCURRENT
+        assert DeliveryJob.ready.wait(20), "Only #{JOBS - DeliveryJob.ready.count} jobs reached the start barrier"
+        DeliveryJob.release.count_down
+      end
       assert DeliveryJob.write_started.wait(15), "No delivery writer entered its transaction"
       ActiveRecord::Base.uncached do
         assert_equal "queued", deliveries.first.reload.state, "An uncommitted delivery change became visible"
         READS.times { assert_equal JOBS, Contact.where(workspace_id: 1, subscribed: true).count }
+        assert_equal JOBS, Delivery.where(state: "queued").count if CONCURRENT
       end
     ensure
+      DeliveryJob.release&.count_down
       DeliveryJob.reads_finished.count_down
     end
     Timeout.timeout(30) do
@@ -188,9 +208,9 @@ class StorageQualificationTest < Minitest::Test
     assert_empty SolidQueue::FailedExecution.all
     assert_equal JOBS, Delivery.where(state: "accepted", send_depth: 0).count
     threads = Delivery.distinct.count(:worker_id)
-    assert_operator threads, :>=, 2
+    assert_operator threads, :>=, CONCURRENT ? JOBS : 2
     assert errors.unhandled.empty?, "Rails reported an unhandled worker error"
-    puts "Solid Queue finished #{JOBS} deliveries on #{threads} threads; #{READS} uncached segment reads overlapped an open write transaction."
+    puts "Solid Queue finished #{JOBS} deliveries on #{threads} threads. #{READS} uncached segment reads overlapped an open write transaction."
   ensure
     worker&.stop
     Rails.error.unsubscribe(errors) if errors
