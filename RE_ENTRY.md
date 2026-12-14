@@ -170,6 +170,10 @@ Choose **View delivery report** or open the request in **Approval history** and 
 
 Use **Show only unconfirmed** to find a missing or inconclusive local result with no matching provider evidence. A missing local result can also mean an in-flight request. An authorized instance operator can match the recorded contact and identity version in this approval to the attempt's `relaymill_attempt` tag in private provider logs. Hold further submissions while the outcome remains uncertain. Check current consent separately before any future mailing.
 
+### Compare earlier broadcasts
+
+Use isolated test storage and prepared databases. Run `bin/rails test test/post_send_review_test.rb test/engagement_test.rb test/draft_proposals_test.rb test/model_settings_flow_test.rb test/marketing_delivery_test.rb`. After building assets, run `bin/test-browser-s0` separately with `--post-send-review`, `--post-send-review-zh`, `--assistant`, `--retry-delivery`, `--marketing` and `--approval`. Model calls use synthetic WebMock responses. Check keyboard submission at 360 px, earlier SMTP results without receipts, and a reload without a second request. Follow [the comparison guide](docs/human/EMAIL_ENGAGEMENT.md#compare-earlier-broadcasts) before any separately authorized provider test.
+
 ### Review email engagement
 
 Use isolated test storage and prepared databases. Run `bin/rails test test/engagement_test.rb test/marketing_permissions_test.rb test/marketing_delivery_test.rb test/topic_unsubscribe_test.rb test/contact_deletion_test.rb`. Run `bin/test-browser-s0` separately with `--retry-delivery`, `--marketing` and `--approval`. Check one estimated reader with images blocked at 360 px, then refresh the withdrawal filter. The [operator guide](docs/human/EMAIL_ENGAGEMENT.md) explains the separate consent, scanner adjustments and retention controls.

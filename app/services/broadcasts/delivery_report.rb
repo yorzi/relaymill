@@ -3,21 +3,23 @@ module Broadcasts
     PAGE_SIZE = 25
     FILTERS = { "unconfirmed" => "unknown", "awaiting_feedback" => "provider_accepted",
       "failed" => "failed", "suppressed" => "suppressed" }.freeze
-    attr_reader :engagement, :current, :accepted, :unsubscribed, :receipts, :rows, :more, :filter, :after, :read_at
+    attr_reader :attempted, :first_attempt_at, :engagement, :current, :accepted, :unsubscribed, :receipts, :rows, :more, :filter, :after, :read_at
 
-    def initialize(approval, filter: nil, after: nil, details: true)
+    def initialize(approval, filter: nil, after: nil, details: true, links: true, at: nil)
       @smtp = approval.sender["provider"] == "smtp"
       @filter = filter if filters.key?(filter) || filter == "unsubscribed"
       @after = after.to_s.to_i.clamp(0, 2**63 - 1)
       scope = approval.delivery_rows
       # Keep counts and details on the same snapshot while callbacks arrive.
       Delivery.transaction do
-        @read_at = Time.current
+        @read_at = at || Time.current
         @current = scope.group(:status).count
         if approval.intent["marketing"]
           attempts = DeliveryAttempt.where(delivery_id: scope.select(:id))
+          @attempted = attempts.distinct.count(:delivery_id)
+          @first_attempt_at = attempts.minimum(:started_at)
           if approval.intent.dig("marketing", "track_engagement") == true && approval.intent["template_id"] == "studio_letter"
-            @engagement = EngagementReport.new(attempts, read_at)
+            @engagement = EngagementReport.new(attempts, read_at, links: links)
           end
           @accepted = attempts.where.not(provider_message_id: nil).or(attempts.where(outcome: "provider_accepted"))
             .distinct.count(:delivery_id)

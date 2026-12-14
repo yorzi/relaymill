@@ -5,6 +5,7 @@
   <div class="report-data">
     <p><%= pluralize(approval.snapshot.size, "contact") %> in the approved audience</p>
     <% if marketing %>
+      <p><%= t("review.attempted", total: report.attempted, locale: current_user.locale) %></p>
       <dl>
         <div><dt>Accepted by <%= report.provider_name %></dt><dd><%= report.accepted %></dd></div>
         <% unless report.smtp? %>
@@ -42,5 +43,11 @@
     <% end %>
     <%= link_to marketing ? "View delivery report" : "View preparation details",
       workspace_broadcast_approval_path(@workspace, @broadcast, approval, anchor: "delivery-report") %>
+    <% if @review %>
+      <div class="review-start" lang="<%= current_user.locale %>">
+        <%= link_to t("review.compare", locale: current_user.locale), workspace_broadcast_post_send_review_path(@workspace, @broadcast), data: { turbo_prefetch: false } %>
+        <%= render "post_send_reviews/request", review: @review if @review.available? %>
+      </div>
+    <% end %>
   </div>
 </section>

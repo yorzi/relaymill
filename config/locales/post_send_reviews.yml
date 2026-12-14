@@ -1,0 +1,128 @@
+en:
+  review:
+    title: Post-send review
+    disclosure: "The first saved model becomes the workspace default. Administrators and editors can send a brief for drafting or aggregate delivery, withdrawal and interaction counts for a post-send review. Saving does not call the model. Provider charges may apply."
+    back: Return to broadcast
+    compare: Compare recent emails
+    attempted: "%{total} distinct deliveries attempted"
+    context: "%{provider} · First attempt"
+    window: "Compared with %{size} earlier email broadcasts, newest first. Each delivery counts once across retries."
+    run: Run AI review
+    pending: Reviewing…
+    local: "Local comparison available. Ask a workspace administrator to select a model to enable AI review."
+    short: "AI review needs three earlier email broadcasts. Available now · %{size}."
+    paused: "AI review is paused. Local results are still available."
+    changed: "The model or report changed. Check the current figures before requesting another review."
+    not_ready: "Review is available after at least one submission attempt and no remaining claims."
+    failed: "No usable recommendations came back. The comparison is still available. Check the selected model before trying again."
+    scope: "Sends only delivery, withdrawal and interaction totals for this email and %{size} previous emails, with review instructions. No recipients, message text or links. Provider charges may apply."
+    advice: AI priorities
+    approach: "The model selected these checks. Figures come from your local reports. Review them before acting."
+    delivery: Delivery outcomes
+    current: This email
+    prior: Earlier
+    change: Change
+    unit: pp
+    rates: "Rates use distinct attempted deliveries. Earlier rates pool supported counts and attempts. Changes are in percentage points. A dash means unavailable."
+    caution: "Provider acceptance and delivery to a receiving server cannot confirm inbox placement. SMTP has no delivery receipts here. Outcomes can overlap."
+    hold: "Keep uncertain attempts on hold until you reconcile them with the provider."
+    interactions: Engagement estimates
+    tracking: "Clicks count toward estimated opens. Automated and raw counts are requests. Retention, consent and image blocking affect these figures. A dash means measurement was off."
+    history: Earlier broadcasts
+    available: "%{size} comparable"
+    read: "Report read"
+    counts:
+      attempted: Attempted
+      provider_accepted: Provider accepted
+      delivered: Delivered
+      bounced: Hard bounces
+      complained: Complaints
+      failed: Failed
+      unknown: Unconfirmed
+      unsubscribed: Unsubscribed
+      suppressed: Suppressed
+      opened_human: Estimated opens
+      clicked_human: Estimated clicks
+      opened_raw: Image requests
+      opened_automated: Automated images
+      clicked_raw: Link requests
+      clicked_automated: Automated clicks
+    steps:
+      inspect_image_proxies: "Check the automated share of all image requests. Compare with retained clicks before interpreting opens."
+      separate_scanner_clicks: "Check the automated share of link requests. Use the estimated click count when comparing reader interest."
+      hold_uncertain: "Match uncertain submissions to the provider log before considering any further action. Keep them on hold."
+      check_acceptance: "Reconcile local attempts with provider acknowledgements. Check unresolved results before interpreting this rate."
+      compare_sender: "Check which sender and region each broadcast used before comparing acceptance across providers."
+      check_receipts: "Check that delivery callbacks still arrive for this sender. A missing receipt alone cannot justify another send."
+      allow_feedback_time: "Compare broadcasts at a similar age. Recent mail may still be waiting for feedback."
+      inspect_signup_sources: "Group hard bounces by acquisition source locally. Check how addresses were confirmed before using that source again."
+      verify_suppressions: "Confirm hard-bounced addresses are suppressed before reviewing the next audience."
+      audit_consent: "Check the signup record and promised topic for complaints. Keep affected addresses suppressed."
+      check_expectations: "Compare the sender name and promised content with the signup form. Look for an unexpected change."
+      inspect_refusals: "Review the recorded failures separately from uncertain submissions. Check for a confirmed refusal before considering a retry."
+      review_frequency: "Compare the spacing of these emails with the cadence promised at signup. Preserve existing opt-outs."
+      review_topic_fit: "Check that the subject and content match the topic readers chose. Keep withdrawals in place."
+zh-CN:
+  review:
+    title: 发后复盘
+    disclosure: "首个保存的模型将成为本工作区默认模型。管理员和编辑可主动发送起草要点，或发送投递、退订和互动汇总进行发后复盘。保存设置不会调用模型，使用时供应商可能收费。"
+    back: 返回活动
+    compare: 对比近期邮件
+    attempted: "已尝试投递 %{total} 人"
+    context: "%{provider} · 首次尝试"
+    window: "对比此前 %{size} 次邮件活动，按首次投递时间从近到远排列。同一投递的重试只计一次。"
+    run: 开始 AI 复盘
+    pending: 正在复盘…
+    local: "可查看本地对比。如需 AI 复盘，请工作区管理员选择模型。"
+    short: "AI 复盘需要至少 3 次此前的邮件活动。当前可用 %{size} 次。"
+    paused: "AI 复盘已暂停，仍可查看本地结果。"
+    changed: "模型或报表已变化。请先核对最新数据，再决定是否重新复盘。"
+    not_ready: "至少尝试一次投递并处理完所有待提交记录后才能复盘。"
+    failed: "未获得可用建议，本地对比仍可查看。请核对当前模型后再试。"
+    scope: "仅向模型发送本次及此前 %{size} 次邮件活动的投递、退订和互动汇总，以及复盘指令。不含收件人、邮件文案或链接。模型供应商可能收费。"
+    advice: AI 建议优先检查
+    approach: "模型选择检查项，数字来自本地报表。请人工复核后再决定是否采取行动。"
+    delivery: 投递结果
+    current: 本次
+    prior: 此前
+    change: 变化
+    unit: 个百分点
+    rates: "分母为已尝试投递的人数。此前比率按支持相应指标的活动合并计算，变化以百分点表示。横线代表暂无数据。"
+    caution: "服务商受理和接收服务器确认均不能证明进入收件箱。这里没有 SMTP 送达回执。同一投递可能出现在多个指标中。"
+    hold: "受理结果不确定时请保持停发，先与服务商核对。"
+    interactions: 互动估算
+    tracking: "点击也计入估算打开。自动请求和原始请求按次数统计。许可、保留期限和图片拦截均会影响结果。横线表示未启用统计。"
+    history: 此前的活动
+    available: "%{size} 次可比"
+    read: "数据读取时间"
+    counts:
+      attempted: 尝试投递
+      provider_accepted: 服务商受理
+      delivered: 接收服务器确认
+      bounced: 硬退信
+      complained: 投诉
+      failed: 失败
+      unknown: 结果待核对
+      unsubscribed: 退订
+      suppressed: 已跳过
+      opened_human: 估算打开人数
+      clicked_human: 估算点击人数
+      opened_raw: 图片请求
+      opened_automated: 自动图片请求
+      clicked_raw: 链接请求
+      clicked_automated: 自动点击请求
+    steps:
+      inspect_image_proxies: "检查自动图片请求在全部图片请求中的占比。结合仍保留的点击记录判断打开情况。"
+      separate_scanner_clicks: "检查自动请求在链接请求中的占比。比较读者兴趣时使用估算点击人数。"
+      hold_uncertain: "在服务商日志中逐条核对受理不明的记录。核对完成前保持停发。"
+      check_acceptance: "先对照本地投递尝试和服务商受理记录。核对未确认的结果，再判断受理率。"
+      compare_sender: "先检查各次活动的发件身份和区域，再比较不同服务商的受理率。"
+      check_receipts: "检查该发件身份是否仍能收到送达回执。不能仅因缺少回执而重发。"
+      allow_feedback_time: "按发送后经过的相同时间比较。新邮件可能仍在等待回执。"
+      inspect_signup_sources: "在本地按订阅来源复核硬退信。再次使用该来源前，检查邮箱确认流程。"
+      verify_suppressions: "复核下一次受众前，确认硬退信地址已被拦截。"
+      audit_consent: "核对投诉对应的订阅记录和承诺主题，保留对相关地址的拦截。"
+      check_expectations: "对照订阅表单复核发件名称和承诺内容，检查近期是否发生读者预期之外的变化。"
+      inspect_refusals: "将投递失败与受理不明分开核查。考虑重试前，先确认是否有明确拒绝记录。"
+      review_frequency: "比较实际发信间隔与订阅时承诺的频率，保留已生效的退订。"
+      review_topic_fit: "核对标题和内容是否符合订阅主题，保留已生效的退订。"

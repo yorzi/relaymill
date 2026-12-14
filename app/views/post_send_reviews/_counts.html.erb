@@ -1,0 +1,5 @@
+<dl>
+  <% counts.each do |key, value| %>
+    <div><dt><%= t("review.counts.#{key}") %></dt><dd><%= value || "—" %></dd></div>
+  <% end %>
+</dl>

@@ -25,4 +25,24 @@ One invisible, non-focusable probe in each measured HTML message flags clicks on
 
 The click endpoint requires a matching encrypted token, message attempt and URL identifier. It uses the registered HTTP or HTTPS destination and returns a 302 without accepting a reader-supplied URL. A valid registered link still resolves after tracking stops. Preserve the original public origin, key material, attempt references and link registry when [rolling back](UPGRADE_DRILL.md#preserve-engagement-links). Never use the report to authorize a resend.
 
-For local reproduction follow the [engagement checks](../../RE_ENTRY.md#review-email-engagement). Live clients, provider behavior and AI-assisted campaign review remain unverified.
+For local reproduction follow the [engagement checks](../../RE_ENTRY.md#review-email-engagement). Live clients and provider behavior remain unverified.
+
+## Compare earlier broadcasts
+
+Open a started email broadcast and choose **Compare recent emails**. Local comparison needs no model. The report becomes available once at least one attempt exists and no submission remains locally queued for that campaign. An uncertain result stays visible and requires separate reconciliation.
+
+RelayMill selects up to five earlier marketing emails in this workspace by first attempted submission, breaking ties by broadcast ID. A retry keeps the original place. Previews, drafts, wholly suppressed audiences and campaigns with pending claims do not enter the comparison. Expand the earlier rows to check each campaign and sender. All counts are as of this read. Late callbacks, opt-outs, consent changes and the age of each broadcast can affect comparisons.
+
+- The denominator is the number of distinct deliveries with at least one attempt. It includes uncertain outcomes and failures. Suppression before an attempt is separate. Acceptance, server delivery and inbox placement are different facts. SMTP has no delivery, hard bounce or complaint receipts here.
+- Each earlier rate pools supported counts over the matching attempted deliveries. For example, two SES campaigns with 1 of 3 and 4 of 4 server deliveries give 5 of 7. Two additional SMTP acceptances enter the acceptance rate but leave that server delivery rate unchanged. Differences use unrounded rates in percentage points.
+- The report keeps interaction estimates and request counts separate. A dash means unavailable. An enabled campaign can have zero retained observations. Comparing rates of automated requests uses the corresponding raw requests as the denominator. Avoid inferring engagement for recipients without permission.
+
+### Request AI priorities
+
+With three to five prior campaigns and an active workspace model, admins and editors can choose **Run AI review** on the broadcast or comparison page. Check the provider, model and potential cost before requesting it. A paused instance keeps the local comparison available and declines this model call. The test suite contacts no live provider.
+
+The request contains fixed instructions, available checks and per-campaign aggregate counts for attempted, accepted, delivered, bounced, complained, failed, unknown, suppressed, unsubscribed and measured interactions. It omits identifiers, audience rows, message text, dates, links and tool output. The selected provider receives its own authentication material through the configured client. The model ranks up to three applicable checks. RelayMill validates the choices and renders local figures and fixed wording in English or Simplified Chinese. A recommendation never changes the audience, approvals or delivery state.
+
+Changed membership, selection or history can prevent a request. A stale result, unsupported reply or timeout leaves the local comparison available. Reloading does not repeat a paid call. Review choices are transient. They are not a stored transcript or part of a recovery checkpoint. The live provider's quality, load limits and fees require independent review.
+
+Reproduce the [synthetic checks](../../RE_ENTRY.md#compare-earlier-broadcasts) before release.

@@ -15,6 +15,9 @@ class BroadcastsController < ApplicationController
     @dispatch = @broadcast.broadcast_approvals.find_by(schedule_state: "sending")
     no_store if @dispatch
     @summary = Broadcasts::DeliveryReport.new(@dispatch, details: false) if @dispatch
+    if @summary&.first_attempt_at && !@summary.current.key?("claiming")
+      @review = Broadcasts::PostSendReview.new(current_membership, @dispatch, @summary)
+    end
     @after = params[:after].to_s.to_i.clamp(0, 2**63 - 1).nonzero?
     if @dispatch && request.get? && request.headers["X-RelayMill-Report"] == "refresh"
       return render partial: "delivery_header", locals: { status: @broadcast.status }

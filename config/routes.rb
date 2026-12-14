@@ -19,6 +19,7 @@ Rails.application.routes.draw do
       post :preview, on: :collection
     end
     resources :broadcasts, only: %i[index show create update] do
+      resource :post_send_review, only: %i[show create]
       resource :preview, only: :show, controller: "broadcast_previews" do
         post :test_email
       end

@@ -1,0 +1,76 @@
+<% turbo_exempts_page_from_cache %>
+<main class="post-review" lang="<%= current_user.locale %>">
+  <%= link_to t("review.back"), workspace_broadcast_path(@workspace, @broadcast) %>
+  <header>
+    <p><%= t("review.title") %></p>
+    <h1><%= @broadcast.name %></h1>
+    <p><%= t("review.context", provider: @review.current.provider) %> · <%= delivery_time(@review.current.started_at) %></p>
+    <p><%= t("review.window", size: @review.history.size) %></p>
+  </header>
+
+  <% if @warning %><p role="alert"><%= @warning %></p><% end %>
+  <% if @actions %>
+    <section class="review-priorities" aria-labelledby="advice">
+      <h2 id="advice"><%= t("review.advice") %></h2>
+      <p class="field-help"><%= t("review.approach") %></p>
+      <ol>
+        <% @actions.each do |metric, action| %>
+          <% comparison = @review.comparison(metric) %>
+          <li>
+            <h3><%= t("review.counts.#{metric}") %> · <%= comparison.rate %>%
+              <% if comparison.prior_rate %><small><%= t("review.prior") %> <%= comparison.prior_rate %>%</small><% end %>
+            </h3>
+            <p><%= t("review.steps.#{action}") %></p>
+          </li>
+        <% end %>
+      </ol>
+    </section>
+  <% elsif @review.editor? %>
+    <div class="review-start"><%= render "request", review: @review %></div>
+  <% end %>
+
+  <% counts = @review.current.counts %>
+  <section aria-labelledby="outcomes">
+    <h2 id="outcomes"><%= t("review.delivery") %></h2>
+    <p><%= t("review.attempted", total: counts.fetch("attempted")) %> · <span class="review-count"><%= t("review.counts.suppressed") %> <%= counts.fetch("suppressed") %></span></p>
+    <% if counts["unknown"].positive? %><p class="review-hold"><%= t("review.hold") %></p><% end %>
+    <table>
+      <thead><tr>
+        <th scope="col"><%= t("review.delivery") %></th>
+        <th scope="col"><%= t("review.current") %></th>
+        <th scope="col"><%= t("review.prior") %></th>
+        <th scope="col"><%= t("review.change") %></th>
+      </tr></thead>
+      <tbody>
+        <% Broadcasts::PostSendReview::RATES.each do |metric| %>
+          <% comparison = @review.comparison(metric) %>
+          <tr data-metric="<%= metric %>">
+            <th scope="row"><%= t("review.counts.#{metric}") %></th>
+            <td><% if comparison.rate %><%= comparison.rate %>%<small><%= counts.fetch(metric) %> / <%= counts.fetch("attempted") %></small><% else %>—<% end %></td>
+            <td><% if comparison.prior_rate %><%= comparison.prior_rate %>%<small><%= comparison.prior_count %> / <%= comparison.prior_total %><span class="sr-only"> · <%= t("review.available", size: comparison.sample) %></span></small><% else %>—<% end %></td>
+            <td><% if comparison.change %><%= format("%+.1f", comparison.change) %><small><%= t("review.unit") %></small><% else %>—<% end %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    <p class="field-help"><%= t("review.rates") %> <%= t("review.caution") %></p>
+  </section>
+  <section aria-labelledby="interactions">
+    <h2 id="interactions"><%= t("review.interactions") %></h2>
+    <%= render "counts", counts: counts.slice(*Broadcasts::PostSendReview::ENGAGEMENT) %>
+    <p class="field-help"><%= t("review.tracking") %></p>
+  </section>
+  <% if @review.history.any? %>
+    <section aria-labelledby="history">
+      <h2 id="history"><%= t("review.history") %></h2>
+      <% @review.history.each do |previous| %>
+        <details>
+          <summary><%= previous.broadcast.name %> · <%= previous.provider %> · <%= previous.started_at.utc.to_date %></summary>
+          <%= render "counts", counts: previous.counts %>
+          <%= link_to previous.broadcast.name, workspace_broadcast_path(@workspace, previous.broadcast) %>
+        </details>
+      <% end %>
+    </section>
+  <% end %>
+  <p class="field-help"><%= t("review.read") %> · <%= delivery_time(@review.read_at) %></p>
+</main>

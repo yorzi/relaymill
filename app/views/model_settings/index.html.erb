@@ -1,6 +1,7 @@
 <main class="contact-detail settings-panel">
   <%= link_to @workspace.name, root_path %>
   <h1>Model settings</h1>
+  <p class="field-help" lang="<%= current_user.locale %>"><%= t("review.disclosure", locale: current_user.locale) %></p>
   <% if (message = @diagnostic || flash[:notice]) %>
     <p role="status"><%= message %></p>
   <% end %>

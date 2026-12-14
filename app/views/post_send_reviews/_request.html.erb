@@ -1,0 +1,15 @@
+<% locale = current_user.locale %>
+<% if review.available? %>
+  <p class="review-destination"><%= LlmSetting::PROVIDERS.fetch(review.setting.provider) %> · <%= review.setting.model %></p>
+  <p class="field-help"><%= t("review.scope", size: review.prior_ids.size, locale: locale) %></p>
+  <%= button_to t("review.run", locale: locale), workspace_broadcast_post_send_review_path(@workspace, @broadcast),
+    params: { revision: review.revision }, data: { turbo_submits_with: t("review.pending", locale: locale) } %>
+<% elsif review.editor? %>
+  <% if Broadcasts.dispatch_paused? %>
+    <p><%= t("review.paused") %></p>
+  <% elsif review.prior_ids.size < Broadcasts::PostSendReview::MINIMUM %>
+    <p><%= t("review.short", size: review.prior_ids.size) %></p>
+  <% else %>
+    <p><%= t("review.local") %></p>
+  <% end %>
+<% end %>
