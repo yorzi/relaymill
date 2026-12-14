@@ -23,11 +23,39 @@ class ChannelIdentity < ApplicationRecord
 
   def recipient_status(topic:, version:)
     return :address_changed unless address_version == version
-    return :suppressed if AddressSuppression.for_identity(self).exists?
-    return :unsubscribed if topic_opted_out?(topic)
-    return :no_permission unless subscribed? && marketing_permissions.exists?(topic: topic, address_version: version)
+    self.class.recipient_statuses([ self ], topic: topic).fetch(id)
+  end
 
-    :permission_recorded
+  # Read one workspace and channel at a time. A draft preview and a fresh
+  # submission use the same rules. Never carry the results into delivery.
+  def self.recipient_statuses(identities, topic:)
+    return {} if identities.empty?
+
+    scope = identities.first.slice(:workspace_id, :channel_type)
+    raise ArgumentError unless identities.all? { |identity| identity.persisted? && identity.slice(:workspace_id, :channel_type) == scope }
+
+    topics = [ topic, TopicUnsubscribe::ALL_TOPICS ]
+    digests = identities.map(&:address_digest)
+    blocked = AddressSuppression.where(scope).where(address_digest: digests).pluck(:address_digest).to_set
+    withdrawn = Suppression.where(scope).where(address_digest: digests, topic: topics).pluck(:address_digest).to_set
+    opted_out = ContactTopicOptOut.where(scope).where(contact_id: identities.map(&:contact_id), topic: topics).pluck(:contact_id).to_set
+    statuses = identities.to_h do |identity|
+      status = if blocked.include?(identity.address_digest)
+        :suppressed
+      elsif withdrawn.include?(identity.address_digest) || opted_out.include?(identity.contact_id)
+        :unsubscribed
+      else
+        :no_permission
+      end
+      [ identity.id, status ]
+    end
+    candidates = identities.select { |identity| identity.subscribed? && statuses.fetch(identity.id) == :no_permission }
+    grants = MarketingPermission.where(channel_identity_id: candidates.map(&:id), topic: topic)
+      .pluck(:channel_identity_id, :address_version).to_set
+    candidates.each do |identity|
+      statuses[identity.id] = :permission_recorded if grants.include?([ identity.id, identity.address_version ])
+    end
+    statuses
   end
 
   def normalized_address

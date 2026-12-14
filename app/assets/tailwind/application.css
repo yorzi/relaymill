@@ -26,6 +26,18 @@
 .contact-detail .permission-link { display: block; width: fit-content; font-size: .875rem; }
 .contact-detail input[type=datetime-local] { width: 100%; padding: .4rem .7rem; border: 1px solid #879a91; border-radius: .35rem; }
 
+.audience-check { overflow-wrap: anywhere; }
+.audience-totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin-bottom: .8rem; }
+.audience-totals div { display: flex; flex-direction: column; justify-content: space-between; padding: .55rem; background: #f1f7f4; border-radius: .4rem; }
+.audience-totals dt { font-size: .85rem; }
+.audience-totals dd { font-size: 1.45rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.audience-warning { color: #854010; font-weight: 600; }
+.audience-check :is(ul, details, p) { margin-block: .55rem; }
+.audience-check summary { cursor: pointer; text-decoration: underline; color: #17598a; }
+.audience-check li { padding-block: .25rem; }
+.audience-check ol { padding-left: 1.5rem; list-style: decimal; }
+.contact-detail button[disabled] { background: #ebefed; color: #566760; cursor: not-allowed; }
+
 .segment-page { max-width: 75rem; color: #19322c; }
 .segment-page h1 { margin: .6rem 0 1.4rem; }
 .segment-page h2 { font-size: 1.25rem; font-weight: 650; margin-bottom: .8rem; }

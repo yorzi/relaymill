@@ -8,8 +8,12 @@
   <section aria-labelledby="audience-heading">
     <h2 id="audience-heading"><%= @broadcast.segment_id ? "Segment audience" : "Selected recipients" %></h2>
     <% if @broadcast.segment_id %>
-      <p><%= @broadcast.segment.name %></p>
-      <p class="field-help"><%= @dispatch ? "The approval records the audience at submission." : "Only segment members at submission are included." %></p>
+      <% if @dispatch %>
+        <p><%= @broadcast.segment.name %></p>
+        <p class="field-help">The approval records the audience at submission.</p>
+      <% else %>
+        <%= render "segment_review", review: @audience %>
+      <% end %>
       <% if @recipients.any? %><p>Manually selected addresses</p><% end %>
     <% elsif @recipients.empty? %>
       <p>No recipients on this page.</p>
@@ -30,7 +34,7 @@
     <% @broadcast.broadcast_approvals.select(:id, :status).order(id: :desc).each do |approval| %>
       <p><%= link_to "Request ##{approval.id} · #{approval.status.humanize}", workspace_broadcast_approval_path(@workspace, @broadcast, approval) %></p>
     <% end %>
-    <%= button_to "Submit for approval", workspace_broadcast_approvals_path(@workspace, @broadcast) if editable %>
+    <%= button_to "Submit for approval", workspace_broadcast_approvals_path(@workspace, @broadcast), disabled: @audience && !@audience.ready? if editable %>
   </section>
   <% if editable %>
     <p>To add an address, open its topic permissions and choose this draft.</p>

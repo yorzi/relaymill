@@ -1,0 +1,30 @@
+<% content_for :head do %><meta name="turbo-cache-control" content="no-cache"><% end %>
+<% labels = t("segment_check", locale: current_user.locale) %>
+<div class="audience-check" lang="<%= current_user.locale %>">
+  <p><%= link_to @broadcast.segment.name, workspace_segment_path(@workspace, @broadcast.segment) %> · <%= @broadcast.topic %></p>
+  <dl class="audience-totals">
+    <% { matched: review.count, eligible: review.eligible, blocked: review.count - review.eligible }.each do |label, count| %>
+      <div><dt><%= labels.fetch(label) %></dt><dd data-count="<%= label %>"><%= count %></dd></div>
+    <% end %>
+  </dl>
+  <% if review.count.zero? %>
+    <p class="audience-warning"><%= labels.fetch(:empty) %></p>
+  <% elsif !review.ready? %>
+    <p class="audience-warning"><%= labels.fetch(:resolve) %></p>
+    <ul>
+      <% review.issues.each do |reason, count| %>
+        <li><%= labels.fetch(reason) %> · <strong><%= count %></strong></li>
+      <% end %>
+    </ul>
+    <details>
+      <summary><%= labels.fetch(:examples) %></summary>
+      <ol>
+        <% review.examples.each do |id, name, reason| %>
+          <li><%= link_to name, workspace_contact_path(@workspace, id) %><% unless review.issues.one? %> · <%= labels.fetch(reason) %><% end %></li>
+        <% end %>
+      </ol>
+    </details>
+  <% end %>
+  <p class="field-help"><%= labels.fetch(:explain) %></p>
+  <%= link_to labels.fetch(:refresh), workspace_broadcast_path(@workspace, @broadcast, after: @after) %>
+</div>

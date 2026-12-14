@@ -244,6 +244,84 @@ class BroadcastApprovalTest < ActiveSupport::TestCase
     assert_equal inputs, Broadcasts::Intent.input_digests(@draft, snapshot, previous: inputs)
   end
 
+  test "segment review and submission batch the same 501 members, rechecking the last address after preview" do
+    # Span two batches with the same rules an operator can save.
+    rules = { op: "AND", rules: [
+      { field: "contacts.locale", operator: "eq", value: "en" },
+      { field: "channel.email.active", operator: "eq", value: true },
+      { op: "OR", rules: [ { field: "custom.plan", operator: "eq", value: "team" },
+        { field: "custom.plan", operator: "eq", value: "pro" } ] }
+    ] }
+    @segment.update!(predicate: rules)
+    @first.contact.update!(custom_attributes: { plan: "team" })
+    ids = Contact.insert_all!(500.times.map do |index|
+      { workspace_id: @workspace.id, name: "Reader #{index}", locale: "en", external_id: "ref-#{index}",
+        custom_attributes: { plan: index.even? ? "team" : "pro" } }
+    end, returning: %w[id]).rows.flatten
+    targets = ChannelIdentity.insert_all!(ids.map do |id|
+      address = "reader#{id}@example.test"
+      { contact_id: id, workspace_id: @workspace.id, channel_type: "email", subscribed: true, address: address,
+        address_digest: ChannelIdentity.digest_for(@workspace.id, "email", address) }
+    end, returning: %w[id]).rows.flatten
+    MarketingPermission.insert_all!(targets.map do |id|
+      { channel_identity_id: id, address_version: 1, topic: "updates", recorded_by_id: @author.id,
+        granted_at: 1.day.ago, source: "Synthetic signup" }
+    end)
+    add_reader("excluded")
+    assert_equal 501, @segment.preview[:count]
+    audience = Broadcasts::Audience.new(@draft.reload)
+    queries = 0
+    capture = ->(event) { queries += 1 if event.payload[:sql].start_with?("SELECT") }
+    ActiveSupport::Notifications.subscribed(capture, "sql.active_record") do
+      review = audience.segment_review
+      assert_equal [ 501, 501, {}, [] ], review.deconstruct
+      assert_predicate review, :ready?
+    end
+    assert_operator queries, :<=, 17
+    approval = submit
+    assert_equal [ @first.contact_id, *ids ], approval.snapshot.map { |row| row.first.to_i }
+    last = ChannelIdentity.find(targets.last)
+    Suppression.for_identity(last).create!(topic: "other")
+    assert_predicate audience.segment_review, :ready?
+    Suppression.for_identity(last).create!(topic: TopicUnsubscribe::ALL_TOPICS)
+    assert_raises(Broadcast::InvalidRecipient) { submit }
+    review = audience.segment_review
+    assert_equal [ 501, 500, { unsubscribed: 1 }, [ [ ids.last, "Reader 499", :unsubscribed ] ] ], review.deconstruct
+    assert_equal 1, BroadcastApproval.count
+    assert_empty Delivery.all
+  end
+
+  test "draft review distinguishes opt-outs, suppression, missing permission, ambiguity and stale choices" do
+    @draft.add_recipient!(contact_id: @first.contact_id, identity_id: @first.id)
+    @first.update!(address: "changed@example.test")
+    alternate = @first.contact.build_identity(channel_type: "email", address: "alternate@example.test")
+    @first.contact.save!
+    grant(alternate)
+    second = add_reader("second")
+    ContactTopicOptOut.for_identity(second).create!(topic: "updates")
+    blocked = add_reader("blocked")
+    AddressSuppression.for_identity(blocked).create!(reason: "manual")
+    Suppression.for_identity(blocked).create!(topic: "updates")
+    @workspace.contacts.create!(email: "imported@example.test")
+    @workspace.contacts.create!(external_id: "without-email")
+    other = add_reader("older-version")
+    other.update!(address: "replacement@example.test")
+    other.update!(subscribed: true)
+    ambiguous = add_reader("multiple")
+    ambiguous.contact.update!(email: "not-selected@example.test")
+    extra = ambiguous.contact.build_identity(channel_type: "email", address: "extra@example.test")
+    ambiguous.contact.save!
+    grant(extra)
+    audience = Broadcasts::Audience.new(@draft)
+    review = audience.segment_review
+    refute_predicate review, :ready?
+    assert_equal 7, review.count
+    assert_equal 0, review.eligible
+    assert_equal({ address_changed: 1, unsubscribed: 1, suppressed: 1, no_permission: 2, no_address: 1, ambiguous: 1 }, review.issues)
+    assert_raises(Broadcast::InvalidRecipient) { submit }
+    assert_empty BroadcastApproval.all
+  end
+
   private
 
   def submit

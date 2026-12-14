@@ -102,6 +102,14 @@ Open **Broadcast drafts** in the active workspace and create an email draft with
 
 This flow covers draft audience preparation. For human approval and eligibility checks, see the review workflow below. Run `bin/rails test test/broadcast_recipient_test.rb` for recipient selection and authorization. With compiled assets, run `bundle exec bin/test-browser-s0 --broadcast-draft` for the browser workflow. Set `RELAYMILL_SCREENSHOT_DIR` to save [screenshots of consent, selection and the subsequent opt-out](docs/human/screenshots/broadcast-draft/).
 
+### Check a segment after import
+
+Select a saved segment in **Audience**, then save the draft details. **Matches** counts the whole segment. **Eligible for topic** counts contacts with one usable destination under the current selection rules. **Needs review** counts the remaining contacts once each. Review up to ten examples and follow their contact links. An address block takes precedence over an opt-out, then missing permission, when several automatic choices all fail. Explicit choices never fall back to another identity.
+
+Save any edits before selecting **Refresh saved audience**. An empty segment or an unresolved contact blocks approval submission. Recheck the source of consent before recording it. An import creates no marketing permissions. A draft count does not approve delivery or alter a previous request. Each submission resolves the whole audience again, including changes since preview.
+
+Run `bin/rails test test/broadcast_approval_test.rb test/admin_contact_import_test.rb` in isolated test storage. The 501-member fixture compares every ID across two batches, then withdraws the last address. The worker fixture checks 0, 25 and 125 matches as an interrupted import resumes. With assets precompiled, run `bin/test-browser-s0 --contact-import` for the independent operator flow through review, the Solid Queue receipt, the blocked draft, ten matching samples and the first permission page. No external mail is needed.
+
 ### Build a dynamic contact segment
 
 Open **Segments** in the active workspace. Combine conditions with **All (AND)** or **Any (OR)**. The live preview counts the full match set and lists the first ten contacts in ID order. Administrators and editors can save a named predicate. Opening a saved segment evaluates it against current contact data. Viewers can preview and read.

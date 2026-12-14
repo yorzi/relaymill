@@ -18,6 +18,23 @@ class AdminContactImportTest < ActionDispatch::IntegrationTest
 
   test "125 reviewed rows survive worker interruption and replay without conferring consent" do
     @other.contacts.create!(email: "reader-1@example.test")
+    segment = @workspace.segments.create!(name: "English contacts", predicate: {
+      op: "AND", rules: [ { field: "contacts.locale", operator: "eq", value: "en" } ] })
+    draft_mail = @workspace.broadcasts.create!(name: "Studio letter", channel_type: "email", topic: "news", segment: segment)
+    check_counts = lambda do |expected|
+      assert_equal expected, segment.preview[:count]
+      assert_equal @workspace.contacts.order(:id).limit(10).ids, segment.preview[:samples].pluck(:id)
+      get Rails.application.routes.url_helpers.workspace_broadcast_path(@workspace, draft_mail)
+      assert_response :success
+      assert_includes response.headers.fetch("Cache-Control"), "no-store"
+      assert_select '[data-count="matched"]', text: expected.to_s
+      assert_select '[data-count="eligible"]', text: "0"
+      assert_select '[data-count="blocked"]', text: expected.to_s
+      assert_select ".audience-check details li", count: [ expected, 10 ].min
+      assert_select "button[disabled]", text: "Submit for approval"
+    end
+    check_counts.call(0)
+    get "/admin/contacts/imports/new"
     submit_file(125, mode: "check")
     assert_response :success
     assert_select 'button[value="review"]'
@@ -36,6 +53,7 @@ class AdminContactImportTest < ActionDispatch::IntegrationTest
     RailsAiAdmin::ImportBatchJob.perform_now(draft.id)
     assert_equal 25, @workspace.contacts.count
     assert_equal 100, draft.rows.where(status: "queued").count
+    check_counts.call(25)
     # Lose the pending continuation, then run the operator recovery command.
     clear_enqueued_jobs
     Rails.application.load_tasks unless Rake::Task.task_defined?("rails_ai_admin:imports:scan")
@@ -44,6 +62,12 @@ class AdminContactImportTest < ActionDispatch::IntegrationTest
     end
     RailsAiAdmin::ImportBatchJob.perform_now(draft.id)
     assert_equal 125, draft.reload.created_count
+    @user.update!(locale: "zh-CN")
+    check_counts.call(125)
+    assert_select ".audience-warning", text: /导入 CSV 不会授予营销许可/
+    assert_raises(Broadcast::InvalidRecipient) { Broadcasts::Audience.new(draft_mail).snapshot }
+    assert_empty BroadcastApproval.all
+    assert_empty Delivery.all
     assert_equal 125, @workspace.contacts.count
     assert_equal 125, ChannelIdentity.where(workspace: @workspace, subscribed: false, channel_type: "email").count
     assert_equal 0, MarketingPermission.count

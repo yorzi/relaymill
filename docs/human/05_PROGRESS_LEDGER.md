@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-95 — Reconcile saved segment counts with topic permission before approval
+
+The [import and draft check](../../RE_ENTRY.md#check-a-segment-after-import) passed 21 focused tests with 223 assertions. All 212 tests passed with 3,067 assertions. The nested preview matched all 501 approved IDs across two batches. Withdrawing the last address then blocked a fresh submission. The interrupted import showed 0, 25 and 125 matches, all without permission. Chromium 159 checked 125 additional synthetic rows through operator confirmation and Solid Queue, three aligned totals at 360 px, ten links and a disabled submission. The approval, marketing, retry and manual draft flows also passed. No external sends.
+
 ### WORK-20261214-92 — Dispatch ordered sequence steps and reconcile only the matching attempt
 
 The [A/B/C dispatch drill](SEQUENCES.md#review-step-outcomes) passed 101 focused tests with 1,612 assertions. The complete suite passed 210 with 2,996. A timed-out first step left the second-step counts at 0, 1, 1. Revocation and expiry gave 0, 0, 1. A single topic withdrawal preserved C. Signed synthetic feedback, an early callback, concurrent workers and a loopback SMTP acceptance each advanced once. A retained synthetic SDK refusal and one authorized retry produced 2 then 1 calls for A. Earlier enrollment-only approvals could not dispatch. Eight Chromium checks passed, including both languages for review and retry. No live provider, inbox or external send. Unknown outcomes without evidence remain held.

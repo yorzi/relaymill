@@ -13,7 +13,10 @@ class BroadcastsController < ApplicationController
 
   def show
     @dispatch = @broadcast.broadcast_approvals.find_by(schedule_state: "sending")
-    no_store if @dispatch
+    no_store if @dispatch || @broadcast.segment_id
+    if @broadcast.segment_id && !@dispatch
+      @audience = Broadcasts::Audience.new(@broadcast).segment_review
+    end
     @summary = Broadcasts::DeliveryReport.new(@dispatch, details: false) if @dispatch
     if @summary&.first_attempt_at && !@summary.current.key?("claiming")
       @review = Broadcasts::PostSendReview.new(current_membership, @dispatch, @summary)

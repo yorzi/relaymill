@@ -239,7 +239,9 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
   end
   if ARGV == ["--contact-import"]
     abort "Unexpected import totals" unless Workspace.sole.contacts.count == 125 &&
-      ChannelIdentity.where(workspace: Workspace.sole, subscribed: false).count == 125 && MarketingPermission.count.zero?
+      ChannelIdentity.where(workspace: Workspace.sole, subscribed: false).count == 125 && MarketingPermission.count.zero? &&
+      Segment.sole.preview[:count] == 125 && Broadcast.sole.segment == Segment.sole &&
+      BroadcastApproval.none? && Delivery.none? && DeliveryAttempt.none?
   end
   WebMock.assert_requested(letter_request, times: 1) if letter_request
   WebMock.assert_requested(marketing_request, times: retry_check ? 2 : 1) if marketing_request
