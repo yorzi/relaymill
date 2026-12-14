@@ -390,6 +390,40 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_requested :post, ENDPOINT, times: 1
   end
 
+  test "acceptance awaiting feedback is separate from unknown submissions and clears after a late receipt" do
+    other = add_sample(1)
+    @approval = schedule_broadcast
+    DispatchScheduledBroadcastsJob.perform_now
+    @delivery = @broadcast.deliveries.find_by!(contact_id: @identity.contact_id)
+    @attempt, = Broadcasts::SubmitDelivery.new(@delivery).claim
+    unknown = @broadcast.deliveries.find_by!(contact_id: other.contact_id)
+    assert Broadcasts::SubmitDelivery.new(unknown).claim
+    sign_in_for_report
+    with_certificate do
+      post_notification(receipt("Send"))
+      assert_response :no_content
+      get @report_path
+      assert_select "#delivery-report p", text: /1 awaiting confirmation/
+      assert_select "#delivery-report p", text: /1 accepted without delivery feedback/
+      filter = css_select("#delivery-report a").find { |link| link.text == "Show only accepted without feedback" }
+      assert filter
+      get filter["href"]
+      assert_select "#delivery-report details[open] article", count: 1
+      assert_select "#delivery-report article h3", text: "Contact ##{@identity.contact_id} · Accepted by SES"
+      assert_select "#delivery-report article button", count: 0
+      post_notification(receipt("Delivery"))
+      assert_response :no_content
+      get filter["href"]
+      assert_select "#delivery-report article", count: 0
+      assert_select "#delivery-report p", text: "No matching results on this page."
+      assert_select "#delivery-report p", text: "1 accepted by SES · 1 delivered · 0 failed"
+      assert_select "#delivery-report p", text: /accepted without delivery feedback/, count: 0
+      get @report_path, params: { results: "invalid" }
+      assert_select "#delivery-report article", count: 2
+    end
+    assert_not_requested :post, ENDPOINT
+  end
+
   test "a second submission batch respects a late withdrawal and revocation without polling every permission per claim" do
     52.times { |index| add_sample(index) }
     approval = schedule_broadcast

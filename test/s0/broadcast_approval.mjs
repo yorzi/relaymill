@@ -148,6 +148,13 @@ try {
       assert.equal(await page.locator(".identity-row dt").evaluateAll(labels => labels.every(label =>
         label.getBoundingClientRect().bottom <= label.nextElementSibling.getBoundingClientRect().top)), true)
       await capture(page, "recipient-results-mobile.png")
+      await report.getByRole("link", { name: "Show only accepted without feedback" }).click()
+      await report.getByText("Showing accepted submissions without delivery feedback.").waitFor()
+      assert.equal(await report.getByRole("article").count(), 1)
+      assert.equal(await report.getByRole("button").count(), 0)
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
+      await report.getByRole("link", { name: "All results" }).click()
+      await report.locator("details:not([open])").waitFor({ state: "attached" })
     }
   } else {
     assert.equal(await page.getByText("Recipient results", { exact: true }).count(), 0)

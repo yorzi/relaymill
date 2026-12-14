@@ -51,7 +51,7 @@
       else
         "Schedule inactive"
       end %></p>
-      <% report = Broadcasts::DeliveryReport.new(@approval, unconfirmed: params[:results] == "unconfirmed", after: params[:after]) %>
+      <% report = Broadcasts::DeliveryReport.new(@approval, filter: params[:results], after: params[:after]) %>
       <p><%= report.current.fetch("suppressed", 0) %> suppressed · <%= report.current.fetch("claiming", 0) %> claimed locally</p>
       <% if @approval.intent["marketing"] %>
         <%= render "delivery_results", report: report %>

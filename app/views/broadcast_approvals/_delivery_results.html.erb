@@ -4,14 +4,25 @@
 <% if report.current["unknown"] %>
   <p role="status"><%= report.current["unknown"] %> awaiting confirmation. Check SES before sending again. RelayMill will hold these attempts.</p>
 <% end %>
-<% if report.current.any? || report.unconfirmed || report.after.positive? %>
-  <details class="delivery-rows" <%= "open" if report.unconfirmed || report.after.positive? %>>
+<% if report.current["provider_accepted"] %>
+  <p><%= report.current["provider_accepted"] %> accepted without delivery feedback. SES has not reported delivery, a hard bounce or a complaint. Do not resend based on a missing report.</p>
+<% end %>
+<% if report.current.any? || report.filter || report.after.positive? %>
+  <details class="delivery-rows" <%= "open" if report.filter || report.after.positive? %>>
     <summary>Recipient results</summary>
-    <% if report.unconfirmed || report.after.positive? %>
+    <% if report.filter || report.after.positive? %>
       <%= link_to "All results", workspace_broadcast_approval_path(@workspace, @broadcast, @approval, anchor: "delivery-report") %>
     <% end %>
-    <% if !report.unconfirmed && report.current["unknown"] %>
+    <% if report.filter == "unconfirmed" %>
+      <p>Showing submissions with unconfirmed acceptance.</p>
+    <% elsif report.filter == "awaiting_feedback" %>
+      <p>Showing accepted submissions without delivery feedback.</p>
+    <% end %>
+    <% if report.filter != "unconfirmed" && report.current["unknown"] %>
       <%= link_to "Show only unconfirmed", workspace_broadcast_approval_path(@workspace, @broadcast, @approval, results: "unconfirmed", anchor: "delivery-report") %>
+    <% end %>
+    <% if report.filter != "awaiting_feedback" && report.current["provider_accepted"] %>
+      <%= link_to "Show only accepted without feedback", workspace_broadcast_approval_path(@workspace, @broadcast, @approval, results: "awaiting_feedback", anchor: "delivery-report") %>
     <% end %>
     <% if report.rows.empty? %><p>No matching results on this page.</p><% end %>
     <% report.rows.each do |row| %>
@@ -37,7 +48,7 @@
     <% end %>
     <% if report.more %>
       <%= link_to "More results", workspace_broadcast_approval_path(@workspace, @broadcast, @approval,
-        results: ("unconfirmed" if report.unconfirmed), after: report.rows.last.id, anchor: "delivery-report") %>
+        results: report.filter, after: report.rows.last.id, anchor: "delivery-report") %>
     <% end %>
   </details>
 <% end %>

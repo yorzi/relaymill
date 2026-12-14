@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-52 — Separate pending delivery feedback from unconfirmed submissions
+
+The [approval report](SES_QUALIFICATION.md#separate-unconfirmed-submissions-from-missing-delivery-feedback) now filters confirmed SES acceptances without delivery feedback independently of inconclusive submissions. A late signed receipt removes the row without sending again. The first 360 px check loaded an older precompiled stylesheet. Recompiling the current assets restored the stacked layout. Both browser modes passed and 116 Rails tests made 1,352 assertions with no failures or skips. No live delivery or inbox evidence.
+
 ### WORK-20261214-48 — Exercise the read-only release image between legacy seed and rollback
 
 The [packaged upgrade drill](UPGRADE_DRILL.md#rehearse-the-packaged-runtime) now runs the real production configuration with dispatch paused in an offline disposable container, then replays the withdrawal on the original schema. The image test exposed a schema write error before the fix. Both the source and image paths passed on 4c8ee52. No live volume, network, provider or operator credentials were used.

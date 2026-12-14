@@ -9,6 +9,12 @@ bundle exec bin/test-browser-s0 --marketing
 
 The request tests feed the actual unsubscribe fields from an intercepted SES request into the offline checker with a synthetic signature header. They separately exercise a topic opt-out, signed synthetic notifications, a timeout and an early delivery confirmation. The browser requires precompiled assets. Neither run uses a real provider.
 
+## Separate unconfirmed submissions from missing delivery feedback
+
+On a scheduled marketing approval, open **Recipient results**. **Show only unconfirmed** lists attempts for which acceptance is unknown. **Show only accepted without feedback** lists messages already accepted by SES without a recorded delivery, hard bounce or complaint. A Send notification can establish acceptance. A later delivery, bounce or complaint moves the row out of this second filter. A late Send notification cannot undo a stronger result. Counts above the list always cover the whole approval. Neither filter sends or retries a message. Missing feedback alone is not evidence of failure.
+
+Rebuild the host assets as described in [the browser setup](../../RE_ENTRY.md) after switching revisions. Run `bin/rails test test/marketing_delivery_test.rb` and `bin/test-browser-s0 --marketing` with the local browser. Check the 360 px layout, the suppression and the single accepted row, open the filtered view and return to the full results. The test intercepts submissions. A server's acceptance of a message does not establish inbox placement.
+
 ## Check withdrawals between submission batches
 
 Use disposable test storage with the locked dependencies and precompiled assets. The SDK requests are intercepted. The first command counts uncached SELECTs during two submission scans, excluding fixture setup, scheduling and the due scan.

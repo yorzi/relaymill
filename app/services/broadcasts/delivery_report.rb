@@ -1,10 +1,11 @@
 module Broadcasts
   class DeliveryReport
     PAGE_SIZE = 25
-    attr_reader :current, :accepted, :receipts, :rows, :more, :unconfirmed, :after
+    FILTERS = { "unconfirmed" => "unknown", "awaiting_feedback" => "provider_accepted" }.freeze
+    attr_reader :current, :accepted, :receipts, :rows, :more, :filter, :after
 
-    def initialize(approval, unconfirmed: false, after: nil)
-      @unconfirmed = unconfirmed
+    def initialize(approval, filter: nil, after: nil)
+      @filter = filter if FILTERS.key?(filter)
       @after = after.to_s.to_i.clamp(0, 2**63 - 1)
       scope = approval.delivery_rows
       # Keep counts and details on the same snapshot while callbacks arrive.
@@ -27,7 +28,7 @@ module Broadcasts
     private
 
     def load_page(scope)
-      scope = scope.where(status: "unknown") if unconfirmed
+      scope = scope.where(status: FILTERS.fetch(filter)) if filter
       @rows = scope.where("id > ?", after).order(:id).limit(PAGE_SIZE + 1).preload(:delivery_attempt).to_a
       @more = rows.size > PAGE_SIZE
       rows.pop if more
