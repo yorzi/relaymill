@@ -4,7 +4,7 @@ class SequencesController < ApplicationController
   around_action :use_operator_language
   before_action :require_editor, only: %i[new create edit revise change]
   before_action :load_sequence, except: %i[index new create]
-  before_action :load_version, only: %i[show decide change]
+  before_action :load_version, only: %i[show decide change retry_delivery]
   rescue_from BroadcastApproval::Forbidden, with: -> { head :forbidden }
   rescue_from SequenceVersion::Conflict, with: -> { head :conflict }
 
@@ -37,7 +37,7 @@ class SequencesController < ApplicationController
   def show
     @changed = @version.status == "superseded" || !@version.matches?
     @expired = @version.ends_at && @version.ends_at <= Time.current
-    @entries = @version.enrollments.order(id: :desc)
+    @entries = @version.enrollments.preload(:current_step, deliveries: { delivery_attempts: :delivery_receipts }).order(id: :desc)
     @entries = @entries.where(id: ...params.expect(:before).to_i) if params[:before].present?
     @entries = @entries.limit(51).to_a
   end
@@ -51,6 +51,18 @@ class SequencesController < ApplicationController
   def change
     entry = @version.enrollments.find(params.expect(:entry_id))
     finish(entry.change!(current_user, params.expect(:operation)))
+  end
+
+  def retry_delivery
+    return head :forbidden unless current_membership.can_retry_delivery?
+    return head :unprocessable_content unless params[:confirm] == "1"
+
+    entry = @version.enrollments.find(params.expect(:entry_id))
+    delivery = entry.deliveries.find(params.expect(:delivery_id))
+    attempt = Sequences::Dispatch.retry_failed(delivery, attempt_id: params.expect(:attempt_id), user: current_user)
+    flash[:sequence_result] = t(attempt ? "flow.retried" : "flow.no_retry")
+    redirect_to review_workspace_sequence_path(@workspace, @sequence, @version, before: entry.id + 1,
+      anchor: "entry-#{entry.id}"), status: :see_other
   end
 
   private

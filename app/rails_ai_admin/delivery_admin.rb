@@ -7,6 +7,8 @@ class DeliveryAdmin < RailsAiAdmin::Resource
   fields do
     id :id
     integer :broadcast_id
+    integer :sequence_enrollment_id
+    integer :sequence_step_id
     integer :contact_id
     text :status
     text :suppression_reason

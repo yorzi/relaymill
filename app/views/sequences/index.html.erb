@@ -1,7 +1,7 @@
 <main class="contact-detail sequence-page" lang="<%= current_user.locale %>">
   <%= link_to @workspace.name, root_path %>
   <h1><%= t("flow.title") %></h1>
-  <p class="sequence-note"><%= t("flow.preview") %></p>
+  <p class="sequence-note"><%= t(Broadcasts.dispatch_paused? ? "flow.halted" : "flow.preview") %></p>
   <% unless current_membership.role == "viewer" %>
     <nav><%= link_to t("flow.new"), new_workspace_sequence_path(@workspace) %></nav>
   <% end %>

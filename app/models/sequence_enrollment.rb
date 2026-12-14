@@ -1,6 +1,7 @@
 class SequenceEnrollment < ApplicationRecord
   belongs_to :sequence
   belongs_to :sequence_version
+  has_many :deliveries
   belongs_to :current_step, class_name: "SequenceStep", optional: true
   belongs_to :source_delivery, class_name: "Delivery"
   belongs_to :source_attempt, class_name: "DeliveryAttempt"

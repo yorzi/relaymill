@@ -1,0 +1,26 @@
+<details>
+  <summary><%= t("flow.history", id: delivery.id, attempts: delivery.delivery_attempts.size) %></summary>
+  <% delivery.delivery_attempts.each do |attempt| %>
+    <div class="step-attempt">
+      <p><%= t("flow.attempt", id: attempt.id) %> · <%= delivery_time(attempt.started_at) %></p>
+      <% if attempt.retry_of_id %>
+        <p><%= t("flow.retried_by", previous: attempt.retry_of_id, user: attempt.authorized_by_id) %></p>
+      <% end %>
+      <p><%= t("flow.local_result") %> · <%= t("flow.result.#{attempt.outcome}") %> <%= attempt.rejection_code %></p>
+      <% attempt.delivery_receipts.sort_by(&:id).each do |receipt| %>
+        <% key = receipt.event.start_with?("not_accepted/") ? "not_accepted" : receipt.event %>
+        <p><%= t("flow.receipt") %> · <%= t("flow.result.#{key}") %> · <%= delivery_time(receipt.received_at) %></p>
+      <% end %>
+    </div>
+  <% end %>
+</details>
+<% if delivery.status == "unknown" %>
+  <p class="field-help"><%= t("flow.hold") %></p>
+<% elsif sequence_retry?(entry, delivery) %>
+  <%= form_with url: retry_delivery_workspace_sequence_path(@workspace, @sequence, @version, entry, delivery),
+    class: "retry-delivery", data: { turbo: false } do %>
+    <%= hidden_field_tag :attempt_id, delivery.delivery_attempt.id, id: nil %>
+    <label><%= check_box_tag :confirm, "1", false, required: true, id: nil %> <%= t("flow.confirm_retry") %></label>
+    <%= submit_tag t("flow.retry") %>
+  <% end %>
+<% end %>

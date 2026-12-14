@@ -1,0 +1,44 @@
+module SignedNotification
+  private
+
+  def with_certificate
+    original = ENV["SSL_CERT_FILE"]
+    @key = OpenSSL::PKey::RSA.new(2048)
+    cert = OpenSSL::X509::Certificate.new
+    cert.version = 2
+    cert.serial = 1
+    cert.subject = cert.issuer = OpenSSL::X509::Name.parse("/CN=sns.eu-west-1.amazonaws.com")
+    cert.public_key = @key.public_key
+    cert.not_before = Time.current - 5.minutes
+    cert.not_after = Time.current + 5.minutes
+    cert.sign(@key, OpenSSL::Digest::SHA256.new)
+    @cert_url = "https://sns.eu-west-1.amazonaws.com/SimpleNotificationService-local.pem"
+    @settings[:signing_certificates] = { @cert_url => cert.to_pem }
+    Tempfile.create("synthetic-trust") do |file|
+      file.write(cert.to_pem)
+      file.flush
+      ENV["SSL_CERT_FILE"] = file.path
+      yield
+    end
+  ensure
+    ENV["SSL_CERT_FILE"] = original
+  end
+
+  def receipt(type)
+    { "eventType" => type, "mail" => { "sendingAccountId" => "123456789012", "source" => @account.from_address,
+      "destination" => [ @identity.address ], "messageId" => "msg-1", "tags" => { "relaymill_attempt" => [ @attempt.reference ] } },
+      "delivery" => { "recipients" => [ @identity.address ] },
+      "complaint" => { "complainedRecipients" => [ { "emailAddress" => @identity.address } ] },
+      "bounce" => { "bounceType" => "Permanent", "bouncedRecipients" => [ { "emailAddress" => @identity.address } ] } }
+  end
+
+  def post_notification(event, id: SecureRandom.uuid, account: @account)
+    body = { "Message" => event.to_json, "MessageId" => id, "Timestamp" => Time.current.iso8601,
+      "TopicArn" => @settings[:topic_arn], "Type" => "Notification" }
+    signed = body.flatten.join("\n") + "\n"
+    body.merge!("SignatureVersion" => "2", "SigningCertURL" => @cert_url,
+      "Signature" => Base64.strict_encode64(@key.sign("SHA256", signed)))
+    yield body if block_given?
+    post "/ses/notifications/#{account.id}", params: body.to_json, headers: { "Content-Type" => "text/plain" }
+  end
+end

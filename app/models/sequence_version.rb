@@ -56,7 +56,8 @@ class SequenceVersion < ApplicationRecord
 
     attributes.slice(*FIELDS, "sequence_id", "workspace_id", "revision").merge(
       "starts_at" => starts_at.utc.iso8601(6), "ends_at" => ends_at&.utc&.iso8601(6),
-      "trigger" => "ses.broadcast.delivered", "channel" => "email", "source" => source_account.sender_snapshot,
+      # Enrollment-only previews never authorized outbound messages.
+      "dispatch" => "ordered_email/v1", "trigger" => "ses.broadcast.delivered", "channel" => "email", "source" => source_account.sender_snapshot,
       "source_revision" => source_account.updated_at.utc.iso8601(6), "source_arn" => trigger_profile.fetch("topic_arn"), "segment" => segment&.predicate,
       "exit" => "permission_identity_segment_or_manual", "renderer" => "contact-text/v1", "steps" => steps.map(&:snapshot))
   end

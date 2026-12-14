@@ -20,7 +20,7 @@ module Broadcasts
     def self.eligible(workspace)
       scope = workspace.broadcasts.where(channel_type: "email")
       emails = Delivery.where(workspace_id: workspace.id, channel_type: "email", marketing: true)
-      pending = emails.where(status: "claiming").select(:broadcast_id)
+      pending = emails.where(status: "claiming").where.not(broadcast_id: nil).select(:broadcast_id)
       emails.joins(:delivery_attempts, :broadcast_approval)
         .where(broadcast_id: scope.select(:id), broadcast_approvals: { schedule_state: "sending" })
         .where.not(broadcast_id: pending)

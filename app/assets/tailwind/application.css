@@ -56,7 +56,17 @@
 .sequence-page nav { display: flex; flex-wrap: wrap; gap: 1rem; }
 .sequence-page .sequence-note { padding: .65rem; background: #fff5dc; color: #714313; border-left: .2rem solid #ac6b20; }
 .sequence-page button { min-height: 2.75rem; }
-.sequence-page .review-actions form:first-child button { background: #165843; color: white; }
+.step-outcome li { margin-top: .7rem; padding: .8rem; background: #f2f6f4; border-inline-start: 3px solid #97afa4; }
+.step-outcome li:is([data-state=delivered], [data-state=provider_accepted]) { border-color: #176349; background: #e8f5ed; }
+.step-outcome li:is([data-state=failed], [data-state=unknown]) { border-color: #b67b48; background: #fff5e8; }
+.step-outcome summary { margin-block: .5rem; text-decoration: underline; }
+.step-outcome p { font-size: .92rem; }
+.step-attempt { border-top: 1px solid #aac5b6; padding-block: .5rem; }
+.step-outcome input[type=submit] { max-width: 100%; white-space: normal; }
+.sequence-page .review-actions { margin-top: .85rem; }
+.sequence-page .review-actions form:first-child:not(:only-child) button { background: #165843; color: white; }
+.sequence-page .review-actions form:last-child button { color: #8d331e; border-color: #b68475; }
+.sequence-page .step-outcome + .review-actions form { margin-top: 0; }
 @media (max-width: 32rem) {
   main.sequence-page { padding: 1rem; }
   .sequence-page section { padding: .85rem; }

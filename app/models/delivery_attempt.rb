@@ -4,7 +4,11 @@ class DeliveryAttempt < ApplicationRecord
   attr_readonly :delivery_id, :reference, :address_digest, :topic_arn, :started_at, :retry_of_id, :authorized_by_id, :unsubscribe_digest
 
   def confirmed_rejection?
-    return false unless outcome == "failed" && responded_at && provider_message_id.nil?
+    return false if provider_message_id
+    if outcome == "unknown" && !topic_arn.empty? && delivery.sequence_enrollment_id
+      return delivery_receipts.exists?(event: %w[not_accepted/MessageRejected not_accepted/TooManyRequestsException not_accepted/SendingPausedException])
+    end
+    return false unless outcome == "failed" && responded_at
 
     if topic_arn.empty?
       %w[SMTP-450 SMTP-451 SMTP-452].include?(rejection_code)
@@ -22,6 +26,7 @@ class DeliveryAttempt < ApplicationRecord
       update!(outcome: result, provider_message_id: provider_message_id || message_id,
         rejection_code: (rejection_code if result == "failed"), responded_at: Time.current)
       delivery.update!(status: result) if delivery.status == "unknown"
+      Sequences::Progress.reconcile!(delivery) if delivery.sequence_enrollment_id
     end
   end
 end

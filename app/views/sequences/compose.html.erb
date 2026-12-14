@@ -2,7 +2,7 @@
 <main class="contact-detail sequence-page" lang="<%= current_user.locale %>">
   <%= link_to t("flow.title"), workspace_sequences_path(@workspace) %>
   <h1><%= @sequence ? @sequence.name : t("flow.new") %></h1>
-  <p class="sequence-note"><%= t("flow.preview") %></p>
+  <p class="sequence-note"><%= t(Broadcasts.dispatch_paused? ? "flow.halted" : "flow.preview") %></p>
   <% if @sources.empty? %>
     <p role="alert"><%= t("flow.need_sender") %></p>
   <% else %>

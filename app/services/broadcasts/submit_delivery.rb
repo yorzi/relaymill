@@ -17,21 +17,14 @@ module Broadcasts
     end
 
     def submit
-      OutboundCalls.check_transactions!
-      submission = claim
-      return unless submission
-
-      attempt, account, payload = submission
-      sender = RelayMill::Senders::Registry.fetch(account.provider)
-      result, message_id, rejection = sender.submit_marketing(account: account, payload: payload)
-      attempt.record_response!(result, message_id, rejection_code: rejection)
-      attempt
+      MarketingSubmission.submit { claim }
     end
 
     def claim
       return if Broadcasts.dispatch_paused?
 
       @delivery.with_lock do
+        return unless @delivery.broadcast_id
         if @request
           return unless authorized_retry?
         else
@@ -62,23 +55,8 @@ module Broadcasts
         identity = BroadcastRecipient.frozen_identity(broadcast, @delivery.contact_id, @delivery.channel_identity_id)
         return if @request && @delivery.delivery_attempt.address_digest != identity.address_digest
 
-        token = TopicUnsubscribe.issue(identity, topic: broadcast.topic)
-        reference = SecureRandom.uuid
-        consent = TrackingConsent.for_approval(approval, identity)
-        message = MarketingMessage.render(broadcast, identity, profile, unsubscribe_token: token, reference: reference, consent: consent)
-        # Persist the uncertain outcome before leaving the transaction. A crash
-        # after this point must never turn the same attempt back into a claim.
-        payload = { from_email_address: account.from_address, destination: { to_addresses: [ identity.address ] },
-          content: { simple: message } }
-        unless account.smtp?
-          payload[:configuration_set_name] = profile.fetch("configuration_set")
-          payload[:email_tags] = [ { name: "relaymill_attempt", value: reference } ]
-        end
-        @delivery.update!(status: "unknown")
-        attempt = @delivery.delivery_attempts.create!(reference: reference, outcome: "unknown", started_at: Time.current,
-          unsubscribe_digest: TopicUnsubscribe.digest(token), retry_of_id: @request&.attempt_id, authorized_by_id: @request&.user&.id,
-          address_digest: identity.address_digest, topic_arn: account.smtp? ? "" : profile.fetch("topic_arn"))
-        [ attempt, account, payload ]
+        MarketingSubmission.prepare(@delivery, broadcast, identity, profile, consent: TrackingConsent.for_approval(approval, identity),
+          previous: (@delivery.delivery_attempt if @request), operator: @request&.user)
       rescue ContactText::Invalid
         @delivery.update!(status: "failed") unless @request
         nil

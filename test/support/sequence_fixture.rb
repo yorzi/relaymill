@@ -24,6 +24,22 @@ module SequenceFixture
         body_markdown: "Edition two for {{ contact.name }}.", email_format: "studio_letter", offset_minutes: 60, expires_minutes: 120 } ]
   end
 
+  def browser_outcomes
+    version = SequenceVersion.submit!(@workspace.sequences.create!(name: "Field guide"), @user,
+      attributes: @fields, steps: [ @steps.first.merge(offset_minutes: 0), @steps.second ])
+    raise unless version.decide!(@user, "approved") == :ok
+    @attempts.first(2).each { |attempt| raise unless record_event(attempt) }
+    endpoint = "https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails"
+    WebMock.stub_request(:post, endpoint).to_timeout
+    WebMock.stub_request(:post, endpoint).with do |request|
+      JSON.parse(request.body).dig("Destination", "ToAddresses") == [ @readers.second.address ]
+    end.to_return_json(status: 400, headers: { "x-amzn-errortype" => "MessageRejected" }, body: { message: "Refused" })
+      .then.to_return_json(body: { MessageId: "retry-accepted" })
+    DispatchSequenceStepsJob.perform_now
+    raise unless version.enrollments.order(:id).map { |member| member.deliveries.sole.status } == %w[unknown failed]
+    endpoint
+  end
+
   def permit_topic(identity, topic)
     identity.marketing_permissions.create!(address_version: identity.address_version, topic: topic, granted_at: 1.day.ago,
       recorded_by: @user, source: "Fixture")

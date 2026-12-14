@@ -1,6 +1,6 @@
 # Review email sequences
 
-This private preview records decisions, enrollment and the first planned step. No sequence worker submits email. The existing marketing broadcast worker remains separate. Use synthetic contacts and local provider fixtures for this drill.
+Approval now authorizes scheduled email through the configured marketing sender for each step. An approval from the earlier enrollment-only preview cannot send. The new approval binds dispatch to the reviewed version and applies only to new qualifying events. Use synthetic contacts, local SMTP and intercepted SES requests for this drill. Do not enable a production channel to reproduce it.
 
 ## Submit and review
 
@@ -15,6 +15,24 @@ Only delivery feedback from the authenticated SES notification route matching th
 
 The first effective instant anchors consecutive half-open UTC windows. Changes to the length and ordinary increases take effect at the next boundary. A lower limit or an explicitly reviewed immediate increase applies at approval. Replaying a delivery, including under a second notification ID, cannot allocate another place. A person can enter only once per version per period and cannot have overlapping open entries. Limits, the decision and the first due time share the receipt transaction. The scheduled version check advances windows and stops obsolete and expired work once per minute. There is no automatic catch-up.
 
+## Review step outcomes
+
+The worker scans due enrollments every minute. Each step has one delivery bound to its workspace, approved version, enrollment, recipient identity, address version and sender. The worker checks the source delivery, consent, suppression, identity, timing and previous acceptance before starting. It commits an uncertain attempt before calling the provider outside the transaction. It never reclaims a committed uncertain attempt. A transaction that rolled back before the call leaves the original step due.
+
+Expand a delivery in **Enrollment history** to review its attempts and receipts. Open and click tracking is disabled for sequence steps. Sequence messages include the postal address and direct topic unsubscribe link. Their receipts cannot trigger another sequence.
+
+| Result | Interpretation and next action |
+|---|---|
+| Acceptance unconfirmed | Keep the original evidence. The next step waits. Resume, queue replay and repeated notifications cannot repeat the first step. Independent enrollments continue. |
+| Accepted by provider | A matching provider response or verified SES Send event is sufficient for one adjacent step. SMTP acceptance has no delivery receipt. Check the original planned time. |
+| Delivered | The original step has delivery evidence. A late event cannot move the cursor backwards, reactivate a stopped enrollment or override a complaint. |
+| Failed | Only a confirmed non-acceptance qualifies for a retry. A member with approval authority and the administrator or editor role can check the confirmation and select **Retry this step once**. This authorizes a new attempt on the same delivery, linked to the previous attempt and user. A stale form cannot retry a later attempt. |
+| Paused or stopped | Check the enrollment and approval. A manual pause keeps the time and evidence. Deadlines still apply. Replacement, expiration, withdrawal, suppression and exit cannot be reversed by resuming. |
+
+A verified acceptance received late can advance the original step once if it and the next step are still eligible and unexpired. The next due time is measured from the original event. It is never restarted from the response time. The worker checks again before making that call.
+
+An explicit retry requires a supported SES rejection or an SMTP 450, 451 or 452 refusal. The internal `Ses::ReconcileRejection` adapter can match a retained typed SES SendEmail refusal against the sender, destination, attempt reference, configuration set, region and account. It records a receipt while preserving the inconclusive response. No operator or HTTP action can manufacture this evidence. There is no live provider lookup or guarantee of later evidence after a timeout. Unresolved attempts can remain on hold indefinitely.
+
 ## Recovery and checks
 
 Keep dispatch paused throughout [snapshot recovery](UPGRADE_DRILL.md#pause-scheduled-broadcasts-during-recovery). Preserve the primary database with the four sequence tables and the corresponding receipt, identity, permission and suppression records. A receipt processed while dispatch is paused can update its original delivery but cannot admit a member. A missing decision, changed version, changed consumed count or missing event needs reconciliation from an independent source. Never clear the counters to resume.
@@ -22,9 +40,13 @@ Keep dispatch paused throughout [snapshot recovery](UPGRADE_DRILL.md#pause-sched
 Run the following in an isolated test environment with compiled assets.
 
 ```sh
-bin/rails test test/sequence_test.rb test/marketing_delivery_test.rb test/engagement_test.rb
+bin/rails test test/sequence_test.rb test/sequence_dispatch_test.rb test/marketing_delivery_test.rb test/engagement_test.rb
 bin/test-browser-s0 --sequence
 bin/test-browser-s0 --sequence-zh
+bin/test-browser-s0 --steps
+bin/test-browser-s0 --steps-zh
 ```
 
-The Rails checks include three concurrent arrivals for two places, duplicate approvals, event replay, invalid signatures, workspace separation, term and period boundaries, explicit expansion, changes in permission and identity, revocation and pause. The two loopback Chromium checks verify both steps, the first visible line at 360 × 640, keyboard toggles, larger type, revision links and no new attempts or engagement events. Provider submission, unknown-result reconciliation, additional trigger sources and live deliverability remain unverified.
+The Rails checks include three concurrent arrivals for two places, duplicate approvals, event replay, invalid signatures, workspace separation, term and period boundaries, explicit expansion, changes in permission and identity, revocation and pause. The approval browser checks verify both steps, the first visible line at 360 × 640, keyboard toggles, larger type, revision links and zero new attempts. The two outcome checks show one held member and one refusal. Confirm the retry and verify two linked attempts, provider acceptance, a scheduled second step and no repeated submission after refresh.
+
+In the A/B/C drill, A and B share an approval. C has A’s contact but a different approved sequence and permission. A times out. With no matching evidence, the second-step call counts are 0, 1, 1. After revocation or expiry they are 0, 0, 1. A topic-only withdrawal leaves 0, 1, 1. Matching acceptance and repeated workers give 1, 1, 1 at the original due time. Confirmed refusal plus one authorized retry yields two first-step calls and one second-step call for A. Provider outcomes are synthetic or loopback observations. Live feedback, DKIM coverage and inbox delivery remain unverified.

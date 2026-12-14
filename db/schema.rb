@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_000600) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_000700) do
   create_table "address_suppressions", force: :cascade do |t|
     t.integer "workspace_id", null: false
     t.string "channel_type", null: false
@@ -154,8 +154,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_000600) do
 
   create_table "deliveries", force: :cascade do |t|
     t.integer "workspace_id", null: false
-    t.integer "broadcast_id", null: false
-    t.integer "broadcast_approval_id", null: false
+    t.integer "broadcast_id"
+    t.integer "broadcast_approval_id"
     t.integer "channel_account_id", null: false
     t.integer "contact_id", null: false
     t.integer "channel_identity_id", null: false
@@ -166,8 +166,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_000600) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.boolean "marketing", default: false, null: false
+    t.integer "sequence_enrollment_id"
+    t.integer "sequence_version_id"
+    t.integer "sequence_step_id"
     t.index ["broadcast_id", "contact_id", "channel_type"], name: "idx_on_broadcast_id_contact_id_channel_type_36446246b4", unique: true
     t.index ["marketing", "status", "id"], name: "index_deliveries_on_marketing_and_status_and_id"
+    t.index ["sequence_enrollment_id", "sequence_step_id"], name: "one_delivery_per_member_step", unique: true
+    t.check_constraint "(broadcast_id IS NOT NULL AND broadcast_approval_id IS NOT NULL AND sequence_version_id IS NULL AND sequence_step_id IS NULL AND sequence_enrollment_id IS NULL) OR (broadcast_id IS NULL AND broadcast_approval_id IS NULL AND marketing = 1 AND sequence_version_id IS NOT NULL AND sequence_step_id IS NOT NULL AND sequence_enrollment_id IS NOT NULL)", name: "delivery_authority"
     t.check_constraint "(status = 'suppressed' AND suppression_reason IS NOT NULL) OR (suppression_reason IS NULL AND (status = 'claiming' OR (marketing = 1 AND status IN ('unknown','failed','provider_accepted','delivered','bounced','complained'))))", name: "delivery_status"
     t.check_constraint "channel_type = 'email' AND address_version > 0"
   end
@@ -799,6 +804,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_000600) do
   add_foreign_key "deliveries", "broadcast_approvals", column: ["broadcast_id", "broadcast_approval_id"], primary_key: ["broadcast_id", "id"]
   add_foreign_key "deliveries", "broadcasts", column: ["workspace_id", "broadcast_id"], primary_key: ["workspace_id", "id"]
   add_foreign_key "deliveries", "channel_accounts", column: ["workspace_id", "channel_account_id"], primary_key: ["workspace_id", "id"]
+  add_foreign_key "deliveries", "sequence_enrollments", column: ["workspace_id", "sequence_version_id", "sequence_enrollment_id", "contact_id", "channel_identity_id", "address_version"], primary_key: ["workspace_id", "sequence_version_id", "id", "contact_id", "channel_identity_id", "address_version"]
+  add_foreign_key "deliveries", "sequence_steps", column: ["workspace_id", "sequence_version_id", "sequence_step_id", "channel_account_id"], primary_key: ["workspace_id", "sequence_version_id", "id", "channel_account_id"]
   add_foreign_key "delivery_attempts", "deliveries"
   add_foreign_key "delivery_attempts", "delivery_attempts", column: ["delivery_id", "retry_of_id"], primary_key: ["delivery_id", "id"]
   add_foreign_key "delivery_attempts", "users", column: "authorized_by_id"

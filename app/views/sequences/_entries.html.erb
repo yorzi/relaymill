@@ -1,13 +1,27 @@
 <section>
   <h2><%= t("flow.events") %></h2>
+  <% if flash[:sequence_result] %><p role="status"><%= flash[:sequence_result] %></p><% end %>
   <% if @entries.empty? %><p><%= t("flow.empty") %></p><% end %>
   <% @entries.first(50).each do |entry| %>
-    <article>
+    <article id="entry-<%= entry.id %>">
       <p><strong><%= t("flow.contact", id: entry.contact_id) %> · <%= t("flow.#{entry.status}") %></strong> · <%= t("flow.event", id: entry.source_delivery_id) %></p>
       <% if entry.reason %><p><%= t("flow.why.#{entry.reason}", default: entry.reason.humanize) %></p><% end %>
       <% if entry.occurred_at %><p><%= delivery_time(entry.occurred_at) %></p><% end %>
       <% if entry.current_step %>
-        <p><%= t("flow.step", number: entry.current_step.position) %> · <%= delivery_time(entry.due_at) %></p>
+        <% sent = entry.deliveries.index_by(&:sequence_step_id) %>
+        <ol class="step-outcome">
+          <% @version.steps.each do |step| %>
+            <% delivery = sent[step.id] %>
+            <% state = sequence_step_state(entry, step, delivery, sent[entry.current_step_id]) %>
+            <li data-state="<%= state %>">
+              <strong><%= t("flow.step", number: step.position) %> · <%= t("flow.result.#{state}") %></strong>
+              <p><%= t("flow.planned") %> · <%= delivery_time(entry.occurred_at + step.offset_minutes.minutes) %></p>
+              <% if delivery %>
+                <%= render "evidence", entry: entry, delivery: delivery %>
+              <% end %>
+            </li>
+          <% end %>
+        </ol>
         <% if current_membership.role != "viewer" && %w[running paused].include?(entry.status) %>
           <div class="review-actions">
             <% [ entry.status == "paused" ? "resume" : "pause", "exit" ].each do |operation| %>

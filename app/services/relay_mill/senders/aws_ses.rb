@@ -20,12 +20,15 @@ module RelayMill
 
         # Only persist known SDK types. Never use an HTTP status alone as
         # authorization evidence or retain text returned by the provider.
-        rejection = case error
+        [ "failed", nil, rejection_code(error) ]
+      end
+
+      def self.rejection_code(error)
+        case error
         when Aws::SESV2::Errors::MessageRejected then "MessageRejected"
         when Aws::SESV2::Errors::TooManyRequestsException then "TooManyRequestsException"
         when Aws::SESV2::Errors::SendingPausedException then "SendingPausedException"
         end
-        [ "failed", nil, rejection ]
       end
 
       def self.setup_test(account:, user:)

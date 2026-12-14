@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S2 · FR-04-AC-02/03/04, D-019 · ordered email steps | Follow the [dispatch and recovery checks](../human/SEQUENCES.md#review-step-outcomes). | PASS · LOCAL · WORK-20261214-92 · Simulated SES, signed synthetic events and loopback SMTP. Per-member holds, original times, confirmations, retries, expired work, prior approval isolation and migration checks. Live delivery still pending. |
 | S2 · FR-04-AC-03 and FR-10-AC-03 partial · email sequences | Run the [enrollment and review drill](../human/SEQUENCES.md). | PASS · LOCAL · WORK-20261214-89 · Verified synthetic SES delivery source, two-step previews, one approval and two places under contention, replacement and withdrawal. Sequence dispatch and D-019 remain open. |
 | S2 · FR-11-AC-02 and FR-05-AC-02 partial · post-send review | Run the [post-send comparison](../../RE_ENTRY.md#compare-earlier-broadcasts). | PASS · LOCAL · WORK-20261214-86 · Three to five prior sends, missing SMTP metrics, retry ordering, aggregate-only intercepted OpenAI and Anthropic requests and two languages. Real model quality and live receipts remain open. |
 | S2 · FR-11-AC-01 and FR-11-AC-02 partial · email engagement | Run the [engagement checks](../../RE_ENTRY.md#review-email-engagement). | PASS · LOCAL · WORK-20261214-83 · Separate grant, HTML-only instrumentation, registered redirects, five-second scanner window, distinct estimates, revocation and expiry. No mailbox, human-read or AI review evidence. |

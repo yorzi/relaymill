@@ -16,6 +16,7 @@ Rails.application.routes.draw do
         get "versions/:version_id", action: :show, as: :review
         post "versions/:version_id/decide", action: :decide, as: :decide
         post "versions/:version_id/entries/:entry_id", action: :change, as: :change
+        post "versions/:version_id/entries/:entry_id/deliveries/:delivery_id/retry", action: :retry_delivery, as: :retry_delivery
       end
     end
     resources :mcp_tokens, only: %i[index create destroy]

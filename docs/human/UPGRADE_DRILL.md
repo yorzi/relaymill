@@ -25,6 +25,12 @@ The migration adds the optional link digest and first attributed withdrawal time
 
 During a rollback retain the newer records separately and reconcile all withdrawals, including those arriving while the old version is active. Older versions can enforce an opt-out but cannot identify its originating attempt. Keep dispatch paused until the recipient preferences and post-snapshot delivery history have been checked. Use the [report checks](../../RE_ENTRY.md#review-unsubscribes) and the migration test on a disposable database.
 
+## Preserve sequence deliveries
+
+Migration `20261214000700` retains broadcast targets and adds distinct version, enrollment and step references to deliveries. An older enrollment-only approval lacks the dispatch terms. Its outstanding work must stop, and later approval cannot claim its due steps or reset period usage. Recheck the current UTC period before resubmission.
+
+Keep dispatch paused in every process on both sides. Preserve each delivery, original attempt reference, provider evidence and linked retry with the exact sequence version and next due time. A receipt can still update the original delivery during the pause. It cannot start a new step until dispatch resumes and the original terms are checked again. Do not resume from a primary that lacks evidence of later attempts. The migration refuses reversal when any sequence delivery exists. Use the earlier application with its own original snapshot, isolate all outbound traffic and reconcile separately before any cutover.
+
 ## Preserve attempt history
 
 Migration `20261214000300` keeps existing attempt and receipt IDs. It allows one original attempt per delivery and one authorized successor per rejected attempt. It refuses reversal after storing refusal evidence or an authorization. Exercise this separately with `bin/rails test test/delivery_retry_migration_test.rb` against an isolated test environment. The migration test uses a disposable in-memory database with existing linked rows.

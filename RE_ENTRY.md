@@ -14,7 +14,7 @@ Ordinary accounts use `/registration/new` and `/session/new`. Configure `INVITE_
 
 ### Review email sequences
 
-Follow the [sequence approval and enrollment drill](docs/human/SEQUENCES.md) after migrating the primary. Verified SES broadcast deliveries can record the first due step. This preview does not dispatch sequence messages.
+Follow the [sequence review and dispatch drill](docs/human/SEQUENCES.md) after migrating the primary. New approvals can send scheduled emails through a configured marketing sender. Approvals from the enrollment-only preview cannot authorize dispatch. Keep all production senders disconnected during a synthetic rehearsal.
 
 ### Create contacts
 

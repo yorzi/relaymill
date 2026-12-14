@@ -41,7 +41,7 @@
       <p><strong><%= t("flow.use", used: @sequence.used, limit: @sequence.period_limit) %></strong> · <%= delivery_time(@sequence.period_start) %> → <%= delivery_time(@sequence.period_end) %></p>
       <p><%= t(@version.expand_now? ? "flow.expand" : "flow.defer") %></p>
     <% end %>
-    <p class="sequence-note"><%= t("flow.preview") %></p>
+    <p class="sequence-note"><%= t(Broadcasts.dispatch_paused? ? "flow.halted" : "flow.preview") %></p>
     <% if current_membership.approver? %>
       <% actions = @version.status == "approved" ? %w[revoked] : (@version.status == "pending" && !@changed && !@expired ? %w[approved rejected] : []) %>
       <div class="review-actions">

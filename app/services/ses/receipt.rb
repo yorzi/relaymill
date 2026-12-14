@@ -16,7 +16,7 @@ module Ses
       return false unless mail["destination"] == targets
 
       attempt = lookup(mail)
-      return false unless attempt && attempt.delivery.broadcast_approval.sender["from_address"] == mail["source"]
+      return false unless attempt && attempt.delivery.sender_snapshot&.fetch("from_address", nil) == mail["source"]
       digest = ChannelIdentity.digest_for(@account.workspace_id, "email", targets.first.strip.downcase)
       return false unless digest == attempt.address_digest
 
@@ -38,7 +38,11 @@ module Ses
           SequenceEnrollment.suppress!(@account.workspace_id, digest)
         end
         delivery.update!(status: status) if delivery.status == "failed" || PRIORITY.index(status) > PRIORITY.index(delivery.status)
-        Sequences::Enroll.from_receipt(receipt, @event.dig("delivery", "timestamp")) if status == "delivered"
+        if delivery.sequence_enrollment_id
+          Sequences::Progress.reconcile!(delivery)
+        elsif status == "delivered"
+          Sequences::Enroll.from_receipt(receipt, @event.dig("delivery", "timestamp"))
+        end
         true
       end
     rescue ActiveRecord::RecordNotUnique

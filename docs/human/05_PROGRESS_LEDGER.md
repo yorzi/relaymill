@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-92 — Dispatch ordered sequence steps and reconcile only the matching attempt
+
+The [A/B/C dispatch drill](SEQUENCES.md#review-step-outcomes) passed 101 focused tests with 1,612 assertions. The complete suite passed 210 with 2,996. A timed-out first step left the second-step counts at 0, 1, 1. Revocation and expiry gave 0, 0, 1. A single topic withdrawal preserved C. Signed synthetic feedback, an early callback, concurrent workers and a loopback SMTP acceptance each advanced once. A retained synthetic SDK refusal and one authorized retry produced 2 then 1 calls for A. Earlier enrollment-only approvals could not dispatch. Eight Chromium checks passed, including both languages for review and retry. No live provider, inbox or external send. Unknown outcomes without evidence remain held.
+
 ### WORK-20261214-89 — Review bounded email sequences and enroll from verified broadcast deliveries
 
 The [sequence drill](SEQUENCES.md) passed 77 focused tests with 1,043 assertions. All 186 Core tests passed with 2,427 assertions. Two simultaneous approvals produced one active version. Three concurrent events consumed exactly two places. Duplicate notifications, backdating, late arrivals, replacement, pause, exit, withdrawal and suppression did not replenish the period. A signed local SNS fixture distinguished acceptance, delivery and complaint. Chromium 159 showed both languages at 360 × 640 with the first body at 340 px, keyboard toggles, zoom, original links and no new attempts or engagement events. Approval, marketing and retry browser regressions passed. Only the first due intent is recorded. Sequence submission to providers and D-019 remain open.
