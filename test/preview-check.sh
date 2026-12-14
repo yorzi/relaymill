@@ -1,6 +1,8 @@
 #!/bin/sh
 # Run the installer against a disposable checkout and a strictly read-only Docker double.
 set -eu
+# Some POSIX shells retain assignments made before a function call.
+# Isolate each case that overrides the environment.
 cd "$(dirname "$0")/.."
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -51,16 +53,16 @@ for port in 1024 18443 65535; do
   grep -q "port $port," result
 done
 for port in '' 0 443 08443 65536 10000000000000 '8443:9443' '8443-8444' '8443 '; do
-  RELAYMILL_LOCAL_PORT=$port refuses 'RELAYMILL_LOCAL_PORT' --local
+  ( RELAYMILL_LOCAL_PORT=$port refuses 'RELAYMILL_LOCAL_PORT' --local )
 done
 TEST_OWNER=$(pwd -P) ./install.sh --check >/dev/null
 refuses 'Usage:' --check --local
-DOCKER_HOST=tcp://example.invalid refuses 'local Docker engine' --check
-DOCKER_CONTEXT=other DOCKER_HOST=unix:///var/run/docker.sock TEST_ENDPOINT=ssh://example.invalid refuses 'local Docker engine' --check
-TEST_OWNER=/another/checkout refuses 'Another checkout' --check
-TEST_CONFIG=1 refuses 'configuration validation failed' --check
+( DOCKER_HOST=tcp://example.invalid refuses 'local Docker engine' --check )
+( DOCKER_CONTEXT=other DOCKER_HOST=unix:///var/run/docker.sock TEST_ENDPOINT=ssh://example.invalid refuses 'local Docker engine' --check )
+( TEST_OWNER=/another/checkout refuses 'Another checkout' --check )
+( TEST_CONFIG=1 refuses 'configuration validation failed' --check )
 for mode in --check --local --stop --status; do
-  TEST_QUERY=error refuses 'Cannot check which checkout' "$mode"
+  ( TEST_QUERY=error refuses 'Cannot check which checkout' "$mode" )
 done
 [ ! -e storage ] && [ ! -e unexpected ] || exit 1
 mkdir -p deploy/local
@@ -75,9 +77,9 @@ refuses 'must differ' --local
 printf '%s\n' "$web" "$proxy" > deploy/local/images
 ./install.sh --check >result
 grep -q 'Dispatch paused' result
-TEST_IMAGE=missing refuses 'Load both preview images' --local
-TEST_PLATFORM=linux/arm64 refuses 'architecture mismatch' --local
-TEST_ID="$proxy" refuses 'ID or architecture mismatch' --local
+( TEST_IMAGE=missing refuses 'Load both preview images' --local )
+( TEST_PLATFORM=linux/arm64 refuses 'architecture mismatch' --local )
+( TEST_ID="$proxy" refuses 'ID or architecture mismatch' --local )
 [ ! -e storage ] && [ ! -e unexpected ] || exit 1
 mv deploy/local/images images
 mv Dockerfile Dockerfile.old

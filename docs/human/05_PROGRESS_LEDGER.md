@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-43 — Isolate preview checks across POSIX shells
+
+On macOS, environment assignments before a shell function persisted into later cases. The invalid port reached the next installer check and the remote endpoint reached the next host check. Each override now runs in a subshell. Both scripts passed on the same host, including 22 host scenarios. The read-only host probe also found the intended loopback port free on the shared Linux server. No services were installed by the probe.
+
 ### WORK-20261214-42 — Reduce repeated audience queries during delivery
 
 On Core 062eca6 the [53-reader rehearsal](SES_QUALIFICATION.md#check-withdrawals-between-submission-batches) counted 31,097 SELECTs across two submission scans. Loading pinned identities and contact inputs in slices and limiting the final eligibility decision to the current claim reduced this to 1,103 with the same seed. The full approval and target consent are checked again for each claim. A late withdrawal, revocation, replay and another reader's changed input all behaved as required. A separate test crossed the 500-row input boundary.

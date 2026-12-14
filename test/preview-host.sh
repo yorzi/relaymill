@@ -1,6 +1,8 @@
 #!/bin/sh
 # Test all host states with local command doubles. Never contact a Docker engine.
 set -eu
+# Some POSIX shells retain assignments made before a function call.
+# Isolate each case that overrides the environment.
 umask 077
 cd "$(dirname "$0")/.."
 probe="$PWD/bin/check-preview-host"
@@ -56,23 +58,23 @@ expect_probe 2 'decimal' 018443
 test ! -s "$CALLS"
 expect_probe 2 'outside' 70000
 expect_probe 2 'accessible' 18443 ./no-such-demo-directory
-DOCKER_HOST=tcp://example.invalid:12345 expect_probe 2 'Unix-socket'
+( DOCKER_HOST=tcp://example.invalid:12345 expect_probe 2 'Unix-socket' )
 test ! -s "$CALLS"
-DOCKER_CONTEXT=example ENDPOINT=ssh://example.invalid expect_probe 2 'Unix-socket'
+( DOCKER_CONTEXT=example ENDPOINT=ssh://example.invalid expect_probe 2 'Unix-socket' )
 test "$(cat "$CALLS")" = context
-DOCKER_HOST=tcp://example.invalid DOCKER_CONTEXT=local expect_probe 0 'No local TCP listener'
-PLATFORM=linux/arm64 expect_probe 1 'matching build'
-CONTAINERS=held expect_probe 1 'Existing relaymill-local'
-VOL=relaymill-local_web_socket expect_probe 1 'Volume relaymill-local_web_socket'
-VOL=relaymill-local_caddy_data expect_probe 1 'Volume relaymill-local_caddy_data'
-VOL=unrelated-relaymill-local_test NET=unrelated-relaymill-local_test expect_probe 0 'No local TCP listener'
-NET=relaymill-local_preview expect_probe 1 'Network relaymill-local_preview'
-NET=relaymill-local_default expect_probe 1 'Network relaymill-local_default'
-NO_VOLUMES=1 expect_probe 2 'Cannot check trial volumes'
-LISTENER=active expect_probe 1 'already in use'
-NO_SS=1 expect_probe 2 'Cannot check the selected TCP port'
-NO_DOCKER=1 expect_probe 2 'Cannot determine the Docker endpoint'
-DOCKER_HOST=unix:///example.sock NO_DOCKER=1 expect_probe 2 'Cannot access the Docker engine'
+( DOCKER_HOST=tcp://example.invalid DOCKER_CONTEXT=local expect_probe 0 'No local TCP listener' )
+( PLATFORM=linux/arm64 expect_probe 1 'matching build' )
+( CONTAINERS=held expect_probe 1 'Existing relaymill-local' )
+( VOL=relaymill-local_web_socket expect_probe 1 'Volume relaymill-local_web_socket' )
+( VOL=relaymill-local_caddy_data expect_probe 1 'Volume relaymill-local_caddy_data' )
+( VOL=unrelated-relaymill-local_test NET=unrelated-relaymill-local_test expect_probe 0 'No local TCP listener' )
+( NET=relaymill-local_preview expect_probe 1 'Network relaymill-local_preview' )
+( NET=relaymill-local_default expect_probe 1 'Network relaymill-local_default' )
+( NO_VOLUMES=1 expect_probe 2 'Cannot check trial volumes' )
+( LISTENER=active expect_probe 1 'already in use' )
+( NO_SS=1 expect_probe 2 'Cannot check the selected TCP port' )
+( NO_DOCKER=1 expect_probe 2 'Cannot determine the Docker endpoint' )
+( DOCKER_HOST=unix:///example.sock NO_DOCKER=1 expect_probe 2 'Cannot access the Docker engine' )
 expect_probe 2 'Unsupported trial platform' 18443 . unknown
-PLATFORM=linux/arm64 expect_probe 0 'No local TCP listener' 18443 . linux/arm64
+( PLATFORM=linux/arm64 expect_probe 0 'No local TCP listener' 18443 . linux/arm64 )
 expect_probe 1 'matching build' 18443 . linux/arm64
