@@ -44,6 +44,11 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
   end
 
   if ARGV == ["--ses-channel"]
+    require_relative "../test/support/local_smtp"
+    Rails.application.config.x.smtp_channels = { "workspace_#{Workspace.sole.id}": {
+      enabled: true, host: "smtp.example.test", ipv4: "93.184.216.34", port: 587, username: SecureRandom.hex(12),
+      password: SecureRandom.hex(16), from_address: "sender@example.test", reply_to: "replies@example.test"
+    } }
     require "webmock"
     WebMock.enable!
     WebMock.disable_net_connect!

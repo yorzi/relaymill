@@ -29,7 +29,27 @@ try {
   await page.getByRole("status").filter({ hasText: "account sending disabled" }).waitFor()
   await page.getByRole("button", { name: "Send test email to me" }).click()
   await page.getByRole("status").filter({ hasText: "acceptance is unknown" }).waitFor()
-  console.log("Chromium " + browser.version() + " saved the SES channel and displayed the simulated timeout")
+  await page.getByRole("link", { name: "SMTP", exact: true }).click()
+  const smtp = page.locator("#smtp")
+  await smtp.getByText(/Reply-To · replies@example.test/).waitFor()
+  await smtp.getByRole("button", { name: "Activate SMTP sender" }).click()
+  await smtp.getByRole("status").filter({ hasText: "No message was sent" }).waitFor()
+  await smtp.getByText(/Marketing is off/).waitFor()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
+  await page.goto(origin)
+  await page.getByRole("link", { name: "Broadcast drafts" }).click()
+  await page.getByLabel("Draft name").fill("Sender check")
+  await page.getByLabel("Topic key").fill("product-updates")
+  await page.getByRole("button", { name: "Create draft" }).click()
+  const sender = page.getByLabel("Sender", { exact: true })
+  for (const label of ["sender@example.test · SMTP", "sender@example.test"]) {
+    await sender.selectOption({ label })
+    await page.getByRole("button", { name: "Save draft details" }).click()
+    await page.waitForFunction(expected => document.querySelector("#broadcast_channel_account_id option[selected]")?.textContent === expected, label)
+    await page.reload()
+    assert.equal(await sender.locator("option:checked").textContent(), label)
+  }
+  console.log("Chromium " + browser.version() + " checked SES timeout, SMTP activation and switching senders at 360 px")
 } finally {
   await browser.close()
 }

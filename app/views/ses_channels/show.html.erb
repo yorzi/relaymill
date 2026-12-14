@@ -1,6 +1,7 @@
 <main class="contact-detail settings-panel">
   <%= link_to @workspace.name, root_path %>
   <h1>Email channel</h1>
+  <%= link_to "SMTP", "#smtp" %>
   <% if flash[:notice] %><p role="status"><%= flash[:notice] %></p><% end %>
   <%= render "ses_channels/form", account: @account, workspace: @workspace, url: workspace_ses_channel_path(@workspace), chinese: current_user.locale == "zh-CN" %>
   <% if @account %>
@@ -12,4 +13,5 @@
     <% end %>
     <%= render "ses_channels/marketing_check", account: @account %>
   <% end %>
+  <%= render "smtp_channels/settings", chinese: current_user.locale == "zh-CN" %>
 </main>

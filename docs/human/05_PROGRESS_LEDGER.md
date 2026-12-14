@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-74 — Activate a workspace SMTP sender and record acceptance without delivery claims
+
+The [SMTP procedure](SMTP_QUALIFICATION.md) covers both TLS modes, single-mailbox activation, credential rotation, marketing checks and rollback. The existing permission and approval path selects the adapter. Timeout or disconnect after DATA held one attempt. Losing QUIT after acceptance preserved the result. Both MIME parts included the same working withdrawal link. A saved SMTP identity blocked destructive migration reversal. The isolated suite passed 134 tests and 1,681 assertions. Chromium exercised same-address sender selection, SES submission and local-only review. No external delivery, relay signature or inbox was tested.
+
 ### WORK-20261214-70 — Retain minimal contact deletion evidence in the destroy transaction
 
 A contact destroy now stores its workspace, original ID, timestamp and keyed fingerprint of the persisted contact and dependents. The callback runs before associated rows disappear. No web role, endpoint or deletion permission changed. The [upgrade drill](UPGRADE_DRILL.md#preserve-contact-deletion-evidence) describes rollback and direct SQL limits. The full suite passed 124 tests and 1,508 assertions. In an empty isolated test store the migration reversed and reapplied, then refused to drop a populated table. Independent export and recovery require a compatible operator tool.

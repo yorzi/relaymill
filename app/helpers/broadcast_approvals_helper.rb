@@ -4,8 +4,8 @@ module BroadcastApprovalsHelper
       "failed" => "failed", "suppressed" => "suppressed" }.fetch(filter)
   end
 
-  def delivery_result(status)
-    { "unknown" => "Awaiting confirmation", "provider_accepted" => "Accepted by SES", "bounced" => "Hard bounce",
+  def delivery_result(status, provider)
+    { "unknown" => "Awaiting confirmation", "provider_accepted" => "Accepted by #{provider}", "bounced" => "Hard bounce",
       "complained" => "Complaint", "claiming" => "Claimed locally", "delivered" => "Delivered", "failed" => "Failed",
       "suppressed" => "Suppressed" }.fetch(status, "Unavailable")
   end

@@ -6,7 +6,8 @@ module Broadcasts
     attr_reader :current, :accepted, :receipts, :rows, :more, :filter, :after, :read_at
 
     def initialize(approval, filter: nil, after: nil, details: true)
-      @filter = filter if FILTERS.key?(filter)
+      @smtp = approval.sender["provider"] == "smtp"
+      @filter = filter if filters.key?(filter)
       @after = after.to_s.to_i.clamp(0, 2**63 - 1)
       scope = approval.delivery_rows
       # Keep counts and details on the same snapshot while callbacks arrive.
@@ -15,7 +16,7 @@ module Broadcasts
         @current = scope.group(:status).count
         if approval.intent["marketing"]
           attempts = DeliveryAttempt.where(delivery_id: scope.select(:id))
-          @accepted = attempts.where.not(provider_message_id: nil).count
+          @accepted = attempts.where.not(provider_message_id: nil).or(attempts.where(outcome: "provider_accepted")).count
           @receipts = DeliveryReceipt.where(delivery_attempt_id: attempts.select(:id))
             .group(:event).distinct.count(:delivery_attempt_id)
           load_page(scope) if details
@@ -27,13 +28,25 @@ module Broadcasts
       @by_attempt.fetch(attempt.id, []).sort_by(&:last)
     end
 
+    def smtp?
+      @smtp
+    end
+
+    def provider_name
+      smtp? ? "SMTP" : "SES"
+    end
+
     def available_filters
-      FILTERS.filter_map do |key, status|
+      filters.filter_map do |key, status|
         [ key, current[status] ] if key != filter && current[status]
       end
     end
 
     private
+
+    def filters
+      smtp? ? FILTERS.except("awaiting_feedback") : FILTERS
+    end
 
     def load_page(scope)
       scope = scope.where(status: FILTERS.fetch(filter)) if filter

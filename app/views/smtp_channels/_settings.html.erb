@@ -1,0 +1,34 @@
+<section id="smtp" class="local-checks" tabindex="-1" aria-labelledby="smtp-heading">
+  <h2 id="smtp-heading">SMTP</h2>
+  <% if flash[:smtp_notice] %><p role="status"><%= flash[:smtp_notice] %></p><% end %>
+  <% if @smtp_settings %>
+    <p><%= @smtp_settings.port == 465 ? "TLS · 465" : "STARTTLS · 587" %></p>
+    <p><%= chinese ? "发件地址" : "From" %> · <%= @smtp_settings.from_address %></p>
+    <% if @smtp_settings.reply_to %><p><%= chinese ? "回复地址" : "Reply-To" %> · <%= @smtp_settings.reply_to %></p><% end %>
+    <% if @smtp_active %>
+      <p><%= chinese ? "可在草稿中选择此发件地址。SMTP 只报告受理结果。" : "Choose this sender in a draft. SMTP reports acceptance only." %></p>
+      <% if Broadcasts.dispatch_paused? %>
+        <p><%= I18n.t!("channel_tests.paused_hint", locale: current_user.locale) %></p>
+      <% else %>
+        <%= button_to (chinese ? "给自己发 SMTP 测试邮件" : "Send SMTP test to me"), test_email_workspace_smtp_channel_path(@workspace) %>
+      <% end %>
+      <% if current_user.instance_operator? %>
+        <p><%= chinese ? "通道版本" : "Channel revision" %> · <%= @smtp_account.updated_at.utc.iso8601(6) %></p>
+        <% findings = Broadcasts::MarketingProfile.diagnostics(@smtp_account) %>
+        <% if findings.empty? %>
+          <p><%= chinese ? "营销配置已通过本地检查。发件身份与实际受理仍待验证。" : "Marketing settings passed local checks. Verify the sender and acceptance separately." %></p>
+        <% else %>
+          <% findings.each do |finding| %>
+            <p><%= I18n.t!("marketing_check.#{finding}", locale: current_user.locale) %></p>
+          <% end %>
+        <% end %>
+      <% end %>
+    <% else %>
+      <% if @smtp_account %><p><%= chinese ? "配置已更改，请核对后重新启用。原审批将失效。" : "Check the changed settings. Reactivation invalidates earlier approvals." %></p><% end %>
+      <%= button_to (chinese ? "启用 SMTP 发件地址" : "Activate SMTP sender"), workspace_smtp_channel_path(@workspace),
+        method: :patch, params: { from_address: @smtp_settings.from_address, reply_to: @smtp_settings.reply_to } %>
+    <% end %>
+  <% else %>
+    <p><%= chinese ? "SMTP 不可用。请实例运营者检查此工作空间的加密配置。" : "SMTP is unavailable. Ask the operator to check this workspace’s encrypted settings." %></p>
+  <% end %>
+</section>

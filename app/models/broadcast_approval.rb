@@ -27,7 +27,7 @@ class BroadcastApproval < ApplicationRecord
       inputs = Broadcasts::Intent.input_digests(broadcast, snapshot)
       intent = Broadcasts::Intent.fields(broadcast, snapshot, inputs)
       digest = Broadcasts::Intent.digest(intent)
-      sender = broadcast.channel_account.slice(:provider, :region, :from_address)
+      sender = broadcast.channel_account.sender_snapshot
       active = broadcast.broadcast_approvals.current.first
       return active if active && active.intent_digest == digest && active.sender == sender
 
@@ -120,7 +120,7 @@ class BroadcastApproval < ApplicationRecord
 
   def matches_draft?
     inputs = Broadcasts::Intent.input_digests(broadcast, snapshot, previous: recipient_input_digests)
-    inputs == recipient_input_digests && broadcast.channel_account&.slice(:provider, :region, :from_address) == sender &&
+    inputs == recipient_input_digests && broadcast.channel_account&.sender_snapshot == sender &&
       Broadcasts::Intent.fields(broadcast, snapshot, inputs) == intent && Broadcasts::Intent.digest(intent) == intent_digest && audience_still_current?
   rescue Broadcasts::ContactText::Invalid, InvalidSubmission
     false

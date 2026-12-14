@@ -1,0 +1,43 @@
+# SMTP sender qualification
+
+Core accepts one operator-provisioned SMTP connection per workspace. An administrator can use the same sender address for SES and SMTP and choose between them in a draft. Setup, preview and marketing submissions are separate operations. A saved account gives no permission to send.
+
+## Provision and activate
+
+Keep dispatch paused until the operator has approved the intended activity. Run the primary migrations and provision Active Record encryption and the original instance secret. In the production Rails encrypted credentials, use the mapping `smtp_channels.workspace_<numeric workspace ID>`. Keep the keys and the encrypted credentials file outside source control and the recovery archive. Test and development boot with an empty mapping.
+
+| Key | Required value |
+|---|---|
+| `enabled` | Boolean `true` only for an authorized connection. |
+| `host` | Lowercase SMTP certificate hostname, with no protocol, port or path. |
+| `ipv4` | One operator-confirmed public IPv4 address for that hostname. The connection uses this literal address with the configured hostname for TLS. Verify the provider still serves the address after changes. |
+| `port` | Integer `587` for mandatory STARTTLS or `465` for implicit TLS. |
+| `username`, `password` | Dedicated account with submission permission. The client uses AUTH PLAIN inside verified TLS. |
+| `from_address`, optional `reply_to` | One authorized mailbox each. Omit Reply-To to use the sender. |
+
+Restart web and worker processes consistently after credential changes. Open **Email channel → SMTP** in the active workspace. Check the address and reply destination, then choose **Activate SMTP sender**. Activation only saves the identity and an encrypted keyed fingerprint. A change to the endpoint, identity or credentials prevents the old connection from being used. Reactivation supersedes active approvals. The operator can read the new channel revision in the panel.
+
+For an authorized controlled test, use **Send SMTP test to me**. The preview test also addresses the signed-in user only. Both actions observe the dispatch pause. A setup message does not exercise the marketing footer, permissions or unsubscribe headers.
+
+## Marketing gate
+
+Leave the nested `marketing` mapping absent or disabled for local preparation. Before setting `marketing.enabled` to boolean `true`, use the operator's separately authorized qualification evidence to set all of these fields in that mapping.
+
+| Key | Check |
+|---|---|
+| `channel_revision` | Exact UTC string displayed after activation, including fractional seconds. Quote this value in YAML. |
+| `public_origin` | HTTPS origin for the instance's working public unsubscribe endpoint, with no path or trailing slash. |
+| `postal_address`, `postal_address_verified` | Actual physical address for both message parts and boolean `true` after verification. |
+| `dkim_headers_verified` | Boolean `true` only after verifying the relay signs both unsubscribe headers on a received sample. |
+
+The relay must handle signing. Perform the [received-header check](SES_QUALIFICATION.md) and verify the actual signature independently. Confirm the provider accepts this sender, the signed one-click URL is usable, and withdrawals prevent subsequent sends. Local checks cannot establish these facts. Obtain explicit authorization for each external exercise and its recipients and limits.
+
+Select the address marked **SMTP** in a draft, save it and review the submitted identity, footer and scheduled time. The worker checks the approved configuration and current permission again before writing an uncertain attempt. Only a final 250 response after the message body records acceptance. A later disconnect during QUIT keeps that result. A disconnect or timeout while waiting for the message result stays unknown. Review uncertain attempts with the provider before considering another send. Neither unknown nor rejected submissions are automatically retried.
+
+## Verification and rollback
+
+Run `bin/rails test test/smtp_channel_test.rb test/marketing_delivery_test.rb test/ses_channel_test.rb test/ses_setup_test_email_test.rb` with disposable test storage. The SMTP fixture binds only to loopback, trusts a disposable certificate in that client, and captures synthetic envelopes and MIME. With assets built, run `bin/test-browser-s0 --ses-channel` to check activation and switching providers for the same sender.
+
+SMTP has no linked delivery, bounce or complaint feed here. Treat acceptance as distinct from delivery. Verify provider-side blocks and apply any outstanding withdrawals before resuming after a restore. This first implementation requires a fixed IPv4 destination and AUTH PLAIN. It has no DNS failover or IPv6 transport. The existing non-null SES region and topic fields are empty for SMTP and provider message IDs stay null.
+
+For rollback, pause dispatch, preserve the current data and follow the [upgrade drill](UPGRADE_DRILL.md). The migration refuses to discard a saved SMTP account's Reply-To. A pre-SMTP application cannot safely process SMTP drafts or attempts. Reconcile later submissions and withdrawals separately before restoring older code and its matching snapshot.

@@ -21,6 +21,8 @@ gem "rails_ai_admin", "1.0.0.rc1"
 gem "ruby_llm", "~> 2.2", require: false
 gem "mcp", "1.13.1", require: false
 gem "aws-sdk-sesv2", "~> 1", require: false
+gem "mail", "~> 2.9", require: false
+gem "net-smtp", "~> 0.5.2", require: false
 group :test do
   gem "minitest"
   gem "webmock", require: false

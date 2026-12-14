@@ -4,13 +4,37 @@ class ChannelAccount < ApplicationRecord
   serialize :credentials, coder: JSON, type: Hash
   encrypts :credentials
   normalizes :from_address, with: ->(address) { address.strip }
-  validates :provider, inclusion: { in: %w[aws_ses] }
-  validates :region, inclusion: { in: SES_REGIONS }
+  validates :provider, inclusion: { in: %w[aws_ses smtp] }
+  validates :region, inclusion: { in: SES_REGIONS }, unless: :smtp?
+  validates :region, inclusion: { in: [ "" ] }, if: :smtp?
+  validates :reply_to, absence: true, unless: :smtp?
+  validates :reply_to, format: { with: URI::MailTo::EMAIL_REGEXP }, length: { maximum: 254 }, allow_nil: true
   validates :from_address, format: { with: URI::MailTo::EMAIL_REGEXP }, length: { maximum: 254 }
-  after_update :invalidate_sender_approvals, if: -> { (saved_changes.keys & %w[from_address provider region]).any? }
-  validate :require_ses_credentials
+  after_update :invalidate_sender_approvals, if: :sender_changed?
+  validate :require_ses_credentials, unless: :smtp?
+  validate :require_smtp_binding, if: :smtp?
+
+  def smtp?
+    provider == "smtp"
+  end
+
+  def sender_label
+    smtp? ? "#{from_address} · SMTP" : from_address
+  end
+
+  def sender_snapshot
+    smtp? ? slice(:provider, :from_address, :reply_to).merge("channel_revision" => updated_at.utc.iso8601(6)) : slice(:provider, :region, :from_address)
+  end
 
   private
+
+  def sender_changed?
+    (saved_changes.keys & %w[from_address provider region reply_to]).any? || (smtp? && saved_change_to_credentials?)
+  end
+
+  def require_smtp_binding
+    errors.add(:credentials, :invalid) unless RelayMill::Senders::SmtpSettings.for_account(self)
+  end
 
   def invalidate_sender_approvals
     BroadcastApproval.current.where(broadcast_id: Broadcast.where(channel_account_id: id)).update_all(status: "superseded", updated_at: Time.current)

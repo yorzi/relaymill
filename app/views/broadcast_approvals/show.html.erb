@@ -38,8 +38,11 @@
     <% if @approval.intent["template_id"] == "studio_letter" %><p class="field-help">Studio letter · HTML and plain text</p><% end %>
     <dl>
       <div class="identity-row"><dt>Sender</dt><dd><%= @approval.sender.fetch("from_address") %></dd></div>
+      <% if @approval.sender["reply_to"] %>
+        <div class="identity-row"><dt>Reply-To</dt><dd><%= @approval.sender["reply_to"] %></dd></div>
+      <% end %>
       <% if profile %>
-        <div class="identity-row"><dt>Delivery</dt><dd>Marketing email via Amazon SES</dd></div>
+        <div class="identity-row"><dt>Delivery</dt><dd>Marketing email via <%= @approval.sender["provider"] == "smtp" ? "SMTP" : "Amazon SES" %></dd></div>
         <div class="identity-row"><dt>Postal address</dt><dd><%= profile.fetch("postal_address") %></dd></div>
         <div class="identity-row"><dt>Unsubscribe site</dt><dd><%= profile.fetch("public_origin") %></dd></div>
       <% else %>

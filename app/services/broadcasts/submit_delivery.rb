@@ -6,7 +6,7 @@ module Broadcasts
       return unless submission
 
       attempt, account, payload = submission
-      sender = RelayMill::Senders::Registry.fetch(:aws_ses)
+      sender = RelayMill::Senders::Registry.fetch(account.provider)
       result, message_id = sender.submit_marketing(account: account, payload: payload)
       attempt.record_response!(result, message_id)
     end
@@ -48,11 +48,14 @@ module Broadcasts
         # after this point must never turn the same attempt back into a claim.
         reference = SecureRandom.uuid
         payload = { from_email_address: account.from_address, destination: { to_addresses: [ identity.address ] },
-          configuration_set_name: profile.fetch("configuration_set"), content: { simple: message },
-          email_tags: [ { name: "relaymill_attempt", value: reference } ] }
+          content: { simple: message } }
+        unless account.smtp?
+          payload[:configuration_set_name] = profile.fetch("configuration_set")
+          payload[:email_tags] = [ { name: "relaymill_attempt", value: reference } ]
+        end
         @delivery.update!(status: "unknown")
         attempt = @delivery.create_delivery_attempt!(reference: reference, outcome: "unknown", started_at: Time.current,
-          address_digest: identity.address_digest, topic_arn: profile.fetch("topic_arn"))
+          address_digest: identity.address_digest, topic_arn: account.smtp? ? "" : profile.fetch("topic_arn"))
         [ attempt, account, payload ]
       rescue ContactText::Invalid
         @delivery.update!(status: "failed")

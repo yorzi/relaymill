@@ -4,7 +4,16 @@ module Broadcasts
     PLACEHOLDER = /\b(?:placeholder|your (?:postal )?address|tbd|todo|n\/?a|example|sample|lorem ipsum|test address|123 main st(?:reet)?)\b|占位|示例|待填|请填写|[{}<>\[\]]|[[:cntrl:]]/i
 
     def self.settings(account)
+      if account.smtp?
+        settings = RelayMill::Senders::SmtpSettings.for_account(account)
+        raise BroadcastApproval::InvalidSubmission, "Ask the operator to recheck the SMTP sender." unless settings
+
+        return settings.marketing
+      end
+
       Rails.application.config.x.ses_marketing["channel_#{account.id}".to_sym]
+    rescue ActiveRecord::Encryption::Errors::Base
+      raise BroadcastApproval::InvalidSubmission, "Check the instance encryption settings."
     end
 
     # Only the instance operator may attest to the sender, postal address and
@@ -17,8 +26,11 @@ module Broadcasts
         raise BroadcastApproval::InvalidSubmission, "Ask the operator to verify the marketing sender, postal address and unsubscribe settings."
       end
 
-      { "postal_address" => config[:postal_address].strip, "public_origin" => config[:public_origin], "topic_arn" => config[:topic_arn],
-        "channel_revision" => config[:channel_revision], "configuration_set" => config[:configuration_set] }
+      profile = { "postal_address" => config[:postal_address].strip, "public_origin" => config[:public_origin],
+        "channel_revision" => config[:channel_revision] }
+      return profile.merge("reply_to" => account.reply_to) if account.smtp?
+
+      profile.merge("topic_arn" => config[:topic_arn], "configuration_set" => config[:configuration_set])
     end
 
     # Local checks only. Never return operator configuration to the view.
@@ -27,6 +39,8 @@ module Broadcasts
       return [ :disabled ] unless config && config[:enabled] == true
 
       findings = issues(account, config)
+      return findings if account.smtp?
+
       # Certificate provisioning is checked independently on the receipt path.
       certificates = config[:signing_certificates]
       findings << :receipts unless certificates.is_a?(Hash) && certificates.values.any? { |pem| pem.is_a?(String) && pem.present? }
@@ -35,9 +49,11 @@ module Broadcasts
 
     def self.issues(account, config)
       findings = []
-      unless account.provider == "aws_ses" && config[:workspace_id] == account.workspace_id &&
+      if account.smtp?
+        findings << :smtp_sender unless config[:channel_revision] == account.updated_at.utc.iso8601(6)
+      elsif !(account.provider == "aws_ses" && config[:workspace_id] == account.workspace_id &&
           config[:from_address] == account.from_address && config[:region] == account.region &&
-          config[:channel_revision] == account.updated_at.utc.iso8601(6)
+          config[:channel_revision] == account.updated_at.utc.iso8601(6))
         findings << :sender
       end
       postal = config[:postal_address].is_a?(String) ? config[:postal_address].strip : ""
@@ -47,6 +63,8 @@ module Broadcasts
       end
       findings << :dkim unless config[:dkim_headers_verified] == true
       findings << :origin unless config[:public_origin].is_a?(String) && ORIGIN.match?(config[:public_origin])
+      return findings if account.smtp?
+
       set = config[:configuration_set]
       findings << :configuration_set unless set.is_a?(String) && set.match?(/\A[a-zA-Z0-9_-]{1,64}\z/)
       topic = config[:topic_arn]

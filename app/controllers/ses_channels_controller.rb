@@ -3,6 +3,11 @@ class SesChannelsController < ApplicationController
 
   def show
     @account = @workspace.channel_accounts.find_by(provider: "aws_ses")
+    @smtp_settings = RelayMill::Senders::SmtpSettings.for_workspace(@workspace.id)
+    @smtp_account = @workspace.channel_accounts.find_by(provider: "smtp")
+    @smtp_active = @smtp_settings&.matches?(@smtp_account) if @smtp_account
+  rescue ActiveRecord::Encryption::Errors::Base
+    head :service_unavailable
   end
 
   def account_status
@@ -27,7 +32,7 @@ class SesChannelsController < ApplicationController
   rescue ActiveRecord::RecordInvalid
     flash.now[:alert] = "Check the region, sender address and credential pair."
     show
-    render :show, status: :unprocessable_content
+    render :show, status: :unprocessable_content unless performed?
   rescue ActiveRecord::Encryption::Errors::Base
     head :service_unavailable
   end

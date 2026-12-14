@@ -40,6 +40,9 @@ Rails.application.routes.draw do
       post :account_status
       post :test_email
     end
+    resource :smtp_channel, only: :update do
+      post :test_email
+    end
     resources :model_settings, only: %i[index update] do
       patch :select, on: :member
       post :check, on: :member

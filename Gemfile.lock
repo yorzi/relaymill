@@ -416,8 +416,10 @@ DEPENDENCIES
   commonmarker (~> 2.0)
   json (~> 3.2)
   liquid (~> 5.5)
+  mail (~> 2.9)
   mcp (= 1.13.1)
   minitest
+  net-smtp (~> 0.5.2)
   premailer (~> 1.0)
   propshaft
   puma (~> 8.1)

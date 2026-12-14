@@ -38,6 +38,8 @@ Provision the instance's `active_record_encryption.primary_key` and `active_reco
 
 Open **Email channel** in a workspace you administer. Save the SES region, sender address and access key pair with instance field encryption provisioned. Both blank keys preserve an existing pair. **Check SES account status** reads the regional account flags using `ses:GetAccount`. The diagnostic distinguishes disabled sending, sandbox access, production access and an unavailable result. **Send test email to me** submits one fixed message to the signed-in account. An unknown outcome needs provider-side reconciliation before another submission. For local verification use `bin/rails test test/ses_channel_test.rb test/ses_setup_test_email_test.rb` with the locked test bundle. With Chromium and the host assets installed, run `bundle exec bin/test-browser-s0 --ses-channel` for the standalone configuration and timeout flow.
 
+For a second sender, follow [SMTP qualification](docs/human/SMTP_QUALIFICATION.md). The workspace administrator can activate the operator's preset and select the sender marked **SMTP** in a draft. This adapter records acceptance without provider feedback. Keep the connection disabled until authorized.
+
 ### Run the host checks
 
 Use the Ruby version in `.ruby-version` and Node 22.12 or newer. From the Core repository root:

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_000100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_000200) do
   create_table "address_suppressions", force: :cascade do |t|
     t.integer "workspace_id", null: false
     t.string "channel_type", null: false
@@ -88,6 +88,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_000100) do
     t.text "credentials", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "reply_to"
     t.index ["workspace_id", "id"], name: "index_channel_accounts_on_workspace_id_and_id", unique: true
     t.index ["workspace_id", "provider"], name: "index_channel_accounts_on_workspace_id_and_provider", unique: true
   end

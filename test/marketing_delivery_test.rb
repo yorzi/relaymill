@@ -2,6 +2,7 @@ require_relative "../config/environment"
 require "rails/test_help"
 require "webmock/minitest"
 require "open3"
+require_relative "support/local_smtp"
 
 class MarketingDeliveryTest < ActionDispatch::IntegrationTest
   self.use_transactional_tests = false
@@ -33,6 +34,7 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
   end
 
   teardown do
+    Rails.application.config.x.smtp_channels = {}
     Rails.application.config.x.ses_marketing = {}
     # These checks need real transaction boundaries, so clean up only their own workspace.
     ids = Delivery.where(workspace_id: @workspace.id).select(:id)
@@ -44,6 +46,140 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     MarketingPermission.where(channel_identity_id: ChannelIdentity.where(workspace_id: @workspace.id).select(:id)).delete_all
     @workspace.destroy!
     @user.destroy!
+  end
+
+  test "SMTP uses the approved secondary address and two MIME parts with one working unsubscribe link" do
+    use_smtp
+    prepare_delivery
+    server = LocalSmtp.new(@smtp, reply: :quit_drop).run { 2.times { submit } }
+    assert_equal 1, server.connections
+    assert server.authenticated
+    assert_equal "<#{@identity.address}>", server.recipient
+    assert_equal "<#{@smtp[:from_address]}>", server.sender
+    assert_equal "provider_accepted", @delivery.reload.status
+    assert_nil @delivery.delivery_attempt.provider_message_id
+    assert_empty @delivery.delivery_attempt.topic_arn
+    assert_not_requested :post, ENDPOINT
+    mail = Mail.read_from_string(server.message)
+    assert_equal [ @identity.address ], mail.to
+    assert_equal [ @smtp[:reply_to] ], mail.reply_to
+    assert_equal [ @smtp[:from_address] ], mail.from
+    assert_equal "Hi Alder", mail.subject
+    assert_equal "List-Unsubscribe=One-Click", mail["List-Unsubscribe-Post"].value
+    url = mail["List-Unsubscribe"].value[1...-1]
+    assert url.start_with?("https://studio.example.test/unsubscribe?token=")
+    [ mail.text_part, mail.html_part ].each do |part|
+      [ @identity.address, url, @settings[:postal_address] ].each { |value| assert_includes part.decoded, value }
+    end
+    sign_in_for_report
+    get @report_path, params: { results: "awaiting_feedback" }
+    assert_response :success
+    assert_includes response.body, "1 accepted by SMTP"
+    assert_includes response.body, "Accepted by SMTP"
+    assert_includes response.body, @smtp[:reply_to]
+    refute_match(/SES|without feedback|hard bounce|complaint/i, css_select("#delivery-report").text)
+    get workspace_broadcast_path(@workspace, @broadcast)
+    assert_select "#delivery-summary dt", text: "Accepted by SMTP"
+    assert_select "#delivery-summary dt", text: "Delivered", count: 0
+    post URI(url).request_uri, params: { "List-Unsubscribe" => "One-Click" }
+    assert_response :success
+    assert @identity.topic_opted_out?("notes")
+  end
+
+  test "SMTP holds an uncertain submission after the server reads DATA but disconnects" do
+    use_smtp
+    prepare_delivery
+    server = LocalSmtp.new(@smtp, reply: :drop).run { 2.times { submit } }
+    assert_equal 1, server.connections
+    assert server.message.present?
+    assert_equal "unknown", @delivery.reload.status
+    assert_equal "unknown", @delivery.delivery_attempt.outcome
+    assert_equal 0, Broadcasts::DeliveryReport.new(@approval).accepted
+    assert_equal "awaiting_confirmation", @broadcast.reload.status
+  end
+
+  test "SMTP records a definitive rejection once over implicit TLS" do
+    use_smtp(port: 465, reply_to: nil)
+    prepare_delivery
+    server = LocalSmtp.new(@smtp, reply: :reject).run { 2.times { submit } }
+    assert_equal 1, server.connections
+    assert server.authenticated
+    assert_nil Mail.read_from_string(server.message).reply_to
+    assert_equal "failed", @delivery.reload.status
+    assert_equal "failed", @delivery.delivery_attempt.outcome
+    assert_equal 0, Broadcasts::DeliveryReport.new(@approval).accepted
+  end
+
+  test "SMTP timeout after DATA holds the claim and leaves the next job idle" do
+    use_smtp
+    @broadcast.update!(subject: "你好，{{ contact.name }}", email_format: "plain_text", body_markdown: "第一行\n.\n第二行")
+    prepare_delivery
+    server = LocalSmtp.new(@smtp, reply: :timeout).run { 2.times { submit } }
+    assert_equal 1, server.connections
+    mail = Mail.read_from_string(server.message)
+    assert_equal "你好，Alder", mail.subject
+    assert_includes mail.body.decoded.force_encoding("UTF-8").gsub("\r\n", "\n"), "第一行\n.\n第二行"
+    assert_equal "unknown", @delivery.reload.status
+    assert_equal "unknown", @delivery.delivery_attempt.outcome
+    assert @delivery.delivery_attempt.responded_at
+  end
+
+  test "SMTP rechecks the connection binding, sender revision and compliance profile before submission" do
+    use_smtp
+    @smtp[:marketing][:dkim_headers_verified] = false
+    assert_raises(BroadcastApproval::InvalidSubmission) { BroadcastApproval.submit!(@broadcast, @user) }
+    @smtp[:marketing][:dkim_headers_verified] = true
+    approval = BroadcastApproval.submit!(@broadcast, @user)
+    @smtp[:reply_to] = "changed@example.test"
+    new_account = RelayMill::Senders::SmtpSettings.for_workspace(@workspace.id).activate!(@workspace)
+    assert_equal "superseded", approval.reload.status
+    assert_equal [ :smtp_sender ], Broadcasts::MarketingProfile.diagnostics(new_account)
+    @smtp[:marketing][:channel_revision] = new_account.updated_at.utc.iso8601(6)
+    @broadcast.reload
+    prepare_delivery
+    @smtp[:password] = SecureRandom.hex(20)
+    submit
+    assert_suppressed
+    assert_equal "approval_invalid", @delivery.suppression_reason
+  end
+
+  test "SMTP test copies go only to the signed-in user and pause applies before any connection" do
+    use_smtp(port: 465)
+    sender = RelayMill::Senders::Registry.fetch(:smtp)
+    with_dispatch_pause { assert_equal :paused, sender.setup_test(account: @account, user: @user) }
+    ApplicationRecord.transaction do
+      assert_raises(OutboundCalls::OpenTransaction) { sender.setup_test(account: @account, user: @user) }
+    end
+    sign_in_for_report
+    get workspace_ses_channel_path(@workspace)
+    csrf = css_select('meta[name="csrf-token"]').sole["content"]
+    server = LocalSmtp.new(@smtp).run do
+      post test_email_workspace_smtp_channel_path(@workspace), params: { authenticity_token: csrf, to: @identity.address }
+    end
+    follow_redirect!
+    assert_includes response.body, "SMTP accepted the test email"
+    assert_equal "<#{@user.email_address}>", server.recipient
+    assert_equal [ @user.email_address ], Mail.read_from_string(server.message).to
+    preview = LocalSmtp.new(@smtp).run do
+      post test_email_workspace_broadcast_preview_path(@workspace, @broadcast), params: { authenticity_token: csrf, identity_id: @identity.id }
+    end
+    assert_equal "<#{@user.email_address}>", preview.recipient
+    assert_equal "[Test] Hi Test reader", Mail.read_from_string(preview.message).subject
+    refute_includes preview.message, @identity.address
+    assert_empty @broadcast.deliveries
+  end
+
+  test "SMTP refuses plaintext and a mismatched TLS certificate before authentication" do
+    use_smtp
+    server = LocalSmtp.new(@smtp, reply: :no_starttls).run do
+      assert_equal :smtp_rejected, RelayMill::Senders::Smtp.setup_test(account: @account, user: @user)
+    end
+    refute server.authenticated
+    use_smtp(host: "other.example.test")
+    server = LocalSmtp.new(@smtp, reply: :wrong_host).run do
+      assert_equal :unknown, RelayMill::Senders::Smtp.setup_test(account: @account, user: @user)
+    end
+    refute server.authenticated
   end
 
   test "a scheduled letter submits once to the approved secondary address with a usable topic link" do
@@ -636,8 +772,19 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     identity
   end
 
+  def use_smtp(**overrides)
+    @smtp = { enabled: true, host: "smtp.example.test", ipv4: "93.184.216.34", port: 587,
+      username: SecureRandom.hex(8), password: SecureRandom.hex(20),
+      from_address: "sender@example.test", reply_to: "reply@example.test" }.merge(overrides)
+    Rails.application.config.x.smtp_channels = { "workspace_#{@workspace.id}": @smtp }
+    @account = RelayMill::Senders::SmtpSettings.for_workspace(@workspace.id).activate!(@workspace)
+    @smtp[:marketing] = @settings.slice(:enabled, :postal_address, :public_origin, :dkim_headers_verified, :postal_address_verified)
+      .merge(channel_revision: @account.updated_at.utc.iso8601(6))
+    @broadcast.update!(channel_account: @account)
+  end
+
   def sign_in_for_report
-    @report_path = workspace_broadcast_approval_path(@workspace, @broadcast, @approval)
+    @report_path = workspace_broadcast_approval_path(@workspace, @broadcast, @approval) if @approval
     get new_session_path
     token = css_select('meta[name="csrf-token"]').sole["content"]
     post session_path, params: { email_address: @user.email_address, password: @password, authenticity_token: token }
