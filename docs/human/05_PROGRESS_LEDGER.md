@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-99 — Review bilingual segment suggestions before applying filters
+
+The [segment suggestion drill](ASSISTED_DRAFTS.md#review-a-segment-suggestion) passed 27 focused tests with 506 assertions, 221 overall with 3,283 and six Chromium scenarios including both locales, manual editing, CSV import and MCP draft review. Intercepted OpenAI and Anthropic requests carried structural tokens and typed references. Keys, values, contacts and counts stayed local. Lost access, a changed preset, recovery pause or invalid output stopped before counting. Timeout left manual preview available. At 360 px the operator discarded, applied, undid, edited two matches to one and explicitly saved. Test and production assets built. Synthetic data only. Live model quality, streaming and changes to MCP permissions are outside this check.
+
 ### WORK-20261214-96 — Refresh bilingual segment previews after a reviewed contact import
 
 The [segment checks](../../RE_ENTRY.md#build-a-dynamic-contact-segment) passed 28 focused tests with 339 assertions and 214 overall with 3,117. Chromium 159 checked both languages, zero matches, presence checks without an operand, nested conditions and 360 px layout. Refreshing an unsaved filter after a reviewed CSV retained the name and condition and showed 125 matches and ten examples. Admin-only navigation reuses the mounted import policy. Malformed rules returned localized errors before a contact query. All data synthetic. Natural language authoring and live customer imports are outside this evidence.

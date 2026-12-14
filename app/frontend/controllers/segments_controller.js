@@ -22,7 +22,8 @@ function button(text, click) {
 }
 
 export default class extends Controller {
-  static targets = ["builder", "name", "count", "samples", "error", "empty", "limit"]
+  static targets = ["builder", "name", "count", "samples", "error", "empty", "limit",
+    "brief", "review", "generate", "conditions", "estimate", "applied", "failure", "busy"]
   static values = { preview: String, save: String, copy: Object }
 
   connect() {
@@ -30,13 +31,94 @@ export default class extends Controller {
     this.builderTarget.replaceChildren(this.group(1))
     this.changed()
   }
-  disconnect() { clearTimeout(this.timer); this.previewRequest?.abort() }
+  disconnect() { clearTimeout(this.timer); this.previewRequest?.abort(); this.suggestionRequest?.abort() }
 
   revisit() {
     if (!document.hidden && !this.saving) this.changed()
   }
 
-  group(depth) {
+  discard() {
+    this.suggestionRequest?.abort()
+    this.proposed = null
+    this.reviewTarget.hidden = true
+    this.conditionsTarget.replaceChildren()
+    this.failureTarget.textContent = ""
+    this.busyTarget.hidden = true
+    this.generateTarget.disabled = false
+  }
+
+  async suggest() {
+    this.discard()
+    const request = new AbortController()
+    this.suggestionRequest = request
+    const { value: brief, dataset: { url, revision } } = this.briefTarget
+    this.generateTarget.disabled = true
+    this.busyTarget.hidden = false
+    try {
+      const { predicate, count } = await this.post(url, { suggestion: { brief, revision } }, request.signal)
+      if (request.signal.aborted) return
+      this.conditionsTarget.replaceChildren(this.summary(predicate))
+      this.estimateTarget.textContent = this.total(count)
+      this.proposed = predicate
+      this.reviewTarget.hidden = false
+      this.reviewTarget.querySelector("button").focus()
+    } catch (error) {
+      if (!request.signal.aborted) this.failureTarget.textContent = error instanceof TypeError ? this.copy.fail : error.message
+    } finally {
+      if (!request.signal.aborted) {
+        this.busyTarget.hidden = true
+        this.generateTarget.disabled = false
+      }
+    }
+  }
+
+  summary(group) {
+    const container = document.createElement("div")
+    const heading = document.createElement("strong")
+    heading.textContent = group.op === "AND" ? this.copy.all : this.copy.any
+    const list = document.createElement("ul")
+    for (const rule of group.rules) {
+      const item = document.createElement("li")
+      if (rule.rules) item.append(this.summary(rule))
+      else {
+        const [family, key] = rule.field.split(".")
+        const label = family === "contacts" ? this.copy.fields[key] :
+          this.copy.fields[family] + " · " + (family === "channel" ? this.copy.channels[key] : key)
+        const value = typeof rule.value === "boolean" ? (rule.value ? this.copy.yes_label : this.copy.no_label) :
+          JSON.stringify(rule.value)
+        item.textContent = [label, this.copy.operators[rule.operator], value].filter(Boolean).join(" ")
+      }
+      list.append(item)
+    }
+    container.append(heading, list)
+    return container
+  }
+
+  apply() {
+    if (!this.proposed) return
+    const group = this.group(1, this.proposed)
+    this.previous = this.builderTarget.firstElementChild
+    this.builderTarget.replaceChildren(group)
+    this.discard()
+    this.appliedTarget.hidden = false
+    this.changed()
+    this.builderTarget.querySelector("select").focus()
+  }
+
+  undo() {
+    if (!this.previous) return
+    this.builderTarget.replaceChildren(this.previous)
+    this.previous = null
+    this.appliedTarget.hidden = true
+    this.changed()
+    this.builderTarget.querySelector("select").focus()
+  }
+
+  total(count) {
+    return count === 0 ? this.copy.none : count === 1 ? this.copy.one : this.copy.many.replace("{count}", count)
+  }
+
+  group(depth, source) {
     const group = document.createElement("fieldset")
     const join = select(this.copy.match, { AND: this.copy.all, OR: this.copy.any })
     const children = document.createElement("div")
@@ -55,27 +137,38 @@ export default class extends Controller {
     if (depth < 3) actions.append(button(this.copy.group, () => add(this.group(depth + 1))))
     if (depth > 1) actions.append(button(this.copy.remove_group, () => { group.remove(); this.changed() }))
     join.addEventListener("change", () => this.changed())
-    children.append(this.rule())
+    if (source) {
+      join.value = source.op
+      for (const rule of source.rules) children.append(rule.rules ? this.group(depth + 1, rule) : this.rule(rule))
+    } else children.append(this.rule())
     group.append(join.parentNode, children, actions)
     group.read = () => ({ op: join.value, rules: Array.from(children.children, child => child.read()) })
     return group
   }
 
-  rule() {
+  rule(source) {
     const row = document.createElement("div")
     row.className = "segment-rule"
     const fields = Object.fromEntries(Object.entries(this.copy.fields).map(([key, label]) =>
       [["custom", "channel"].includes(key) ? key : "contacts." + key, label]))
     const field = select(this.copy.field, fields)
     const remove = button(this.copy.remove, () => { row.remove(); this.changed() })
-    const draw = () => {
+    if (source) field.value = source.field.startsWith("contacts.") ? source.field : source.field.split(".")[0]
+    const draw = initial => {
       const kind = field.value
       const key = kind === "custom" ? input(this.copy.key) : kind === "channel" ? select(this.copy.channel, this.copy.channels) : null
-      const ops = kind === "channel" ? ["eq", "neq"] : kind === "contacts.tags" ? ["contains", "exists", "not_exists"] :
+      const ops = kind === "channel" ? ["eq", "neq", "exists", "not_exists"] : kind === "contacts.tags" ? ["contains", "exists", "not_exists"] :
         [...comparisons, kind === "contacts.created_at" ? "within_days" : "contains"]
       const op = select(this.copy.operator, Object.fromEntries(ops.map(id => [id, this.copy.operators[id]])))
       const value = kind === "channel" ? select(this.copy.value, { true: this.copy.yes_label, false: this.copy.no_label }) : input(this.copy.value)
       if (kind === "contacts.locale") value.value = "en"
+      if (initial) {
+        if (key) key.value = initial.field.split(".")[1]
+        op.value = initial.operator
+        if ("value" in initial) {
+          value.value = kind === "custom" || Array.isArray(initial.value) ? JSON.stringify(initial.value) : String(initial.value)
+        }
+      }
       const showValue = () => {
         value.parentNode.hidden = ["exists", "not_exists"].includes(op.value)
         if (["in", "not_in"].includes(op.value)) value.placeholder = '["pro","team"]'
@@ -102,10 +195,10 @@ export default class extends Controller {
         return { ...rule, value: v }
       }
     }
-    field.addEventListener("change", draw)
+    field.addEventListener("change", () => draw())
     row.addEventListener("input", () => this.changed())
     row.addEventListener("change", () => this.changed())
-    draw()
+    draw(source)
     return row
   }
 
@@ -121,10 +214,14 @@ export default class extends Controller {
 
   async request(url, signal) {
     const predicate = this.builderTarget.firstElementChild.read()
+    return this.post(url, { segment: { name: this.hasNameTarget ? this.nameTarget.value : "", predicate } }, signal)
+  }
+
+  async post(url, payload, signal) {
     const response = await fetch(url, { method: "POST", signal, headers: {
       "Content-Type": "application/json", Accept: "application/json",
       "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]').content,
-    }, body: JSON.stringify({ segment: { name: this.hasNameTarget ? this.nameTarget.value : "", predicate } }) })
+    }, body: JSON.stringify(payload) })
     if (!response.headers.get("content-type")?.includes("application/json")) throw new Error(this.copy.reload)
     const data = await response.json()
     if (!response.ok) throw new Error([data.path, data.error].filter(Boolean).join(" · ") || this.copy.fail)
@@ -138,8 +235,7 @@ export default class extends Controller {
       const result = await this.request(this.previewValue, request.signal)
       if (request.signal.aborted) return
       this.errorTarget.textContent = ""
-      this.countTarget.textContent = result.count === 0 ? this.copy.none :
-        result.count === 1 ? this.copy.one : this.copy.many.replace("{count}", result.count)
+      this.countTarget.textContent = this.total(result.count)
       this.emptyTarget.hidden = result.count !== 0
       this.limitTarget.hidden = result.count === 0
       this.samplesTarget.replaceChildren(...result.samples.map(sample => {

@@ -41,6 +41,13 @@
 .segment-page { max-width: 75rem; color: #19322c; }
 .segment-page h1 { margin: .6rem 0 1.4rem; overflow-wrap: anywhere; }
 .segment-card { min-width: 0; overflow-wrap: anywhere; }
+.segment-assistant { background: #f4f8f5; margin-bottom: 1rem; }
+.segment-assistant label { margin-top: .8rem; }
+.segment-assistant textarea { background: white; border: 1px solid #82998d; padding: .55rem; border-radius: .3rem; color: #19322c; width: 100%; }
+.segment-assistant [hidden] { display: none; }
+.segment-assistant ul { margin: .3rem 0 .8rem; border-left: 3px solid #acd0c0; padding-left: 1rem; }
+.segment-assistant li { white-space: pre-wrap; padding: .15rem 0; }
+.segment-assistant button:disabled { opacity: .65; cursor: wait; }
 .segment-matches .field-help { margin-block: .75rem; }
 .segment-page label[hidden] { display: none; }
 .segment-page button:focus-visible { outline: 3px solid #165843; outline-offset: 3px; }

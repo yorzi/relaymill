@@ -4,6 +4,18 @@ Create one editable newsletter draft without sharing a contact list or schedulin
 
 After reading this guide, you will know how to connect a workspace token, limit what a model sees, and review a suggestion before it changes the broadcast list.
 
+## Review a segment suggestion
+
+Open **Segments** as an editor or administrator. The manual builder works without a model. When a workspace model is active, check the provider and model above the input before using **Suggest conditions**. Each request can incur provider charges. Recovery mode pauses suggestions. Viewer access and agent token permissions stay unchanged.
+
+Try `English readers who subscribed to email and custom.plan is "pro" or "team"` or `选出中文读者，已订阅邮件，custom.plan 为“pro”或“team”`. Use a supported field such as language, email domain, tags, subscription status, creation time or `custom.key`. Quote text values, including identifiers such as `"001"`. Use numbers for comparisons and `true` or `false` for booleans. A description can have up to 1,000 characters, 100 recognized terms and 40 values. Rephrase unsupported language or build the rules manually.
+
+The application sends only fixed structural terms, built-in field identifiers, numbered custom field references and typed value references to the selected model. The provider can infer the structure of the filter. The original wording, custom keys, values, saved names, counts and samples remain on the instance. No contact lookup is needed to construct the request. After inference, the server rechecks access, model selection and the recovery pause, restores references locally and runs the same predicate validation used for a manual segment. Each suggestion returns a count without examples. A response can still misinterpret your intent, particularly AND, OR and negation.
+
+Read the groups and values. **Discard suggestion** keeps the current draft. **Use these conditions** replaces only the rules and refreshes the normal local sample. **Undo replacement** restores the previous rules, discarding edits to the replacement. The name stays editable. Only **Save segment** creates a segment. A matching subscription does not establish marketing permission. A timeout leaves the existing rules intact. Retry explicitly if needed.
+
+Run `bin/rails test test/segment_suggestion_test.rb test/segment_test.rb test/post_send_review_test.rb test/draft_proposals_test.rb`, then `bin/test-browser-s0 --segment-ai` and `bin/test-browser-s0 --segment-ai-zh` after building the test assets. The fixtures intercept both model providers and use synthetic records. This checks the request boundary, validation and review flow. Live interpretation quality, streaming and additional MCP tools are outside these checks.
+
 ## Start with an agent
 
 1. Update the locked bundle and run `bin/rails db:prepare`. Sign in, select the intended workspace, then open **MCP access**. Note the displayed workspace ID.

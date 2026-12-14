@@ -1,0 +1,43 @@
+<% if Broadcasts.dispatch_paused? %>
+  <p class="field-help"><%= t("segment_ai.paused") %></p>
+<% elsif !@assistant.available? %>
+  <p class="field-help">
+    <% if current_membership.role == "admin" %>
+      <%= link_to t("segment_ai.configure"), workspace_model_settings_path(@workspace) %>
+    <% else %>
+      <%= t("segment_ai.no_preset") %>
+    <% end %>
+  </p>
+<% else %>
+  <% setting = @assistant.setting %>
+  <section class="segment-card segment-assistant" aria-labelledby="suggest-title">
+    <h2 id="suggest-title"><%= t("segment_ai.title") %></h2>
+    <p class="field-help" id="suggest-destination">
+      <strong><%= t("segment_ai.destination", provider: LlmSetting::PROVIDERS.fetch(setting.provider), model: setting.model) %></strong>
+      <%= t("segment_ai.privacy") %>
+    </p>
+    <label><%= t("segment_ai.brief") %>
+      <textarea data-segments-target="brief" data-action="input->segments#discard" aria-describedby="suggest-destination"
+        data-url="<%= suggest_workspace_segments_path(@workspace) %>" data-revision="<%= @assistant.revision %>"
+        maxlength="1000" rows="2" autocomplete="off" placeholder="<%= t("segment_ai.example") %>"></textarea>
+    </label>
+    <div class="segment-actions">
+      <button type="button" data-segments-target="generate" data-action="segments#suggest"><%= t("segment_ai.generate") %></button>
+      <span role="status" data-segments-target="busy" hidden><%= t("segment_ai.busy") %></span>
+    </div>
+    <p role="alert" data-segments-target="failure"></p>
+    <div data-segments-target="review" hidden>
+      <p role="status" class="match-count" data-segments-target="estimate"></p>
+      <div data-segments-target="conditions"></div>
+      <p><%= t("segment_ai.review") %></p>
+      <div class="segment-actions">
+        <button type="button" class="primary" data-action="segments#apply"><%= t("segment_ai.apply") %></button>
+        <button type="button" data-action="segments#discard"><%= t("segment_ai.discard") %></button>
+      </div>
+    </div>
+    <div data-segments-target="applied" hidden>
+      <p role="status"><%= t("segment_ai.applied") %></p>
+      <button type="button" data-action="segments#undo"><%= t("segment_ai.undo") %></button>
+    </div>
+  </section>
+<% end %>

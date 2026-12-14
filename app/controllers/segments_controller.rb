@@ -2,10 +2,11 @@ class SegmentsController < ApplicationController
   before_action :require_workspace_member
   before_action :no_store
   around_action :use_operator_language
-  before_action :require_editor, only: :create
+  before_action :require_editor, only: %i[create suggest]
   rescue_from Segments::InvalidPredicateError, with: :invalid_predicate
 
   def index
+    @assistant = Segments::Suggestion.new(current_membership)
     @segments = @workspace.segments.order(id: :desc)
     @segments = @segments.where("id < ?", params[:before].to_i) if params[:before].present?
     @segments = @segments.limit(51).to_a
@@ -20,6 +21,21 @@ class SegmentsController < ApplicationController
 
   def preview
     render json: draft.preview
+  end
+
+  def suggest
+    input = params[:suggestion]
+    unless input.is_a?(ActionController::Parameters) && input.keys.sort == %w[brief revision]
+      raise Segments::Instruction::Invalid
+    end
+    result = Segments::Suggestion.new(current_membership).call(brief: input[:brief], revision: input[:revision])
+    render json: result
+  rescue Segments::Instruction::Invalid
+    render json: { error: t("segment_ai.unsupported") }, status: :unprocessable_content
+  rescue Segments::Suggestion::Unavailable
+    render json: { error: t("segment_ai.changed") }, status: :conflict
+  rescue Segments::Suggestion::Failed
+    render json: { error: t("segment_ai.failed") }, status: :bad_gateway
   end
 
   def create

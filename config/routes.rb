@@ -26,6 +26,7 @@ Rails.application.routes.draw do
     end
     resources :segments, only: %i[index show create] do
       post :preview, on: :collection
+      post :suggest, on: :collection
     end
     resources :broadcasts, only: %i[index show create update] do
       resource :post_send_review, only: %i[show create]

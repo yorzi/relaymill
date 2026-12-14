@@ -6,6 +6,7 @@
   data-segments-save-value="<%= workspace_segments_path(@workspace) %>">
   <%= link_to @workspace.name, root_path %>
   <h1><%= t("segments.title") %></h1>
+  <%= render "assistant" unless current_membership.role == "viewer" %>
   <div class="segment-grid">
     <section class="segment-card">
       <h2><%= t("segments.build") %></h2>

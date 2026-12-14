@@ -112,6 +112,8 @@ Run `bin/rails test test/broadcast_approval_test.rb test/admin_contact_import_te
 
 ### Build a dynamic contact segment
 
+For optional English or Chinese instructions, follow [Review a segment suggestion](docs/human/ASSISTED_DRAFTS.md#review-a-segment-suggestion). Check the destination, review the proposed groups and count, then apply or discard. Saving is separate.
+
 Open **Segments** in the active workspace. Combine conditions with **All (AND)** or **Any (OR)**. The live preview counts the full match set and lists the first ten contacts in ID order. Administrators and editors can save a named predicate. Opening a saved segment evaluates it against current contact data. Viewers can preview and read.
 
 Custom keys start with a lowercase letter and contain up to 64 lowercase letters, digits or underscores. For list comparisons, enter a JSON array. Custom values can be text, numbers or booleans. Quote a numeric-looking text value. Use an explicit time zone for a creation timestamp. An active channel matches a subscribed identity in the current workspace. Marketing permission still depends on the destination and topic.

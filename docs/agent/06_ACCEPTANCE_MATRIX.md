@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S1 · FR-03 and FR-05 partial · suggested segments | Run the [English and Chinese review](../human/ASSISTED_DRAFTS.md#review-a-segment-suggestion). | PASS · LOCAL · WORK-20261214-99 · Intercepted models, scoped counts, invalid response and changed-access checks, discard, undo and explicit edited save. No live model. |
 | S1 · FR-03-AC-01/02, SCR-03 | Run the [bilingual builder checks](../../RE_ENTRY.md#build-a-dynamic-contact-segment). | PASS · LOCAL · WORK-20261214-96 · Chromium preview and saved membership agreed in English and Chinese. Refresh retained an unsaved condition across 125 imported contacts. Editor and viewer had no import link. |
 | S1/S2 · FR-03-AC-01, FR-02-AC-02, FR-12-AC-02 CSV | Follow the [saved audience checks](../../RE_ENTRY.md#check-a-segment-after-import). | PASS · LOCAL · WORK-20261214-95 · 501 members, changed permission after preview, interrupted and resumed import, 125 matches without consent. No real data. |
 | S2 · FR-04-AC-02/03/04, D-019 · ordered email steps | Follow the [dispatch and recovery checks](../human/SEQUENCES.md#review-step-outcomes). | PASS · LOCAL · WORK-20261214-92 · Simulated SES, signed synthetic events and loopback SMTP. Per-member holds, original times, confirmations, retries, expired work, prior approval isolation and migration checks. Live delivery still pending. |
