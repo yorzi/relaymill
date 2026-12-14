@@ -3,7 +3,7 @@ module Broadcasts
     PAGE_SIZE = 25
     FILTERS = { "unconfirmed" => "unknown", "awaiting_feedback" => "provider_accepted",
       "failed" => "failed", "suppressed" => "suppressed" }.freeze
-    attr_reader :current, :accepted, :unsubscribed, :receipts, :rows, :more, :filter, :after, :read_at
+    attr_reader :engagement, :current, :accepted, :unsubscribed, :receipts, :rows, :more, :filter, :after, :read_at
 
     def initialize(approval, filter: nil, after: nil, details: true)
       @smtp = approval.sender["provider"] == "smtp"
@@ -16,6 +16,9 @@ module Broadcasts
         @current = scope.group(:status).count
         if approval.intent["marketing"]
           attempts = DeliveryAttempt.where(delivery_id: scope.select(:id))
+          if approval.intent.dig("marketing", "track_engagement") == true && approval.intent["template_id"] == "studio_letter"
+            @engagement = EngagementReport.new(attempts, read_at)
+          end
           @accepted = attempts.where.not(provider_message_id: nil).or(attempts.where(outcome: "provider_accepted"))
             .distinct.count(:delivery_id)
           @withdrawals = attempts.where.not(unsubscribed_at: nil)

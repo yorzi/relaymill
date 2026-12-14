@@ -63,10 +63,11 @@ module Broadcasts
         return if @request && @delivery.delivery_attempt.address_digest != identity.address_digest
 
         token = TopicUnsubscribe.issue(identity, topic: broadcast.topic)
-        message = MarketingMessage.render(broadcast, identity, profile, unsubscribe_token: token)
+        reference = SecureRandom.uuid
+        consent = TrackingConsent.for_approval(approval, identity)
+        message = MarketingMessage.render(broadcast, identity, profile, unsubscribe_token: token, reference: reference, consent: consent)
         # Persist the uncertain outcome before leaving the transaction. A crash
         # after this point must never turn the same attempt back into a claim.
-        reference = SecureRandom.uuid
         payload = { from_email_address: account.from_address, destination: { to_addresses: [ identity.address ] },
           content: { simple: message } }
         unless account.smtp?

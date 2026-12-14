@@ -22,6 +22,7 @@
         <p class="field-help">Delivered means the receiving server accepted the message. Inbox placement is unknown. One contact can appear in several counts.</p>
       <% end %>
       <p class="field-help">Unsubscribed counts new opt-outs through this broadcast’s links. Suppressed counts recipients skipped before sending.</p>
+      <%= render "shared/engagement", metrics: report.engagement if report.engagement %>
       <% if report.current["claiming"] %>
         <p><%= report.current["claiming"] %> claimed locally</p>
       <% end %>

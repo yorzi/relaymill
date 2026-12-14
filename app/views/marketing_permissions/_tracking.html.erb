@@ -1,0 +1,28 @@
+<% can_edit = %w[admin editor].include?(current_membership.role) %>
+<details class="tracking-permission">
+  <summary>Open and click tracking · <%= consent ? (consent.retain_until > Time.current ? "Consent recorded" : "Expired") : "Off" %></summary>
+  <% if consent %>
+    <p>Source · <%= consent.source %></p>
+    <p>Granted · <%= consent.granted_at.utc.to_fs(:db) %> UTC</p>
+    <p>Retain events until · <%= consent.retain_until.utc.to_fs(:db) %> UTC</p>
+    <% if can_edit %>
+      <p class="field-help">Revoking tracking deletes these interaction records. It leaves the email subscription unchanged.</p>
+      <%= button_to "Revoke tracking consent", revoke_tracking_workspace_contact_identity_permission_path(@workspace, @contact, @identity),
+        params: { permission_id: permission.id, reference: consent.reference } %>
+    <% end %>
+  <% elsif can_edit && @identity.recipient_status(topic: permission.topic, version: permission.address_version) == :permission_recorded %>
+    <p class="field-help">Only record separate permission the recipient has already given for this topic and address. The sender must also allow tracking. Only future submissions can use this permission.</p>
+    <%= form_with scope: :tracking, namespace: "consent_#{permission.id}",
+        url: record_tracking_workspace_contact_identity_permission_path(@workspace, @contact, @identity) do |form| %>
+      <%= form.hidden_field :permission_id, value: permission.id %>
+      <%= form.label :source, "Tracking consent source" %>
+      <%= form.text_field :source, required: true, maxlength: 300 %>
+      <%= form.label :granted_at, "Tracking consent time (UTC)" %>
+      <%= form.datetime_local_field :granted_at, required: true %>
+      <%= form.label :retain_until, "Retain events until (UTC)" %>
+      <%= form.datetime_local_field :retain_until, required: true %>
+      <label><%= form.check_box :disclosed, required: true %> The recipient agreed to open and click measurement for the disclosed purpose and retention period.</label>
+      <%= form.submit "Record tracking consent" %>
+    <% end %>
+  <% end %>
+</details>

@@ -90,7 +90,7 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
       body = mail.dig("Content", "Simple", "Body")
       mail["Destination"] == { "ToAddresses" => ["operator@example.test"] } &&
         mail.dig("Content", "Simple", "Subject", "Data") == "[Test] December studio notes" &&
-        body.dig("Text", "Data").include?("Hello Test reader,") &&
+        body.dig("Text", "Data").include?("Hello Test reader,") && !body.to_json.include?("/mail/") &&
         Nokogiri::HTML5(body.dig("Html", "Data")).at_css("h2").text.strip == "Hello Test reader,"
     end.to_return_json(body: { MessageId: "synthetic-test-copy" })
     workspace = Workspace.sole
@@ -100,7 +100,7 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
       access_key_id: SecureRandom.hex(16), secret_access_key: SecureRandom.hex(24))
     if retry_check || ARGV == ["--marketing"]
       Rails.application.config.x.ses_marketing = { "channel_#{account.id}".to_sym => {
-        enabled: true, workspace_id: workspace.id, region: account.region, from_address: account.from_address,
+        enabled: true, tracking_enabled: retry_check, workspace_id: workspace.id, region: account.region, from_address: account.from_address,
         channel_revision: account.updated_at.utc.iso8601(6), public_origin: "https://studio.example.test",
         postal_address: "45 River Lane, Bay City", postal_address_verified: true, dkim_headers_verified: true,
         topic_arn: "arn:aws:sns:eu-west-1:123456789012:studio", configuration_set: "studio"
@@ -118,7 +118,17 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
           body: { message: "local refusal" }).then
       end
       marketing_request.to_return do |request|
-        fields = JSON.parse(request.body).dig("Content", "Simple", "Headers")
+        simple = JSON.parse(request.body).dig("Content", "Simple")
+        fields = simple.fetch("Headers")
+        html = Nokogiri::HTML5.parse(simple.dig("Body", "Html", "Data"))
+        raise "Unexpected text measurement" if simple.dig("Body", "Text", "Data").include?("/mail/")
+        if retry_check
+          link = URI(html.at_css("a[href*='/mail/click']")["href"])
+          raise "Unexpected link" unless link.host == "studio.example.test" && link.path == "/mail/click"
+          File.write(File.join(dir, "measured-link"), link.request_uri, mode: "wx", perm: 0o600)
+        elsif html.at_css("[href*='/mail/'], [src*='/mail/']")
+          raise "Tracking disabled"
+        end
         link = fields.find { |field| field["Name"] == "List-Unsubscribe" }.fetch("Value")
         uri = URI(link[1...-1])
         raise "Unexpected withdrawal URL" unless uri.host == "studio.example.test" && uri.path == "/unsubscribe"
@@ -185,7 +195,9 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
       Delivery.where(status: "suppressed").one? && ContactTopicOptOut.count == 2 && DeliveryReceipt.none?
   end
   if retry_check
+    abort "Unexpected engagement" unless ClickEvent.links.one? && !ClickEvent.sole.automated? && OpenEvent.none?
     first, second = DeliveryAttempt.order(:id)
+    abort "Wrong message" unless ClickEvent.sole.delivery_attempt_id == second.id
     abort "Missing authorized retry" unless DeliveryAttempt.count == 2 && first.confirmed_rejection? &&
       second.retry_of_id == first.id && second.authorized_by_id == membership.user_id &&
       second.outcome == "provider_accepted" && first.delivery_id == second.delivery_id

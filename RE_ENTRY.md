@@ -170,6 +170,10 @@ Choose **View delivery report** or open the request in **Approval history** and 
 
 Use **Show only unconfirmed** to find a missing or inconclusive local result with no matching provider evidence. A missing local result can also mean an in-flight request. An authorized instance operator can match the recorded contact and identity version in this approval to the attempt's `relaymill_attempt` tag in private provider logs. Hold further submissions while the outcome remains uncertain. Check current consent separately before any future mailing.
 
+### Review email engagement
+
+Use isolated test storage and prepared databases. Run `bin/rails test test/engagement_test.rb test/marketing_permissions_test.rb test/marketing_delivery_test.rb test/topic_unsubscribe_test.rb test/contact_deletion_test.rb`. Run `bin/test-browser-s0` separately with `--retry-delivery`, `--marketing` and `--approval`. Check one estimated reader with images blocked at 360 px, then refresh the withdrawal filter. The [operator guide](docs/human/EMAIL_ENGAGEMENT.md) explains the separate consent, scanner adjustments and retention controls.
+
 ### Review unsubscribes
 
 **Unsubscribed** counts deliveries whose link recorded a new topic or workspace-wide email opt-out. Open **Show only unsubscribed** in the recipient results to see the time against the specific message, including a retry. The report counts at most one withdrawal per delivery. **Suppressed** includes recipients skipped before sending. The same withdrawal can block a future mailing without adding to that future mailing’s unsubscribe count.

@@ -7,6 +7,7 @@
   <p class="field-help">Each recipient counts once per event. A delivery means the receiving mail server accepted the message. A later complaint counts separately.</p>
 <% end %>
 <p><%= report.unsubscribed %> unsubscribed through this broadcast</p>
+<%= render "shared/engagement", metrics: report.engagement if report.engagement %>
 <% if report.current["unknown"] %>
   <p role="status"><%= report.current["unknown"] %> awaiting confirmation. Check <%= report.provider_name %> before sending again. RelayMill will hold these attempts.</p>
 <% end %>

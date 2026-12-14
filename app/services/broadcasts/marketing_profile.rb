@@ -28,6 +28,7 @@ module Broadcasts
 
       profile = { "postal_address" => config[:postal_address].strip, "public_origin" => config[:public_origin],
         "channel_revision" => config[:channel_revision] }
+      profile["track_engagement"] = true if config[:tracking_enabled] == true
       return profile.merge("reply_to" => account.reply_to) if account.smtp?
 
       profile.merge("topic_arn" => config[:topic_arn], "configuration_set" => config[:configuration_set])

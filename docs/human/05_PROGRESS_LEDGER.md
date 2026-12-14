@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-83 — Measure consented email interactions separately from delivery receipts
+
+[Engagement checks](../../RE_ENTRY.md#review-email-engagement) passed 83 tests with 1,032 assertions. The full suite passed 167 tests with 2,127 assertions. Chromium 159 at 360 px recorded separate consent and one qualifying click without a pixel request after a confirmed retry. Marketing without tracking and local approval still passed. A probe reclassified clicks on both attempts of one delivery while another reader stayed independent. Revocation removed events, expiry filtered them before cleanup, and registered links survived withdrawal. The isolated migration reversed and reapplied on empty tables and refused reversal with a grant. No live mail or public traffic. The throttle and classification rules need real-client validation. AI review and operator approval of live tracking remain open.
+
 ### WORK-20261214-80 — Attribute confirmed opt-outs to the original broadcast message
 
 [Message withdrawals](../../RE_ENTRY.md#review-unsubscribes) use a digest of each existing encrypted link. The preference and first attribution commit together. Legacy links still withdraw, repeated or concurrent requests cannot inflate counts, and an unknown submission stays unknown. A retry, a changed address and a late complaint retained their distinct evidence. The migration preserved a retry chain and linked receipt. Chromium checked both filters and refreshed the summary at 360 px. The first full run exposed committed test sign-ins sharing the same Rack::Attack counter. Isolated the counter in the nontransactional marketing suite and kept the production rule. Seeds 6583 and 1186 each passed 151 tests and 1,927 assertions. No real mail or tracking traffic. Recovery of newer attempt fields needs matching tooling.

@@ -3,6 +3,7 @@ Rails.application.routes.draw do
   root "workspaces#show"
   match "/mcp", to: ->(env) { McpEndpoint.call(env) }, via: %i[get post delete], format: false
   post "/ses/notifications/:account_id", to: "ses_notifications#create", constraints: { account_id: /[1-9]\d*/ }, format: false
+  get "/mail/:signal", to: "engagements#show", constraints: { signal: /open|click|probe/ }, format: false
   get "/unsubscribe", to: "unsubscribes#show", as: :unsubscribe
   post "/unsubscribe", to: "unsubscribes#create"
   resource :session, only: %i[new create destroy]
@@ -33,7 +34,10 @@ Rails.application.routes.draw do
     end
     resources :contacts, only: %i[index show create] do
       resources :identities, only: [] do
-        resource :permission, only: %i[show create], controller: "marketing_permissions"
+        resource :permission, only: %i[show create], controller: "marketing_permissions" do
+          post :record_tracking
+          post :revoke_tracking
+        end
       end
       post :add_identity, on: :member
     end

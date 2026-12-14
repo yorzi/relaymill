@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_000400) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_000500) do
   create_table "address_suppressions", force: :cascade do |t|
     t.integer "workspace_id", null: false
     t.string "channel_type", null: false
@@ -50,6 +50,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_000400) do
     t.index ["submitted_by_id"], name: "index_broadcast_approvals_on_submitted_by_id"
     t.check_constraint "schedule_state IS NULL OR (schedule_state IN ('scheduled','sending') AND scheduled_by_id IS NOT NULL)"
     t.check_constraint "status IN ('pending','approved','rejected','superseded','revoked')"
+  end
+
+  create_table "broadcast_links", force: :cascade do |t|
+    t.integer "broadcast_id", null: false
+    t.string "fingerprint", null: false
+    t.text "destination", null: false
+    t.index ["broadcast_id", "fingerprint"], name: "index_broadcast_links_on_broadcast_id_and_fingerprint", unique: true
+    t.index ["broadcast_id"], name: "index_broadcast_links_on_broadcast_id"
   end
 
   create_table "broadcast_recipients", force: :cascade do |t|
@@ -218,6 +226,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_000400) do
     t.index ["membership_id"], name: "index_draft_proposals_on_membership_id"
     t.index ["user_id"], name: "index_draft_proposals_on_user_id"
     t.index ["workspace_id"], name: "index_draft_proposals_on_workspace_id"
+  end
+
+  create_table "engagement_events", force: :cascade do |t|
+    t.integer "delivery_attempt_id", null: false
+    t.integer "tracking_consent_id", null: false
+    t.integer "broadcast_link_id"
+    t.string "type", null: false
+    t.boolean "automated", null: false
+    t.datetime "occurred_at", null: false
+    t.index ["broadcast_link_id"], name: "index_engagement_events_on_broadcast_link_id"
+    t.index ["delivery_attempt_id", "type", "occurred_at"], name: "engagement_window"
+    t.index ["delivery_attempt_id"], name: "index_engagement_events_on_delivery_attempt_id"
+    t.index ["tracking_consent_id"], name: "index_engagement_events_on_tracking_consent_id"
+    t.check_constraint "(type = 'OpenEvent' AND broadcast_link_id IS NULL) OR (type = 'ClickEvent' AND (broadcast_link_id IS NOT NULL OR automated = 1))"
   end
 
   create_table "instance_bootstraps", force: :cascade do |t|
@@ -623,6 +645,25 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_000400) do
     t.index ["workspace_id"], name: "index_suppressions_on_workspace_id"
   end
 
+  create_table "tracking_consents", force: :cascade do |t|
+    t.integer "marketing_permission_id", null: false
+    t.integer "recorded_by_id", null: false
+    t.integer "revoked_by_id"
+    t.string "reference", null: false
+    t.text "source", null: false
+    t.datetime "granted_at", null: false
+    t.datetime "retain_until", null: false
+    t.datetime "revoked_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["marketing_permission_id"], name: "index_tracking_consents_on_marketing_permission_id"
+    t.index ["marketing_permission_id"], name: "one_current_tracking_consent", unique: true, where: "revoked_at IS NULL"
+    t.index ["recorded_by_id"], name: "index_tracking_consents_on_recorded_by_id"
+    t.index ["reference"], name: "index_tracking_consents_on_reference", unique: true
+    t.index ["revoked_by_id"], name: "index_tracking_consents_on_revoked_by_id"
+    t.check_constraint "(revoked_at IS NULL) = (revoked_by_id IS NULL) AND retain_until > granted_at"
+  end
+
   create_table "users", force: :cascade do |t|
     t.string "email_address", null: false
     t.string "password_digest", null: false
@@ -644,6 +685,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_000400) do
   add_foreign_key "broadcast_approvals", "users", column: "revoked_by_id"
   add_foreign_key "broadcast_approvals", "users", column: "scheduled_by_id"
   add_foreign_key "broadcast_approvals", "users", column: "submitted_by_id"
+  add_foreign_key "broadcast_links", "broadcasts", on_delete: :cascade
   add_foreign_key "broadcast_recipients", "broadcasts", column: ["workspace_id", "broadcast_id"], primary_key: ["workspace_id", "id"], on_delete: :cascade
   add_foreign_key "broadcasts", "channel_accounts", column: ["workspace_id", "channel_account_id"], primary_key: ["workspace_id", "id"]
   add_foreign_key "broadcasts", "segments", column: ["workspace_id", "segment_id"], primary_key: ["workspace_id", "id"]
@@ -666,6 +708,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_000400) do
   add_foreign_key "draft_proposals", "memberships", on_delete: :nullify
   add_foreign_key "draft_proposals", "users"
   add_foreign_key "draft_proposals", "workspaces"
+  add_foreign_key "engagement_events", "broadcast_links"
+  add_foreign_key "engagement_events", "delivery_attempts", on_delete: :cascade
+  add_foreign_key "engagement_events", "tracking_consents", on_delete: :cascade
   add_foreign_key "instance_bootstraps", "users", column: "operator_id"
   add_foreign_key "llm_settings", "workspaces"
   add_foreign_key "marketing_permissions", "channel_identities", on_delete: :cascade
@@ -691,4 +736,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_000400) do
   add_foreign_key "segments", "workspaces"
   add_foreign_key "sessions", "users"
   add_foreign_key "suppressions", "workspaces"
+  add_foreign_key "tracking_consents", "marketing_permissions", on_delete: :cascade
+  add_foreign_key "tracking_consents", "users", column: "recorded_by_id"
+  add_foreign_key "tracking_consents", "users", column: "revoked_by_id"
 end

@@ -5,3 +5,6 @@ production:
   submit_marketing_deliveries:
     class: SubmitMarketingDeliveriesJob
     schedule: every minute
+  expire_engagement_events:
+    class: ExpireEngagementEventsJob
+    schedule: every minute

@@ -13,6 +13,8 @@ class ContactDeletion < ApplicationRecord
       relation.order(:id).map(&:attributes_before_type_cast)
     end
 
+    grants = TrackingConsent.where(marketing_permission_id: permissions.select(:id)).order(:id).map(&:attributes_before_type_cast)
+    dependents << grants if grants.any?
     key = Rails.application.key_generator.generate_key("relaymill/contact-deletion/v1", 32)
     data = [ contact.attributes_before_type_cast, *dependents ]
     OpenSSL::HMAC.hexdigest("SHA256", key, JSON.generate(data, rfc8785: true))

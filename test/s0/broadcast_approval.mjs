@@ -155,6 +155,22 @@ try {
     await page.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort())
     await page.goto(origin)
   }
+  if (retryCheck) {
+    await page.getByRole("link", { name: "Contacts", exact: true }).click()
+    await page.getByRole("link", { name: "Sample Birch" }).click()
+    await page.getByRole("link", { name: "Topic permissions" }).click()
+    const block = page.locator(".tracking-permission")
+    await block.locator("summary").press("Enter")
+    await block.getByLabel("Tracking consent source").fill("Workshop signup preferences")
+    const now = Date.now()
+    await block.getByLabel("Tracking consent time (UTC)").fill(new Date(now - 3600000).toISOString().slice(0, 16))
+    await block.getByLabel("Retain events until (UTC)").fill(new Date(now + 86400000).toISOString().slice(0, 16))
+    await block.getByRole("checkbox").press("Space")
+    await checkWidths(page)
+    await block.getByRole("button", { name: "Record tracking consent" }).press("Enter")
+    await block.getByText(/Consent recorded/).waitFor()
+    await page.goto(origin)
+  }
   await capture(page, "workspace.png")
   await cue(4)
   await page.getByRole("link", { name: "Broadcast drafts" }).click()
@@ -166,7 +182,7 @@ try {
   await page.getByLabel("Subject", { exact: true }).fill("December studio notes")
   await cue(12)
   await page.getByLabel("Email format", { exact: true }).selectOption("studio_letter")
-  await page.getByLabel("Message body (Markdown)").fill("## Hello {{ contact.name }},\n\nThe December edition includes the winter workshop timetable and new registration dates.\n\n- Winter workshops open on 14 December\n- Member registration opens on 16 December\n\nYour registration address is {{ contact.email }}.\n\nFieldwork Studio")
+  await page.getByLabel("Message body (Markdown)").fill("## Hello {{ contact.name }},\n\nThe December edition includes the winter workshop timetable and new registration dates.\n\n- Winter workshops open on 14 December\n- Member registration opens on 16 December\n\nYour registration address is {{ contact.email }}.\n\nFieldwork Studio" + (retryCheck ? "\n\n[Workshop details](https://reader.example.test/dates)" : ""))
   await page.getByLabel("Sender", { exact: true }).selectOption({ label: "news@example.test" })
   await page.getByLabel("Scheduled time (UTC, optional)").fill(new Date(Date.now() - 60_000).toISOString().slice(0, 16))
   await page.getByLabel("Audience", { exact: true }).selectOption({ label: "Studio readers" })
@@ -206,6 +222,7 @@ try {
   await page.getByRole("button", { name: "Submit for approval" }).click()
   await page.getByText("Pending", { exact: true }).waitFor()
   await page.getByText(marketing ? "45 River Lane, Bay City" : /No marketing email will be sent/).waitFor()
+  if (retryCheck) await page.getByText("Only with separate recipient consent").waitFor()
   assert.match(await page.locator(".submitted-body").innerText(), /The December edition includes/)
   if (recording) {
     await cue(59, page.getByRole("button", { name: "Approve broadcast" }))
@@ -318,6 +335,23 @@ try {
     if (marketing) {
       await page.getByText(/Email broadcast · Submission complete/).waitFor()
       assert.deepEqual(await summary.locator("dd").allTextContents(), ["1", "0", "0", "0", "0", "0", "1"])
+      if (retryCheck) {
+        await summary.getByText("0 opened · 0 clicked").waitFor()
+        const clickPath = await readFile(join(process.env.RELAYMILL_STORAGE_DIR, "measured-link"), "utf8")
+        const target = new URL(clickPath, origin)
+        assert.equal(target.origin, origin)
+        assert.equal(target.pathname, "/mail/click")
+        const visit = await recipient.request.get(target.href, { maxRedirects: 0,
+          headers: { "Sec-Fetch-User": "?1", "Sec-Fetch-Mode": "navigate" } })
+        assert.equal(visit.status(), 302)
+        assert.equal(visit.headers().location, "https://reader.example.test/dates")
+        await summary.getByRole("link", { name: "Refresh report" }).press("Enter")
+        await summary.getByText("1 opened · 1 clicked").waitFor()
+        await summary.getByText(/reader.example.test\/dates/).waitFor()
+        await checkWidths(page)
+        await capture(page, "engagement-mobile.png")
+        console.log("Verified separate consent, tracked retry and one estimated reader with images blocked")
+      }
       const path = await readFile(join(process.env.RELAYMILL_STORAGE_DIR, "accepted-link"), "utf8")
       const withdrawal = new URL(path, origin)
       assert.equal(withdrawal.origin, origin)

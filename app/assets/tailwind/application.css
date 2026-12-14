@@ -68,6 +68,11 @@
 #delivery-report .field-help { margin: .5rem 0; }
 #delivery-report [role=status], .delivery-summary [role=status] { background: #fff5dc; border-left: .18rem solid #a66518; padding: .7rem; }
 #delivery-report time, #delivery-report p span { display: inline-block; }
+.engagement, .tracking-permission { margin-block: 1rem; padding: .9rem; background: #f4f8f6; border-radius: .6rem; overflow-wrap: anywhere; }
+.engagement h3, .engagement h4, .tracking-permission summary { font-weight: 600; }
+.engagement h4, .tracking-permission p { margin-top: .7rem; }
+.engagement p { margin-block: .4rem; }
+.tracking-permission summary { cursor: pointer; }
 .delivery-summary dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; }
 .delivery-summary dl div { border-top: 1px solid #d2ddd7; padding-top: .5rem; }
 .delivery-summary dt { font-size: .875rem; }
