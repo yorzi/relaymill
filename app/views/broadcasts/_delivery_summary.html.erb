@@ -1,0 +1,34 @@
+<section class="delivery-summary" aria-labelledby="summary-heading">
+  <% marketing = approval.intent["marketing"] %>
+  <h2 id="summary-heading"><%= marketing ? "Delivery summary" : "Local preparation" %></h2>
+  <p><%= pluralize(approval.snapshot.size, "contact") %> in the approved audience</p>
+  <% if marketing %>
+    <dl>
+      <div><dt>Accepted by SES</dt><dd><%= report.accepted %></dd></div>
+      <div><dt>Delivered</dt><dd><%= report.receipts.fetch("delivered", 0) %></dd></div>
+      <div><dt>Hard bounces</dt><dd><%= report.receipts.fetch("bounced", 0) %></dd></div>
+      <div><dt>Complaints</dt><dd><%= report.receipts.fetch("complained", 0) %></dd></div>
+      <div><dt>Failed</dt><dd><%= report.current.fetch("failed", 0) %></dd></div>
+      <div><dt>Suppressed</dt><dd><%= report.current.fetch("suppressed", 0) %></dd></div>
+    </dl>
+    <p class="field-help">Delivered means the receiving server accepted the message. Inbox placement is unknown. One contact can appear in several counts.</p>
+    <% if report.current["claiming"] %>
+      <p><%= report.current["claiming"] %> claimed locally</p>
+    <% end %>
+    <% if report.current["unknown"] %>
+      <p role="status">Submission uncertain. Check SES before sending again.</p>
+    <% elsif report.current["provider_accepted"] %>
+      <p class="field-help">Do not resend based on a missing delivery report.</p>
+    <% end %>
+    <ul>
+      <% report.available_filters.each do |filter, count| %>
+        <li><%= link_to "#{count} #{delivery_filter_label(filter)}", workspace_broadcast_approval_path(@workspace, @broadcast, approval, results: filter, anchor: "delivery-report") %></li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p><%= report.current.fetch("suppressed", 0) %> suppressed · <%= report.current.fetch("claiming", 0) %> claimed locally</p>
+    <p class="field-help">This approval cannot send marketing email.</p>
+  <% end %>
+  <%= link_to marketing ? "View delivery report" : "View preparation details",
+    workspace_broadcast_approval_path(@workspace, @broadcast, approval, anchor: "delivery-report") %>
+</section>

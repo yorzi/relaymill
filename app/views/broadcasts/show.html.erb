@@ -2,13 +2,22 @@
   <%= link_to "Broadcast drafts", workspace_broadcasts_path(@workspace) %>
   <h1><%= @broadcast.name %></h1>
   <% status = @broadcast.status %>
-  <p>Email broadcast · <%= status.humanize %> · <%= @broadcast.topic %></p>
+  <% label = status == "sent" ? "Submission complete" : status.humanize %>
+  <% label = "Local preparation only" if @dispatch && !@dispatch.intent["marketing"] %>
+  <p>Email broadcast · <%= label %> · <%= @broadcast.topic %></p>
   <%= link_to "Preview saved email", workspace_broadcast_preview_path(@workspace, @broadcast), class: "preview-link" %>
+  <%= render "delivery_summary", approval: @dispatch, report: @summary if @dispatch %>
   <% editable = %w[draft scheduled].include?(status) && current_membership.role != "viewer" %>
   <%= render "composition" if editable %>
   <section aria-labelledby="audience-heading">
-    <h2 id="audience-heading">Selected recipients</h2>
-    <% if @recipients.empty? %><p>No recipients on this page.</p><% end %>
+    <h2 id="audience-heading"><%= @broadcast.segment_id ? "Segment audience" : "Selected recipients" %></h2>
+    <% if @broadcast.segment_id %>
+      <p><%= @broadcast.segment.name %></p>
+      <p class="field-help"><%= @dispatch ? "The approval records the audience at submission." : "Only segment members at submission are included." %></p>
+      <% if @recipients.any? %><p>Manually selected addresses</p><% end %>
+    <% elsif @recipients.empty? %>
+      <p>No recipients on this page.</p>
+    <% end %>
     <% @recipients.each do |recipient| %>
       <% review = recipient.review %>
       <dl class="recipient-review">
@@ -18,11 +27,11 @@
       </dl>
     <% end %>
     <%= link_to "More recipients", workspace_broadcast_path(@workspace, @broadcast, after: @recipients.last.id) if @more %>
-    <%= link_to "Refresh recipient checks", workspace_broadcast_path(@workspace, @broadcast, after: params[:after].presence) %>
+    <%= link_to "Refresh recipient checks", workspace_broadcast_path(@workspace, @broadcast, after: params[:after].presence) if @recipients.any? %>
   </section>
   <section>
     <h2>Approval history</h2>
-    <% @broadcast.broadcast_approvals.order(id: :desc).each do |approval| %>
+    <% @broadcast.broadcast_approvals.select(:id, :status).order(id: :desc).each do |approval| %>
       <p><%= link_to "Request ##{approval.id} · #{approval.status.humanize}", workspace_broadcast_approval_path(@workspace, @broadcast, approval) %></p>
     <% end %>
     <%= button_to "Submit for approval", workspace_broadcast_approvals_path(@workspace, @broadcast) if editable %>

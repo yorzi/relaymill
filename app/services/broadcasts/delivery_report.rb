@@ -1,10 +1,11 @@
 module Broadcasts
   class DeliveryReport
     PAGE_SIZE = 25
-    FILTERS = { "unconfirmed" => "unknown", "awaiting_feedback" => "provider_accepted" }.freeze
+    FILTERS = { "unconfirmed" => "unknown", "awaiting_feedback" => "provider_accepted",
+      "failed" => "failed", "suppressed" => "suppressed" }.freeze
     attr_reader :current, :accepted, :receipts, :rows, :more, :filter, :after
 
-    def initialize(approval, filter: nil, after: nil)
+    def initialize(approval, filter: nil, after: nil, details: true)
       @filter = filter if FILTERS.key?(filter)
       @after = after.to_s.to_i.clamp(0, 2**63 - 1)
       scope = approval.delivery_rows
@@ -16,13 +17,19 @@ module Broadcasts
           @accepted = attempts.where.not(provider_message_id: nil).count
           @receipts = DeliveryReceipt.where(delivery_attempt_id: attempts.select(:id))
             .group(:event).distinct.count(:delivery_attempt_id)
-          load_page(scope)
+          load_page(scope) if details
         end
       end
     end
 
     def first_receipts(attempt)
       @by_attempt.fetch(attempt.id, []).sort_by(&:last)
+    end
+
+    def available_filters
+      FILTERS.filter_map do |key, status|
+        [ key, current[status] ] if key != filter && current[status]
+      end
     end
 
     private

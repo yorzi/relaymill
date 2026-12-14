@@ -270,6 +270,12 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     stub_request(:post, ENDPOINT).to_return_json(status: 400, body: { message: "Rejected" })
     2.times { submit }
     assert_equal "failed", @delivery.reload.status
+    sign_in_for_report
+    get workspace_broadcast_path(@workspace, @broadcast)
+    assert_select ".delivery-summary dl div", text: /Failed\s*1/
+    get css_select(".delivery-summary a").find { |link| link.text == "1 failed" }["href"]
+    assert_select "#delivery-report p", text: "Showing failed submissions."
+    assert_select "#delivery-report details[open] article h3", text: /Failed/
     assert_requested :post, ENDPOINT, times: 1
   end
 
@@ -421,6 +427,45 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
       @attempt.reload.provider_message_id, *@attempt.delivery_receipts.pluck(:notification_id) ].each do |value|
       refute_includes response.body, value
     end
+    get workspace_broadcast_path(@workspace, @broadcast)
+    assert_select ".delivery-summary dl dd", count: 6
+    assert_equal %w[1 1 0 1 0 0], css_select(".delivery-summary dd").map(&:text)
+    assert_select ".delivery-summary [role=status]", count: 0
+    assert_select ".delivery-summary a", text: "View delivery report", count: 1
+    assert_requested :post, ENDPOINT, times: 1
+  end
+
+  test "broadcast summary links a viewer to the started approval and distinguishes skips from unknowns" do
+    withdrawn = add_sample(1)
+    @approval = schedule_broadcast
+    sign_in_for_report
+    path = workspace_broadcast_path(@workspace, @broadcast)
+    get path
+    assert_select ".delivery-summary", count: 0
+    TopicUnsubscribe.record!(TopicUnsubscribe.resolve(TopicUnsubscribe.issue(withdrawn, topic: "notes")))
+    DispatchScheduledBroadcastsJob.perform_now
+    @workspace.memberships.find_by!(user: @user).update!(role: "viewer", approver: false)
+    get path
+    assert_select ".delivery-summary p", text: "1 claimed locally"
+    assert_nil Broadcasts::DeliveryReport.new(@approval, details: false).rows
+    stub_request(:post, ENDPOINT).to_timeout
+    submit
+    get path
+    assert_response :success
+    assert_select ".delivery-summary [role=status]", text: /Submission uncertain/
+    assert_select ".delivery-summary p", text: "2 contacts in the approved audience"
+    assert_select ".delivery-summary button", count: 0
+    refute_match(/@example|msg-1|arn:aws/, css_select(".delivery-summary").sole.text)
+    links = css_select(".delivery-summary a").to_h { |link| [ link.text, link["href"] ] }
+    { "1 unconfirmed" => "Awaiting confirmation", "1 suppressed" => "Suppressed" }.each do |label, result|
+      url = links.fetch(label)
+      assert_equal @report_path, URI.parse(url).path
+      get url
+      assert_select "#delivery-report article", count: 1
+      assert_select "#delivery-report details[open] h3", text: /#{result}/
+    end
+    get workspace_broadcast_path(@workspace.id + 1, @broadcast)
+    assert_response :not_found
     assert_requested :post, ENDPOINT, times: 1
   end
 

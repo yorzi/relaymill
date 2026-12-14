@@ -159,6 +159,27 @@ try {
   } else {
     assert.equal(await page.getByText("Recipient results", { exact: true }).count(), 0)
   }
+  if (!recording) {
+    await page.setViewportSize({ width: 360, height: 780 })
+    await page.getByRole("link", { name: "December studio notes", exact: true }).click()
+    const summary = page.getByRole("region", { name: marketing ? "Delivery summary" : "Local preparation" })
+    await summary.getByText("2 contacts in the approved audience").waitFor()
+    assert.equal(await page.getByText("No recipients on this page.").count(), 0)
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+    assert.doesNotMatch(await summary.innerText(), /@example|synthetic-marketing/)
+    if (marketing) {
+      await page.getByText(/Email broadcast · Submission complete/).waitFor()
+      assert.deepEqual(await summary.locator("dd").allTextContents(), ["1", "0", "0", "0", "0", "1"])
+      await capture(page, "broadcast-summary-mobile.png")
+      await summary.getByRole("link", { name: "1 suppressed" }).click()
+      await page.getByText("Showing suppressed recipients.").waitFor()
+      assert.equal(await page.locator("#delivery-report article").count(), 1)
+      await page.locator("#delivery-report article").getByText(/Unsubscribed ·/).waitFor()
+    } else {
+      assert.doesNotMatch(await summary.innerText(), /Accepted by SES|Delivered/)
+      await summary.getByRole("link", { name: "View preparation details" }).click()
+    }
+  }
   await page.getByRole("button", { name: "Revoke approval" }).click()
   await page.getByText("Revoked", { exact: true }).waitFor()
   assert.equal(await page.getByRole("button", { name: "Check frozen recipients" }).count(), 0)

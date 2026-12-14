@@ -1,4 +1,9 @@
 module BroadcastApprovalsHelper
+  def delivery_filter_label(filter)
+    { "unconfirmed" => "unconfirmed", "awaiting_feedback" => "accepted without feedback",
+      "failed" => "failed", "suppressed" => "suppressed" }.fetch(filter)
+  end
+
   def delivery_result(status)
     { "unknown" => "Awaiting confirmation", "provider_accepted" => "Accepted by SES", "bounced" => "Hard bounce",
       "complained" => "Complaint", "claiming" => "Claimed locally", "delivered" => "Delivered", "failed" => "Failed",

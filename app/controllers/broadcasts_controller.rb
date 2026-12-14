@@ -12,6 +12,8 @@ class BroadcastsController < ApplicationController
   end
 
   def show
+    @dispatch = @broadcast.broadcast_approvals.find_by(schedule_state: "sending")
+    @summary = Broadcasts::DeliveryReport.new(@dispatch, details: false) if @dispatch
     @recipients = @broadcast.broadcast_recipients.order(:id)
     @recipients = @recipients.where("id > ?", params[:after].to_i) if params[:after].present?
     @recipients = @recipients.includes(:contact, :broadcast).limit(51).to_a

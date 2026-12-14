@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-60 — Show delivery evidence directly on a started broadcast
+
+The [broadcast summary](../../RE_ENTRY.md#review-delivery-results) uses the started request and skips loading the recipient page. Local-only approvals show preparation counts. Segment selection is distinct from the manual address list. Eligible workspace members can follow status links to the existing report. The full suite passed with 118 tests and 1,414 assertions. Chromium checked the draft, local-only and intercepted marketing paths. No real sends or permission changes.
+
 ### WORK-20261214-57 — Check Linux build bindings before shipping the isolated npm cache
 
 A successful npm install omitted the amd64 Rolldown binding and caused the container asset build to fail. The [packager](LOCAL_PREVIEW.md#on-the-build-machine) now includes optional packages explicitly, checks both GNU bindings against the lockfile and retries incomplete installs with a bounded, private cache. All six simulated cases and both installer preflight suites passed. The subsequent amd64 build compiled the production assets and passed the packaged upgrade and rollback. No application files or lockfiles changed.
