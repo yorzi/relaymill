@@ -1,6 +1,8 @@
 Rack::Attack.throttle("identity submissions per IP", limit: 12, period: 1.minute) do |request|
   path = ActionDispatch::Journey::Router::Utils.normalize_path(request.path_info)
-  if request.post? && path.match?(%r{\A/(?:session|registration|bootstrap)(?:\.[^/]+)?\z})
+  identity = request.post? && path.match?(%r{\A/(?:session|registration|bootstrap)(?:\.[^/]+)?\z})
+  recovery = (request.post? || request.patch? || request.put?) && path.match?(%r{\A/password(?:\.[^/]+)?\z})
+  if identity || recovery
     request.ip
   end
 end

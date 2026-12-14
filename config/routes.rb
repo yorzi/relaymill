@@ -7,6 +7,7 @@ Rails.application.routes.draw do
   get "/unsubscribe", to: "unsubscribes#show", as: :unsubscribe
   post "/unsubscribe", to: "unsubscribes#create"
   resource :session, only: %i[new create destroy]
+  resource :password, only: %i[new create edit update]
   resource :registration, only: %i[new create]
   resource :bootstrap, only: %i[new create]
   resources :workspaces, only: :create do

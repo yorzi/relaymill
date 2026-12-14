@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261215-05 — Recover an account password through a separate instance sender
+
+The [recovery checks](../../RE_ENTRY.md#recover-an-account-password) passed 14 focused tests with 422 assertions and the Core suite passed 233 tests with 3,708 assertions. The browser check passed twice after waiting for the recovery form before entering the email. A 390-pixel Chromium window and a separate desktop exercised first-operator recovery through Solid Queue and loopback SMTP. Verified English and Chinese messages, no sender, paused dispatch, stale jobs, uncertain responses, throttling, code expiry, single use, unchanged roles and unrelated sessions. Recovery remains disabled without its separate configuration. Live mailbox delivery and rollout remain unverified.
+
 ### WORK-20261214-102 — Bind a test submission to the reviewed operator copy
 
 [Test copy checks](../../RE_ENTRY.md#review-a-test-copy-before-sending) reproduced a stale preview submitting one edited message to intercepted SES. The same regression now expects zero submissions. English and Chinese previews separate the sample operator from contact rendering, including when no contact exists. Intercepted SES parts matched the preview. Loopback SMTP matched both decoded parts after normalizing transport line endings and outer whitespace. A pending approval stayed pending. Twelve operational counts remained stable, including attempts, links and jobs. Paused, changed and missing revisions did not send. A timeout made one call. Passed 72 focused tests with 1,108 assertions, 226 total with 3,424 and four Chromium workflows. No real email, inbox, DNS or credential change.

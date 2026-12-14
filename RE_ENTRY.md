@@ -1,6 +1,14 @@
 # Re-entry
 
-Core owns the Rails host, account sessions, workspace memberships and first-operator setup. Read the [baseline receipt](SPEC_BASELINE.md), [runtime decision](docs/agent/05_SPEC_DELTA_PROTOCOL.md#runtime-decision--2026-12-06) and [acceptance matrix](docs/agent/06_ACCEPTANCE_MATRIX.md). The application supports bearer-based draft suggestions. Host OAuth and password recovery remain pending.
+Core owns the Rails host, account sessions, workspace memberships and first-operator setup. Read the [baseline receipt](SPEC_BASELINE.md), [runtime decision](docs/agent/05_SPEC_DELTA_PROTOCOL.md#runtime-decision--2026-12-06) and [acceptance matrix](docs/agent/06_ACCEPTANCE_MATRIX.md). The application supports bearer-based draft suggestions. Host OAuth remains pending.
+
+### Recover an account password
+
+Recovery is off by default. Keep it off until the instance owner has verified the account addresses, approved the dedicated sender and authorized delivery. An enabled deployment uses the separate `password_recovery` section of encrypted Rails credentials. It requires `enabled` set to true, `from_address`, `host`, `ipv4`, `port` (465 or 587), `username` and `password` with the same connection checks as [workspace SMTP](docs/human/SMTP_QUALIFICATION.md). Keep credentials outside the source tree. Workspace senders and marketing settings cannot enable recovery. Run the default queue worker. During recovery drills set `RELAYMILL_PAUSE_DISPATCH=1` in both Web and Worker. Requests, password changes through this form and mail submission stop while paused.
+
+From **Sign in**, choose **Forgot your password?**. Enter the account email. Paste the entire code from the message into the form and enter the new password twice. The code lasts 15 minutes. Request a new one if it expires. A successful reset ends this account's browser sessions, then requires a fresh sign-in. It leaves workspace roles, registration, operator status and independent API access unchanged. The form uses the same response for known and unknown email addresses. A delayed, stale or paused job can finish without sending. An uncertain submission is not automatically retried.
+
+Use disposable test storage and run `bin/rails test test/password_recovery_test.rb test/identity_test.rb test/smtp_channel_test.rb`. With the host assets and Chromium installed, run `bundle exec bin/test-browser-s0 --password-recovery`. The browser drill uses an independent temporary database directory, an instance operator, a live Solid Queue worker and a TLS SMTP fixture bound to loopback. It passes the synthetic code in memory to a second browser context, checks that the original desktop must sign in again and confirms the operator still has access. No provider or public inbox is involved.
 
 ### Initialize an instance
 

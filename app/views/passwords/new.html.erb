@@ -1,0 +1,11 @@
+<main>
+  <h1>Reset your password</h1>
+  <p>Enter your account email. Keep this window open while you check your inbox.</p>
+  <%= form_with url: password_path, data: { turbo: false } do |f| %>
+    <%= f.label :email_address, "Email" %>
+    <%= f.email_field :email_address, required: true, autocomplete: "username" %>
+    <%= f.submit "Request a reset code" %>
+  <% end %>
+  <p><%= link_to "I already have a code", edit_password_path %></p>
+  <%= link_to "Back to sign in", new_session_path %>
+</main>

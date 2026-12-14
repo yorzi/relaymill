@@ -13,6 +13,17 @@ module RelayMill
       attr_reader :from_address, :reply_to, :workspace_id, :port
       private_class_method :new
 
+      # Instance mail must never fall back to a workspace's channel.
+      def self.for_password_recovery
+        return if Broadcasts.dispatch_paused?
+
+        config = Rails.application.config.x.password_recovery
+        return unless config.is_a?(Hash) && config[:enabled] == true
+
+        settings = new(nil, config)
+        settings if settings.valid?
+      end
+
       def self.for_workspace(id)
         channels = Rails.application.config.x.smtp_channels
         config = channels[:"workspace_#{id}"] if channels.is_a?(Hash)

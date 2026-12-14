@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S1 · FR-01 partial · password recovery | Run the [identity and recovery drills](../../RE_ENTRY.md#recover-an-account-password). | PASS · LOCAL · WORK-20261215-05 · Account-scoped reset, expired and used codes refused, browser sign-in required, no new memberships. Synthetic TLS only. Live delivery and activation pending. |
 | S2 · FR-04-AC-01 / FR-07 partial · test copies | Run the [operator copy checks](../../RE_ENTRY.md#review-a-test-copy-before-sending). | PASS · LOCAL · WORK-20261214-102 · Preview before the first contact, unchanged approval, no delivery writes, stale copy refusal and operator-only SES and SMTP parts. Real inbox and signing remain open. |
 | S1 · FR-03 and FR-05 partial · suggested segments | Run the [English and Chinese review](../human/ASSISTED_DRAFTS.md#review-a-segment-suggestion). | PASS · LOCAL · WORK-20261214-99 · Intercepted models, scoped counts, invalid response and changed-access checks, discard, undo and explicit edited save. No live model. |
 | S1 · FR-03-AC-01/02, SCR-03 | Run the [bilingual builder checks](../../RE_ENTRY.md#build-a-dynamic-contact-segment). | PASS · LOCAL · WORK-20261214-96 · Chromium preview and saved membership agreed in English and Chinese. Refresh retained an unsaved condition across 125 imported contacts. Editor and viewer had no import link. |

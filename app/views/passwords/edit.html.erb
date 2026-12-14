@@ -1,0 +1,16 @@
+<main>
+  <h1>Choose a new password</h1>
+  <p>If the email matches an account, check your inbox for a reset code. The code expires after 15 minutes.</p>
+  <%= form_with url: password_path, method: :patch, data: { turbo: false } do |f| %>
+    <%= f.label :token, "Reset code" %>
+    <%= f.text_field :token, required: true, autocomplete: "one-time-code", autocapitalize: "none", spellcheck: false %>
+    <%= f.label :password, "New password (12 characters minimum)" %>
+    <%= f.password_field :password, required: true, minlength: 12, autocomplete: "new-password" %>
+    <%= f.label :password_confirmation, "Confirm new password" %>
+    <%= f.password_field :password_confirmation, required: true, minlength: 12, autocomplete: "new-password" %>
+    <p>Changing the password signs you out on all devices.</p>
+    <%= f.submit "Change password" %>
+  <% end %>
+  <p><%= link_to "Request a new code", new_password_path %></p>
+  <%= link_to "Back to sign in", new_session_path %>
+</main>
