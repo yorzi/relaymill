@@ -22,6 +22,8 @@ module Broadcasts
     end
 
     def start_if_due!(now)
+      return if Broadcasts.dispatch_paused?
+
       @broadcast.with_lock do
         return unless @broadcast.scheduled_at && @broadcast.scheduled_at <= now
         return unless @approval.reload.schedule_state == "scheduled"

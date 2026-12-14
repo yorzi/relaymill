@@ -13,6 +13,14 @@ The drill uses temporary Git archives and SQLite databases, synthetic keys, no w
 
 All four probes validate the database paths, SQLite integrity, foreign keys, migration state, closed bootstrap and delivery history. WebMock checks for zero HTTP requests during each probe. Require all four phase summaries and a successful exit.
 
+## Pause scheduled broadcasts during recovery
+
+An empty queue cannot prevent a new scheduler from finding approved broadcasts and pending marketing deliveries in the primary database. Keep workers stopped and isolate outbound traffic before restoring. On a host running this version, set `RELAYMILL_PAUSE_DISPATCH=1` in the environment of every recovered web, job and runner process before starting it. The preview Compose file forwards the setting to web and worker. Changing a shell variable does not change existing processes.
+
+With the pause enabled, the recurring dispatch and submission jobs leave schedules and claims untouched. Check the selected process environment with `bin/rails runner 'abort "Dispatch pause missing" unless Broadcasts.dispatch_paused?'`. This checks the runner only. Verify each service's actual configuration before starting workers. The pause does not cancel requests already in flight, block manual test emails or stop other external integrations. Older builds without this switch still require physical isolation from outgoing services.
+
+Keep a record of the snapshot time, later deletions, withdrawals, address suppressions and provider activity. Reconcile against an independent source before resuming. Preserve unknown results for review. After operator approval, unset the variable or set it to exactly `0` and recreate the affected processes. Every other value, including an empty string, pauses dispatch. The next scan can process overdue work immediately and checks consent again.
+
 ## Limits for a real cutover
 
 The test deliberately assumes the later unsubscribe can be obtained independently and the original keys remain available. A snapshot alone cannot establish who unsubscribed or received a message after it was taken. The pipe is temporary test evidence. A production recovery needs a durable independent source of these events.

@@ -78,6 +78,36 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     refute @identity.topic_opted_out?("events")
   end
 
+  test "a recovery pause preserves a due schedule until dispatch resumes" do
+    approval = BroadcastApproval.submit!(@broadcast, @user)
+    assert_equal :ok, approval.decide!(@user, "approved")
+    schedule = Broadcasts::Schedule.new(approval)
+    assert_equal :ok, schedule.register!(@user)
+    with_dispatch_pause do
+      DispatchScheduledBroadcastsJob.perform_now
+      schedule.start_if_due!(Time.current)
+      assert_equal "scheduled", approval.reload.schedule_state
+      assert_empty @broadcast.deliveries
+    end
+    DispatchScheduledBroadcastsJob.perform_now
+    assert_equal "claiming", @broadcast.deliveries.sole.status
+    assert_not_requested :post, ENDPOINT
+  end
+
+  test "a recovery pause leaves claims untouched and later withdrawals still win" do
+    prepare_delivery
+    with_dispatch_pause do
+      submit
+      Broadcasts::SubmitDelivery.call(@delivery)
+      assert_equal "claiming", @delivery.reload.status
+      assert_nil @delivery.delivery_attempt
+      TopicUnsubscribe.record!(TopicUnsubscribe.resolve(TopicUnsubscribe.issue(@identity, topic: "notes")))
+    end
+    submit
+    assert_suppressed
+    assert_equal "unsubscribed", @delivery.suppression_reason
+  end
+
   test "unconfigured approvals never turn into marketing claims" do
     @settings[:enabled] = false
     prepare_delivery
@@ -313,6 +343,14 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  def with_dispatch_pause
+    previous = ENV["RELAYMILL_PAUSE_DISPATCH"]
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = "1"
+    yield
+  ensure
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = previous
+  end
 
   def with_certificate
     original = ENV["SSL_CERT_FILE"]

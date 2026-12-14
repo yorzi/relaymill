@@ -16,6 +16,8 @@ module Broadcasts
     end
 
     def claim
+      return if Broadcasts.dispatch_paused?
+
       @delivery.with_lock do
         return unless @delivery.marketing? && @delivery.status == "claiming"
 

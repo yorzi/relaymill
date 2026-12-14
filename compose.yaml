@@ -4,6 +4,7 @@ x-core: &core
   user: "${LOCAL_UID:?Run ./install.sh}:${LOCAL_GID:?Run ./install.sh}"
   environment:
     RELAYMILL_KEY_FILE: /run/secrets/instance_keys
+    RELAYMILL_PAUSE_DISPATCH: "${RELAYMILL_PAUSE_DISPATCH-0}"
     HOME: /tmp
   secrets:
     - instance_keys
