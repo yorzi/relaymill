@@ -15,8 +15,11 @@ RUN ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx && m
 
 FROM base
 COPY --from=build /usr/local/bundle /usr/local/bundle
-COPY . .
-COPY --from=build /rails/public/ /rails/public/
+# A private checkout can have 0600 files and 0700 directories. Compose runs
+# as the caller's UID, while the application files in the image belong to root.
+COPY --chmod=u=rwX,go=rX . .
+COPY --chmod=u=rwX,go=rX --from=build /rails/public/ /rails/public/
 RUN mkdir -p tmp/pids log storage && chown -R 1000:1000 tmp log storage
 USER 1000:1000
+RUN test -r Gemfile && test -r config/application.rb && test -x bin/rails && test -x bin/jobs
 CMD ["bin/rails", "server", "-b", "127.0.0.1", "-p", "3000"]

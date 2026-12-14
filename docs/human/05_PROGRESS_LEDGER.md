@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-05 — Keep the runtime image usable with a private checkout
+
+For S5 NFR-03-AC-01, a Linux archive extracted under `umask 077` reproduced `Permission denied -- bin/rails` during database preparation. After normalizing modes on the two final image copies, the non-root build check and `db:prepare` passed. The [preview guide](LOCAL_PREVIEW.md) records the BuildKit prerequisite. The isolated build used verified local gem and npm caches after a registry 403. This check covers file access only.
+
 ### WORK-20261213-09 — Record the signed-in browser workflow with synthetic recipients
 
 The [recording option](ASSISTED_DRAFTS.md#record-the-separate-approval-workflow) uses a separate browser context after login. The real local UI submitted a two-person broadcast to an authorized reviewer and recorded a later opt-out. One simulated acceptance and zero confirmed deliveries remained. The mobile path also passed with recording turned off.

@@ -6,7 +6,9 @@ After reading this guide, you will know how to create the first workspace, verif
 
 ## Start here
 
-Use a clean checkout, a running local Docker engine with Compose, a POSIX shell, OpenSSL and curl. Reserve port 8443. The first build needs internet access for base images, Debian packages, gems and npm packages. Do not enter customer data, live sending credentials or model keys into this trial.
+Use a clean checkout, a running local Docker engine with Compose and a BuildKit frontend supporting symbolic `COPY --chmod` (Dockerfile 1.14 or newer), a POSIX shell, OpenSSL and curl. Reserve port 8443. The first build needs internet access for base images, Debian packages, gems and npm packages. Do not enter customer data, live sending credentials or model keys into this trial.
+
+The runtime image makes its application files readable and preserves executable entry points even when the checkout was created with `umask 077`. The build checks access as UID 1000. Keep the host data directory private and the instance keys at mode 0600. Changing host key permissions does not fix an unreadable image entry point.
 
 ```sh
 ./install.sh --local
