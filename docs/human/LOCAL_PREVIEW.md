@@ -100,6 +100,43 @@ export RELAYMILL_LOCAL_PORT=18443
 
 Follow the bootstrap and reinstall steps above. Reinstall in the same directory with the same port. Stop with `./install.sh --stop`, which retains the images, data and keys. Check any existing sites again. Do not prune shared Docker resources. Review local test data retention separately.
 
+### Check a remote loopback trial from a browser
+
+Use a trusted SSH configuration for a synthetic instance on the approved host. Run `./install.sh --local` there with the reserved port. From the client, keep `ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:28443:127.0.0.1:18443 VPS_ALIAS` open in a dedicated terminal. Use a fresh private client directory with the Core checkout's local Playwright installation. Replace `VPS_ALIAS` and `/approved/trial` in these examples. Start in the Core checkout.
+
+```sh
+set -eu
+umask 077
+core=$PWD
+client=$(mktemp -d)
+cd "$client"
+mkdir -p storage/local-preview
+export RELAYMILL_LOCAL_PORT=28443
+remote_check() {
+  ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes VPS_ALIAS "cd /approved/trial/storage/local-preview && $1"
+}
+remote_check 'test "$(stat -c %a instance.keys)" = 600 && cat root.crt' > storage/local-preview/root.crt
+remote_check 'test "$(stat -c %a bootstrap)" = 600 && cat bootstrap' |
+  node "$core/test/local-preview.mjs" --initialize --forwarded
+```
+
+Keep the bootstrap pipe private. Do not use shell tracing or copy the instance keys. After reinstalling from the same directory, check the key fingerprint on the host, confirm the bootstrap file is gone and reuse the client shell and pinned CA.
+
+```sh
+remote_check 'test "$(stat -c %a instance.keys)" = 600 && test ! -e bootstrap'
+node "$core/test/local-preview.mjs" --resume --forwarded
+```
+
+Check the worker and scheduler, queue, delivery history and existing sites on the server separately. Stop the trial, close the dedicated tunnel and dispose of the private client directory including its synthetic password.
+
+### Shared Linux trial · 2026-12-14
+
+The ARM64 builder packaged committed Core `14da2b5` with the cross-platform helper under development. The trial archive had 180,814,401 bytes and SHA-256 `8afcc50ca76958d50706496a306ee9f97dd9bb01aab95cc99b09c22c0b2cc339` on both machines. On a shared Ubuntu 26.04.1 amd64 host with four CPUs, about 7.6 GiB of RAM, Docker 29.10.1 and Compose 5.8.1, the two image IDs were absent before import. Transfer took 48 seconds, import 8 seconds. The first install reached a CA-verified HTTPS 200 in 11 seconds and reinstall in 10 seconds, excluding build, transfer, import and operator setup.
+
+Only the loopback proxy was published. Web and worker ran with dispatch paused on the internal network. Reinstall preserved the mode-0600 key file and its digest. A separate web and worker restart also passed. The four SQLite stores passed integrity and foreign key checks. The browser verified the same workspace and encrypted contact after login, a working Stimulus control and closed bootstrap. The worker and scheduler were registered, with zero deliveries, attempts and receipts. The trial services, networks and two volumes were removed. Existing web service health was unchanged.
+
+This trial used an existing Docker host, a local CA and synthetic data. A clean reference VPS, public DNS, publicly trusted HTTPS and production cutover remain unverified.
+
 ### Test the archive on a disposable Docker engine
 
 With the Core checkout's npm packages and Playwright Chromium available, run `RELAYMILL_LOCAL_PORT=18443 test/packaged-preview.sh PATH_TO_ARCHIVE EXPECTED_SHA256`. The check prints the temporary directory and leaves it private for inspection. It verifies the digest, loads the images, runs the normal synthetic acceptance check without a Dockerfile, checks the three containers' image IDs and both pause settings, then stops the project. Record transfer and import times separately from startup.

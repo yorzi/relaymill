@@ -3,10 +3,13 @@ import assert from "node:assert/strict"
 import { randomBytes } from "node:crypto"
 import { readFile, stat, writeFile } from "node:fs/promises"
 import { get } from "node:https"
+import { text } from "node:stream/consumers"
 import { chromium } from "playwright"
 
 const mode = process.argv[2]
 assert.ok(["--initialize", "--resume"].includes(mode))
+const forwarded = process.argv[3] === "--forwarded"
+assert.equal(process.argv.length, forwarded ? 4 : 3)
 const root = "storage/local-preview/"
 const port = process.env.RELAYMILL_LOCAL_PORT ?? "8443"
 assert.match(port, /^[1-9][0-9]{3,4}$/)
@@ -20,11 +23,24 @@ await new Promise((resolve, reject) => {
     else reject(new Error("Health check failed"))
   }).on("error", reject)
 })
-const keys = await stat(root + "instance.keys")
-assert.equal(keys.mode & 0o777, 0o600)
+// A forwarded check verifies permissions on the host. Never copy its keys.
+if (forwarded) {
+  await assert.rejects(stat(root + "instance.keys"), { code: "ENOENT" })
+} else {
+  const keys = await stat(root + "instance.keys")
+  assert.equal(keys.mode & 0o777, 0o600)
+}
 const fixture = root + "test-password"
+let bootstrap
 if (mode === "--initialize") {
-  assert.equal((await stat(root + "bootstrap")).mode & 0o777, 0o600)
+  if (forwarded) {
+    assert.ok(!process.stdin.isTTY, "Pipe the private bootstrap file over SSH")
+    bootstrap = await text(process.stdin)
+  } else {
+    assert.equal((await stat(root + "bootstrap")).mode & 0o777, 0o600)
+    bootstrap = await readFile(root + "bootstrap", "utf8")
+  }
+  assert.ok(bootstrap.length > 0)
   await writeFile(fixture, randomBytes(24).toString("hex"), { mode: 0o600, flag: "wx" })
 } else {
   await assert.rejects(stat(root + "bootstrap"), { code: "ENOENT" })
@@ -37,11 +53,11 @@ try {
   const errors = []
   page.on("pageerror", e => errors.push(e.name))
   page.on("response", r => { if (r.status() >= 400) errors.push([r.status(), new URL(r.url()).pathname]) })
-  page.setDefaultTimeout(8000)
+  page.setDefaultTimeout(forwarded ? 30000 : 8000)
   await page.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort())
   if (mode === "--initialize") {
     await page.goto(origin + "/bootstrap/new")
-    await page.getByLabel("One-time setup credential").fill(await readFile(root + "bootstrap", "utf8"))
+    await page.getByLabel("One-time setup credential").fill(bootstrap)
     await page.getByLabel("First workspace name").fill("Local trial")
   } else {
     await page.goto(origin + "/session/new")

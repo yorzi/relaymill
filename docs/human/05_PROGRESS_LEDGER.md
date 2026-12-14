@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-46 — Exercise install and reinstall over a private browser tunnel
+
+The [remote browser check](LOCAL_PREVIEW.md#check-a-remote-loopback-trial-from-a-browser) accepts bootstrap only on stdin and keeps host keys off the client. Both phases passed on the [shared trial](LOCAL_PREVIEW.md#shared-linux-trial--2026-12-14), including a fresh sign-in after reinstall. The original site stayed healthy. The trial stack was stopped. Local regression also passed 115 Rails tests with 1,329 assertions and the paired Pro browser check. No public listener or live mail.
+
 ### WORK-20261214-45 — Build single-platform Core previews on Docker Desktop
 
 The [packager](LOCAL_PREVIEW.md#on-the-build-machine) now selects Linux dependencies, Caddy and immutable image IDs for the target. The original config-only export failed on the containerd image store. Two ARM64 to amd64 runs of Core 14da2b5 checked 138 gems and emitted the same image digests. The second run uses ustar to omit host metadata. Its outer digest differs from the archive used on the trial host. RuboCop and both preview preflight scripts passed. Classic-store export and an ARM64 target remain to retest.
