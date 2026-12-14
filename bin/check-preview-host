@@ -1,0 +1,72 @@
+#!/bin/sh
+# Read-only FIRST installation check for the Core Linux preview kit.
+# Run on the intended Linux host before transferring or loading images.
+# sh bin/check-preview-host [loopback-port] [existing-parent-directory] [linux/amd64|linux/arm64]
+set -efu
+export LC_ALL=C
+review=0
+notice() { printf 'REVIEW %s\n' "$1"; review=1; }
+unknown() { printf 'UNCHECKED %s\n' "$1" >&2; exit 2; }
+[ "$#" -le 3 ] || unknown 'Usage: sh bin/check-preview-host [port] [existing-parent] [linux/amd64|linux/arm64]'
+port=${1-18443}
+parent=${2-.}
+target=${3-linux/amd64}
+case "$target" in linux/amd64|linux/arm64) ;; *) unknown 'Unsupported trial platform.' ;; esac
+case "$port" in
+  ''|0*|*[!0-9]*|??????*) unknown 'Use a decimal loopback port from 1024 to 65535.' ;;
+esac
+[ "$port" -ge 1024 ] && [ "$port" -le 65535 ] || unknown 'Port outside 1024..65535.'
+[ "$(uname -s)" = Linux ] || unknown 'Run on the Linux trial host.'
+for tool in docker ss awk curl openssl tar gzip sha256sum df; do
+  command -v "$tool" >/dev/null 2>&1 || unknown "Missing $tool. Check this prerequisite separately."
+done
+case "$parent" in -*) unknown 'Use an absolute path or a path beginning with ./.' ;; esac
+[ -d "$parent" ] && [ -x "$parent" ] || unknown 'The proposed parent is not accessible.'
+[ -w "$parent" ] || notice 'The current user cannot write to the proposed parent.'
+space=$(df -Pk "$parent" 2>/dev/null) || unknown 'Cannot read filesystem availability.'
+free=$(printf '%s\n' "$space" | awk 'NR==2 {print $4}')
+case "$free" in ''|*[!0-9]*) unknown 'Cannot interpret available storage.' ;; esac
+printf 'Trial filesystem available KiB: %s\n' "$free"
+if [ -r /proc/meminfo ]; then
+  awk '/^MemAvailable:/ {print "Host MemAvailable KiB: " $2}' /proc/meminfo
+fi
+if command -v nproc >/dev/null 2>&1; then printf 'Available processors: %s\n' "$(nproc)"; fi
+listeners=$(ss -H -ltn "sport = :$port" 2>/dev/null) || unknown 'Cannot check the selected TCP port.'
+if [ -n "$listeners" ]; then
+  notice "TCP port $port is already in use. Choose a free loopback port."
+else
+  printf 'No local TCP listener observed for %s. No reservation made.\n' "$port"
+fi
+
+# Match install.sh context precedence. Only use a local Docker Unix socket.
+endpoint=${DOCKER_HOST:-}
+if [ -n "${DOCKER_CONTEXT:-}" ] || [ -z "$endpoint" ]; then
+  endpoint=$(docker context inspect --format '{{.Endpoints.docker.Host}}' 2>/dev/null) ||
+    unknown 'Cannot determine the Docker endpoint.'
+fi
+case "$endpoint" in unix:///*) ;; *) unknown 'Select a local Unix-socket Docker context.' ;; esac
+platform=$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}' 2>/dev/null) ||
+  unknown 'Cannot access the Docker engine as the current user.'
+version=$(docker version --format '{{.Server.Version}}' 2>/dev/null) || unknown 'Cannot read Docker version.'
+compose=$(docker compose version --short 2>/dev/null) || unknown 'Cannot read Compose plugin version.'
+printf 'Docker %s (%s), Compose %s\n' "$version" "$platform" "$compose"
+[ "$platform" = "$target" ] || notice "This engine needs a matching build. Do not load the $target preview."
+containers=$(docker ps -aq --filter label=com.docker.compose.project=relaymill-local 2>/dev/null) ||
+  unknown 'Cannot check trial containers.'
+[ -z "$containers" ] || notice 'Existing relaymill-local containers, including stopped ones, need ownership review.'
+volumes=$(docker volume ls --filter name=relaymill-local_ --format '{{.Name}}' 2>/dev/null) ||
+  unknown 'Cannot check trial volumes.'
+for name in $volumes; do
+  case "$name" in
+    relaymill-local_caddy_data|relaymill-local_web_socket) notice "Volume $name already exists. Verify ownership before first install." ;;
+  esac
+done
+networks=$(docker network ls --filter name=relaymill-local_ --format '{{.Name}}' 2>/dev/null) ||
+  unknown 'Cannot check trial networks.'
+for name in $networks; do
+  case "$name" in
+    relaymill-local_default|relaymill-local_preview) notice "Network $name already exists. Verify ownership before first install." ;;
+  esac
+done
+printf 'Review Docker storage, resource headroom and current site health separately. Nothing was installed.\n'
+exit "$review"

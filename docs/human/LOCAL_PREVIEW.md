@@ -53,6 +53,22 @@ The helper uses the committed files at HEAD. It fetches gem archives over HTTPS,
 
 Record the printed Core revision, platform and SHA-256. Keep the digest in a trusted location separate from the transfer. The archive is private, includes software dependencies and embeds the application source inside the Core image. Do not put it in a website directory.
 
+### Check the shared Linux host before first transfer
+
+Use the source-only `bin/check-preview-host` on the approved Linux trial host. It uses the current account, a local Docker Unix socket and the Linux `ss` tool. Pick an existing private parent directory. The default port and target platform are 18443 and linux/amd64. Match the platform argument to the archive. For example, after confirming the host and directory independently, replace the alias and path below.
+
+```sh
+ssh -T VPS_ALIAS 'sh -s -- 18443 /approved/parent linux/amd64' < bin/check-preview-host
+```
+
+| Exit | Action |
+|---|---|
+| 0 | No selected conflict observed. Review memory, CPU, trial and Docker storage, existing service health, site ownership and available capacity before proceeding. |
+| 1 | Review the reported conflict. Leave existing containers, networks and volumes in place. A previous trial retains volumes after stopping. Only reinstall from its original directory once ownership is confirmed. |
+| 2 | Incomplete check. Verify the requested path, local Docker access and required commands. |
+
+The check never installs software, loads images, contacts a remote Docker engine, reserves the port or removes existing resources. Recheck the port and the existing site's health at install time. Use `test/preview-host.sh` for synthetic host states. The ARM64 branch has simulated coverage only.
+
 ### On the trial machine
 
 Reserve an empty private directory, a free loopback port and the `relaymill-local` Compose project. Check free disk space for the compressed archive, extracted files, Docker layers and instance storage. Use Docker with Compose, tar, OpenSSL and curl. Verify that the Docker context is local and the archive digest matches the builder's trusted record **before** extracting or loading images. Compare the second line of `REVISION` with the engine platform and confirm the intended revision before import.

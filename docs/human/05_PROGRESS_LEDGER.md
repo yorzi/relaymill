@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-38 — Check shared host resources before transferring a preview
+
+Moved the handoff probe into the [Core source workflow](LOCAL_PREVIEW.md#check-the-shared-linux-host-before-first-transfer). It checks Linux prerequisites, an existing directory, loopback port availability, Docker locality, platform and conflicting trial resources. A blocked prerequisite returns a distinct status from items requiring ownership review. Both shell suites passed. On Linux amd64 the check identified the two retained trial volumes and an active loopback listener without modifying them. The ca486ae runtime stays unchanged.
+
 ### WORK-20261214-37 — Verify a full one-click sample with an independently supplied public key
 
 The optional [verification command](SES_QUALIFICATION.md#verify-a-complete-sample-against-a-trusted-public-key) runs outside the application and uses its own npm lock. Five tests passed on Node 24 and inside the ca486ae container with networking off and the test tools supplied separately. The first container run could not launch the helper directly from temporary storage. Invoking Ruby explicitly worked in both environments. The header, marketing and unsubscribe suites passed 35 tests and 409 assertions. No real message, DNS lookup, provider action or operator attestation was involved.
