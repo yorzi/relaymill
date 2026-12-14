@@ -130,7 +130,7 @@ Run `bin/rails test test/marketing_delivery_test.rb test/topic_unsubscribe_test.
 
 The operator controls marketing through production Rails credentials. The default is off. Test and development ignore production profiles. Never use a real account to run these checks. Do not enable a live profile until the operator has confirmed the sender and postal address, inspected the final received message for a valid DKIM signature covering both unsubscribe headers, and verified SNS publishing, signing and routing for this account. The local tests cannot establish those facts.
 
-Follow the [SES qualification guide](docs/human/SES_QUALIFICATION.md) to check a separately authorized mailbox sample. The source checkout includes an offline check of the signed header list. Its result alone cannot establish DKIM validity or authorize a send.
+Follow the [SES qualification guide](docs/human/SES_QUALIFICATION.md) to check a separately authorized mailbox sample. Use the standalone header check for field structure and the [optional full-message verifier](docs/human/SES_QUALIFICATION.md#verify-a-complete-sample-against-a-trusted-public-key) with an independently obtained public key. Confirm provenance and alignment separately. Neither command authorizes a send.
 
 Under `ses_marketing`, each `channel_<id>` entry is scoped to one channel. Use the following fields only in the protected credentials store.
 

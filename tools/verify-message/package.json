@@ -1,0 +1,7 @@
+{
+  "name": "relaymill-verify-message",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.12" },
+  "dependencies": { "mailauth": "8.2.1" }
+}

@@ -27,6 +27,25 @@ bin/check-one-click-headers sender.example.test key1 studio.example.test < sampl
 
 The check reads up to 128 KiB of headers from standard input, stops at the blank line, makes no requests and prints no message fields. It expects RelayMill's single HTTPS URL and exact one-click POST value. The selected signature must list `From`, `List-Unsubscribe` and `List-Unsubscribe-Post` together in its `h=` list. Multiple signatures from the selected domain and selector require manual review. A match covers header structure only. The tool cannot verify a signature, inspect the message body, decrypt the token or test the endpoint.
 
+## Verify a complete sample against a trusted public key
+
+The optional command in the Core source tree runs the header check and verifies the selected DKIM signature and full canonicalized body using the pinned mailauth library. Prepare it on a private workstation with Node 24, npm and Ruby 4.0.10. Dependency installation needs registry access or a populated cache. It is separate from the Core application and preview image.
+
+```sh
+npm ci --prefix tools/verify-message --ignore-scripts --no-audit --no-fund
+node --test tools/verify-message/test.mjs
+```
+
+For an approved sample, use the original message bytes with CRLF line endings. Retain the trusted public TXT value for the selected `SELECTOR._domainkey.DOMAIN` from an independent source, with the lookup time and any rotation history. Join chunks of one TXT value into one line, without DNS presentation quotes. Never supply a private key. Work outside shared directories. The names below are synthetic.
+
+```sh
+node tools/verify-message/verify.mjs sender.example.test key1 studio.example.test public-record.txt < sample.eml
+```
+
+The verifier uses the supplied key only for the exact selector and domain, with no network lookup. It checks the same signature covers From and both one-click fields. It rejects ambiguous selections, partial-body signatures, test keys, messages over 10 MiB and headers over 128 KiB. It does not visit the unsubscribe link. The result contains no message fields. Exit 0 records a cryptographic match with the supplied public key. Any other exit needs review. Keep marketing off when evidence is missing.
+
+Verify the public key's origin, domain alignment, receiving system result and mailbox behavior independently. A synthetic pass does not establish any production sender or change the operator attestations.
+
 ## Confirm the approved trial
 
 After the prerequisites and authorizations are in place, compare the [approval report](../../RE_ENTRY.md#verify-marketing-delivery-without-sending-real-mail) with provider evidence and the original received message. Record UTC times for SES acceptance, receiving server delivery and mailbox observation separately. Repeat the signed header check on the final message. Check the footer, both body parts and the one-click action with the designated test identity. Confirm that a subsequent eligibility check blocks the same topic. Keep any bounce or complaint exercise within the approved provider test facilities.

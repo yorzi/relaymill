@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-37 — Verify a full one-click sample with an independently supplied public key
+
+The optional [verification command](SES_QUALIFICATION.md#verify-a-complete-sample-against-a-trusted-public-key) runs outside the application and uses its own npm lock. Five tests passed on Node 24 and inside the ca486ae container with networking off and the test tools supplied separately. The first container run could not launch the helper directly from temporary storage. Invoking Ruby explicitly worked in both environments. The header, marketing and unsubscribe suites passed 35 tests and 409 assertions. No real message, DNS lookup, provider action or operator attestation was involved.
+
 ### WORK-20261214-32 — Hold manual SES test messages during recovery
 
 On 394a420 the simulator accepted a setup email with dispatch paused. The SES adapter now declines both kinds of test message before constructing a client. The Core settings and preview screens show the pause in the user's language. See the [recovery limits](UPGRADE_DRILL.md#pause-scheduled-broadcasts-during-recovery). Full Rails passed 112 tests and 1,301 assertions. Four changed Ruby files passed RuboCop. No live sends.

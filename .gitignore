@@ -1,5 +1,6 @@
 /.bundle/
 /node_modules/
+/tools/verify-message/node_modules/
 /log/
 /tmp/
 /storage/
