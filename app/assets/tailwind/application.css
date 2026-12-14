@@ -47,6 +47,20 @@
 @media (max-width: 720px) { .segment-grid { grid-template-columns: 1fr; } }
 .contact-detail textarea { border: 1px solid #879a91; border-radius: .35rem; padding: .5rem; width: 100%; }
 .approval-review { overflow-wrap: anywhere; }
+.sequence-page { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.sequence-page fieldset { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; padding: 1rem; border-radius: .65rem; background: #f1f7f4; margin-block: .8rem; min-width: 0; }
+.sequence-page legend { padding: .15rem .65rem; background: #165843; color: white; border-radius: .35rem; font-weight: 600; }
+.sequence-page :is(select, textarea, input:not([type=submit])) { background: white; min-width: 0; max-width: 100%; }
+.sequence-page :is(article, section + section p) { margin-top: .65rem; }
+.sequence-page article { border-top: 1px solid #d2ddd7; padding-block: .7rem; }
+.sequence-page nav { display: flex; flex-wrap: wrap; gap: 1rem; }
+.sequence-page .sequence-note { padding: .65rem; background: #fff5dc; color: #714313; border-left: .2rem solid #ac6b20; }
+.sequence-page button { min-height: 2.75rem; }
+.sequence-page .review-actions form:first-child button { background: #165843; color: white; }
+@media (max-width: 32rem) {
+  main.sequence-page { padding: 1rem; }
+  .sequence-page section { padding: .85rem; }
+}
 .approval-review h1 { margin: .4rem 0; font-size: 1.65rem; }
 .approval-version { display: flex; align-items: baseline; flex-wrap: wrap; gap: .25rem 1rem; color: #445e53; }
 .approval-version [role=status] { font-weight: 650; color: #165843; }

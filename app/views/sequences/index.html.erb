@@ -1,0 +1,17 @@
+<main class="contact-detail sequence-page" lang="<%= current_user.locale %>">
+  <%= link_to @workspace.name, root_path %>
+  <h1><%= t("flow.title") %></h1>
+  <p class="sequence-note"><%= t("flow.preview") %></p>
+  <% unless current_membership.role == "viewer" %>
+    <nav><%= link_to t("flow.new"), new_workspace_sequence_path(@workspace) %></nav>
+  <% end %>
+  <% @sequences.each do |sequence| %>
+    <% version = sequence.versions.order(:revision).last %>
+    <% next unless version %>
+    <section>
+      <h2><%= link_to sequence.name, review_workspace_sequence_path(@workspace, sequence, version) %></h2>
+      <p>v<%= version.revision %> · <%= t("flow.#{version.status}") %> · <%= version.source_topic %></p>
+      <% if sequence.period_start %><p><%= t("flow.use", used: sequence.used, limit: sequence.period_limit) %> · <%= delivery_time(sequence.period_end) %></p><% end %>
+    </section>
+  <% end %>
+</main>

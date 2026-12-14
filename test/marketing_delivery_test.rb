@@ -42,6 +42,7 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     Rails.application.config.x.smtp_channels = {}
     Rails.application.config.x.ses_marketing = {}
     # These checks need real transaction boundaries, so clean up only their own workspace.
+    @workspace.sequences.destroy_all
     ids = Delivery.where(workspace_id: @workspace.id).select(:id)
     attempts = DeliveryAttempt.where(delivery_id: ids)
     DeliveryReceipt.where(delivery_attempt_id: attempts.select(:id)).delete_all
@@ -697,6 +698,38 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     2.times { submit }
     assert_equal [ nil, @attempt.id, second.id ], @delivery.delivery_attempts.pluck(:retry_of_id)
     assert_requested :post, ENDPOINT, times: 3
+  end
+
+  test "only verified delivery notifications admit a new permissioned member once" do
+    prepare_delivery
+    @attempt, = Broadcasts::SubmitDelivery.new(@delivery).claim
+    sequence = @workspace.sequences.create!(name: "New readers")
+    version = SequenceVersion.submit!(sequence, @user, attributes: { source_account_id: @account.id, source_topic: "notes",
+      starts_at: 1.day.ago, until_revoked: true, period_hours: 24, period_limit: 1 }, steps: [
+        { channel_account_id: @account.id, subject: "Next", topic: "notes", body_markdown: "Hello",
+          email_format: "plain_text", offset_minutes: 30 }
+      ])
+    assert_equal :ok, version.decide!(@user, "approved")
+    travel 2.seconds do
+      with_certificate do
+        event = receipt("Delivery")
+        event["delivery"]["timestamp"] = Time.current.iso8601
+        post_notification(event) { |body| body["Signature"] = "invalid" }
+        assert_response :forbidden
+        assert_empty sequence.enrollments
+        post_notification(receipt("Send"))
+        assert_response :no_content
+        assert_empty sequence.enrollments
+        2.times { post_notification(event) }
+        assert_response :no_content
+        assert_equal "running", sequence.enrollments.sole.status
+        assert_equal @identity.id, sequence.enrollments.sole.channel_identity_id
+        post_notification(receipt("Complaint"))
+        assert_equal "stopped", sequence.enrollments.sole.status
+        assert_equal 1, sequence.reload.used
+        assert_not_requested :post, ENDPOINT
+      end
+    end
   end
 
   test "a signed late acceptance contradicting a rejection holds the original delivery" do

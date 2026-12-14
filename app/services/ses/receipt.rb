@@ -30,13 +30,15 @@ module Ses
         return true if attempt.delivery_receipts.exists?(notification_id: @notification_id)
 
         attempt.update!(provider_message_id: mail["messageId"]) unless attempt.provider_message_id
-        attempt.delivery_receipts.create!(notification_id: @notification_id, event: status, received_at: Time.current)
+        receipt = attempt.delivery_receipts.create!(notification_id: @notification_id, event: status, received_at: Time.current)
         if %w[bounced complained].include?(status)
           AddressSuppression.insert_all([ { workspace_id: @account.workspace_id, channel_type: "email",
             address_digest: digest, reason: status == "bounced" ? "hard_bounce" : "complaint" } ],
             unique_by: :index_address_suppressions_on_target)
+          SequenceEnrollment.suppress!(@account.workspace_id, digest)
         end
         delivery.update!(status: status) if delivery.status == "failed" || PRIORITY.index(status) > PRIORITY.index(delivery.status)
+        Sequences::Enroll.from_receipt(receipt, @event.dig("delivery", "timestamp")) if status == "delivered"
         true
       end
     rescue ActiveRecord::RecordNotUnique

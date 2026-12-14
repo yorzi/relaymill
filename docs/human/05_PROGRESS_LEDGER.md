@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-89 — Review bounded email sequences and enroll from verified broadcast deliveries
+
+The [sequence drill](SEQUENCES.md) passed 77 focused tests with 1,043 assertions. All 186 Core tests passed with 2,427 assertions. Two simultaneous approvals produced one active version. Three concurrent events consumed exactly two places. Duplicate notifications, backdating, late arrivals, replacement, pause, exit, withdrawal and suppression did not replenish the period. A signed local SNS fixture distinguished acceptance, delivery and complaint. Chromium 159 showed both languages at 360 × 640 with the first body at 340 px, keyboard toggles, zoom, original links and no new attempts or engagement events. Approval, marketing and retry browser regressions passed. Only the first due intent is recorded. Sequence submission to providers and D-019 remain open.
+
 ### WORK-20261214-86 — Compare prior email broadcasts and rank grounded checks on request
 
 The [comparison drill](../../RE_ENTRY.md#compare-earlier-broadcasts) passed 81 focused tests with 1,130 assertions and the complete suite passed 174 with 2,256. A first attempt fixes the order. Pending claims stay out. SMTP lacks server receipts. Local comparisons count distinct attempts by delivery, pool supported denominators and keep engagement estimates separate. Both intercepted presets received aggregate counts and fixed instructions. Invalid output, timeout, stale history, late evidence and lost authority could not publish stale recommendations. Chromium 159 covered English and Chinese keyboard requests at 360 px, expansion, reload without another call and four adjacent workflows. Only local evidence. No live mail, model usage, fees or authorization changes.

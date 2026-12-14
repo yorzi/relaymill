@@ -1,0 +1,63 @@
+<% turbo_exempts_page_from_cache %>
+<main class="contact-detail approval-review sequence-page" lang="<%= current_user.locale %>">
+  <%= link_to t("flow.title"), workspace_sequences_path(@workspace) %> · <%= @workspace.name %>
+  <h1><%= @sequence.name %></h1>
+  <div class="approval-version">
+    <span role="status">v<%= @version.revision %> · <%= t("flow.#{@version.status}") %></span>
+    <span><%= t("flow.cap", limit: @version.period_limit, hours: @version.period_hours) %></span>
+  </div>
+  <% if @changed || @expired %><p role="alert"><%= t(@changed ? "flow.changed" : "flow.expired") %></p><% end %>
+  <section class="approval-message">
+    <h2><%= t("flow.trigger") %></h2>
+    <p class="approval-scope"><%= @version.intent.dig("source", "from_address") %> · <%= @version.source_topic %> · <%= @version.segment_id ? "#{t("flow.segment")} ##{@version.segment_id}" : t("flow.all") %></p>
+    <% @version.intent.fetch("steps").each do |fields| %>
+      <% step = SequenceStep.new(fields.slice(*SequenceStep::FIELDS)) %>
+      <% preview = step.preview unless @changed %>
+      <details open class="message-preview">
+        <summary><%= t("flow.step", number: fields.fetch("position")) %> · +<%= step.offset_minutes %> min · <%= step.topic %></summary>
+        <p class="field-help"><%= fields.dig("sender", "from_address") %> · <%= fields.dig("sender", "provider") %> · <%= step.email_format.humanize %></p>
+        <h2><%= preview ? preview.subject : step.subject %></h2>
+        <p class="submitted-body"><%= preview ? preview.text : step.body_markdown %></p>
+        <p class="field-help"><%= t("flow.deadline", minutes: step.expires_minutes) if step.expires_minutes %></p>
+        <% if preview %>
+          <details class="message-source">
+            <summary><%= t("flow.copy") %></summary>
+            <p><%= step.subject %></p><p><%= step.body_markdown %></p>
+            <small><%= fields["template_revision"] || @version.intent.fetch("renderer") %></small>
+          </details>
+        <% end %>
+      </details>
+    <% end %>
+    <p class="field-help"><%= t("flow.sample") unless @changed %></p>
+  </section>
+
+  <section>
+    <h2><%= t("flow.boundaries") %></h2>
+    <p><%= delivery_time(@version.starts_at) %> → <%= @version.ends_at ? delivery_time(@version.ends_at) : t("flow.indefinite") %></p>
+    <p><%= t("flow.effective") %> <%= delivery_time(@version.effective_at) if @version.decided_at && @version.status != "rejected" %></p>
+    <% if @version.segment_id %><p><%= @version.intent["segment"].to_json %></p><% end %>
+    <p><%= t("flow.exit_rule") %></p>
+    <% if @sequence.period_start %>
+      <p><strong><%= t("flow.use", used: @sequence.used, limit: @sequence.period_limit) %></strong> · <%= delivery_time(@sequence.period_start) %> → <%= delivery_time(@sequence.period_end) %></p>
+      <p><%= t(@version.expand_now? ? "flow.expand" : "flow.defer") %></p>
+    <% end %>
+    <p class="sequence-note"><%= t("flow.preview") %></p>
+    <% if current_membership.approver? %>
+      <% actions = @version.status == "approved" ? %w[revoked] : (@version.status == "pending" && !@changed && !@expired ? %w[approved rejected] : []) %>
+      <div class="review-actions">
+        <% actions.each do |action| %>
+          <%= button_to t("flow.do_#{action}"), decide_workspace_sequence_path(@workspace, @sequence, @version), params: { decision: action } %>
+        <% end %>
+      </div>
+    <% end %>
+  </section>
+  <%= render "entries" %>
+  <nav>
+    <% @sequence.versions.order(revision: :desc).pluck(:id, :revision).each do |id, revision| %>
+      <%= link_to "v#{revision}", review_workspace_sequence_path(@workspace, @sequence, id) %>
+    <% end %>
+    <% unless current_membership.role == "viewer" %>
+      <%= link_to t("flow.revise"), edit_workspace_sequence_path(@workspace, @sequence) %>
+    <% end %>
+  </nav>
+</main>

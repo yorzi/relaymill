@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_000500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_000600) do
   create_table "address_suppressions", force: :cascade do |t|
     t.integer "workspace_id", null: false
     t.string "channel_type", null: false
@@ -627,6 +627,106 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_000500) do
     t.index ["workspace_id"], name: "index_segments_on_workspace_id"
   end
 
+  create_table "sequence_enrollments", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.integer "sequence_id", null: false
+    t.integer "sequence_version_id", null: false
+    t.integer "source_delivery_id", null: false
+    t.integer "source_attempt_id", null: false
+    t.string "notification_id", null: false
+    t.datetime "occurred_at"
+    t.integer "contact_id", null: false
+    t.integer "channel_identity_id", null: false
+    t.integer "address_version", null: false
+    t.datetime "period_start"
+    t.integer "current_step_id"
+    t.datetime "due_at"
+    t.string "status", null: false
+    t.string "reason"
+    t.integer "changed_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["changed_by_id"], name: "index_sequence_enrollments_on_changed_by_id"
+    t.index ["sequence_id", "contact_id"], name: "one_open_enrollment", unique: true, where: "status IN ('running','paused')"
+    t.index ["sequence_id", "period_start"], name: "sequence_usage"
+    t.index ["sequence_id", "source_attempt_id", "notification_id"], name: "one_sequence_notification", unique: true
+    t.index ["sequence_id", "source_delivery_id"], name: "one_sequence_trigger", unique: true
+    t.index ["sequence_version_id", "period_start", "contact_id"], name: "one_member_per_window", unique: true
+    t.index ["status", "due_at"], name: "index_sequence_enrollments_on_status_and_due_at"
+    t.index ["workspace_id", "sequence_version_id", "id", "contact_id", "channel_identity_id", "address_version"], name: "enrolled_identity_key", unique: true
+    t.check_constraint "(status IN ('held','suppressed') AND period_start IS NULL AND current_step_id IS NULL AND due_at IS NULL) OR\n        (status NOT IN ('held','suppressed') AND period_start IS NOT NULL AND current_step_id IS NOT NULL AND due_at IS NOT NULL AND occurred_at IS NOT NULL)"
+    t.check_constraint "status IN ('running','paused','stopped','completed','held','suppressed')"
+  end
+
+  create_table "sequence_steps", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.integer "sequence_id", null: false
+    t.integer "sequence_version_id", null: false
+    t.integer "channel_account_id", null: false
+    t.integer "position", null: false
+    t.integer "offset_minutes", null: false
+    t.integer "expires_minutes"
+    t.string "topic", null: false
+    t.string "subject", null: false
+    t.text "body_markdown", null: false
+    t.string "email_format", null: false
+    t.index ["sequence_version_id", "position"], name: "index_sequence_steps_on_sequence_version_id_and_position", unique: true
+    t.index ["workspace_id", "sequence_version_id", "id", "channel_account_id"], name: "step_sender_key", unique: true
+    t.index ["workspace_id", "sequence_version_id", "id"], name: "idx_on_workspace_id_sequence_version_id_id_0c61ee0ae1", unique: true
+    t.check_constraint "position > 0 AND offset_minutes >= 0 AND (expires_minutes IS NULL OR expires_minutes > offset_minutes)"
+  end
+
+  create_table "sequence_versions", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.integer "sequence_id", null: false
+    t.integer "revision", null: false
+    t.integer "source_account_id", null: false
+    t.string "source_topic", null: false
+    t.integer "segment_id"
+    t.datetime "starts_at", null: false
+    t.datetime "ends_at"
+    t.boolean "until_revoked", null: false
+    t.integer "period_hours", null: false
+    t.integer "period_limit", null: false
+    t.boolean "expand_now", default: false, null: false
+    t.json "intent", null: false
+    t.string "intent_digest", null: false
+    t.string "status", default: "pending", null: false
+    t.integer "submitted_by_id", null: false
+    t.integer "decided_by_id"
+    t.datetime "decided_at"
+    t.integer "revoked_by_id"
+    t.datetime "revoked_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["decided_by_id"], name: "index_sequence_versions_on_decided_by_id"
+    t.index ["revoked_by_id"], name: "index_sequence_versions_on_revoked_by_id"
+    t.index ["sequence_id", "revision"], name: "index_sequence_versions_on_sequence_id_and_revision", unique: true
+    t.index ["sequence_id"], name: "one_current_sequence_version", unique: true, where: "status IN ('pending','approved')"
+    t.index ["submitted_by_id"], name: "index_sequence_versions_on_submitted_by_id"
+    t.index ["workspace_id", "sequence_id", "id"], name: "index_sequence_versions_on_workspace_id_and_sequence_id_and_id", unique: true
+    t.index ["workspace_id", "source_account_id", "source_topic", "status"], name: "sequence_source"
+    t.check_constraint "(until_revoked = 1 AND ends_at IS NULL) OR (until_revoked = 0 AND ends_at IS NOT NULL AND ends_at > starts_at)"
+    t.check_constraint "period_hours > 0 AND period_limit > 0 AND revision > 0"
+    t.check_constraint "status != 'approved' OR (decided_by_id IS NOT NULL AND decided_at IS NOT NULL)"
+    t.check_constraint "status IN ('pending','approved','rejected','revoked','superseded')"
+  end
+
+  create_table "sequences", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.string "name", null: false
+    t.datetime "period_start"
+    t.integer "period_hours"
+    t.integer "period_limit"
+    t.integer "next_hours"
+    t.integer "next_limit"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["workspace_id", "id"], name: "index_sequences_on_workspace_id_and_id", unique: true
+    t.index ["workspace_id"], name: "index_sequences_on_workspace_id"
+    t.check_constraint "period_start IS NULL OR (period_hours > 0 AND period_limit > 0 AND next_hours > 0 AND next_limit > 0)"
+  end
+
   create_table "sessions", force: :cascade do |t|
     t.integer "user_id", null: false
     t.datetime "created_at", null: false
@@ -734,6 +834,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_000500) do
   add_foreign_key "rails_ai_admin_tasks", "rails_ai_admin_selections", column: "selection_id", on_delete: :nullify
   add_foreign_key "rails_ai_admin_work_items", "rails_ai_admin_operation_runs", column: "operation_run_id"
   add_foreign_key "segments", "workspaces"
+  add_foreign_key "sequence_enrollments", "delivery_attempts", column: ["source_delivery_id", "source_attempt_id"], primary_key: ["delivery_id", "id"]
+  add_foreign_key "sequence_enrollments", "sequence_steps", column: ["workspace_id", "sequence_version_id", "current_step_id"], primary_key: ["workspace_id", "sequence_version_id", "id"]
+  add_foreign_key "sequence_enrollments", "sequence_versions", column: ["workspace_id", "sequence_id", "sequence_version_id"], primary_key: ["workspace_id", "sequence_id", "id"]
+  add_foreign_key "sequence_enrollments", "users", column: "changed_by_id"
+  add_foreign_key "sequence_steps", "channel_accounts", column: ["workspace_id", "channel_account_id"], primary_key: ["workspace_id", "id"]
+  add_foreign_key "sequence_steps", "sequence_versions", column: ["workspace_id", "sequence_id", "sequence_version_id"], primary_key: ["workspace_id", "sequence_id", "id"]
+  add_foreign_key "sequence_versions", "channel_accounts", column: ["workspace_id", "source_account_id"], primary_key: ["workspace_id", "id"]
+  add_foreign_key "sequence_versions", "segments", column: ["workspace_id", "segment_id"], primary_key: ["workspace_id", "id"]
+  add_foreign_key "sequence_versions", "sequences", column: ["workspace_id", "sequence_id"], primary_key: ["workspace_id", "id"]
+  add_foreign_key "sequence_versions", "users", column: "decided_by_id"
+  add_foreign_key "sequence_versions", "users", column: "revoked_by_id"
+  add_foreign_key "sequence_versions", "users", column: "submitted_by_id"
+  add_foreign_key "sequences", "workspaces"
   add_foreign_key "sessions", "users"
   add_foreign_key "suppressions", "workspaces"
   add_foreign_key "tracking_consents", "marketing_permissions", on_delete: :cascade

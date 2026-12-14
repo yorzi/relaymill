@@ -6,6 +6,7 @@ class Contact < ApplicationRecord
   validates :locale, inclusion: { in: %w[en zh-CN] }
   validates :name, length: { maximum: 255 }
   before_validation :bind_primary_email, on: :create
+  after_update :check_sequence_membership
   validate :has_identifier
   validate :primary_email_available, on: :create
 
@@ -36,6 +37,14 @@ class Contact < ApplicationRecord
 
   # Admin imports assign the email column directly. Keep the primary address and its
   # channel identity in the same transaction, including when validation is retried.
+  def check_sequence_membership
+    segments = SequenceVersion.where(workspace_id: workspace_id).where.not(segment_id: nil)
+    SequenceEnrollment.open_records.where(contact_id: id, sequence_version_id: segments.select(:id)).find_each do |entry|
+      reason = entry.eligibility
+      entry.stop!(reason) if reason
+    end
+  end
+
   def bind_primary_email
     return if email.blank? && !@primary_from_email
     return unless @primary_from_email || channel_identities.empty?

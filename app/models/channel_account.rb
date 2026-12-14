@@ -10,6 +10,7 @@ class ChannelAccount < ApplicationRecord
   validates :reply_to, absence: true, unless: :smtp?
   validates :reply_to, format: { with: URI::MailTo::EMAIL_REGEXP }, length: { maximum: 254 }, allow_nil: true
   validates :from_address, format: { with: URI::MailTo::EMAIL_REGEXP }, length: { maximum: 254 }
+  after_update :invalidate_sequence_approvals, if: :saved_change_to_updated_at?
   after_update :invalidate_sender_approvals, if: :sender_changed?
   validate :require_ses_credentials, unless: :smtp?
   validate :require_smtp_binding, if: :smtp?
@@ -34,6 +35,12 @@ class ChannelAccount < ApplicationRecord
 
   def require_smtp_binding
     errors.add(:credentials, :invalid) unless RelayMill::Senders::SmtpSettings.for_account(self)
+  end
+
+  def invalidate_sequence_approvals
+    versions = SequenceVersion.current.where(workspace_id: workspace_id)
+    steps = SequenceStep.where(channel_account_id: id)
+    versions.where(source_account_id: id).or(versions.where(id: steps.select(:sequence_version_id))).find_each(&:supersede!)
   end
 
   def invalidate_sender_approvals

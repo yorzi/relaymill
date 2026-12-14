@@ -13,6 +13,9 @@ class ChannelIdentity < ApplicationRecord
 
   before_update :advance_address_version, if: -> { will_save_change_to_address_digest? || will_save_change_to_contact_id? }
 
+  after_update :stop_sequences, if: -> { saved_change_to_address_version? || (saved_change_to_subscribed? && !subscribed?) }
+  before_destroy :stop_sequences
+
   def topic_opted_out?(topic)
     topics = [ topic, TopicUnsubscribe::ALL_TOPICS ]
     ContactTopicOptOut.for_identity(self).exists?(topic: topics) || Suppression.for_identity(self).exists?(topic: topics)
@@ -40,6 +43,10 @@ class ChannelIdentity < ApplicationRecord
   end
 
   private
+
+  def stop_sequences
+    SequenceEnrollment.open_records.where(channel_identity_id: id).update_all(status: "stopped", reason: "identity_changed", updated_at: Time.current)
+  end
 
   def advance_address_version
     self.address_version = address_version_in_database + 1

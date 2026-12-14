@@ -34,6 +34,9 @@ class TopicUnsubscribe
         scope = target.except("address_digest").merge("contact_id" => contact_id)
         ContactTopicOptOut.insert_all([ scope ], unique_by: :index_contact_opt_outs_on_scope)
       end
+      if target["channel_type"] == "email"
+        SequenceEnrollment.suppress!(target["workspace_id"], target["address_digest"], contact_id: contact_id, topic: target["topic"])
+      end
       attribute_to_attempt(target, token) if attribute
     end
   end

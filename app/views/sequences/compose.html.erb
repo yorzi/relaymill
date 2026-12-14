@@ -1,0 +1,68 @@
+<% turbo_exempts_page_from_cache %>
+<main class="contact-detail sequence-page" lang="<%= current_user.locale %>">
+  <%= link_to t("flow.title"), workspace_sequences_path(@workspace) %>
+  <h1><%= @sequence ? @sequence.name : t("flow.new") %></h1>
+  <p class="sequence-note"><%= t("flow.preview") %></p>
+  <% if @sources.empty? %>
+    <p role="alert"><%= t("flow.need_sender") %></p>
+  <% else %>
+    <% path = @sequence ? revise_workspace_sequence_path(@workspace, @sequence) : workspace_sequences_path(@workspace) %>
+    <%= form_with scope: :sequence, url: path, data: { turbo: false } do |form| %>
+      <% if @sequence %>
+        <%= form.hidden_field :replaces, value: @replaces %>
+      <% else %>
+        <%= form.label :name, t("flow.name") %>
+        <%= form.text_field :name, value: @fields["name"], required: true, maxlength: 160 %>
+      <% end %>
+      <fieldset>
+        <legend><%= t("flow.trigger") %></legend>
+        <%= form.label :source_account_id, t("flow.source") %>
+        <%= form.collection_select :source_account_id, @sources, :id, :sender_label, selected: @fields["source_account_id"] %>
+        <%= form.label :source_topic, t("flow.source_topic") %>
+        <%= form.text_field :source_topic, value: @fields["source_topic"], required: true, pattern: "[a-z0-9][a-z0-9_\\-]{0,79}" %>
+        <%= form.label :segment_id, t("flow.segment") %>
+        <%= form.collection_select :segment_id, @segments, :id, :name, include_blank: t("flow.all"), selected: @fields["segment_id"] %>
+        <%= form.label :starts_at, t("flow.start") %>
+        <%= form.datetime_local_field :starts_at, value: @fields["starts_at"], required: true %>
+        <%= form.label :ends_at, t("flow.end") %>
+        <%= form.datetime_local_field :ends_at, value: @fields["ends_at"] %>
+        <label><%= form.check_box :until_revoked, checked: @fields["until_revoked"].to_s.in?(%w[1 true]) %> <%= t("flow.indefinite") %></label>
+        <%= form.label :period_limit, t("flow.limit") %>
+        <%= form.number_field :period_limit, value: @fields["period_limit"], min: 1, required: true %>
+        <%= form.label :period_hours, t("flow.period") %>
+        <%= form.number_field :period_hours, value: @fields["period_hours"], min: 1, max: 87600, required: true %>
+        <% if @sequence %>
+          <label><%= form.check_box :expand_now, checked: @fields["expand_now"] == "1" %> <%= t("flow.expand") %></label>
+        <% end %>
+      </fieldset>
+      <p><%= t("flow.instructions") %></p>
+      <% @steps.each_with_index do |step, i| %>
+        <fieldset>
+          <legend><%= t("flow.step", number: i + 1) %></legend>
+          <%= fields_for "sequence[steps][#{i}]" do |fields| %>
+            <%= fields.label :channel_account_id, t("flow.sender") %>
+            <%= fields.collection_select :channel_account_id, @senders, :id, :sender_label, selected: step["channel_account_id"] %>
+            <%= fields.label :topic, t("flow.topic") %>
+            <%= fields.text_field :topic, value: step["topic"] %>
+            <%= fields.label :subject, t("flow.subject") %>
+            <%= fields.text_field :subject, value: step["subject"], maxlength: 250 %>
+            <%= fields.label :body_markdown, t("flow.body") %>
+            <%= fields.text_area :body_markdown, value: step["body_markdown"], rows: 5 %>
+            <%= fields.label :email_format, t("flow.format") %>
+            <%= fields.select :email_format, [ [ t("flow.plain"), "plain_text" ], [ "Studio Letter", "studio_letter" ] ], selected: step["email_format"] %>
+            <%= fields.label :offset_minutes, t("flow.offset") %>
+            <%= fields.number_field :offset_minutes, min: 0, value: step["offset_minutes"] %>
+            <%= fields.label :expires_minutes, t("flow.expires") %>
+            <%= fields.number_field :expires_minutes, min: 1, value: step["expires_minutes"] %>
+            <label><%= fields.check_box :remove %> <%= t("flow.remove") %></label>
+          <% end %>
+        </fieldset>
+      <% end %>
+      <%= button_tag t("flow.add"), name: :append, value: "1", formnovalidate: true %>
+      <% if @sequence %>
+        <label><%= check_box_tag :replace, "1", false, required: true %> <%= t("flow.replace") %></label>
+      <% end %>
+      <%= form.submit t("flow.submit") %>
+    <% end %>
+  <% end %>
+</main>

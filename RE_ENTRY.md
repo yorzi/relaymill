@@ -12,6 +12,10 @@ Prepare the databases with `bin/rails db:prepare`. On a private local terminal, 
 
 Ordinary accounts use `/registration/new` and `/session/new`. Configure `INVITE_CODES` as comma-separated operator-issued invitations, or explicitly enable open registration with `REGISTRATION_OPEN=true`. A new account can create a workspace. It starts without access to existing workspaces. Workspace selection and admin access recheck current membership.
 
+### Review email sequences
+
+Follow the [sequence approval and enrollment drill](docs/human/SEQUENCES.md) after migrating the primary. Verified SES broadcast deliveries can record the first due step. This preview does not dispatch sequence messages.
+
 ### Create contacts
 
 Run the primary database migrations and provision Rails Active Record encryption, including its deterministic key for contact email. Preserve the instance secret key base with the field encryption material across restarts and restores. The workspace-and-channel address index uses an HMAC derived from that secret, so changing the key requires reindexing existing addresses.

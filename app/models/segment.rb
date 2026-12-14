@@ -14,6 +14,7 @@ class Segment < ApplicationRecord
   private
 
   def invalidate_predicate_approvals
+    SequenceVersion.current.where(segment_id: id).find_each(&:supersede!)
     BroadcastApproval.current.where(broadcast_id: Broadcast.where(segment_id: id)).update_all(status: "superseded", updated_at: Time.current)
   end
 

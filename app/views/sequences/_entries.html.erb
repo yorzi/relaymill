@@ -1,0 +1,24 @@
+<section>
+  <h2><%= t("flow.events") %></h2>
+  <% if @entries.empty? %><p><%= t("flow.empty") %></p><% end %>
+  <% @entries.first(50).each do |entry| %>
+    <article>
+      <p><strong><%= t("flow.contact", id: entry.contact_id) %> · <%= t("flow.#{entry.status}") %></strong> · <%= t("flow.event", id: entry.source_delivery_id) %></p>
+      <% if entry.reason %><p><%= t("flow.why.#{entry.reason}", default: entry.reason.humanize) %></p><% end %>
+      <% if entry.occurred_at %><p><%= delivery_time(entry.occurred_at) %></p><% end %>
+      <% if entry.current_step %>
+        <p><%= t("flow.step", number: entry.current_step.position) %> · <%= delivery_time(entry.due_at) %></p>
+        <% if current_membership.role != "viewer" && %w[running paused].include?(entry.status) %>
+          <div class="review-actions">
+            <% [ entry.status == "paused" ? "resume" : "pause", "exit" ].each do |operation| %>
+              <%= button_to t("flow.#{operation}"), change_workspace_sequence_path(@workspace, @sequence, @version, entry), params: { operation: operation } %>
+            <% end %>
+          </div>
+        <% end %>
+      <% end %>
+    </article>
+  <% end %>
+  <% if @entries.size > 50 %>
+    <%= link_to t("flow.older"), review_workspace_sequence_path(@workspace, @sequence, @version, before: @entries[49].id) %>
+  <% end %>
+</section>

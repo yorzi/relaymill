@@ -8,6 +8,7 @@
     <%= link_to "Segments", workspace_segments_path(current_membership.workspace) if current_membership %>
     <%= link_to "Broadcast drafts", workspace_broadcasts_path(current_membership.workspace) if current_membership %>
     <% if current_membership %>
+      <%= link_to t("flow.title", locale: current_user.locale), workspace_sequences_path(current_membership.workspace) %>
       <%= link_to "MCP access", workspace_mcp_tokens_path(current_membership.workspace) %>
       <%= link_to "Draft suggestions", workspace_draft_proposals_path(current_membership.workspace) unless current_membership.role == "viewer" %>
     <% end %>

@@ -1,4 +1,7 @@
 production:
+  refresh_sequence_versions:
+    class: RefreshSequenceVersionsJob
+    schedule: every minute
   dispatch_scheduled_broadcasts:
     class: DispatchScheduledBroadcastsJob
     schedule: every minute
