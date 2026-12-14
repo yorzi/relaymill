@@ -7,6 +7,9 @@ require "securerandom"
 require "tmpdir"
 
 Dir.chdir(File.expand_path("..", __dir__))
+image = ARGV.last if ARGV.size == 2 && ARGV.first == "--image"
+abort "Usage: bin/test-upgrade [--image CORE_IMAGE_ID]" unless ARGV.empty? || image&.match?(/\Asha256:[0-9a-f]{64}\z/)
+require_relative "../test/upgrade/packaged" if image
 previous = "a2c736249ed964ccf678c891e64a2f5d5cd403d1"
 candidate = IO.popen(%w[git rev-parse --verify HEAD], &:read).strip
 abort "Core HEAD required" unless $?.success?
@@ -14,7 +17,9 @@ probe = File.expand_path("test/upgrade/probe.rb")
 
 Dir.mktmpdir("relaymill-upgrade-") do |root|
   %w[live restored].each { |name| Dir.mkdir(File.join(root, name)) }
-  { "previous" => previous, "candidate" => candidate }.each do |name, commit|
+  revisions = { "previous" => previous }
+  revisions["candidate"] = candidate unless image
+  revisions.each do |name, commit|
     path = File.join(root, name)
     Dir.mkdir(path)
     archive = File.join(root, "#{name}.tar")
@@ -45,9 +50,13 @@ Dir.mktmpdir("relaymill-upgrade-") do |root|
   end
 
   run.call("previous", "live", "seed")
-  run.call("candidate", "live", "upgrade")
+  if image
+    writer.write(PackagedUpgrade.run(image, File.join(root, "live"), keys, probe))
+  else
+    run.call("candidate", "live", "upgrade")
+  end
   writer.close
-  run.call("candidate", "live", "restart")
+  run.call("candidate", "live", "restart") unless image
   FileUtils.cp(File.join(root, "snapshot.sqlite3"), File.join(root, "restored", "test_primary.sqlite3"))
   run.call("previous", "restored", "rollback")
 ensure

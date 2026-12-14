@@ -4,21 +4,30 @@
 phase = ARGV.fetch(0)
 store = File.realpath(ENV.fetch("RELAYMILL_STORAGE_DIR"))
 root = File.dirname(store)
-abort "Isolated test host required" unless ENV["RAILS_ENV"] == "test" &&
-  File.basename(root).start_with?("relaymill-upgrade-") && File.dirname(Dir.pwd) == root
+packaged = ENV["RAILS_ENV"] == "production"
+if packaged
+  abort "Isolated preview required" unless store == "/tmp/upgrade/live" && __dir__ == "/tmp/upgrade" &&
+    ENV["RELAYMILL_PAUSE_DISPATCH"] == "1" && %w[upgrade restart].include?(phase)
+else
+  abort "Isolated test host required" unless ENV["RAILS_ENV"] == "test" &&
+    File.basename(root).start_with?("relaymill-upgrade-") && File.dirname(Dir.pwd) == root
+end
 
 require File.expand_path("config/application")
-require "webmock"
-WebMock.enable!
-WebMock.disable_net_connect!
-keys = JSON.parse($stdin.read)
-Rails.application.config.secret_key_base = keys.delete("secret_key_base")
+unless packaged
+  require "webmock"
+  WebMock.enable!
+  WebMock.disable_net_connect!
+  keys = JSON.parse($stdin.read)
+  Rails.application.config.secret_key_base = keys.delete("secret_key_base")
+end
 Rails.application.initialize!
-ActiveRecord::Encryption.configure(**keys.symbolize_keys)
+ActiveRecord::Encryption.configure(**keys.symbolize_keys) unless packaged
+raise "Dispatch active" if packaged && !Broadcasts.dispatch_paused?
 
 %w[primary queue cache cable].each do |role|
-  config = ActiveRecord::Base.configurations.configs_for(env_name: "test", name: role)
-  raise "Unexpected #{role} store" unless File.realpath(config.database) == File.join(store, "test_#{role}.sqlite3")
+  config = ActiveRecord::Base.configurations.configs_for(env_name: Rails.env, name: role)
+  raise "Unexpected #{role} store" unless File.realpath(config.database) == File.join(store, "#{Rails.env}_#{role}.sqlite3")
   SQLite3::Database.open(config.database, readonly: true) do |db|
     raise "Invalid #{role} database" unless db.execute("PRAGMA integrity_check") == [ [ "ok" ] ] &&
       db.execute("PRAGMA foreign_key_check").empty?
@@ -93,8 +102,9 @@ if %w[upgrade rollback].include?(phase)
 end
 expected = [ [ "claiming", nil ], [ "suppressed", "unsubscribed" ] ]
 raise "Delivery history changed" unless Delivery.order(:contact_id).pluck(:status, :suppression_reason) == expected
-raise "Unexpected HTTP request" unless WebMock::RequestRegistry.instance.requested_signatures.hash.empty?
+raise "Unexpected HTTP request" unless packaged || WebMock::RequestRegistry.instance.requested_signatures.hash.empty?
 if phase == "seed"
   connection.raw_connection.execute("VACUUM INTO ?", [ File.join(root, "snapshot.sqlite3") ])
 end
-puts "#{phase}: four stores checked, two encrypted contacts, #{Suppression.count} opt-outs, #{SolidQueue::Job.count} queued, zero HTTP"
+network = packaged ? "isolated container, dispatch paused" : "zero HTTP"
+puts "#{phase}: four stores checked, two encrypted contacts, #{Suppression.count} opt-outs, #{SolidQueue::Job.count} queued, #{network}"

@@ -13,6 +13,18 @@ The drill uses temporary Git archives and SQLite databases, synthetic keys, no w
 
 All four probes validate the database paths, SQLite integrity, foreign keys, migration state, closed bootstrap and delivery history. WebMock checks for zero HTTP requests during each probe. Require all four phase summaries and a successful exit.
 
+## Rehearse the packaged runtime
+
+Use the first full image ID from a trusted [Core preview](LOCAL_PREVIEW.md#transfer-a-private-core-preview) already loaded on a local Docker engine. Match it to the recorded revision and archive digest. No image is pulled. On a builder with a different CPU, configure target emulation first.
+
+```sh
+bin/test-upgrade --image "$CORE_IMAGE_ID"
+```
+
+The old code still creates the synthetic seed and later reopens the rollback snapshot locally. The selected image replaces the candidate checkout for both intermediate boots. It receives only the four closed synthetic stores, newly generated key material and the test probe over stdin. A nonempty write-ahead log stops the transfer. The image runs as UID 1000 with read-only application files, temporary writable stores, dispatch paused, no network and no host bind mounts. It must migrate the stores, preserve the legacy job, record the later withdrawal and pass a second preparation and probe. Only the synthetic withdrawal token travels back over a private pipe. The sender and scheduler never start.
+
+On 2026-12-14 the amd64 image from `14da2b5` applied the two migrations and then failed trying to overwrite `db/schema.rb`. Verify the actual migration state before retrying any failed install. Production schema dumps are disabled from `4c8ee52`. The new archive SHA-256 was `c97468483d5f0a97167662b609ecd37b7f27ad24222002781c915d9e14d999c8`. Image `sha256:50e7ea0370f61c9e92c859dd165756b9c8f29a45ce94c60624102ea4cc22e71c` passed both production boots. The old application reopened the primary snapshot with two decryptable contacts, replayed the later opt-out twice and ended with two opt-outs and an empty queue. This local test covers one historical schema and a synthetic later event. It does not measure an in-place production upgrade, failover or a live recovery time.
+
 ## Pause scheduled broadcasts during recovery
 
 An empty queue cannot prevent a new scheduler from finding approved broadcasts and pending marketing deliveries in the primary database. Keep workers stopped and isolate outbound traffic before restoring. On a host running this version, set `RELAYMILL_PAUSE_DISPATCH=1` in the environment of every recovered web, job and runner process before starting it. The preview Compose file forwards the setting to web and worker. Changing a shell variable does not change existing processes.

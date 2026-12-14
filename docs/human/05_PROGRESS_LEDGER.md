@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-48 — Exercise the read-only release image between legacy seed and rollback
+
+The [packaged upgrade drill](UPGRADE_DRILL.md#rehearse-the-packaged-runtime) now runs the real production configuration with dispatch paused in an offline disposable container, then replays the withdrawal on the original schema. The image test exposed a schema write error before the fix. Both the source and image paths passed on 4c8ee52. No live volume, network, provider or operator credentials were used.
+
 ### WORK-20261214-47 — Keep production migrations from rewriting shipped schema files
 
 The pre-fix 14da2b5 preview migrated both legacy versions and then failed writing db/schema.rb on its read-only root. Production now skips automatic schema dumps. In a disposable Core c438719 tree with this change and the a2c7362 primary schema, two production preparations completed without pending migrations or changes to any of the four read-only schema files. Development schema generation is unchanged. The image-level drill follows separately.
