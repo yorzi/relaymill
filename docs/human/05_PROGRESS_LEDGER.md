@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-45 — Build single-platform Core previews on Docker Desktop
+
+The [packager](LOCAL_PREVIEW.md#on-the-build-machine) now selects Linux dependencies, Caddy and immutable image IDs for the target. The original config-only export failed on the containerd image store. Two ARM64 to amd64 runs of Core 14da2b5 checked 138 gems and emitted the same image digests. The second run uses ustar to omit host metadata. Its outer digest differs from the archive used on the trial host. RuboCop and both preview preflight scripts passed. Classic-store export and an ARM64 target remain to retest.
+
 ### WORK-20261214-43 — Isolate preview checks across POSIX shells
 
 On macOS, environment assignments before a shell function persisted into later cases. The invalid port reached the next installer check and the remote endpoint reached the next host check. Each override now runs in a subshell. Both scripts passed on the same host, including 22 host scenarios. The read-only host probe also found the intended loopback port free on the shared Linux server. No services were installed by the probe.

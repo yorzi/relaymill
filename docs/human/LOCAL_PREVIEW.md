@@ -42,16 +42,20 @@ Use this workflow for a temporary, loopback-only trial with synthetic data. The 
 
 ### On the build machine
 
-Use a clean Core Git checkout, Ruby 4.0.10, Node 24 with npm, tar, curl, Docker with Compose and Buildx, and a local Linux engine matching the target architecture. The helper supports glibc Linux on x86-64 and arm64. Only x86-64 has been tested for this workflow. Ensure the intended Caddy image is available under `caddy:2-alpine` on the builder. To fetch it on a new builder, run `docker pull caddy:2-alpine`. Keep the output outside the checkout.
+Use a clean Core Git checkout, Ruby 4.0.10, Node 24 with npm, tar, curl, Docker with Compose and Buildx, and a local Linux engine. The default target is the engine platform. Select `linux/amd64` or `linux/arm64` explicitly for a cross-build. Use a builder with target emulation, the containerd image store and platform-aware inspect and save commands. Match the trial host's image store to the builder's. Classic Docker uses config IDs and supports native builds only. Mixing stores can change the IDs after import. Check both engines with `docker info --format '{{json .DriverStatus}}'` for `io.containerd.snapshotter`.
+
+Ensure the intended Caddy image is available under `caddy:2-alpine` for the target. For example, on a new builder, run `docker pull --platform linux/amd64 caddy:2-alpine` for an x86-64 trial. Avoid replacing a shared builder's existing tag. Keep the output outside the checkout.
 
 ```sh
 out=$(mktemp -d)
-bin/package-preview "$out/core.tar.gz"
+bin/package-preview --platform linux/amd64 "$out/core.tar.gz"
 ```
 
 To repeat dependency installation without reusing BuildKit's build-step cache, use `bin/package-preview --no-cache "$out/core.tar.gz"` with a new output path. This requires no global cache cleanup. Existing base images and the local Caddy image may still be reused. Report package preparation, transfer, target import and first healthy startup separately.
 
-The helper uses the committed files at HEAD. It fetches gem archives over HTTPS, verifies SHA-256 values in `Gemfile.lock`, and fills an isolated npm cache from `package-lock.json`. Both dependency installation steps inside BuildKit run with networking disabled. The builder still needs access to base images, Debian and the package registries. The regular source install keeps its online dependency path.
+The helper uses the committed files at HEAD. It reuses locally cached gem archives when available, fetches the remainder over HTTPS, verifies every selected SHA-256 against `Gemfile.lock` and fills an isolated npm cache for the target from `package-lock.json`. Both dependency installation steps inside BuildKit run with networking disabled. The builder still needs access to base images, Debian and the package registries. The regular source install keeps its online dependency path.
+
+The archive contains two untagged images. The builder checks the exported IDs and both image configurations against the requested platform. On Docker Desktop 29.5.3 with the containerd store, an ARM64 builder produced an amd64 archive for a second Linux machine. The old build ID named a config that this engine could not export. Selecting the platform manifest from Buildx metadata and exporting Caddy by its parent ID with the same platform resolved the mismatch. An arm64 target and a classic-store retest remain open.
 
 Record the printed Core revision, platform and SHA-256. Keep the digest in a trusted location separate from the transfer. The archive is private, includes software dependencies and embeds the application source inside the Core image. Do not put it in a website directory.
 

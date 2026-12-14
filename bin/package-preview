@@ -5,6 +5,7 @@ require "digest"
 require "fileutils"
 require "json"
 require "open3"
+require "optparse"
 require "tmpdir"
 
 def capture(*command)
@@ -13,18 +14,36 @@ def capture(*command)
   result.strip
 end
 
-cache_options = ARGV.first == "--no-cache" ? [ ARGV.shift ] : []
-abort "Usage: bin/package-preview [--no-cache] OUTPUT.tar.gz" unless ARGV.one? && ARGV.first.end_with?(".tar.gz")
+cache_options = []
+platform = nil
+parser = OptionParser.new do |options|
+  options.banner = "Usage: bin/package-preview [--no-cache] [--platform linux/amd64|linux/arm64] OUTPUT.tar.gz"
+  options.on("--no-cache") { cache_options = [ "--no-cache" ] }
+  options.on("--platform PLATFORM", %w[linux/amd64 linux/arm64]) { |value| platform = value }
+end
+begin
+  parser.parse!
+rescue OptionParser::ParseError
+  abort parser.banner
+end
+abort parser.banner unless ARGV.one? && ARGV.first.end_with?(".tar.gz")
 output = File.expand_path(ARGV.first)
 abort "Choose a new archive path" if File.exist?(output) || File.symlink?(output)
 Dir.chdir(File.expand_path("..", __dir__))
 system("./install.sh", "--check", exception: true)
 revision = capture("git", "rev-parse", "--verify", "HEAD")
-cpu = RUBY_PLATFORM[/\A(x86_64|aarch64)-linux/, 1]
-abort "Build on x86-64 or arm64 Linux with glibc" unless cpu && !RUBY_PLATFORM.include?("musl")
-platform = cpu == "x86_64" ? "linux/amd64" : "linux/arm64"
-abort "Select a matching Linux Docker engine" unless capture("docker", "version", "--format", "{{.Server.Os}}/{{.Server.Arch}}") == platform
+engine = capture("docker", "version", "--format", "{{.Server.Os}}/{{.Server.Arch}}")
+platform ||= engine
+cpu, npm_cpu = { "linux/amd64" => %w[x86_64 x64], "linux/arm64" => %w[aarch64 arm64] }.fetch(platform) do
+  abort "Unsupported Docker platform"
+end
+containerd = capture("docker", "info", "--format", "{{json .DriverStatus}}").include?("io.containerd.snapshotter")
+abort "Cross-builds need a containerd image store" if platform != engine && !containerd
+selection = containerd ? [ "--platform", platform ] : []
 proxy = capture("docker", "image", "inspect", "--format", "{{.Id}}", "caddy:2-alpine")
+target_proxy, proxy_platform = capture("docker", "image", "inspect", *selection,
+  "--format", "{{.Id}} {{.Os}}/{{.Architecture}}", "caddy:2-alpine").split
+abort "Load caddy:2-alpine for #{platform} first" unless proxy_platform == platform
 
 lock = capture("git", "show", "#{revision}:Gemfile.lock")
 checksums = lock[/^CHECKSUMS\n(.+?)\n\n/m, 1] or abort "Missing locked checksums"
@@ -55,8 +74,13 @@ Dir.mktmpdir("relaymill-build-", File.dirname(output)) do |root|
       while (package = queue.pop)
         name, expected = package
         path = File.join(gems, name)
-        system("curl", "-q", "--fail", "--silent", "--show-error", "--retry", "2",
-          "--max-time", "120", "--output", path, "https://rubygems.org/gems/#{name}", exception: true)
+        cached = Gem.path.map { |dir| File.join(dir, "cache", name) }.find { |file| File.file?(file) }
+        if cached
+          FileUtils.cp(cached, path)
+        else
+          system("curl", "-q", "--fail", "--silent", "--show-error", "--retry", "2",
+            "--max-time", "120", "--output", path, "https://rubygems.org/gems/#{name}", exception: true)
+        end
         raise "Checksum mismatch for #{name}" unless Digest::SHA256.file(path).hexdigest == expected
       end
     rescue StandardError => error
@@ -73,17 +97,17 @@ Dir.mktmpdir("relaymill-build-", File.dirname(output)) do |root|
   FileUtils.cp(%w[package.json package-lock.json].map { |file| File.join(source, file) }, root)
   cache = File.join(root, "cache")
   system("npm", "ci", "--ignore-scripts", "--include=dev", "--no-audit", "--no-fund",
+    "--os=linux", "--cpu=#{npm_cpu}", "--libc=glibc",
     "--cache", cache, chdir: root, exception: true)
   File.rename(File.join(cache, "_cacache"), File.join(context, "npm"))
-  id = File.join(root, "id")
-  system("docker", "buildx", "build", *cache_options, "--load", "--platform", platform, "--iidfile", id,
+  metadata = File.join(root, "build.json")
+  system("docker", "buildx", "build", *cache_options, "--load", "--provenance=false", "--platform", platform, "--metadata-file", metadata,
     "--build-arg", "DEPENDENCIES=prefetched", "--build-context", "relaymill_packages=#{context}", source, exception: true)
-  web = File.read(id).strip
-  images = [ web, proxy ]
+  result = JSON.parse(File.read(metadata))
+  web = containerd ? result.fetch("containerimage.digest") : result.fetch("containerimage.config.digest") { result.fetch("containerimage.digest") }
+  images = [ web, target_proxy ]
   images.each do |image|
     abort "Unexpected image ID" unless image.match?(/\Asha256:[a-f0-9]{64}\z/)
-    info = capture("docker", "image", "inspect", "--format", "{{.Id}} {{.Os}}/{{.Architecture}}", image)
-    abort "Incorrect image platform" unless info == "#{image} #{platform}"
   end
 
   # Save by content ID so loading the archive leaves existing tags alone.
@@ -95,13 +119,27 @@ Dir.mktmpdir("relaymill-build-", File.dirname(output)) do |root|
   File.write(File.join(kit, "REVISION"), "#{revision}\n#{platform}\n")
   File.write(File.join(kit, "deploy/local/images"), images.join("\n") + "\n")
   saved = File.join(kit, "images.tar")
-  system("docker", "image", "save", "--output", saved, *images, exception: true)
+  system("docker", "image", "save", *selection, "--output", saved, web, proxy, exception: true)
   manifest = JSON.parse(capture("tar", "-xOf", saved, "manifest.json"))
-  ids = manifest.map { |entry| "sha256:#{File.basename(entry.fetch('Config'), '.json')}" }
-  abort "Unexpected images in export" unless ids.sort == images.sort
   abort "Image export contains tags" if manifest.any? { |entry| Array(entry["RepoTags"]).any? }
+  # Classic Docker addresses the image config. The containerd store loads
+  # individual platform manifests, even when the original tag was an index.
+  ids = if containerd
+    index = JSON.parse(capture("tar", "-xOf", saved, "index.json"))
+    index.fetch("manifests").filter_map do |entry|
+      next if entry.dig("annotations", "io.containerd.manifest.subject")
+      entry.fetch("digest")
+    end
+  else
+    manifest.map { |entry| "sha256:#{File.basename(entry.fetch('Config'), '.json')}" }
+  end
+  abort "Unexpected images in export" unless ids.sort == images.sort && manifest.size == 2
+  manifest.each do |entry|
+    config = JSON.parse(capture("tar", "-xOf", saved, entry.fetch("Config")))
+    abort "Incorrect image platform" unless "#{config.fetch("os")}/#{config.fetch("architecture")}" == platform
+  end
   package = File.join(root, "preview.tar.gz")
-  system("tar", "-czf", package, "-C", kit, ".", exception: true)
+  system({ "COPYFILE_DISABLE" => "1" }, "tar", "--format=ustar", "-czf", package, "-C", kit, ".", exception: true)
   File.link(package, output)
   puts "Core #{revision} #{platform}"
   puts "#{Digest::SHA256.file(output).hexdigest}  #{output}"
