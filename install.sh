@@ -14,6 +14,14 @@ usage() { fail 'Usage: ./install.sh [--check|--local|--status|--stop]'; }
 mode=--local
 if [ "$#" -eq 1 ]; then mode=$1; fi
 case "$mode" in --check|--local|--status|--stop) ;; *) usage ;; esac
+# Keep the published address fixed in Compose. Explicitly export the default
+# so a project's .env cannot change the port behind the health check.
+export RELAYMILL_LOCAL_PORT="${RELAYMILL_LOCAL_PORT-8443}"
+port=$RELAYMILL_LOCAL_PORT
+case "$port" in
+  ''|0*|*[!0-9]*|??????*) fail 'RELAYMILL_LOCAL_PORT must be a decimal port from 1024 to 65535.' ;;
+esac
+[ "$port" -ge 1024 ] && [ "$port" -le 65535 ] || fail 'RELAYMILL_LOCAL_PORT must be a decimal port from 1024 to 65535.'
 command -v docker >/dev/null || fail 'Install Docker with Compose before running the local preview.'
 # The Docker CLI gives an explicit context precedence over DOCKER_HOST.
 endpoint=${DOCKER_HOST:-}
@@ -44,7 +52,7 @@ if [ "$mode" = --check ]; then
   if [ -e "$root" ]; then
     printf 'Preview directory already exists. Use a fresh checkout for test/local-preview.sh.\n'
   fi
-  printf 'Build, registry access, port 8443, data and HTTPS have not been tested.\n'
+  printf 'Build, registry access, port %s, data and HTTPS have not been tested.\n' "$port"
   exit 0
 fi
 mkdir -p "$root/data"
@@ -71,7 +79,7 @@ compose run --rm --no-deps web bin/rails db:prepare
 compose up -d --no-build web worker proxy
 attempt=0
 until compose cp proxy:/data/caddy/pki/authorities/local/root.crt "$root/root.crt" >/dev/null 2>&1 &&
-  curl --silent --noproxy '*' --cacert "$root/root.crt" --max-time 3 --resolve localhost:8443:127.0.0.1 https://localhost:8443/up -o /dev/null -w '%{http_code}' | grep -qx 200; do
+  curl --silent --noproxy '*' --cacert "$root/root.crt" --max-time 3 --resolve "localhost:$port:127.0.0.1" "https://localhost:$port/up" -o /dev/null -w '%{http_code}' | grep -qx 200; do
   attempt=$((attempt+1))
   [ "$attempt" -lt 60 ] || fail 'Local HTTPS health check failed. Inspect ./install.sh --status.'
   sleep 1
@@ -89,5 +97,5 @@ if compose exec -T web test -s tmp/bootstrap; then
 elif [ -f "$root/bootstrap" ]; then
   unlink "$root/bootstrap"
 fi
-printf 'Local /up returned 200 after %s s. Open https://localhost:8443 with the local CA in %s/root.crt.\n' "$elapsed" "$root"
+printf 'Local /up returned 200 after %s s. Open https://localhost:%s with the local CA in %s/root.crt.\n' "$elapsed" "$port" "$root"
 printf 'Keep a protected offline copy of instance.keys separate from the data. Stop with ./install.sh --stop.\n'

@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261214-14 — Select a loopback port without moving another site
+
+The [shared-port rehearsal](LOCAL_PREVIEW.md#linux-cloud-rehearsal--2026-12-14) held an independent HTTP fixture on 8443 while the local preview used 127.0.0.1:18443. The install and reinstall took 31 and 23 seconds to trusted local HTTPS with cached dependencies. Chromium and the operator data checks passed. The fixture responded before the run and after teardown. Both Compose port mappings and the read-only validation suite passed. No public listener or real VPS was used.
+
 ### WORK-20261214-11 — Hold recurring broadcast work while reconciling a restore
 
 The [recovery switch](UPGRADE_DRILL.md#pause-scheduled-broadcasts-during-recovery) holds due schedules and existing marketing claims without marking them attempted. The full Core suite passed 103 tests and 1,107 assertions. The targeted marketing and approval suites passed 35 tests and 266 assertions. Zeitwerk and RuboCop passed. Compose rendered both values for web and worker. This process setting does not stop in-flight requests, manual tests or unrelated integrations.

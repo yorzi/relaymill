@@ -6,13 +6,15 @@ After reading this guide, you will know how to create the first workspace, verif
 
 ## Start here
 
-Use a clean checkout, a running local Docker engine with Compose and a BuildKit frontend supporting symbolic `COPY --chmod` (Dockerfile 1.14 or newer), a POSIX shell, OpenSSL and curl. Reserve port 8443. The first build needs internet access for base images, Debian packages, gems and npm packages. Do not enter customer data, live sending credentials or model keys into this trial.
+Use a clean checkout, a running local Docker engine with Compose and a BuildKit frontend supporting symbolic `COPY --chmod` (Dockerfile 1.14 or newer), a POSIX shell, OpenSSL and curl. Reserve a free loopback port. The default is 8443. The first build needs internet access for base images, Debian packages, gems and npm packages. Do not enter customer data, live sending credentials or model keys into this trial.
+
+If another site uses 8443, run `export RELAYMILL_LOCAL_PORT=18443` before any of the commands below. Choose one unused decimal port from 1024 to 65535. Keep the setting for reinstalls and replace 8443 with the selected port in the browser and curl examples. The proxy still publishes only on 127.0.0.1. On a shared machine, first check resource headroom and reserve the project name `relaymill-local`, its volumes and the image tag `relaymill-rehearsal:local`. The port setting does not create a second independent Compose project. Leave other sites and their proxies running.
 
 The runtime image makes its application files readable and preserves executable entry points even when the checkout was created with `umask 077`. The build checks access as UID 1000. Keep the host data directory private and the instance keys at mode 0600. Changing host key permissions does not fix an unreadable image entry point.
 
 Start with `./install.sh --check`. It checks the selected local Docker engine, project ownership, Compose configuration and availability of curl and OpenSSL. It makes no containers, directories or keys. If Docker cannot list the project's containers, all modes stop before making changes. On a remote test machine run the command from a shell **on that machine** with a local Docker socket.
 
-The check does not download images, verify registry access, reserve port 8443 or validate existing data. Record its reported versions before the first build. Use an untouched checkout for the automated acceptance test below, or start an interactive trial with these commands.
+The check does not download images, verify registry access, reserve the selected port or validate existing data. Record its reported versions before the first build. Use an untouched checkout for the automated acceptance test below, or start an interactive trial with these commands.
 
 ```sh
 ./install.sh --local
@@ -49,5 +51,7 @@ The test used a disposable build context. We downloaded the Linux gem archives f
 With source extracted under `umask 077`, the original image failed to read `bin/rails` as the runtime user. The corrected image prepared the four databases. For a repeat check, use a fresh private checkout, the normal online build on a host with registry access, and the acceptance command above. An empty 404 can fail Chromium navigation, so the final bootstrap assertion uses the browser context's HTTP client with redirects disabled.
 
 With the corrected image layers cached, `test/local-preview.sh` measured 40 seconds to verified local HTTPS with empty application storage and 38 seconds on reinstall. Missing and mismatched keys stopped startup. After reinstall the operator signed in again and read the same encrypted address. Bootstrap returned 404, the worker and scheduler were registered, and there were zero deliveries. The test stopped the stack. Public DNS, public TLS, a clean VPS install and live sends remain unverified.
+
+In a separate run, an independent HTTP fixture held 127.0.0.1:8443. With `RELAYMILL_LOCAL_PORT=18443 RELAYMILL_PAUSE_DISPATCH=1 test/local-preview.sh` and the same offline build method, local HTTPS took 31 seconds on installation and 23 on reinstall. The test checked the actual Docker binding, encrypted contact, worker, scheduler and zero deliveries. The original fixture returned the same response before the test and after the preview stopped. This used synthetic data on the cloud development machine. The target VPS still needs its own checks.
 
 [Review assistant suggestions](ASSISTED_DRAFTS.md) or return to the [development checks](../../RE_ENTRY.md).

@@ -25,7 +25,7 @@ esac
 DOCKER
 chmod +x "$work/docker"
 export PATH="$work:$PATH"
-unset DOCKER_CONTEXT DOCKER_HOST TEST_ENDPOINT TEST_OWNER TEST_QUERY TEST_CONFIG
+unset DOCKER_CONTEXT DOCKER_HOST TEST_ENDPOINT TEST_OWNER TEST_QUERY TEST_CONFIG RELAYMILL_LOCAL_PORT
 cd "$work"
 refuses() {
   expected=$1
@@ -38,6 +38,14 @@ refuses() {
 }
 ./install.sh --check >result
 grep -q 'configuration checked' result
+grep -q 'port 8443,' result
+for port in 1024 18443 65535; do
+  RELAYMILL_LOCAL_PORT=$port ./install.sh --check >result
+  grep -q "port $port," result
+done
+for port in '' 0 443 08443 65536 10000000000000 '8443:9443' '8443-8444' '8443 '; do
+  RELAYMILL_LOCAL_PORT=$port refuses 'RELAYMILL_LOCAL_PORT' --local
+done
 TEST_OWNER=$(pwd -P) ./install.sh --check >/dev/null
 refuses 'Usage:' --check --local
 DOCKER_HOST=tcp://example.invalid refuses 'local Docker engine' --check

@@ -8,7 +8,10 @@ import { chromium } from "playwright"
 const mode = process.argv[2]
 assert.ok(["--initialize", "--resume"].includes(mode))
 const root = "storage/local-preview/"
-const origin = "https://localhost:8443"
+const port = process.env.RELAYMILL_LOCAL_PORT ?? "8443"
+assert.match(port, /^[1-9][0-9]{3,4}$/)
+assert.ok(Number(port) >= 1024 && Number(port) <= 65535)
+const origin = `https://localhost:${port}`
 const ca = await readFile(root + "root.crt")
 await new Promise((resolve, reject) => {
   get(origin + "/up", { ca, family: 4 }, response => {

@@ -3,7 +3,9 @@
 set -eu
 cd "$(dirname "$0")/.."
 root=storage/local-preview
-if [ -e "$root" ] || [ -n "$(docker ps -aq --filter label=com.docker.compose.project=relaymill-local)" ]; then
+./install.sh --check
+existing=$(docker ps -aq --filter label=com.docker.compose.project=relaymill-local)
+if [ -e "$root" ] || [ -n "$existing" ]; then
   echo 'A preview already exists. Use a fresh checkout and stop the existing project first.' >&2
   exit 1
 fi
@@ -29,7 +31,9 @@ key_digest=$(openssl dgst -sha256 "$root/instance.keys")
 ./install.sh --local
 test "$key_digest" = "$(openssl dgst -sha256 "$root/instance.keys")"
 node test/local-preview.mjs --resume
-export LOCAL_UID="$(id -u)" LOCAL_GID="$(id -g)"
+export LOCAL_UID="$(id -u)" LOCAL_GID="$(id -g)" RELAYMILL_LOCAL_PORT="${RELAYMILL_LOCAL_PORT-8443}"
+published=$(docker compose --project-name relaymill-local --file compose.yaml port proxy 8443)
+[ "$published" = "127.0.0.1:$RELAYMILL_LOCAL_PORT" ] || { echo 'Unexpected preview binding.' >&2; exit 1; }
 docker compose --project-name relaymill-local --file compose.yaml exec -T web bin/rails runner '
   raise unless Contact.sole.encrypted_attribute?(:email) && Contact.sole.email == "winter-reader@example.test"
   raise unless SolidQueue::Process.where(kind: "Worker").exists? && SolidQueue::Process.where(kind: "Scheduler").exists?
