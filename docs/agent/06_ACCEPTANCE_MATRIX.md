@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S5 · NFR-03-AC-01 partial · interrupted preparation and missing stores | Run the [reinstall checks](../human/LOCAL_PREVIEW.md#resume-an-interrupted-installation). A first prepare can resume. A completed installation needs all four original store roles. | PASS · LOCAL · WORK-20261215-57 · Synthetic shell and SQLite checks, including a live writer. No production backup claim. |
 | S1/S2/S4 · FR-02 and FR-11 partial · extend a topic opt-out | Run the [topic link checks](../../RE_ENTRY.md#topic-unsubscribe-links). Verify one-click stays narrow, revisits are read-only, and separate all-email confirmation stops both sequences without duplicating attribution. | PASS · LOCAL · WORK-20261215-56 · Synthetic Rails and Chromium with [mobile confirmation](../human/screenshots/topic-unsubscribe/recipient-confirm-all-zh.png). Live clients pending. |
 | S1 · FR-01 and FR-02 partial · contact lookup | Run the [exact match and isolation checks](../../RE_ENTRY.md#find-a-contact-by-address). | PASS · LOCAL · WORK-20261215-55 · Scoped digest lookup, versioned highlight and no new consent or sends. |
 | S1/S2/S4 · FR-02-AC-01/02 and FR-11 partial · topic permission page | Run the [consent and tracking checks](../../RE_ENTRY.md#record-marketing-consent). | PASS · LOCAL · WORK-20261215-54 · Stale choices held, opt-out removed draft action, independent tracking revocation preserved withdrawal. |

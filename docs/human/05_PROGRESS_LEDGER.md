@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261215-57 — Keep a missing store from becoming a new installation
+
+Reproduced `db:prepare` creating an empty primary in isolated test storage after moving aside a database with one workspace and a bootstrap record. The [reinstall checks](../human/LOCAL_PREVIEW.md#resume-an-interrupted-installation) passed with a Docker double and real SQLite fixtures. A failed first prepare kept its keys. A missing file held before shutdown and swapped stores failed the schema check. The Core suite passed 311 tests with 6,471 assertions, the application log check, scoped RuboCop, Zeitwerk and Brakeman. Synthetic checks only. The packaged run and public host timing are separate.
+
 ### WORK-20261215-56 — Keep the all-email choice available after a topic withdrawal
 
 Ran the [reader and delivery checks](../../RE_ENTRY.md#topic-unsubscribe-links) with synthetic data. The original link supported an English topic withdrawal, a Chinese keyboard confirmation at 320 px and a cookie-free revisit. Only the separate confirmation stopped the other sequence for that reader. A late receipt did not restart either series or affect the other reader. The retried message kept its first withdrawal time and single attribution. The four focused files passed 104 tests and 1,769 assertions. Core passed 308 tests and 6,440 assertions, the log check, five Chromium flows, scoped RuboCop, Zeitwerk and Brakeman. No external send, mailbox or provider qualification.

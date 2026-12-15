@@ -16,7 +16,7 @@ The runtime image makes its application files readable and preserves executable 
 
 Start with `./install.sh --check`. It checks the selected local Docker engine, project ownership, Compose configuration and availability of curl and OpenSSL. It makes no containers, directories or keys. If Docker cannot list the project's containers, all modes stop before making changes. On a remote test machine run the command from a shell **on that machine** with a local Docker socket.
 
-The check does not download images, verify registry access, reserve the selected port or validate existing data. Record its reported versions before the first build. Use an untouched checkout for the automated acceptance test below, or start an interactive trial with these commands.
+On an existing preview the check also compares the key fingerprint and checks for four nonempty database files. It does not open SQLite, download images, verify registry access or reserve the port. Record its reported versions before the first build. Use an untouched checkout for the automated acceptance test below, or start an interactive trial with these commands.
 
 ```sh
 ./install.sh --local
@@ -35,6 +35,14 @@ Only Caddy publishes a host port, on 127.0.0.1. The Rails host listens on a shar
 3. Supply a synthetic email address, a unique password of at least 12 characters and a workspace name. The bootstrap page closes after first use. First-operator access does not grant broadcast approval rights.
 4. Open **Contacts**, add a synthetic email contact, then rerun the installer and sign in. The first workspace and encrypted address should still be readable. The installer restarts the local services, so finish edits before rerunning it.
 5. Stop the services with `./install.sh --stop`. This retains the local data and keys. Store a protected copy of `storage/local-preview/instance.keys` separately from backups. Missing keys or a changed key fingerprint with existing data stop the installer. Restore the matching material before retrying. The fingerprint detects accidental mismatches and is not a signed backup manifest.
+
+## Resume an interrupted installation
+
+Retry `./install.sh --local` in the same directory after the first command exits. During the first database setup the installer keeps a private `.preparing` file. It reuses the original keys and removes the file after checking all four stores, before starting services. A failure after that point follows the normal reinstall checks. A legacy instance without this file must already have all four stores.
+
+On reinstall a temporary container opens each database read-only before the installer stops existing services. It checks for migration history and the tables for the primary, queue, cache and cable roles. A missing, empty or misplaced file can otherwise cause Rails to prepare a new database. If a check fails, keep the original directory and keys, check the reported store and verify the matching backup. Do not create an empty file, add a preparation marker or run `db:prepare` manually. File and schema checks cannot establish that a database belongs to the expected backup or that no rows are missing.
+
+Run `test/preview-check.sh` for the interrupted first prepare and the checks before shutdown. Run `bin/rails test test/preview_stores_test.rb` in isolated test storage for SQLite checks, including a live writer. The [disposable acceptance check](#repeat-the-acceptance-check) stops its own fixture, moves the primary aside, checks refusal with the file missing and with a cache database in its place, then restores the original primary before signing in again.
 
 ## Transfer a private Core preview
 

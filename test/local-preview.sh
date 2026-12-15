@@ -29,6 +29,23 @@ trap './install.sh --stop' EXIT
 node test/local-preview.mjs --initialize
 key_digest=$(openssl dgst -sha256 "$root/instance.keys")
 ./install.sh --local
+./install.sh --stop
+primary="$root/data/production_primary.sqlite3"
+test -s "$primary" && test ! -e "$root/.preparing"
+mv "$primary" "$root/saved-primary"
+if ./install.sh --local > "$root/check" 2>&1 || ! grep -q 'Cannot verify the primary' "$root/check"; then
+  echo 'Missing primary was not rejected.' >&2; exit 1
+fi
+test ! -e "$primary"
+cp "$root/data/production_cache.sqlite3" "$primary"
+if ./install.sh --local > "$root/check" 2>&1 || ! grep -q 'Cannot verify the primary' "$root/check"; then
+  echo 'Cache in place of primary was not rejected.' >&2; exit 1
+fi
+test ! -e "$root/bootstrap"
+mv "$root/saved-primary" "$primary"
+unlink "$root/check"
+echo 'Missing and substituted primary stores held before preparation. Original primary restored.'
+./install.sh --local
 test "$key_digest" = "$(openssl dgst -sha256 "$root/instance.keys")"
 node test/local-preview.mjs --resume
 export LOCAL_UID="$(id -u)" LOCAL_GID="$(id -g)" RELAYMILL_LOCAL_PORT="${RELAYMILL_LOCAL_PORT-8443}"

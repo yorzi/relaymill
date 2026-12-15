@@ -7,8 +7,40 @@ export LOCAL_UID="$(id -u)" LOCAL_GID="$(id -g)"
 root=storage/local-preview
 keys=$root/instance.keys
 stamp=$root/data/.instance
+preparing=$root/.preparing
 compose() { docker compose --project-name relaymill-local --file compose.yaml "$@"; }
 fail() { printf '%s\n' "$1" >&2; exit 1; }
+check_store_files() {
+  for role in primary queue cache cable; do
+    file="$root/data/production_${role}.sqlite3"
+    [ -f "$file" ] && [ -s "$file" ] && [ ! -L "$file" ] ||
+      fail "Cannot verify the $role preview store. Check the original data and backup before retrying."
+  done
+}
+check_existing_state() {
+  if [ ! -f "$keys" ]; then
+    if [ -e "$root/data" ]; then
+      entries=$(ls -A "$root/data") || fail 'Cannot read the original preview data.'
+      [ -z "$entries" ] || fail 'Existing data has no key file. Restore the original instance keys.'
+    fi
+    [ ! -e "$root/root.crt" ] && [ ! -e "$root/bootstrap" ] ||
+      fail 'Existing preview has no key file. Restore the original instance keys and data.'
+    return
+  fi
+  fingerprint=$(openssl dgst -sha256 -r < "$keys")
+  fingerprint=${fingerprint%% *}
+  if [ -f "$stamp" ]; then
+    [ "$(cat "$stamp")" = "$fingerprint" ] || fail 'Key mismatch. Restore the original instance keys.'
+  else
+    [ -f "$preparing" ] && [ -d "$root/data" ] && [ -z "$(ls -A "$root/data")" ] ||
+      fail 'Missing instance fingerprint. Check the backup before continuing.'
+  fi
+  [ -f "$preparing" ] || check_store_files
+}
+verify_stores() {
+  compose run --rm --no-deps --pull never -T web bundle exec ruby lib/relay_mill/preview_stores.rb ||
+    fail 'Preview store check failed. Keep the original instance and keys.'
+}
 usage() { fail 'Usage: ./install.sh [--check|--local|--status|--stop]'; }
 [ "$#" -le 1 ] || usage
 mode=--local
@@ -75,6 +107,7 @@ fi
 compose config --quiet || fail 'Compose configuration validation failed.'
 if [ "$mode" = --check ]; then
   [ ! -e "$root/.installing" ] || fail 'Another local install is in progress.'
+  check_existing_state
   printf 'Docker %s, Compose %s. Local engine and Compose configuration checked.\n' "$engine" "$compose_version"
   if [ -e "$root" ]; then
     printf 'Preview directory already exists. Use a fresh checkout for test/local-preview.sh.\n'
@@ -82,29 +115,34 @@ if [ "$mode" = --check ]; then
   printf 'Build, registry access, port %s, data and HTTPS have not been tested.\n' "$port"
   exit 0
 fi
-mkdir -p "$root/data"
+mkdir -p "$root"
 mkdir "$root/.installing" || fail 'Another local install is in progress.'
 trap 'rmdir "$root/.installing"' EXIT
 trap 'exit 1' HUP INT TERM
+check_existing_state
 if [ ! -f "$keys" ]; then
-  [ -z "$(ls -A "$root/data")" ] || fail 'Existing data has no key file. Restore the original instance keys.'
+  mkdir -p "$root/data"
+  # Only a first installation can enter this state. Clear it before any
+  # service can accept data, even if the subsequent startup is interrupted.
+  : > "$preparing"
   for n in 1 2 3 4; do openssl rand -hex 32; done > "$keys.tmp"
   mv "$keys.tmp" "$keys"
+  check_existing_state
 fi
 chmod 600 "$keys"
-fingerprint=$(openssl dgst -sha256 -r "$keys" | cut -d' ' -f1)
-if [ -f "$stamp" ]; then
-  [ "$(cat "$stamp")" = "$fingerprint" ] || fail 'Key mismatch. Restore the original instance keys.'
-else
-  [ -z "$(ls -A "$root/data")" ] || fail 'Missing instance fingerprint. Check the backup before continuing.'
-  printf '%s\n' "$fingerprint" > "$stamp"
+if [ ! -f "$stamp" ]; then
+  printf '%s\n' "$fingerprint" > "$root/stamp.tmp"
+  mv "$root/stamp.tmp" "$stamp"
 fi
 if [ "$prebuilt" = false ]; then
   compose build web
   compose pull --policy missing proxy
 fi
+[ -f "$preparing" ] || verify_stores
 compose down
 compose run --rm --no-deps --pull never web bin/rails db:prepare
+verify_stores
+if [ -f "$preparing" ]; then unlink "$preparing"; fi
 compose up -d --no-build --pull never web worker proxy
 attempt=0
 until compose cp proxy:/data/caddy/pki/authorities/local/root.crt "$root/root.crt" >/dev/null 2>&1 &&

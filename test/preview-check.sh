@@ -89,3 +89,63 @@ mkdir -p storage/local-preview/.installing
 refuses 'Another local install' --check
 [ -d storage/local-preview/.installing ] && [ ! -e unexpected ] || exit 1
 echo 'PASS preview checks, context selection, ownership failures and no mutations'
+
+# Simulate interruption after the first store appears, then a failed start
+# after all stores are ready. Neither test starts a service.
+rmdir storage/local-preview/.installing
+mv images deploy/local/images
+mv docker inspect-only
+cat > docker <<'DOCKER'
+#!/bin/sh
+root=storage/local-preview
+case "$*" in
+  *' down') echo down >>actions ;;
+  *' web bin/rails db:prepare')
+    echo prepare >>actions
+    for role in primary queue cache cable; do
+      printf 'synthetic\n' >"$root/data/production_${role}.sqlite3"
+      [ "$PHASE" != interrupted ] || { echo interrupted >&2; exit 1; }
+    done ;;
+  *' web bundle exec ruby lib/relay_mill/preview_stores.rb')
+    echo verify >>actions
+    [ "$PHASE" != damaged ] ;;
+  *' up -d '*)
+    [ ! -e "$root/.preparing" ] || exit 1
+    echo up >>actions
+    echo startup-failure >&2
+    exit 1 ;;
+  *) exec ./inspect-only "$@" ;;
+esac
+DOCKER
+chmod +x docker
+root=storage/local-preview
+( PHASE=interrupted refuses interrupted --local )
+[ -f "$root/.preparing" ] && [ -s "$root/data/production_primary.sqlite3" ]
+cp "$root/instance.keys" saved
+( PHASE=retry refuses startup-failure --local )
+[ ! -e "$root/.preparing" ] && cmp saved "$root/instance.keys"
+test "$(tr '\n' ' ' <actions)" = 'down prepare down prepare verify up '
+: >actions
+( PHASE=damaged refuses 'Preview store check failed' --local )
+test "$(cat actions)" = verify
+: >actions
+mv "$root/data" retained
+refuses 'Missing instance fingerprint' --check
+refuses 'Missing instance fingerprint' --local
+test ! -e "$root/data"
+mv retained "$root/data"
+for role in primary queue cache cable; do
+  path="$root/data/production_${role}.sqlite3"
+  mv "$path" original
+  refuses "Cannot verify the $role" --check
+  refuses "Cannot verify the $role" --local
+  test ! -e "$path"
+  : >"$path"
+  refuses "Cannot verify the $role" --local
+  test ! -s "$path"
+  mv original "$path"
+done
+./install.sh --check >/dev/null
+cmp saved "$root/instance.keys"
+[ ! -s actions ] && [ ! -e unexpected ] || exit 1
+echo 'PASS interrupted first prepare reused keys, missing or unreadable stores held before down and preparation'
