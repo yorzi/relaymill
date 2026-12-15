@@ -77,7 +77,15 @@ try {
   assert.match(await status.innerText(), /v2/)
   assert.equal(await bodies.first().innerText(), "v2 copy")
   const latest = page.url()
-  await page.goto(firstUrl)
+  await role("link", "Approval requests", "审批请求").press("Enter")
+  const pending = role("link", "Welcome · Studio · Version 2", "Welcome · Studio · 版本 2")
+  await pending.waitFor()
+  assert.equal(new URL(await pending.getAttribute("href"), origin).href, latest)
+  await fit()
+  if (dir) await page.screenshot({ path: join(dir, "sequence-inbox.png"), fullPage: true })
+  await role("link", "Review history", "审批历史").click()
+  await role("link", "Welcome · Studio · Version 1", "Welcome · Studio · 版本 1").click()
+  await page.waitForURL(firstUrl)
   assert.match(await status.innerText(), /Superseded|已失效/)
   assert.equal(await approve.count(), 0)
   assert.match(await bodies.first().innerText(), /v1-0/)
@@ -90,7 +98,7 @@ try {
   await page.getByText(zh ? /v2 · 已撤回/ : /v2 · Revoked/).waitFor()
   assert.deepEqual(errors, [])
   console.log("Chromium " + browser.version() + " " + (zh ? "zh-CN" : "en") +
-    " first body at " + y + "px, two previews, keyboard, zoom, approval, revision, stale link, revocation")
+    " first body at " + y + "px, two previews, keyboard, zoom, approval, revision, pending and past requests, stale link, revocation")
 } finally {
   await browser.close()
 }

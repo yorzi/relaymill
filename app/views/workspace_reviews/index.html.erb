@@ -1,0 +1,62 @@
+<% turbo_exempts_page_from_cache %>
+<% content_for :page_language, I18n.locale.to_s %>
+<% content_for :page_title, "#{t("reviews.title")} · RelayMill" %>
+<main class="workspace-reviews" lang="<%= I18n.locale %>">
+  <%= link_to @workspace.name, root_path %>
+  <h1><%= t("reviews.title") %></h1>
+  <% if @needs_reviewer %>
+    <p class="guide-warning"><%= t("reviews.unassigned") %></p>
+  <% else %>
+    <p><%= t(current_membership.approver? ? "reviews.review" : "reviews.observe") %></p>
+  <% end %>
+  <nav aria-label="<%= t("reviews.kind") %>" class="review-kinds">
+    <% @pending.each do |kind, count| %>
+      <%= link_to workspace_reviews_path(@workspace, kind: kind, view: @view), aria: { current: ("page" if @kind == kind.to_s) } do %>
+        <strong><%= t("reviews.#{kind}") %></strong>
+        <span><%= t("reviews.waiting", count: count) %></span>
+      <% end %>
+    <% end %>
+  </nav>
+  <nav aria-label="<%= t("reviews.filter") %>" class="review-views">
+    <% %w[pending history].each do |view| %>
+      <%= link_to t("reviews.#{view}"), workspace_reviews_path(@workspace, kind: @kind, view: view),
+        aria: { current: ("page" if @view == view) } %>
+    <% end %>
+  </nav>
+  <% if @requests.empty? %>
+    <p><%= t(params.key?(:before) ? "reviews.empty_page" : "reviews.empty_#{@view}") %></p>
+  <% else %>
+    <p class="review-caption"><%= t("reviews.order") %></p>
+    <ul>
+      <% @requests.each do |item| %>
+        <% if @kind == "broadcasts" %>
+          <% url = workspace_broadcast_approval_path(@workspace, item.broadcast_id, item) %>
+          <% reference = t("reviews.request", number: item.id) %>
+        <% else %>
+          <% url = review_workspace_sequence_path(@workspace, item.sequence_id, item) %>
+          <% reference = t("reviews.version", number: item.revision) %>
+        <% end %>
+        <li>
+          <div>
+            <%= link_to "#{item.item_name} · #{reference}", url %>
+            <%= time_tag item.created_at, item.created_at.utc.strftime("%Y-%m-%d %H:%M UTC") %>
+          </div>
+          <div class="review-state">
+            <span><%= t("flow.#{item.status}") %></span>
+            <% if @kind == "sequences" && item.ends_at && item.ends_at <= Time.current %>
+              <strong><%= t("reviews.ended") %></strong>
+            <% end %>
+          </div>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+  <nav class="review-pages" aria-label="<%= t("reviews.pages") %>">
+    <% if @more %>
+      <%= link_to t("reviews.older"), workspace_reviews_path(@workspace, kind: @kind, view: @view, before: @requests.last.id) %>
+    <% end %>
+    <% if params.key?(:before) %>
+      <%= link_to t("reviews.latest"), workspace_reviews_path(@workspace, kind: @kind, view: @view) %>
+    <% end %>
+  </nav>
+</main>

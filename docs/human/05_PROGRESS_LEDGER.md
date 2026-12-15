@@ -1,5 +1,11 @@
 # Progress ledger
 
+### WORK-20261215-11 — Find and follow broadcast and sequence approval requests
+
+The [workspace review checks](../../RE_ENTRY.md#follow-approval-requests-across-accounts) passed 45 focused tests with 629 assertions and 249 overall with 4,099. A newly invited user had no workspace access. The test operator explicitly assigned that member a viewer role with approval rights. At 360 × 640 the reviewer could inspect and approve the submitted copy without scheduling it. The author scheduled from history. Solid Queue ran the jobs, WebMock intercepted one marketing request, two identical receipt events yielded one record and a separate browser opt-out was attributed to that attempt.
+
+English and Chinese sequence checks opened the superseded first revision through history and located the pending second revision. Both showed the first body at 340 pixels rounded. Guide, local approval, eager loading and lint for the new Ruby files passed. Workspace roles and approval policy are unchanged. No live provider, signed callback, end-user acceptance or external send.
+
 ### WORK-20261215-09 — Guide a first broadcast and review waiting schedules
 
 The [workspace checks](../../RE_ENTRY.md#review-the-workspace-broadcast-guide) passed 34 focused tests with 448 assertions and 245 overall with 4,014. A paused synthetic request remained visible until revocation. The guide excluded other workspaces, broadcasts already started and withdrawn approvals. Chromium checked English at 1,280 pixels and Chinese at 360, keyboard navigation, channel and contact links, one saved draft, a local note without identifiers and zero deliveries. The approval drill observed one suppression and one local claim. Desktop and mobile emulation each completed three admin round trips. Eager loading and lint of the five changed Ruby controller and test files passed.

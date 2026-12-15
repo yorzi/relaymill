@@ -1,0 +1,46 @@
+en:
+  reviews:
+    title: Approval requests
+    unassigned: No reviewer is assigned to this workspace. Ask the instance operator to verify the intended member and assign approval rights. Administrator access alone cannot approve a request.
+    observe: You can follow requests here. A designated reviewer must open the submitted version to approve or reject it.
+    review: Open a request to check the submitted version, audience and timing before deciding. Opening it records no decision.
+    kind: Request type
+    broadcasts: Broadcasts
+    sequences: Sequences
+    waiting: "%{count} pending"
+    filter: Request status
+    pending: Pending review
+    history: Review history
+    order: Newest submissions first · Open a request to check its current details.
+    request: "Request #%{number}"
+    version: "Version %{number}"
+    ended: Validity period ended
+    empty_pending: No pending requests of this type.
+    empty_history: No past requests of this type.
+    empty_page: No older requests remain on this page.
+    pages: Request pages
+    older: Older submissions
+    latest: Latest submissions
+zh-CN:
+  reviews:
+    title: 审批请求
+    unassigned: 本工作区还没有审批人。请联系实例运营者核对指定成员并单独授予审批权。管理员身份本身不含审批权。
+    observe: 你可以在这里跟进请求。指定审批人需打开送审版本，核对后才能批准或驳回。
+    review: 请打开审批单，核对送审版本、受众和时间后再决定。查看不会改变审批状态。
+    kind: 请求类型
+    broadcasts: 广播
+    sequences: 邮件序列
+    waiting: "%{count} 项待审批"
+    filter: 请求状态
+    pending: 待审批
+    history: 审批历史
+    order: 按提交时间从新到旧排列，打开审批单核对当前详情。
+    request: "审批单 #%{number}"
+    version: "版本 %{number}"
+    ended: 已过有效期
+    empty_pending: 当前类型暂无待审批请求。
+    empty_history: 当前类型暂无历史记录。
+    empty_page: 本页已无更早的请求。
+    pages: 审批列表分页
+    older: 查看更早的提交
+    latest: 返回最新提交

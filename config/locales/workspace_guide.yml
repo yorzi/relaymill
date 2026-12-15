@@ -27,7 +27,7 @@ en:
     drafts: Open broadcast drafts
     write: Save a subject and message. To add an eligible address, use the same topic key and select the draft under Topic permissions. A sender is required to submit.
     read_drafts: Open a draft to inspect the audience and approval history. An editor or administrator can change the draft.
-    approval: Check the approval history
+    approval: Open approval requests
     review: Open the current request. Check the content, sender, audience and UTC time before deciding. A changed submission needs a fresh review.
     ask: Ask the instance operator to identify a designated reviewer. Workspace administration alone does not grant approval rights.
     trouble: Troubleshooting
@@ -77,7 +77,7 @@ zh-CN:
     drafts: 打开广播草稿
     write: 保存标题和正文。要添加符合条件的地址，请使用相同的主题键，并在「Topic permissions」中选择草稿。提交审批前须选好发件人。
     read_drafts: 打开草稿查看受众和审批历史。编辑或管理员可以修改草稿。
-    approval: 核对审批历史
+    approval: 查看审批请求
     review: 打开当前审批单，决定前核对文案、发件人、受众和 UTC 排期。提交内容变化后需要重新审核。
     ask: 请联系实例运营者确认指定审批人。工作区管理员也需单独获得审批权限。
     trouble: 排查问题

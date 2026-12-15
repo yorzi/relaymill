@@ -1,0 +1,126 @@
+require_relative "../config/environment"
+require "rails/test_help"
+require_relative "support/sequence_fixture"
+
+class WorkspaceReviewsTest < ActionDispatch::IntegrationTest
+  include SequenceFixture
+
+  setup do
+    @prefix = Rack::Attack.cache.prefix
+    Rack::Attack.cache.prefix = "reviews-#{SecureRandom.hex(8)}"
+    @marketing = Rails.application.config.x.ses_marketing
+    @user = User.create!(email_address: "author@example.test", password: SecureRandom.hex(16))
+    @workspace = Workspace.create!(name: "Review studio")
+    @other = Workspace.create!(name: "Other studio")
+    @member = @workspace.memberships.create!(user: @user, role: "admin")
+    @index = workspace_reviews_path(@workspace)
+    get @index
+    assert_redirected_to new_session_path
+    follow_redirect!
+    post session_path, params: { email_address: @user.email_address, password: @user.password,
+      authenticity_token: css_select('meta[name="csrf-token"]').first["content"] }
+    assert_redirected_to @index
+  end
+
+  teardown do
+    Rails.application.config.x.ses_marketing = @marketing
+    Rack::Attack.cache.prefix = @prefix
+  end
+
+  test "an active member sees metadata for this workspace only without making decisions" do
+    request = submit_request
+    submit_request(@other, name: "Hidden broadcast")
+    @other.memberships.create!(user: @user, role: "admin", approver: true)
+    assert_no_difference [ "Delivery.count", "DeliveryAttempt.count", "BroadcastApproval.count" ] do
+      get @index
+      assert_response :success
+      assert_includes response.headers["Cache-Control"], "no-store"
+      assert_select "a[href=?]", workspace_broadcast_approval_path(@workspace, request.broadcast_id, request)
+      assert_select "main form, main button", count: 0
+      assert_select ".guide-warning", text: /No reviewer is assigned/
+      assert_select ".review-kinds a[aria-current=page]", text: /1 pending/
+      assert_no_match(/Hidden broadcast|example\.test|private body|private-sender|private-target/i, response.body)
+      get workspace_reviews_path(@other)
+      assert_response :not_found
+      @member.destroy!
+      get @index
+      assert_response :not_found
+    end
+    assert_equal "pending", request.reload.status
+  end
+
+  test "a name is escaped and approval rights are distinct from workspace roles" do
+    submit_request(name: "<b>Draft</b>")
+    @member.update!(role: "viewer", approver: true)
+    get @index
+    assert_select "li a b", count: 0
+    assert_select "li a", text: /<b>Draft<\/b>/
+    assert_select "p", text: /before deciding/
+    @member.update!(approver: false)
+    get @index
+    assert_select "p", text: /designated reviewer/
+    assert_select ".guide-warning", count: 0
+    @member.update!(role: "admin")
+    reviewer = User.create!(email_address: "reviewer@example.test", password: SecureRandom.hex(16))
+    @workspace.memberships.create!(user: reviewer, role: "viewer", approver: true)
+    get @index
+    assert_select ".guide-warning", count: 0
+    assert_no_match(/reviewer@example/, response.body)
+  end
+
+  test "history links to the requested revision and language follows the current member" do
+    @member.update!(approver: true)
+    setup_audience(@workspace, @user)
+    sequence = @workspace.sequences.create!(name: "Start")
+    first = SequenceVersion.submit!(sequence, @user, attributes: @fields, steps: @steps)
+    second = SequenceVersion.submit!(sequence, @user, attributes: @fields, steps: @steps, replaces: first.id)
+    @user.update!(locale: "zh-CN")
+    @member.update!(approver: false)
+    baseline = [ Delivery.count, DeliveryAttempt.count, DeliveryReceipt.count, SequenceEnrollment.count ]
+    get workspace_reviews_path(@other), params: { kind: "sequences" }
+    assert_response :not_found
+    get @index, params: { kind: "sequences" }
+    assert_select 'html[lang="zh-CN"]'
+    assert_select "a[href=?]", review_workspace_sequence_path(@workspace, sequence, second), text: "Start · 版本 2"
+    assert_select "li", count: 1
+    assert_select ".review-kinds a[aria-current=page]", text: /1 项待审批/
+    assert_no_match(/Your field guide|example\.test/, response.body)
+    get @index, params: { kind: "sequences", view: "history" }
+    assert_select "a[href=?]", review_workspace_sequence_path(@workspace, sequence, first), text: "Start · 版本 1"
+    assert_select ".review-state", text: /已失效/
+    assert_select "li", count: 1
+    assert_equal "pending", second.reload.status
+    assert_equal baseline, [ Delivery.count, DeliveryAttempt.count, DeliveryReceipt.count, SequenceEnrollment.count ]
+  end
+
+  test "pagination excludes other workspaces and keeps old decisions out of pending results" do
+    records = Array.new(21) { submit_request }
+    submit_request(@other)
+    %w[approved rejected revoked superseded].each { |state| submit_request(status: state) }
+    get @index
+    assert_select "li", count: 20
+    assert_select ".review-kinds span", text: "21 pending"
+    next_page = css_select(".review-pages a").first["href"]
+    records.second.update!(status: "superseded")
+    get next_page
+    assert_select "li", count: 1
+    assert_select "a[href=?]", workspace_broadcast_approval_path(@workspace, records.first.broadcast_id, records.first)
+    get @index, params: { view: "history" }
+    assert_select "li", count: 5
+    assert_select ".review-state span", text: "Superseded", count: 2
+    assert_select ".review-state span", text: "Pending", count: 0
+    [ { view: "all" }, { kind: "elsewhere" }, { before: "0" }, { before: "1" * 25 }, { before: [ "1" ] } ].each do |values|
+      get @index, params: values
+      assert_response :bad_request
+    end
+  end
+
+  private
+
+  def submit_request(space = @workspace, status: "pending", name: "First bulletin")
+    broadcast = space.broadcasts.create!(name: name, topic: "news", channel_type: "email")
+    broadcast.broadcast_approvals.create!(status: status, submitted_by: @user,
+      intent: { body_markdown: "private body" }, intent_digest: SecureRandom.hex(32),
+      snapshot: [ [ "private-target" ] ], sender: { name: "private-sender" })
+  end
+end

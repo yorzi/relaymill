@@ -32,6 +32,22 @@
 .guide-faq p { padding-bottom: .85rem; }
 .guide-faq textarea { display: block; width: 100%; padding: .75rem; margin-top: .4rem; border: 1px solid #879a91; border-radius: .4rem; }
 
+.workspace-reviews { max-width: 46rem; color: #19322c; overflow-wrap: anywhere; }
+.workspace-reviews h1 { margin: .8rem 0 .5rem; line-height: 1.2; }
+.workspace-reviews .review-kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; margin-top: 1.5rem; }
+.review-kinds a { padding: .7rem 1rem; border: 1px solid #abbbb6; border-radius: .5rem; text-decoration: none; }
+.review-kinds a[aria-current] { color: white; background: #165843; border-color: #165843; }
+.review-kinds span, .workspace-reviews time { display: block; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.review-views, .review-pages { display: flex; flex-wrap: wrap; gap: .4rem 1.5rem; }
+.review-views { border-bottom: 1px solid #c5d4cf; }
+.review-views a { padding: .65rem 0; }
+.review-views a[aria-current] { color: #165843; font-weight: 650; border-bottom: .2rem solid; text-decoration: none; }
+.review-caption, .workspace-reviews time { color: #4b615a; }
+.workspace-reviews li { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: .25rem 1rem; padding: .95rem 0; border-bottom: 1px solid #d5dfdb; }
+.workspace-reviews li a { font-weight: 600; }
+.review-state { display: flex; flex-wrap: wrap; gap: .35rem; font-size: .875rem; color: #75410e; }
+.review-state span { padding: .15rem .55rem; border-radius: .3rem; background: #fff3de; }
+
 .contact-detail { max-width: 44rem; color: #19322c; }
 .contact-detail h1 { margin: .6rem 0 1.4rem; }
 .contact-detail section { padding: 1.25rem; border: 1px solid #d2ddd7; border-radius: .65rem; }

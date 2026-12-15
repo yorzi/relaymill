@@ -2,6 +2,16 @@
 
 Core owns the Rails host, account sessions, workspace memberships and first-operator setup. Read the [baseline receipt](SPEC_BASELINE.md), [runtime decision](docs/agent/05_SPEC_DELTA_PROTOCOL.md#runtime-decision--2026-12-06) and [acceptance matrix](docs/agent/06_ACCEPTANCE_MATRIX.md). The application supports bearer-based draft suggestions. Host OAuth remains pending.
 
+### Follow approval requests across accounts
+
+Select the intended workspace and choose **Approval requests**. The two counters show pending records for broadcasts and sequences. Switch between pending requests and history for each type. Each page lists up to 20 submissions, newest first. Open a request number or a sequence revision to check the submitted version. The list includes no message preview or audience. A pending record may have changed or passed its validity period. The detail screen and decision handler check whether a decision is still possible.
+
+If the administrator sees the unassigned warning, have the operator verify the intended reviewer and their membership in that workspace. An invitation lets someone register. It gives them no access to existing workspaces. Use the [existing operator procedure](#submit-a-core-broadcast-for-human-review) for the separately authorized approval capability. Use **Review history** to follow a decision. The author can open an approved broadcast, recheck eligibility and schedule it only after the sender, UTC time and actual delivery have been authorized.
+
+With compiled assets, run `bundle exec bin/test-browser-s0 --first-broadcast` in the isolated test environment. This starts with an unclaimed database, a disposable invitation and a loopback browser. The author uses the UI to initialize the instance, save a synthetic sender, compose a draft, record synthetic consent and submit it. A second browser registers without workspace access. A test-only process supplies the sender profile and explicitly assigns a viewer with approval rights. These operator steps remain outside the application UI. A real queue worker processes the scheduled broadcast. WebMock intercepts SES and blocks external HTTP. The fixture replays a synthetic receipt through the local receipt handler and a third browser uses the captured unsubscribe path. This does not exercise signed inbound notifications or an external mailbox.
+
+Run `bin/rails test test/workspace_reviews_test.rb test/workspace_guide_test.rb test/broadcast_approval_access_test.rb test/broadcast_approval_test.rb test/sequence_test.rb` and repeat the browser runner with `--sequence`, `--sequence-zh`, `--workspace-guide` and `--approval`. Use `RELAYMILL_SCREENSHOT_DIR` with separate private directories to retain synthetic screenshots.
+
 ### Review the workspace broadcast guide
 
 After sign-in, choose the intended workspace and open **Broadcast guide and help** from home, a draft or an approval request. The guide follows the account language. Use **简体中文** or **English** for a temporary switch. Only administrators see the channel shortcut. Check the approval capability separately from the workspace role. With no current workspace, select an existing workspace or check membership before creating another.

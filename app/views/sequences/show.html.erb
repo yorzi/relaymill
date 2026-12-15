@@ -51,6 +51,8 @@
       </div>
     <% end %>
   </section>
+  <%= link_to t("reviews.title"), workspace_reviews_path(@workspace, kind: "sequences",
+    view: @version.status == "pending" ? "pending" : "history") %>
   <%= render "entries" %>
   <nav>
     <% @sequence.versions.order(revision: :desc).pluck(:id, :revision).each do |id, revision| %>
