@@ -1,5 +1,6 @@
 class Broadcast < ApplicationRecord
   class InvalidRecipient < StandardError; end
+  class AddressChanged < InvalidRecipient; end
 
   CONTENT_FIELDS = %w[subject body_markdown scheduled_at segment_id channel_account_id email_format].freeze
 
@@ -38,11 +39,14 @@ class Broadcast < ApplicationRecord
     "draft"
   end
 
-  def add_recipient!(contact_id:, identity_id:)
+  def add_recipient!(contact_id:, identity_id:, expected_address_version: nil)
     with_lock do
       raise InvalidRecipient, "This broadcast has started. Create a new draft." if started?
 
       identity = workspace.contacts.find(contact_id).channel_identities.find_by!(id: identity_id, channel_type: channel_type)
+      if !expected_address_version.nil? && identity.address_version.to_s != expected_address_version.to_s
+        raise AddressChanged, "Review the changed address before selecting this recipient."
+      end
       unless identity.recipient_status(topic: topic, version: identity.address_version) == :permission_recorded
         raise InvalidRecipient, "This address has no current permission for the broadcast topic."
       end

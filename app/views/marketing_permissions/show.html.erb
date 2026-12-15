@@ -1,46 +1,53 @@
-<main class="contact-detail">
+<% content_for :page_language, I18n.locale.to_s %>
+<% content_for :page_title, t("contacts.permissions") %>
+<main class="contact-detail topic-permissions">
   <%= link_to @contact.display_name, workspace_contact_path(@workspace, @contact) %>
-  <h1>Topic permissions</h1>
+  <h1><%= t("contacts.permissions") %></h1>
   <p><%= ChannelIdentity::CHANNELS.fetch(@identity.channel_type) %> · <%= @identity.address %></p>
   <section aria-labelledby="permission-heading">
-    <h2 id="permission-heading">Recorded consent</h2>
+    <h2 id="permission-heading"><%= t("permissions.recorded") %></h2>
     <% permissions = @identity.marketing_permissions.where(address_version: @identity.address_version).order(:topic).to_a %>
-    <% if permissions.empty? %><p>No consent recorded for this address version.</p><% end %>
+    <% if permissions.empty? %><p><%= t("permissions.empty") %></p><% end %>
     <% tracking = TrackingConsent.where(marketing_permission_id: permissions.map(&:id), revoked_at: nil).index_by(&:marketing_permission_id) %>
+    <% statuses = {} %>
     <% permissions.each do |permission| %>
-      <dl>
-        <div class="identity-row"><dt>Topic</dt><dd><%= permission.topic %></dd></div>
-        <div class="identity-row"><dt>Consent source</dt><dd><%= permission.source %></dd></div>
-        <div class="identity-row"><dt>Granted at</dt><dd><%= permission.granted_at.utc.to_fs(:db) %> UTC</dd></div>
-        <div class="identity-row"><dt>Current status</dt><dd><%= @identity.recipient_status(topic: permission.topic, version: permission.address_version).to_s.humanize %></dd></div>
-      </dl>
-      <% if @identity.channel_type == "email" %>
-        <%= render "tracking", permission: permission, consent: tracking[permission.id] %>
-      <% end %>
+      <% status = statuses[permission.topic] = @identity.recipient_status(topic: permission.topic, version: permission.address_version) %>
+      <article>
+        <h3><%= permission.topic %></h3>
+        <dl>
+          <div class="identity-row"><dt><%= t("permissions.current") %></dt><dd class="topic-state" data-state="<%= status %>"><%= t("permissions.status.#{status}") %></dd></div>
+          <div class="identity-row"><dt><%= t("permissions.source") %></dt><dd><%= permission.source %></dd></div>
+          <div class="identity-row"><dt><%= t("permissions.granted") %></dt><dd><%= permission.granted_at.utc.to_fs(:db) %> UTC</dd></div>
+        </dl>
+        <% if @identity.channel_type == "email" %>
+          <%= render "tracking", permission: permission, consent: tracking[permission.id], status: status %>
+        <% end %>
+      </article>
     <% end %>
   </section>
   <% unless current_membership.role == "viewer" %>
-    <% drafts = @workspace.broadcasts.where(channel_type: @identity.channel_type, topic: permissions.map(&:topic)).order(id: :desc) %>
+    <% drafts = available_permission_drafts(statuses) %>
     <% if drafts.any? %>
       <section>
-        <h2>Add to a broadcast draft</h2>
+        <h2><%= t("permissions.drafts") %></h2>
+        <p class="profile-context"><%= t("permissions.approval") %></p>
         <% drafts.each do |draft| %>
-          <%= button_to "Add to #{draft.name}", add_recipient_workspace_broadcast_path(@workspace, draft),
-            params: { contact_id: @contact.id, identity_id: @identity.id } %>
+          <%= button_to t("permissions.add", name: draft.name), add_recipient_workspace_broadcast_path(@workspace, draft),
+            params: { contact_id: @contact.id, identity_id: @identity.id, address_version: @identity.address_version } %>
         <% end %>
       </section>
     <% end %>
     <section>
-      <h2>Record consent</h2>
+      <h2><%= t("permissions.create") %></h2>
       <%= form_with scope: :permission, url: workspace_contact_identity_permission_path(@workspace, @contact, @identity) do |form| %>
         <%= form.hidden_field :address_version, value: @identity.address_version %>
-        <%= form.label :topic, "Topic key" %>
+        <%= form.label :topic, t("permissions.key") %>
         <%= form.text_field :topic, required: true, maxlength: 80, placeholder: "product-updates" %>
-        <%= form.label :source, "Consent source" %>
+        <%= form.label :source, t("permissions.source") %>
         <%= form.text_field :source, required: true, maxlength: 300 %>
-        <%= form.label :granted_at, "Consent time (UTC)" %>
+        <%= form.label :granted_at, t("permissions.time") %>
         <%= form.datetime_local_field :granted_at, required: true %>
-        <%= form.submit "Save consent record" %>
+        <%= form.submit t("permissions.save") %>
       <% end %>
     </section>
   <% end %>

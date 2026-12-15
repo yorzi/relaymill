@@ -64,10 +64,11 @@ class BroadcastsController < ApplicationController
   end
 
   def add_recipient
-    @broadcast.add_recipient!(contact_id: params.expect(:contact_id), identity_id: params.expect(:identity_id))
+    @broadcast.add_recipient!(contact_id: params.expect(:contact_id), identity_id: params.expect(:identity_id),
+      expected_address_version: params.expect(:address_version).to_s)
     redirect_to workspace_broadcast_path(@workspace, @broadcast), status: :see_other
   rescue Broadcast::InvalidRecipient => error
-    flash.now[:alert] = error.message
+    flash.now[:alert] = error.is_a?(Broadcast::AddressChanged) ? t("permissions.review_address", locale: current_user.locale) : error.message
     show
     render :show, status: :unprocessable_content
   end

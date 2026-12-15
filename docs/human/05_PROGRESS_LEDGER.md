@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261215-54 — Match draft selection and tracking notices to current permission
+
+Ran the [topic permission checks](../../RE_ENTRY.md#record-marketing-consent). Reproduced a withdrawn topic retaining its draft button and an old form selecting a changed address with separate consent. The web action now requires the displayed address version inside the broadcast lock. The old version returned 422 with no recipient, a missing version returned 400 and a fresh form selected the new version. The bilingual view separates current eligibility from historical tracking consent and keeps revocation available. Focused Rails tests passed 74 runs and 937 assertions. The complete suite passed 301 runs and 6,271 assertions without skips. The log audit covered 27 values in 17 categories. Five Chromium flows, RuboCop on seven files, Zeitwerk and Brakeman passed. The 360 px test used separate operator and recipient contexts. All addresses and providers were synthetic.
+
 ### WORK-20261215-53 — Keep the segment query budget independent of schema cache order
 
 Replayed the [501-member check](../../RE_ENTRY.md#check-a-segment-after-import) at seed 18091. Cold SQLite metadata contributed three SCHEMA reads from sqlite_master in addition to 16 application SELECTs. Count application reads only and keep the limit at 17. No change to audience selection or database access. The isolated test passed 14 assertions and the same seeded run with the in-progress permission page passed 63 tests and 709 assertions. RuboCop passed for the changed test.

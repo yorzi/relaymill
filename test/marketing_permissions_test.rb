@@ -124,7 +124,107 @@ class MarketingPermissionsTest < ActionDispatch::IntegrationTest
     assert_empty TrackingConsent.all
   end
 
+  test "withdrawn topics keep their evidence and revocation link without offering draft or tracking actions" do
+    record
+    permission = MarketingPermission.sole
+    consent = TrackingConsent.create!(marketing_permission: permission, recorded_by: @user, source: "Separate form",
+      granted_at: 1.hour.ago, retain_until: 1.day.from_now)
+    record(topic: "letters")
+    %w[updates letters].each { |topic| @workspace.broadcasts.create!(name: topic, topic: topic, channel_type: "email") }
+    TopicUnsubscribe.record!(TopicUnsubscribe.resolve(TopicUnsubscribe.issue(@identity, topic: "updates")))
+    assert_no_difference([ "TrackingConsent.count", "MarketingPermission.count", "BroadcastRecipient.count" ]) { visit }
+    assert_select "button", text: "Add to updates", count: 0
+    assert_select "button", text: "Add to letters"
+    assert_select "dd", text: "Unsubscribed"
+    assert_select ".tracking-permission summary", text: /Blocked by topic status/
+    assert_select "button", text: "Revoke tracking consent"
+    assert_select "input[name='tracking[source]']", count: 1
+    assert_nil consent.reload.revoked_at
+    @membership.update!(role: "viewer")
+    visit
+    assert_select "form", count: 0
+    assert_select ".tracking-permission summary", text: /Blocked by topic status/
+  end
+
+  test "an old add button cannot select a changed address with separate valid permission" do
+    draft = @workspace.broadcasts.create!(name: "Weekly", topic: "updates", channel_type: "email")
+    record
+    visit
+    path = add_recipient_workspace_broadcast_path(@workspace, draft)
+    old = @identity.reload.address_version
+    fields = { contact_id: @contact.id, identity_id: @identity.id, authenticity_token: @token }
+    @identity.update!(address: "replacement@example.test")
+    record(address_version: @identity.address_version.to_s)
+    assert_equal :permission_recorded, status
+    assert_no_difference("BroadcastRecipient.count") do
+      post path, params: fields.merge(address_version: old)
+      assert_response :unprocessable_content
+      assert_select "[role=alert]", text: /address has changed/
+      assert_empty draft.broadcast_recipients
+      post path, params: fields
+      assert_response :bad_request
+    end
+    visit
+    version = css_select("form[action='#{path}'] input[name=address_version]").sole["value"]
+    assert_equal @identity.address_version.to_s, version
+    post path, params: fields.merge(address_version: version)
+    assert_response :see_other
+    assert_equal @identity.address_version, draft.broadcast_recipients.sole.address_version
+  end
+
+  test "a suppression or an existing selection never offers the contact again" do
+    draft = @workspace.broadcasts.create!(name: "Updates", topic: "updates", channel_type: "email")
+    record
+    visit
+    assert_select "button", text: "Add to Updates"
+    draft.add_recipient!(contact_id: @contact.id, identity_id: @identity.id)
+    visit
+    assert_select "button", text: "Add to Updates", count: 0
+    @workspace.broadcasts.create!(name: "Next", topic: "updates", channel_type: "email")
+    AddressSuppression.create!(workspace: @workspace, channel_type: "email", address_digest: @identity.address_digest, reason: "manual")
+    visit
+    assert_select "dd", text: "Suppressed"
+    assert_select "button", text: "Add to Next", count: 0
+    assert_select "input[name='tracking[source]']", count: 0
+    assert_equal @identity.id, draft.broadcast_recipients.sole.channel_identity_id
+  end
+
+  test "Chinese notices distinguish missing evidence, withdrawal and expired tracking" do
+    @user.update!(locale: "zh-CN")
+    visit
+    assert_select "html[lang=zh-CN]"
+    assert_select "h1", text: "主题许可"
+    assert_select "p", text: "当前地址版本尚未记录订阅许可。"
+    record(source: "")
+    assert_response :unprocessable_content
+    assert_select "[role=alert]", text: /订阅来源/
+    record
+    permission = MarketingPermission.sole
+    path = record_tracking_workspace_contact_identity_permission_path(@workspace, @contact, @identity)
+    post path, params: { tracking: { permission_id: permission.id, disclosed: "0" }, authenticity_token: @token }
+    assert_response :unprocessable_content
+    assert_select "details[open] summary", text: /打开与点击/
+    TrackingConsent.create!(marketing_permission: permission, recorded_by: @user, source: "Separate form",
+      granted_at: 1.hour.ago, retain_until: 1.hour.from_now)
+    travel 2.hours do
+      visit
+      assert_select ".tracking-permission summary", text: /已到期/
+      assert_select "button", text: "撤销跟踪许可"
+    end
+    TopicUnsubscribe.record!(TopicUnsubscribe.resolve(TopicUnsubscribe.issue(@identity, topic: "updates")))
+    record
+    assert_response :conflict
+    assert_select "[role=alert]", text: /已退订/
+    assert_select "dd", text: "已退订"
+  end
+
   private
+
+  def visit
+    get workspace_contact_identity_permission_path(@workspace, @contact, @identity)
+    assert_response :success
+    assert_includes response.headers["Cache-Control"], "no-store"
+  end
 
   def record(**changes)
     input = { address_version: @identity.address_version.to_s, topic: "updates", source: "Signup form v2", granted_at: 1.hour.ago.iso8601 }

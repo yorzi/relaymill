@@ -1,0 +1,93 @@
+en:
+  permissions:
+    recorded: Recorded consent
+    empty: No consent recorded for this address version.
+    current: Current status
+    source: Consent source
+    granted: Granted at
+    drafts: Add to a broadcast draft
+    approval: Changing the audience invalidates any pending or existing approval.
+    add: Add to %{name}
+    create: Record consent
+    key: Topic key
+    time: Consent time (UTC)
+    save: Save consent record
+    invalid: Enter a topic key, a consent source and a valid consent time in the past.
+    invalid_tracking: Record separate consent for opens and clicks, its source, the consent time and a future retention deadline.
+    changed: The address changed. Check the current address before recording consent.
+    review_address: The address has changed. Review the current address and its topic permissions before adding this contact.
+    withdrawn: This topic is unsubscribed.
+    ineligible: Tracking requires current permission to email this address about this topic.
+    check_tracking: Review the existing tracking consent. A new grant must come after the previous revocation.
+    status:
+      permission_recorded: Permission recorded
+      address_changed: Address changed
+      no_permission: No current permission
+      suppressed: Suppressed
+      unsubscribed: Unsubscribed
+    tracking:
+      title: Open and click tracking
+      status:
+        "off": "Off"
+        expired: Expired
+        blocked: Blocked by topic status
+        recorded: Consent recorded
+      blocked_hint: The previous consent is on file. The current topic status prevents new opens and clicks from being recorded.
+      source: Source
+      granted: Granted
+      retention: Retain events until
+      revoke_hint: Revoking tracking deletes these interaction records. It leaves the email subscription unchanged.
+      revoke: Revoke tracking consent
+      explanation: Only record separate permission the recipient has already given for this topic and address. The sender must also allow tracking. Only future submissions can use this permission.
+      input_source: Tracking consent source
+      time: Tracking consent time (UTC)
+      until: Retain events until (UTC)
+      disclosure: The recipient agreed to open and click measurement for the disclosed purpose and retention period.
+      save: Record tracking consent
+
+zh-CN:
+  permissions:
+    recorded: 订阅许可记录
+    empty: 当前地址版本尚未记录订阅许可。
+    current: 当前状态
+    source: 订阅来源
+    granted: 许可时间
+    drafts: 加入广播草稿
+    approval: 修改收件人后，待处理的审批和已有的批准都会失效。
+    add: 加入《%{name}》
+    create: 记录订阅许可
+    key: 主题标识
+    time: 许可时间（UTC）
+    save: 保存订阅许可
+    invalid: 请填写主题标识、订阅来源和有效的历史许可时间。
+    invalid_tracking: 请核对单独取得的打开与点击跟踪许可，填写来源、许可时间和未来的保留截止时间。
+    changed: 通道地址已更改，请核对当前地址后重新记录许可。
+    review_address: 通道地址已更改。请先核对当前地址和主题许可，再将联系人加入广播。
+    withdrawn: 此主题已退订。
+    ineligible: 仅在此邮箱当前允许接收该主题邮件时，才可记录跟踪许可。
+    check_tracking: 请核对已有的跟踪许可。新的许可时间必须晚于上次撤销时间。
+    status:
+      permission_recorded: 已记录许可
+      address_changed: 地址已更改
+      no_permission: 当前无许可
+      suppressed: 已抑制
+      unsubscribed: 已退订
+    tracking:
+      title: 打开与点击跟踪
+      status:
+        "off": 未开启
+        expired: 已到期
+        blocked: 当前主题状态禁止跟踪
+        recorded: 已记录跟踪许可
+      blocked_hint: 历史许可仍有记录。当前主题状态下，不会记录新的打开与点击事件。
+      source: 来源
+      granted: 许可时间
+      retention: 事件保留至
+      revoke_hint: 撤销跟踪许可会删除对应的互动记录。邮件订阅状态保持不变。
+      revoke: 撤销跟踪许可
+      explanation: 仅记录收件人已针对该地址和主题单独授予的跟踪许可。发信通道也须允许跟踪。此许可只适用于后续提交的广播。
+      input_source: 跟踪许可来源
+      time: 跟踪许可时间（UTC）
+      until: 事件保留截止时间（UTC）
+      disclosure: 收件人已同意按告知的用途和保留期限统计打开与点击。
+      save: 记录跟踪许可

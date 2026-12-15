@@ -64,7 +64,19 @@
 .contact-detail :focus-visible { outline: 3px solid #17598a; outline-offset: 3px; }
 .contact-detail.edit-profile { max-width: 37rem; }
 .contact-detail.edit-profile form { border-top: 1px solid #d2ddd7; padding-top: .75rem; }
-.contact-detail input, .contact-detail select { min-height: 2.75rem; }
+.contact-detail input:not([type=checkbox],[type=hidden]), .contact-detail select { min-height: 2.75rem; }
+.contact-detail.topic-permissions h1 { margin-bottom: .25rem; }
+.topic-permissions h3 { font-size: 1.1rem; font-weight: 600; margin-top: 1rem; }
+.topic-permissions article + article { margin-top: 1.5rem; border-top: 1px solid #d2ddd7; }
+.topic-permissions .topic-state { color: #884414; font-weight: 600; }
+.topic-permissions .topic-state[data-state=permission_recorded] { color: #165843; }
+.topic-permissions input, .topic-permissions button { min-width: 0; max-width: 100%; white-space: normal; }
+.topic-permissions input[type=checkbox] { width: 1rem; height: 1rem; vertical-align: middle; }
+.topic-permissions form.button_to { justify-items: start; }
+@media (max-width: 34rem) {
+  .contact-detail.topic-permissions .identity-row { grid-template-columns: minmax(0, 1fr); }
+  .topic-permissions dt { font-size: .88rem; }
+}
 .contact-detail h1 { margin: .6rem 0 1.4rem; }
 .contact-detail section { padding: 1.25rem; border: 1px solid #d2ddd7; border-radius: .65rem; }
 .contact-detail h2 { font-size: 1.18rem; font-weight: 650; }

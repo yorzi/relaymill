@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S1/S2/S4 · FR-02-AC-01/02 and FR-11 partial · topic permission page | Run the [consent and tracking checks](../../RE_ENTRY.md#record-marketing-consent). | PASS · LOCAL · WORK-20261215-54 · Stale choices held, opt-out removed draft action, independent tracking revocation preserved withdrawal. |
 | S2 · FR-03-AC-01 partial · segment review query count | Run `bin/rails test test/broadcast_approval_test.rb -i /501/` with fresh test storage. | PASS · LOCAL · WORK-20261215-53 · 501 identities across two batches. At most 17 application SELECTs, excluding SCHEMA metadata. |
 | S1/S4 · FR-01, FR-02 and FR-03 partial · contact profiles | Run the [profile edit flow](../../RE_ENTRY.md#edit-a-contact-profile) and verify access, stale forms, segment exit, withdrawal and retained channel identities. | PASS · LOCAL · WORK-20261215-52 · Synthetic data and two desktop Chromium viewports. |
 | S2/S4 · FR-07 partial · ambiguous SES responses | Repeat the [response checks](../human/SES_QUALIFICATION.md#check-ambiguous-ses-responses) with intercepted provider requests and signed fixtures. | PASS · LOCAL · WORK-20261215-51 · Held unreadable or conflicting IDs without interrupting later recipients or enabling automatic retry. |

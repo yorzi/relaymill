@@ -207,6 +207,12 @@ New links also bind the original contact. An opt-out applies to that contact's c
 
 Open a contact and choose **Topic permissions** for the relevant identity. Administrators and editors can record a topic key, consent source and the actual UTC consent time. Viewers can inspect the evidence. Permission is specific to the address version and topic. An opt-out takes precedence, and changing an address invalidates its earlier permissions even if the original spelling is later restored.
 
+Check **Current status** for each topic. Only topics with current permission offer an eligible broadcast. If the contact already has an address selected or dispatch has started, the page omits that broadcast. Review the address again after any change. The web form requires its displayed address version. A stale version returns 422 and a missing version returns 400. Refresh pages opened before this change.
+
+Open **Open and click tracking** for an email topic to review its separate consent. A retained record can be expired or blocked by the topic status. Consent alone does not guarantee measurement. Revocation removes the related interaction records and leaves the subscription unchanged. A withdrawn topic remains withdrawn.
+
+Use isolated storage and run `bin/rails test test/marketing_permissions_test.rb test/contacts_flow_test.rb test/engagement_test.rb test/broadcast_recipient_test.rb test/topic_unsubscribe_test.rb test/broadcast_approval_test.rb test/broadcast_approval_access_test.rb`. With compiled assets run `bundle exec bin/test-browser-s0 --permissions-zh`. At 360 px record both permissions in Chinese, withdraw anonymously in a separate browser context, then reload and revoke tracking. Verify no new selection or delivery, no revived subscription and no draft button for the withdrawn topic. Run `--broadcast-draft`, `--first-broadcast`, `--retry-delivery` and `--contact-import` individually for the related English workflows.
+
 ### Review the audience of an email broadcast draft
 
 Open **Broadcast drafts** in the active workspace and create an email draft with its topic key. Choose a contact, open **Topic permissions** beside the intended email address, and add it to a draft on that topic. The draft stores the selected contact, identity and address version. Refresh the draft to inspect current permission. Changes, deletion or an opt-out block the saved selection, even when the contact has another email address.

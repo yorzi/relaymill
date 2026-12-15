@@ -30,6 +30,30 @@ class BroadcastApprovalAccessTest < ActionDispatch::IntegrationTest
     @token = css_select('meta[name="csrf-token"]').first["content"]
   end
 
+  test "the permission page stops offering a broadcast once dispatch starts" do
+    contact = @workspace.contacts.create!(email: "later@example.test")
+    identity = contact.channel_identities.sole
+    identity.update!(subscribed: true)
+    identity.marketing_permissions.create!(topic: "updates", address_version: 1, granted_at: 1.day.ago,
+      source: "Synthetic form", recorded_by: @member.user)
+    permission_path = workspace_contact_identity_permission_path(@workspace, contact, identity)
+    get permission_path
+    assert_select "button", text: "Add to Review"
+    @member.update!(approver: true)
+    @draft.update!(scheduled_at: 2.hours.ago)
+    approval = BroadcastApproval.submit!(@draft, @member.user)
+    assert_equal :ok, approval.decide!(@member.user, "approved")
+    schedule = Broadcasts::Schedule.new(approval)
+    assert_equal :ok, schedule.register!(@member.user)
+    schedule.start_if_due!(Time.current)
+    assert_predicate @draft, :started?
+    assert_no_difference([ "BroadcastRecipient.count", "Delivery.count", "DeliveryAttempt.count" ]) do
+      get permission_path
+      assert_response :success
+      assert_select "button", text: "Add to Review", count: 0
+    end
+  end
+
   test "a pause warns about stored schedules before and after registration" do
     previous = ENV["RELAYMILL_PAUSE_DISPATCH"]
     ENV["RELAYMILL_PAUSE_DISPATCH"] = "1"
