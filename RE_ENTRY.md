@@ -2,6 +2,14 @@
 
 Core owns the Rails host, account sessions, workspace memberships and first-operator setup. Read the [baseline receipt](SPEC_BASELINE.md), [runtime decision](docs/agent/05_SPEC_DELTA_PROTOCOL.md#runtime-decision--2026-12-06) and [acceptance matrix](docs/agent/06_ACCEPTANCE_MATRIX.md). The application supports bearer-based draft suggestions. Host OAuth remains pending.
 
+### Check optional campaign extensions
+
+An installed channel may register through `RelayMill::Channels::Registry`. Its optional `campaign_link(workspace_id, locale)` returns a `RelayMill::Channels::Campaigns::Link` with a label and an absolute local path for the selected workspace. Only use this for navigation. The destination must authenticate the session and check current workspace membership and permissions. The recurring broadcast job also calls `dispatch_campaigns_due(now)` on participating channels with its UTC clock. Extensions must recheck the pause, permission, frozen request and unique claim before any external operation. A failing extension emits a fixed warning and leaves other handlers available.
+
+Channel approval records can include `Broadcasts::ApprovalDecision` and implement `matches_draft?`. The shared code checks current approver status while holding the broadcast lock and records who decided or revoked the request and when. The extension owns its records and submitted scope. Core loads without an extension.
+
+Run `bin/rails test test/channel_campaigns_test.rb test/registry_test.rb test/broadcast_approval_test.rb test/broadcast_approval_access_test.rb test/review_events_test.rb test/marketing_delivery_test.rb` and `bundle exec bin/test-browser-s0 --first-broadcast` with isolated test stores. Check navigation after switching workspaces, absent and broken handlers, pause, login and the existing email flow. The browser uses intercepted requests.
+
 ### Observe committed reviews
 
 Extensions can register a callable once with `RelayMill::Reviews::Registry.register(:observer, listener)` in both the web and worker processes. Each immutable event contains only `kind` (broadcast or sequence), `request_id` (approval or sequence version ID) and `stage`. A new pending record emits `requested` after commit. Reusing a pending broadcast does not create a record. A marketing broadcast can emit `processed` once no claiming or uncertain rows remain, including when all addresses were suppressed. Later delivery receipts may change results. Ongoing sequences have no single completion event.

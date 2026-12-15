@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261215-18 — Share the approval decision and schedule clock with optional channel extensions
+
+The [extension checks](../../RE_ENTRY.md#check-optional-campaign-extensions) passed 90 focused tests with 1,203 assertions and 256 overall with 4,144. Workspace changes selected a different local link. Invalid paths and a failing extension left the host and other handlers available. The scheduling clock respected pause. The browser rehearsal completed the existing invited review, one intercepted email request, one deduplicated receipt and one opt-out. No external call or new role.
+
 ### WORK-20261215-13 — Expose committed review events to optional extensions
 
 The [registry checks](../../RE_ENTRY.md#observe-committed-reviews) passed 90 focused tests with 1,155 assertions and 254 overall with 4,132. The callbacks ran outside transactions. Rollback emitted nothing. A broken listener exposed no exception text and the next listener still saw the committed request. Uncertain results held completion, a fully suppressed audience committed once and an empty registry required no lookup. The isolated index migration reversed and reapplied. SQLite used the covering index. Eager loading, lint of the eight changed Ruby files and the separate account browser drill passed. The browser used one intercepted provider call, a deduplicated synthetic receipt and an attributed opt-out. No provider connection or new approval authority.
