@@ -25,6 +25,33 @@ class WorkspaceGuideTest < ActionDispatch::IntegrationTest
     ENV["RELAYMILL_PAUSE_DISPATCH"] = @pause
   end
 
+  test "instance navigation requires an operator and an installed view, independently of workspace roles" do
+    original = WorkspacesController.view_paths
+    Dir.mktmpdir do |dir|
+      Dir.mkdir(File.join(dir, "workspaces"))
+      File.write(File.join(dir, "workspaces", "_instance_navigation.html.erb"), '<a href="/instance-tools">Tools</a>')
+      WorkspacesController.prepend_view_path(dir)
+      get root_path
+      assert_response :success
+      assert_select "a[href='/instance-tools']", count: 0
+
+      InstanceBootstrap.create!(id: 1, operator: @user, expires_at: Time.current)
+      @member.update!(role: "viewer")
+      get root_path
+      assert_select ".home-bar a[href='/instance-tools']", count: 1
+      assert_select "a[href='/admin']", count: 0
+      @member.destroy!
+      get root_path
+      assert_select ".home-bar a[href='/instance-tools']", count: 1
+      assert_equal "no-store", response.headers["Cache-Control"]
+    ensure
+      WorkspacesController.view_paths = original
+    end
+    get root_path
+    assert_response :success
+    assert_select ".home-bar a", count: 0
+  end
+
   test "language follows the signed in member without changing access or the selected workspace" do
     other_user = User.create!(email_address: "teammate@example.test", password: SecureRandom.hex(16))
     @other.memberships.create!(role: "admin", user: @user)

@@ -2,6 +2,12 @@
 
 Core owns the Rails host, account sessions, workspace memberships and first-operator setup. Read the [baseline receipt](SPEC_BASELINE.md), [runtime decision](docs/agent/05_SPEC_DELTA_PROTOCOL.md#runtime-decision--2026-12-06) and [acceptance matrix](docs/agent/06_ACCEPTANCE_MATRIX.md). The application supports bearer-based draft suggestions. Host OAuth remains pending.
 
+### Return to instance tools from the workspace
+
+Run `bin/rails test test/workspace_guide_test.rb test/identity_test.rb` in isolated test storage, then run `bundle exec bin/test-browser-s0 --workspace-guide` with compiled assets. The standalone home has no instance shortcuts. An installed extension can supply `workspaces/_instance_navigation.html.erb`. Render it only for the instance operator, even if that user has no current membership. The extension must verify its routes are mounted before offering any links.
+
+In a paired installation, use the operator account to follow the shortcuts from the workspace header in both languages. The backup shortcut should focus the backup section without creating or downloading anything. A workspace administrator without the operator role must have neither link. Existing controller checks still govern every action.
+
 ### Check public request limits
 
 Run `bin/rails test test/identity_test.rb test/password_recovery_test.rb test/public_request_limit_test.rb` with isolated test storage. The application uses Rack::Attack and Solid Cache. Default one-minute buckets are per client IP. Identity submissions share 12 requests, MCP operations share 120, tracking allows 240, unsubscribe page views and submissions have separate allowances of 240 each, and SES notifications share 600 across account IDs. A 429 includes the seconds until the next window in `Retry-After`.

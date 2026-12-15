@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261215-68 — Let instance operators return to mounted settings from the workspace
+
+An operator could reach the workspace from instance settings and then had to remember a URL. The [workspace header](../../RE_ENTRY.md#return-to-instance-tools-from-the-workspace) now accepts optional navigation from an installed extension for the operator only. A viewer or an operator without a selected workspace retains the instance entry point without gaining workspace admin actions. Standalone, absent and unmounted checks showed no extra links. The focused tests passed 16 tests and 269 assertions. The full Core suite passed 330 tests and 6,896 assertions with no skips. The standalone browser and both private editions passed keyboard checks with synthetic data.
+
 ### WORK-20261215-67 — Record live port refusal and the same-port reinstall from the packaged installer
 
 The [Linux ARM64 trial](LOCAL_PREVIEW.md#live-port-and-reinstall-trial--2026-12-15) used the committed `be02d24` installer from the archive. Two mismatched port attempts left the three containers, original keys and working HTTPS endpoint unchanged. The browser, store checks and paused reinstall passed. Trial resources were removed. Local synthetic data only.

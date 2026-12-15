@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S1/S5 · FR-01 and FR-08 partial · instance navigation | Repeat the [workspace and operator checks](../../RE_ENTRY.md#return-to-instance-tools-from-the-workspace). | PASS · LOCAL · WORK-20261215-68 · Only the operator saw mounted shortcuts. Normal workspace permissions were unchanged. |
 | S5 · NFR-03-AC-01 partial · live port retention | Repeat [the live test](../human/LOCAL_PREVIEW.md#live-port-and-reinstall-trial--2026-12-15) with a nondefault loopback port. | PASS · LOCAL · WORK-20261215-67 · Two refusals preserved HTTPS 200. First, repeated and post-stop starts reached health in 4, 4 and 3 seconds. No public VPS measurement. |
 | S5 · NFR-03-AC-01 partial · running preview port | Run [the port checks](../human/LOCAL_PREVIEW.md#keep-the-running-port-on-reinstall) including a new shell without the port. | PASS · LOCAL · WORK-20261215-66 · Shell test double refused mismatched or unreadable proxy bindings before state changes. Explicit stop remained available. Live archive check pending. |
 | S4 · FR-07-AC-01, FR-08-AC-01 and NFR-05 partial · reviewed sender | Repeat the [two-session and two-tab checks](../../RE_ENTRY.md#verify-the-saved-sender) in both languages. | PASS · LOCAL · WORK-20261215-65 · Rotated SES and SMTP profiles invalidated stale forms. A completed submission retained its outcome after a subsequent edit. Intercepted SES and local SMTP only. |

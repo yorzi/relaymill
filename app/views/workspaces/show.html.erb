@@ -11,6 +11,9 @@
       method: :patch, params: { locale: alternate }, lang: alternate, title: t("workspace_home.language"),
       form: { class: "workspace-language" } %>
     <%= button_to t("workspace_home.sign_out"), session_path, method: :delete %>
+    <% if lookup_context.exists?("workspaces/instance_navigation", [], true) && current_user.instance_operator? %>
+      <%= render "workspaces/instance_navigation" %>
+    <% end %>
   </header>
   <h1><%= workspace&.name || t("workspace_home.title") %></h1>
   <% if workspace %>

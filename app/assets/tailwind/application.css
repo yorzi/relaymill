@@ -41,6 +41,11 @@
 .home-bar button, .workspace-home footer button { border: 0; padding-inline: 0; color: #435d53; font-size: .92rem; }
 .home-bar .workspace-language button { color: #12553e; font-weight: 600; }
 .home-bar button:hover, .workspace-home footer button:hover { text-decoration: underline; }
+.home-bar .instance-tools { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem 1rem; border-inline-start: 1px solid #d7e4dd; padding-inline-start: 1rem; }
+.instance-tools a { display: inline-flex; align-items: center; min-height: 2.75rem; color: #12553e; font-size: .94rem; font-weight: 600; text-underline-offset: .2em; }
+@media (max-width: 43rem) {
+  .home-bar .instance-tools { flex-basis: 100%; border-inline-start: 0; padding-inline-start: 0; }
+}
 .workspace-home h1 { margin-top: 2rem; font-size: clamp(1.8rem, 5vw, 2.35rem); letter-spacing: -.025em; line-height: 1.2; }
 .home-role, .home-start, .workspace-home footer p { color: #435d53; margin-top: .4rem; }
 .workspace-home .guide-entry { justify-content: space-between; margin-top: 1.25rem; padding: 1rem 1.25rem; background: #eff7f3; border-radius: .55rem; }
