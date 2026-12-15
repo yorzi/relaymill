@@ -1,30 +1,64 @@
-<main class="contact-detail">
+<% content_for :page_language, current_user.locale %>
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+<% end %>
+<% chinese = current_user.locale == "zh-CN" %>
+<main class="contact-detail" lang="<%= current_user.locale %>">
   <%= link_to @workspace.name, root_path %>
-  <h1>Draft suggestions</h1>
-  <p>Check names, dates and claims. Saving creates an editable draft without recipients, sender, schedule or approval.</p>
-  <% if @setting %>
+  <h1><%= chinese ? "草稿建议" : "Draft suggestions" %></h1>
+  <p><%= chinese ? "请核对名称、日期和事实。保存后只创建可编辑的草稿，不含收件人、发件人、排期或审批。" : "Check names, dates and claims. Saving creates an editable draft without recipients, sender, schedule or approval." %></p>
+  <% RelayMill::Connectors::DraftSources.links(current_membership, current_user.locale).each do |entry| %>
+    <%= link_to entry.label, entry.path %>
+  <% end %>
+  <% if @material %>
+    <section class="review-start" id="draft-source">
+      <h2><%= @material.title %></h2>
+      <p><%= chinese ? "这是外部素材，请先核对事实并删除敏感内容和无关指令。打开本页不会请求模型。" : "Review these external facts and remove sensitive details and unrelated instructions. Opening this page makes no model request." %></p>
+      <% if @material.brief.length > 4000 %>
+        <p><%= chinese ? "素材超过 4,000 字符。请从原文选取需要的内容写入简报。" : "This material exceeds 4,000 characters. Select the facts to include in your brief." %></p>
+      <% end %>
+      <details>
+        <summary><%= chinese ? "查看原始素材" : "Read original material" %></summary>
+        <p style="white-space:pre-wrap"><%= @material.brief %></p>
+      </details>
+      <%= link_to chinese ? "改用空白简报" : "Start with an empty brief", workspace_draft_proposals_path(@workspace) %>
+    </section>
+  <% end %>
+  <% if @material && Broadcasts.dispatch_paused? %>
+    <p><%= chinese ? "暂停投递期间仅可在本地查看素材。" : "Only local material review is available while dispatch is paused." %></p>
+  <% elsif @setting %>
     <section>
-      <h2>Write from a brief</h2>
-      <p>Only the brief, requested language, model ID and writing instructions go to <strong><%= LlmSetting::PROVIDERS.fetch(@setting.provider) %> · <%= @setting.model %></strong>. Leave out personal data and secrets. Provider charges may apply.</p>
+      <h2><%= chinese ? "根据简报写稿" : "Write from a brief" %></h2>
+      <% provider = "#{LlmSetting::PROVIDERS.fetch(@setting.provider)} · #{@setting.model}" %>
+      <p><%= chinese ? "仅将下方简报、所选语言、模型标识和写作要求提交至" : "Only the brief below, requested language, model ID and writing instructions go to" %> <strong><%= provider %></strong>. <%= chinese ? "请勿包含个人信息或密钥。模型服务商可能收费。" : "Leave out personal data and secrets. Provider charges may apply." %></p>
       <%= form_with scope: :suggestion, url: workspace_draft_proposals_path(@workspace) do |form| %>
         <%= form.hidden_field :revision, value: @setting.cache_key_with_version %>
-        <%= form.label :topic, "Topic key (kept here)" %><%= form.text_field :topic, required: true, maxlength: 80 %>
-        <%= form.label :language, "Language" %><%= form.select :language, [["English", "en"], ["简体中文", "zh-CN"]] %>
-        <%= form.label :brief, "Facts to send to the model" %><%= form.text_area :brief, required: true, maxlength: 4000 %>
-        <%= form.submit "Send brief and suggest copy" %>
+        <% if @material %>
+          <%= form.hidden_field :connector, value: @connector %>
+          <%= form.hidden_field :material, value: @reference %>
+          <%= form.hidden_field :material_revision, value: @material.revision %>
+        <% end %>
+        <%= form.label :topic, chinese ? "主题标识（仅本地使用）" : "Topic key (kept here)" %>
+        <%= form.text_field :topic, required: true, maxlength: 80, value: @submitted&.dig(:topic) %>
+        <%= form.label :language, chinese ? "写稿语言" : "Language" %>
+        <%= form.select :language, [["English", "en"], ["简体中文", "zh-CN"]], selected: @submitted&.dig(:language) || current_user.locale %>
+        <%= form.label :brief, chinese ? "提交给模型的简报" : "Facts to send to the model" %>
+        <% brief = @material.brief if @material && @material.brief.length <= 4000 %>
+        <%= form.text_area :brief, required: true, maxlength: 4000, rows: 8, value: @submitted&.dig(:brief) || brief %>
+        <%= form.submit chinese ? "提交简报并生成建议" : "Send brief and suggest copy" %>
       <% end %>
     </section>
   <% else %>
-    <p>To write from a brief, ask a workspace administrator to configure a model. You can still <%= link_to "write manually", workspace_broadcasts_path(@workspace) %> or use <%= link_to "MCP access", workspace_mcp_tokens_path(@workspace) %>.</p>
+    <p><%= chinese ? "请联系工作空间管理员配置模型。也可以" : "Ask a workspace administrator to configure a model. You can still" %> <%= link_to chinese ? "手动写稿" : "write manually", workspace_broadcasts_path(@workspace) %> <%= chinese ? "或使用" : "or use" %> <%= link_to "MCP", workspace_mcp_tokens_path(@workspace) %>.</p>
   <% end %>
-  <h2>My pending suggestions</h2>
+  <h2><%= chinese ? "我的待核对建议" : "My pending suggestions" %></h2>
   <% @proposals.each do |proposal| %>
     <article style="overflow-wrap:anywhere">
       <p><%= proposal.source %> · <%= proposal.topic %> · #<%= proposal.id %></p>
       <h3><%= proposal.subject %></h3>
       <p style="white-space:pre-wrap"><%= proposal.body_markdown %></p>
-      <%= button_to "Save as draft", confirm_workspace_draft_proposal_path(@workspace, proposal) %>
-      <%= button_to "Discard", discard_workspace_draft_proposal_path(@workspace, proposal) %>
+      <%= button_to (chinese ? "保存为草稿" : "Save as draft"), confirm_workspace_draft_proposal_path(@workspace, proposal) %>
+      <%= button_to (chinese ? "丢弃" : "Discard"), discard_workspace_draft_proposal_path(@workspace, proposal) %>
     </article>
   <% end %>
 </main>

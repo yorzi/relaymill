@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261215-30 — Review workspace material in the bilingual draft writer
+
+The [draft checks](../../RE_ENTRY.md#review-material-before-requesting-a-draft) passed 9 focused tests with 158 assertions and 270 overall with 4,300. Chromium 159 confirmed the MCP and simulated model path. Synthetic material stayed local on review, overlong copy required manual selection, and stale, paused and unrelated sources could not request a suggestion. No external provider, connector or send evidence.
+
 ### WORK-20261215-27 — Expose exact Easy DKIM targets for an authorized DNS comparison
 
 The [identity projection](SES_QUALIFICATION.md#compare-the-expected-easy-dkim-records) passed 12 tests with 113 assertions and 268 overall with 4,257. It uses one intercepted regional identity request, requires a dedicated envelope and three unique Easy DKIM selectors and rejects stale revisions. No live provider or DNS verification.

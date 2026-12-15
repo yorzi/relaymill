@@ -3,6 +3,18 @@ require "rails/test_help"
 require "webmock/minitest"
 
 class DraftProposalsTest < ActionDispatch::IntegrationTest
+  module FixtureSource
+    def self.draft_source_link(workspace_id, locale)
+      return unless Thread.current[:draft_fixture]
+
+      RelayMill::Connectors::DraftSources::Link.new(locale == "zh-CN" ? "素材" : "Materials", Thread.current[:draft_fixture][:path])
+    end
+
+    def self.draft_material(workspace_id, reference)
+      Thread.current[:draft_fixture][:material] if reference == "item" && Thread.current[:draft_fixture]
+    end
+  end
+
   setup do
     host! "localhost"
     @workspace = Workspace.create!(name: "Aster")
@@ -115,6 +127,70 @@ class DraftProposalsTest < ActionDispatch::IntegrationTest
     assert_equal 401, rpc("tools/list").status
   end
 
+  test "review external material locally in either language without sending or accepting markup" do
+    with_material do |fixture|
+      get root_path
+      assert_select "a[href='/library']", text: "Materials"
+      get @suggestions, params: @source
+      assert_response :success
+      assert_includes response.headers["Cache-Control"], "no-store"
+      assert_select "#draft-source h2", "External title"
+      assert_select "#draft-source script", count: 0
+      assert_select "#draft-source details", text: /raw notes/
+      assert_select "#suggestion_brief", count: 0
+      @user.update!(locale: "zh-CN")
+      @workspace.configure_model!(provider: "openai", model: "first", api_key: SecureRandom.hex(16))
+      get @suggestions, params: @source
+      assert_select "html[lang=zh-CN]"
+      assert_select "#suggestion_language option[selected][value=zh-CN]"
+      assert_equal fixture[:material].brief, css_select("#suggestion_brief").sole.text.delete_prefix("\n")
+      assert_select "a[href='/library']", text: "素材"
+      fixture[:material] = fixture[:material].with(brief: "a" * 4000 + "ending")
+      get @suggestions, params: @source
+      assert_select "#draft-source details", text: /ending/
+      assert_empty css_select("#suggestion_brief").sole.text.strip
+      fixture[:path] = "//outside.example"
+      get root_path
+      assert_select "a", text: "素材", count: 0
+    end
+  end
+
+  test "old or mismatched sources and demotion cannot request model work" do
+    with_material do |fixture|
+      setting = @workspace.configure_model!(provider: "openai", model: "first", api_key: SecureRandom.hex(16))
+      get @suggestions, params: @source
+      input = @source.merge(brief: "Edited", language: "en", topic: "news", revision: setting.cache_key_with_version,
+        material_revision: css_select("#suggestion_material_revision").sole["value"])
+      previous = ENV["RELAYMILL_PAUSE_DISPATCH"]
+      begin
+        ENV["RELAYMILL_PAUSE_DISPATCH"] = "1"
+        post @suggestions, params: { authenticity_token: @csrf, suggestion: input }
+        assert_response :conflict
+        get @suggestions, params: @source
+        assert_select "#suggestion_brief", count: 0
+      ensure
+        ENV["RELAYMILL_PAUSE_DISPATCH"] = previous
+      end
+      fixture[:material] = fixture[:material].with(revision: "replaced")
+      post @suggestions, params: { authenticity_token: @csrf, suggestion: input }
+      assert_response :conflict
+      fixture[:material] = fixture[:material].with(workspace_id: -1)
+      post @suggestions, params: { authenticity_token: @csrf, suggestion: input }
+      assert_response :not_found
+      [ @source, @source.merge(connector: "missing"), @source.merge(material: "bad/path") ].each do |params|
+        get @suggestions, params: params
+        assert_response :not_found
+      end
+      @member.update!(role: "viewer")
+      get root_path
+      assert_select "a[href='/library']", count: 0
+      get @suggestions, params: @source
+      assert_response :forbidden
+      post @suggestions, params: { authenticity_token: @csrf, suggestion: input }
+      assert_response :forbidden
+    end
+  end
+
   test "a stale model selection cannot send the brief to a different provider" do
     @workspace.configure_model!(provider: "openai", model: "first", api_key: SecureRandom.hex(16))
     get @suggestions
@@ -128,6 +204,19 @@ class DraftProposalsTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  def with_material
+    RelayMill::Connectors::Registry.register(:fixture, FixtureSource)
+    @source = { connector: "fixture", material: "item" }
+    material = RelayMill::Connectors::DraftSources::Material.new(@workspace.id, "External title", "<script>raw notes</script>", "version")
+    Thread.current[:draft_fixture] = { path: "/library", material: material }
+    assert_no_difference %w[DraftProposal.count Broadcast.count Delivery.count] do
+      yield Thread.current[:draft_fixture]
+    end
+    WebMock.assert_not_requested(:any, /.*/)
+  ensure
+    Thread.current[:draft_fixture] = nil
+  end
 
   def csrf
     css_select('meta[name="csrf-token"]').first["content"]

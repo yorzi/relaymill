@@ -27,7 +27,10 @@
       <% end %>
       <%= link_to t("flow.title", locale: current_user.locale), workspace_sequences_path(current_membership.workspace) %>
       <%= link_to "MCP access", workspace_mcp_tokens_path(current_membership.workspace) %>
-      <%= link_to "Draft suggestions", workspace_draft_proposals_path(current_membership.workspace) unless current_membership.role == "viewer" %>
+      <%= link_to current_user.locale == "zh-CN" ? "草稿建议" : "Draft suggestions", workspace_draft_proposals_path(current_membership.workspace) unless current_membership.role == "viewer" %>
+      <% RelayMill::Connectors::DraftSources.links(current_membership, current_user.locale).each do |entry| %>
+        <%= link_to entry.label, entry.path, lang: current_user.locale %>
+      <% end %>
     <% end %>
     <% if current_membership&.role == "admin" %>
       <%= link_to "Email channel", workspace_ses_channel_path(current_membership.workspace) %>

@@ -2,6 +2,14 @@
 
 Core owns the Rails host, account sessions, workspace memberships and first-operator setup. Read the [baseline receipt](SPEC_BASELINE.md), [runtime decision](docs/agent/05_SPEC_DELTA_PROTOCOL.md#runtime-decision--2026-12-06) and [acceptance matrix](docs/agent/06_ACCEPTANCE_MATRIX.md). The application supports bearer-based draft suggestions. Host OAuth remains pending.
 
+### Review material before requesting a draft
+
+An installed source can register a local `draft_source_link(workspace_id, locale)` and `draft_material(workspace_id, reference)` with `RelayMill::Connectors::Registry`. Use the link and material types in `RelayMill::Connectors::DraftSources`. Return only authorized material for the requested workspace and change the revision when the item or its binding changes. Only current editors and administrators see these links. Pass the registered `connector` key and opaque `material` reference to the workspace draft suggestions route. Never put notes or credentials in links.
+
+Opening material only renders escaped text. Check the source, edit the brief, choose a topic and language and review the selected model before explicitly requesting a suggestion. Material over 4,000 characters stays available for selection with an empty brief. A changed source or model stops the stale request. Paused instances can inspect source text locally. Saving a suggestion makes an editable draft without recipients, sender, approval or schedule.
+
+Run `bin/rails test test/draft_proposals_test.rb test/registry_test.rb` with test storage and `bundle exec bin/test-browser-s0 --assistant` with precompiled assets. The former exercises optional sources and stale forms. The browser uses MCP and a simulated model. No external connector or real model is required.
+
 ### Inspect a saved SES sender
 
 In **Email channel**, an instance operator who administers the selected workspace can run the [read-only SES checks](docs/human/SES_QUALIFICATION.md#run-a-read-only-ses-preflight) separately from the local marketing checks and test email. Obtain authorization for provider access first. Leave marketing disabled during qualification. For offline verification use `bin/rails test test/ses_preflight_test.rb test/ses_setup_test_email_test.rb test/ses_channel_test.rb test/marketing_delivery_test.rb` and, with compiled assets, `bundle exec bin/test-browser-s0 --ses-channel`.
