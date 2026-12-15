@@ -2,6 +2,12 @@
 
 Core owns the Rails host, account sessions, workspace memberships and first-operator setup. Read the [baseline receipt](SPEC_BASELINE.md), [runtime decision](docs/agent/05_SPEC_DELTA_PROTOCOL.md#runtime-decision--2026-12-06) and [acceptance matrix](docs/agent/06_ACCEPTANCE_MATRIX.md). The application supports bearer-based draft suggestions. Host OAuth remains pending.
 
+### Check application log privacy
+
+Use a fresh test storage directory with database overrides unset. Keep the directory private. Run `RAILS_ENV=test bin/rails db:prepare`, `bin/rails test test/log_privacy_test.rb test/model_settings_flow_test.rb test/ses_channel_test.rb test/marketing_delivery_test.rb`, then `bin/rails test` and `bin/brakeman --no-pager`. Set `RELAYMILL_STORAGE_DIR` to that directory for all Rails commands. The test environment places its log there too. Check for both a passing suite and the log check summary. A failed scan sets a nonzero status even if the assertions passed.
+
+The scan follows a random marker in the Rails log and compares the exact synthetic values registered by each exercise. It checks real configuration requests, an SMTP rejection, a malformed notification, a hook route, credentials and a job argument. The log must retain request results and job completion. Keep Rails at info level. Debug output can include raw request bodies and SQL values before filtering. The built-in formatter also removes hook path identifiers and bearer values from exception text. Review any replacement logger separately. The test does not cover a reverse proxy, external log collectors, existing files or arbitrary provider errors.
+
 ### Admit verified orders to an approved sequence
 
 Only mounted order adapters can offer payment connections. Administrators configure them in the selected workspace. Each approval binds a single event type, connection and revision. A paid order cannot authorize a reminder for an expired checkout. An adapter offering both must supply distinct keys and use `ExpiredSource`, `expired_checkout` and `ExpiredEvent` for expiration. Withdraw that proof on a linked purchase to stop unsent reminders. Provider-specific validation and durable pending work live in the private edition. A one-minute scan asks installed adapters to requeue pending work. Neither the scanner nor a queue payload can grant marketing permission.

@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261215-39 — Protect callback paths, transport credentials and job arguments in Rails logs
+
+The [log regression](../../RE_ENTRY.md#check-application-log-privacy) detected synthetic webhook URLs, recipient fields, route identifiers, malformed payloads and job arguments before the change. Afterward 63 focused cases with 911 assertions and the 276-test suite with 4,370 assertions passed. The scan checked 22 generated values in 14 categories while retaining request and job outcomes. Eight lint checks, Zeitwerk and Brakeman passed with zero warnings. Local Rails file log only.
+
 ### WORK-20261215-36 — Require separate approval for expired checkouts
 
 The [sequence checks](../../RE_ENTRY.md#admit-verified-orders-to-an-approved-sequence) passed 40 tests and 789 assertions. Reusing the same key and revision with a changed event type invalidated a paid approval. Earlier events, wrong evidence and lost proof produced no reminder. The empty primary migrated down and up, a recorded expiry approval blocked rollback, and 10 Ruby lint checks, Zeitwerk and 275 tests with 4,364 assertions passed. Synthetic evidence only.

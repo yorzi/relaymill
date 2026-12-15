@@ -1,5 +1,6 @@
 require_relative "../config/environment"
 require "rails/test_help"
+require_relative "support/test_log_audit"
 require "webmock/minitest"
 require "open3"
 require_relative "support/local_smtp"
@@ -115,6 +116,8 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
 
   test "SMTP records a definitive rejection once over implicit TLS" do
     use_smtp(port: 465, reply_to: nil)
+    TestLogAudit.watch(:smtp_credentials, @smtp[:username], @smtp[:password])
+    TestLogAudit.watch(:operator_login, @user.email_address, @password)
     prepare_delivery
     server = LocalSmtp.new(@smtp, reply: :reject).run { 2.times { submit } }
     assert_equal 1, server.connections

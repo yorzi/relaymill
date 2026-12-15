@@ -1,5 +1,6 @@
 require_relative "../config/environment"
 require "rails/test_help"
+require_relative "support/test_log_audit"
 
 class SesChannelTest < ActionDispatch::IntegrationTest
   setup do
@@ -14,6 +15,7 @@ class SesChannelTest < ActionDispatch::IntegrationTest
     assert_response :success
     @csrf = token
     @keys = { access_key_id: SecureRandom.hex(10), secret_access_key: SecureRandom.hex(20) }
+    TestLogAudit.watch(:ses_credentials, *@keys.values)
   end
 
   test "creates an encrypted account and rotates the credential pair atomically" do

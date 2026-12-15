@@ -1,4 +1,7 @@
 Rails.application.configure do
+  if ENV["RELAYMILL_STORAGE_DIR"].present?
+    config.paths["log"] = File.expand_path("test.log", ENV.fetch("RELAYMILL_STORAGE_DIR"))
+  end
   config.enable_reloading = false
   config.eager_load = ENV["CI"].present?
   config.consider_all_requests_local = true

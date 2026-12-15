@@ -1,5 +1,6 @@
 require_relative "../config/environment"
 require "rails/test_help"
+require_relative "support/test_log_audit"
 
 class ModelSettingsFlowTest < ActionDispatch::IntegrationTest
   setup do
@@ -17,6 +18,7 @@ class ModelSettingsFlowTest < ActionDispatch::IntegrationTest
 
   test "workspace administrator saves, reads and rotates a preset" do
     key = SecureRandom.hex(24)
+    TestLogAudit.watch(:model_api_key, key)
     save_settings(@workspace, key)
     assert_response :redirect
     follow_redirect!
@@ -31,6 +33,7 @@ class ModelSettingsFlowTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_content
     assert_equal key, preset.reload.api_key
     replacement = SecureRandom.hex(24)
+    TestLogAudit.watch(:model_api_key, replacement)
     save_settings(@workspace, replacement)
     assert_equal replacement, preset.reload.api_key
   end
