@@ -46,8 +46,9 @@ class SesChannelTest < ActionDispatch::IntegrationTest
     save(@workspace, @keys)
     follow_redirect!
     assert_select "button", text: "Send test email to me"
+    revision = css_select("form[action$='/test_email'] input[name=channel_revision]").sole["value"]
     ENV["RELAYMILL_PAUSE_DISPATCH"] = "1"
-    post test_email_workspace_ses_channel_path(@workspace), params: { authenticity_token: @csrf }
+    post test_email_workspace_ses_channel_path(@workspace), params: { authenticity_token: @csrf, channel_revision: revision }
     assert_redirected_to workspace_ses_channel_path(@workspace)
     follow_redirect!
     assert_select "[role=status]", text: /No test email was sent/
@@ -55,6 +56,23 @@ class SesChannelTest < ActionDispatch::IntegrationTest
     assert_select "p", text: /Test emails are unavailable/
   ensure
     ENV["RELAYMILL_PAUSE_DISPATCH"] = previous
+  end
+
+  test "missing revision and a replaced credential pair require a fresh review in Chinese" do
+    @membership.user.update!(locale: "zh-CN")
+    save(@workspace, @keys)
+    follow_redirect!
+    assert_select "html[lang='zh-CN'] h1", text: "邮件通道"
+    assert_select "[role=status]", text: "已保存邮件通道。"
+    revision = css_select("form[action$='/test_email'] input[name=channel_revision]").sole["value"]
+    save(@workspace, { access_key_id: SecureRandom.hex(10), secret_access_key: SecureRandom.hex(20) })
+    [ nil, revision ].each do |version|
+      post test_email_workspace_ses_channel_path(@workspace),
+        params: { authenticity_token: @csrf, channel_revision: version }.compact
+      assert_response :conflict
+      assert_select "[role=alert]", text: /未向供应商发出请求/
+      assert_select "input[type=password][value]", count: 0
+    end
   end
 
   test "rejects invalid settings, stale workspace and demoted membership" do

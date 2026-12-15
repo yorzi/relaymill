@@ -1,15 +1,23 @@
-<main class="contact-detail settings-panel">
+<% turbo_exempts_page_from_cache %>
+<% content_for :page_language, current_user.locale %>
+<% content_for :page_title, "#{t("workspace_home.email")} · RelayMill" %>
+<main class="contact-detail settings-panel" lang="<%= current_user.locale %>">
   <%= link_to @workspace.name, root_path %>
-  <h1>Email channel</h1>
+  <h1><%= t("workspace_home.email") %></h1>
   <%= link_to "SMTP", "#smtp" %>
-  <% if flash[:notice] %><p role="status"><%= flash[:notice] %></p><% end %>
+  <% if flash[:notice] %><p role="status" tabindex="-1" autofocus data-turbo-temporary><%= flash[:notice] %></p><% end %>
   <%= render "ses_channels/form", account: @account, workspace: @workspace, url: workspace_ses_channel_path(@workspace), chinese: current_user.locale == "zh-CN" %>
   <% if @account %>
-    <%= button_to "Check SES account status", account_status_workspace_ses_channel_path(@workspace) %>
+    <% revision = @account.updated_at.utc.iso8601(6) %>
+    <p id="saved-sender"><%= t("email_channel.saved_sender", address: @account.from_address, region: @account.region) %></p>
+    <%= button_to t("email_channel.check"), account_status_workspace_ses_channel_path(@workspace),
+      params: { channel_revision: revision }, aria: { describedby: "saved-sender" }, data: { turbo_submits_with: t("email_channel.checking") } %>
     <% if Broadcasts.dispatch_paused? %>
       <p><%= I18n.t!("channel_tests.paused_hint", locale: current_user.locale) %></p>
     <% else %>
-      <%= button_to "Send test email to me", test_email_workspace_ses_channel_path(@workspace) %>
+      <p id="test-hint" class="field-help"><%= t("email_channel.test_hint") %></p>
+      <%= button_to t("email_channel.test"), test_email_workspace_ses_channel_path(@workspace),
+        params: { channel_revision: revision }, aria: { describedby: "saved-sender test-hint" }, data: { turbo_submits_with: t("email_channel.sending") } %>
     <% end %>
     <%= render "ses_channels/marketing_check", account: @account %>
     <% if current_user.instance_operator? %>

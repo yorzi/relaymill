@@ -56,6 +56,20 @@ class SmtpChannelTest < ActionDispatch::IntegrationTest
     assert_nil RelayMill::Senders::SmtpSettings.for_account(account)
   end
 
+  test "a rotated SMTP profile invalidates an earlier test form even at the same address" do
+    activate
+    follow_redirect!
+    revision = css_select("#smtp input[name=channel_revision]").sole["value"]
+    @config[:password] = SecureRandom.hex(20)
+    activate
+    follow_redirect!
+    refute_equal revision, css_select("#smtp input[name=channel_revision]").sole["value"]
+    post test_email_workspace_smtp_channel_path(@workspace), params: { authenticity_token: @csrf, channel_revision: revision }
+    assert_response :conflict
+    assert_select "[role=alert]", text: /sender settings have changed/
+    refute_includes response.body, @config[:password]
+  end
+
   test "activation and testing require the active workspace administrator" do
     assert_nil RelayMill::Senders::SmtpSettings.for_workspace(@other.id)
     [ [ @other, :not_found ], [ @workspace, :forbidden ] ].each do |workspace, status|

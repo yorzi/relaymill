@@ -1,5 +1,5 @@
 class SmtpChannelsController < ApplicationController
-  before_action :require_workspace_admin
+  include EmailChannelPage
 
   def update
     settings = RelayMill::Senders::SmtpSettings.for_workspace(@workspace.id)
@@ -12,8 +12,10 @@ class SmtpChannelsController < ApplicationController
   end
 
   def test_email
-    account = @workspace.channel_accounts.find_by!(provider: "smtp")
-    finish(RelayMill::Senders::Registry.fetch(:smtp).setup_test(account: account, user: current_user))
+    with_reviewed_sender("smtp") do |account|
+      result = RelayMill::Senders::Registry.fetch(:smtp).setup_test(account: account, user: current_user)
+      t("channel_tests.#{result}")
+    end
   end
 
   private

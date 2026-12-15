@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261215-65 — Keep channel tests tied to the sender the operator reviewed
+
+A second session changed the sender and the old test form submitted the replacement address to the local SES stub. [Saved sender checks](../../RE_ENTRY.md#verify-the-saved-sender) now reject stale or missing revisions before SES status or either channel test. A result returned after another edit keeps its original outcome with an explicit warning. English and Chinese two-tab checks at 360 px each observed a single stale response and one intentional simulated submission. The focused suite passed 92 tests with 1,339 assertions. All 329 Core tests passed with 6,882 assertions and no skips. The first-broadcast browser flow passed with one intercepted submission, one deduplicated receipt and one attributed opt-out. Zeitwerk and focused RuboCop passed. No external mail or provider access.
+
 ### WORK-20261215-64 — Show localized settings and the checked model in the active workspace
 
 The [model settings checks](../../RE_ENTRY.md#use-model-credentials) reproduced a Chinese account receiving an English page and a successful HTML check that Turbo did not display. Both languages now show provider-specific results without dropping an unsaved model ID. Both flows exercised keyboard saves and default selection at 360 CSS pixels. Six viewport samples checked overflow and button sizes. Each language used two intercepted metadata responses. The HTML fallback, role restrictions and blank-key preservation passed. Core passed 35 focused tests with 673 assertions and 325 full tests with 6,840 assertions, zero skips. Asset compilation, Zeitwerk and focused RuboCop passed. No live provider or physical device was used.

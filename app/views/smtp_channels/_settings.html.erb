@@ -1,6 +1,6 @@
 <section id="smtp" class="local-checks" tabindex="-1" aria-labelledby="smtp-heading">
   <h2 id="smtp-heading">SMTP</h2>
-  <% if flash[:smtp_notice] %><p role="status"><%= flash[:smtp_notice] %></p><% end %>
+  <% if flash[:smtp_notice] %><p role="status" tabindex="-1" autofocus data-turbo-temporary><%= flash[:smtp_notice] %></p><% end %>
   <% if @smtp_settings %>
     <p><%= @smtp_settings.port == 465 ? "TLS · 465" : "STARTTLS · 587" %></p>
     <p><%= chinese ? "发件地址" : "From" %> · <%= @smtp_settings.from_address %></p>
@@ -10,7 +10,8 @@
       <% if Broadcasts.dispatch_paused? %>
         <p><%= I18n.t!("channel_tests.paused_hint", locale: current_user.locale) %></p>
       <% else %>
-        <%= button_to (chinese ? "给自己发 SMTP 测试邮件" : "Send SMTP test to me"), test_email_workspace_smtp_channel_path(@workspace) %>
+        <%= button_to (chinese ? "给自己发 SMTP 测试邮件" : "Send SMTP test to me"), test_email_workspace_smtp_channel_path(@workspace),
+          params: { channel_revision: @smtp_account.updated_at.utc.iso8601(6) }, data: { turbo_submits_with: t("email_channel.sending") } %>
       <% end %>
       <% if current_user.instance_operator? %>
         <p><%= chinese ? "通道版本" : "Channel revision" %> · <%= @smtp_account.updated_at.utc.iso8601(6) %></p>

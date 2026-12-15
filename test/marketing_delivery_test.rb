@@ -296,6 +296,57 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_requested request, times: 1
   end
 
+  test "an earlier channel page cannot test a replacement sender or inspect its account" do
+    sign_in_for_report
+    path = workspace_ses_channel_path(@workspace)
+    get path
+    token = css_select('meta[name="csrf-token"]').sole["content"]
+    test_path = test_email_workspace_ses_channel_path(@workspace)
+    check_path = account_status_workspace_ses_channel_path(@workspace)
+    actions = [ test_path, check_path ].to_h do |action|
+      field = css_select("form[action='#{action}'] input[name=channel_revision]").first
+      [ action, { authenticity_token: token, channel_revision: field&.[]("value") }.compact ]
+    end
+    other = open_session
+    other.get new_session_path
+    other.post session_path, params: { email_address: @user.email_address, password: @password,
+      authenticity_token: other.css_select('meta[name="csrf-token"]').sole["content"] }
+    other.get path
+    other.patch path, params: { channel: { region: @account.region, from_address: "changed@example.test" },
+      authenticity_token: other.css_select('meta[name="csrf-token"]').sole["content"] }
+    assert_equal "changed@example.test", @account.reload.from_address
+    submission = stub_request(:post, ENDPOINT).to_return_json(body: { MessageId: "synthetic-test" })
+    status = stub_request(:get, "https://email.eu-west-1.amazonaws.com/v2/email/account").to_return_json(body: { SendingEnabled: true })
+    actions.each do |action, fields|
+      post action, params: fields
+      assert_not_requested submission
+      assert_not_requested status
+      assert_response :conflict
+      assert_select "[role=alert]", text: /sender settings have changed/
+      assert_select "input[type=password][value]", count: 0
+    end
+    assert actions.values.all? { |fields| fields[:channel_revision].present? }
+  end
+
+  test "a completed test still reports the original outcome if settings change before the redirect" do
+    sign_in_for_report
+    get workspace_ses_channel_path(@workspace)
+    path = test_email_workspace_ses_channel_path(@workspace)
+    revision = css_select("form[action='#{path}'] input[name=channel_revision]").sole["value"]
+    submission = stub_request(:post, ENDPOINT).with do |request|
+      JSON.parse(request.body)["FromEmailAddress"] == "studio@example.test"
+    end.to_return_json(body: { MessageId: "synthetic-original" })
+    post path, params: { authenticity_token: css_select('meta[name="csrf-token"]').sole["content"], channel_revision: revision }
+    assert_response :see_other
+    @account.update!(from_address: "updated@example.test")
+    follow_redirect!
+    assert_select "[role=status]", text: /previous sender settings.*accepted the test email/
+    assert_select "#saved-sender", text: /updated@example\.test/
+    get workspace_ses_channel_path(@workspace)
+    assert_select "[role=status]", count: 0
+    assert_requested submission, times: 1
+  end
+
   test "SMTP test copies go only to the signed-in user and pause applies before any connection" do
     use_smtp(port: 465)
     sender = RelayMill::Senders::Registry.fetch(:smtp)
@@ -306,8 +357,10 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     sign_in_for_report
     get workspace_ses_channel_path(@workspace)
     csrf = css_select('meta[name="csrf-token"]').sole["content"]
+    sender_revision = css_select("#smtp input[name=channel_revision]").sole["value"]
     server = LocalSmtp.new(@smtp).run do
-      post test_email_workspace_smtp_channel_path(@workspace), params: { authenticity_token: csrf, to: @identity.address }
+      post test_email_workspace_smtp_channel_path(@workspace),
+        params: { authenticity_token: csrf, to: @identity.address, channel_revision: sender_revision }
     end
     follow_redirect!
     assert_includes response.body, "SMTP accepted the test email"

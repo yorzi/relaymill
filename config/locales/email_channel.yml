@@ -1,0 +1,24 @@
+en:
+  email_channel:
+    saved: Email channel saved.
+    invalid: Check the region, sender address and credential pair.
+    stale: The sender settings have changed or the page is out of date. No request was made. Review the saved sender before trying again.
+    previous: "This result belongs to the previous sender settings. %{message}"
+    saved_sender: "Saved sender · %{address} · %{region}"
+    test_hint: A test sends a fixed message to your sign-in address using the saved sender. Save edits first.
+    check: Check SES account status
+    test: Send test email to me
+    checking: Checking SES…
+    sending: Sending test…
+zh-CN:
+  email_channel:
+    saved: 已保存邮件通道。
+    invalid: 请检查区域、发件地址和密钥对。
+    stale: 发件设置已更改或页面已过期，未向供应商发出请求。请先核对当前保存的发件设置。
+    previous: "此结果对应更改前的发件设置。%{message}"
+    saved_sender: "已保存的发件地址 · %{address} · %{region}"
+    test_hint: 试发会用已保存的发件地址向你的登录邮箱发送固定内容。如有修改，请先保存。
+    check: 检查 SES 账号状态
+    test: 给自己发测试邮件
+    checking: 正在检查 SES…
+    sending: 正在试发…
