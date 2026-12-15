@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261215-53 — Keep the segment query budget independent of schema cache order
+
+Replayed the [501-member check](../../RE_ENTRY.md#check-a-segment-after-import) at seed 18091. Cold SQLite metadata contributed three SCHEMA reads from sqlite_master in addition to 16 application SELECTs. Count application reads only and keep the limit at 17. No change to audience selection or database access. The isolated test passed 14 assertions and the same seeded run with the in-progress permission page passed 63 tests and 709 assertions. RuboCop passed for the changed test.
+
 ### WORK-20261215-52 — Let workspace editors update contact profiles without changing permission
 
 Ran the [profile checks](../../RE_ENTRY.md#edit-a-contact-profile). A repeated timestamp reproduced an old profile overwriting a newer edit. The form now compares a keyed revision while holding the row lock and rechecks the editor membership. Mismatched forms returned 409 with current details. Removing a tag stopped an enrolled member without restoring the slot or triggering delivery. The focused tests passed 69 runs and 938 assertions. The full Core suite passed 296 runs and 6,167 assertions with no skips. The log audit covered 27 synthetic values in 17 categories. Chromium passed English desktop and Chinese mobile-width edits, the two-account first broadcast with intercepted SES, Chinese export and opt-out. RuboCop on seven files, Zeitwerk and Brakeman passed. Browser launcher array spacing was normalized with an equivalent syntax tree. No real mail, provider or device checks.

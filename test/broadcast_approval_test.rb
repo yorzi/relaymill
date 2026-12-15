@@ -271,7 +271,11 @@ class BroadcastApprovalTest < ActiveSupport::TestCase
     assert_equal 501, @segment.preview[:count]
     audience = Broadcasts::Audience.new(@draft.reload)
     queries = 0
-    capture = ->(event) { queries += 1 if event.payload[:sql].start_with?("SELECT") }
+    capture = ->(event) do
+      # Cold adapter metadata queries depend on test order. Budget every
+      # application SELECT, including any extra lookups within a batch.
+      queries += 1 if event.payload[:name] != "SCHEMA" && event.payload[:sql].start_with?("SELECT")
+    end
     ActiveSupport::Notifications.subscribed(capture, "sql.active_record") do
       review = audience.segment_review
       assert_equal [ 501, 501, {}, [] ], review.deconstruct
