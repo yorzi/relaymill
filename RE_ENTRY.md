@@ -2,6 +2,12 @@
 
 Core owns the Rails host, account sessions, workspace memberships and first-operator setup. Read the [baseline receipt](SPEC_BASELINE.md), [runtime decision](docs/agent/05_SPEC_DELTA_PROTOCOL.md#runtime-decision--2026-12-06) and [acceptance matrix](docs/agent/06_ACCEPTANCE_MATRIX.md). The application supports bearer-based draft suggestions. Host OAuth remains pending.
 
+### Check public request limits
+
+Run `bin/rails test test/identity_test.rb test/password_recovery_test.rb test/public_request_limit_test.rb` with isolated test storage. The application uses Rack::Attack and Solid Cache. Default one-minute buckets are per client IP. Identity submissions share 12 requests, MCP operations share 120, tracking allows 240, unsubscribe page views and submissions have separate allowances of 240 each, and SES notifications share 600 across account IDs. A 429 includes the seconds until the next window in `Retry-After`.
+
+Check that exhausting views and tracking still permits a valid one-click withdrawal, another client remains independent, and the next minute admits requests. These are initial application limits. Rehearse expected peak traffic and check client IP attribution through the target proxy before enabling a live integration. Avoid caching a throttled response for other clients.
+
 ### Check application log privacy
 
 Use a fresh test storage directory with database overrides unset. Keep the directory private. Run `RAILS_ENV=test bin/rails db:prepare`, `bin/rails test test/log_privacy_test.rb test/model_settings_flow_test.rb test/ses_channel_test.rb test/marketing_delivery_test.rb`, then `bin/rails test` and `bin/brakeman --no-pager`. Set `RELAYMILL_STORAGE_DIR` to that directory for all Rails commands. The test environment places its log there too. Check for both a passing suite and the log check summary. A failed scan sets a nonzero status even if the assertions passed.

@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261215-41 — Limit public requests while keeping one-click withdrawal independent
+
+The [limit tests](../../RE_ENTRY.md#check-public-request-limits) passed 14 cases with 1,808 assertions, including a recorded one-click suppression after exhausting tracking and view counters. Limits reset on the next minute and separated clients. Two lint checks, Brakeman, Zeitwerk and the full 279 tests with 5,834 assertions passed. The Rails log scan checked 23 synthetic values. No public proxy or provider trial.
+
 ### WORK-20261215-39 — Protect callback paths, transport credentials and job arguments in Rails logs
 
 The [log regression](../../RE_ENTRY.md#check-application-log-privacy) detected synthetic webhook URLs, recipient fields, route identifiers, malformed payloads and job arguments before the change. Afterward 63 focused cases with 911 assertions and the 276-test suite with 4,370 assertions passed. The scan checked 22 generated values in 14 categories while retaining request and job outcomes. Eight lint checks, Zeitwerk and Brakeman passed with zero warnings. Local Rails file log only.
