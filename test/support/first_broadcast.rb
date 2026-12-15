@@ -93,7 +93,7 @@ class FirstBroadcast
     raise unless @reviewer.memberships.empty? && !@reviewer.instance_operator? &&
       BroadcastApproval.sole.status == "pending" && Delivery.none?
 
-    @reviewer.update!(locale: "zh-CN")
+    raise "Unexpected account languages" unless @reviewer.locale == "zh-CN" && @operator.reload.locale == "en"
     @workspace.memberships.create!(role: "viewer", user: @reviewer, approver: true)
   end
 end

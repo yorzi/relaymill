@@ -26,7 +26,7 @@ try {
   await fill("Email", "operator@example.test")
   await fill("Password", process.env.RELAYMILL_BROWSER_PASSWORD)
   await enter("Sign in")
-  await enter("Contacts", "link")
+  await enter("联系人", "link")
   await enter("Sample reader", "link")
   await page.locator(".identity-row").filter({ hasText: "reader@example.test" }).getByRole("link", { name: "主题许可" }).press("Enter")
   await page.getByText("当前地址版本尚未记录订阅许可。").waitFor()

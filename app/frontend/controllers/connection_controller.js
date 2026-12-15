@@ -7,6 +7,7 @@ export default class extends Controller {
     const open = this.detailsTarget.hidden
     this.detailsTarget.hidden = !open
     this.buttonTarget.setAttribute("aria-expanded", String(open))
-    this.buttonTarget.textContent = open ? "Hide connection details" : "Show connection details"
+    const { hide, show } = this.buttonTarget.dataset
+    this.buttonTarget.textContent = open ? hide : show
   }
 }

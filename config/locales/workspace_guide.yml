@@ -1,6 +1,6 @@
 en:
   guide:
-    start: Choose a workspace above or create one below. If you expected an existing workspace, ask its administrator to check your membership.
+    start: Choose a workspace or create one below. If you expected an existing workspace, ask its administrator to check your membership.
     home: Back to workspace
     title: Broadcast guide and help
     roles:
@@ -72,10 +72,10 @@ zh-CN:
     channel: 检查邮件通道
     sender: 与实例运营者核对发件人。通道测试可能发出真实邮件。没有发件人或模型密钥也能写草稿。
     contacts: 核对联系人
-    consent: 练习时请用虚构的邮箱地址。打开「Topic permissions」核对地址与主题。有同意凭证时才可记录许可。
-    read_contacts: 选择联系人，在「Topic permissions」核对对应地址的许可。信息缺失时请联系编辑。
+    consent: 练习时请用虚构的邮箱地址。打开「主题许可」核对地址与主题。有同意凭证时才可记录许可。
+    read_contacts: 选择联系人，在「主题许可」核对对应地址的许可。信息缺失时请联系编辑。
     drafts: 打开广播草稿
-    write: 保存标题和正文。要添加符合条件的地址，请使用相同的主题键，并在「Topic permissions」中选择草稿。提交审批前须选好发件人。
+    write: 保存标题和正文。要添加符合条件的地址，请使用相同的主题键，并在「主题许可」中选择草稿。提交审批前须选好发件人。
     read_drafts: 打开草稿查看受众和审批历史。编辑或管理员可以修改草稿。
     approval: 查看审批请求
     review: 打开当前审批单，决定前核对文案、发件人、受众和 UTC 排期。提交内容变化后需要重新审核。

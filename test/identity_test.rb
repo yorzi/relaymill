@@ -17,6 +17,14 @@ class IdentityTest < ActionDispatch::IntegrationTest
     %w[REGISTRATION_OPEN INVITE_CODES].each { |key| ENV[key] = @prior_gate[key] }
   end
 
+  test "a language preference requires a signed in user" do
+    user = User.create!(email_address: "operator@example.test", password: @password)
+    get new_session_path
+    patch account_language_path, params: { locale: "zh-CN", authenticity_token: css_select('meta[name="csrf-token"]').sole["content"] }
+    assert_redirected_to new_session_path
+    assert_equal "en", user.reload.locale
+  end
+
   test "local bootstrap credential creates one operator atomically and then stays closed" do
     token = InstanceBootstrap.issue!
     credentials = { email_address: "owner@example.test", password: @password, workspace_name: "First" }

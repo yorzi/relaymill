@@ -51,8 +51,6 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
   end
   require "puma"
 
-  User.sole.update!(locale: "zh-CN") if ARGV == [ "--contacts-zh" ]
-
   if %w[--sequence --sequence-zh --steps --steps-zh].include?(ARGV.first)
     require_relative "../test/support/sequence_fixture"
     require "webmock"
@@ -309,6 +307,7 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
       BroadcastRecipient.none? && Delivery.none? && DeliveryAttempt.none?
   end
   if %w[--contacts --contacts-zh].include?(ARGV.first)
+    abort "Unexpected account language" unless User.sole.locale == (ARGV.first.end_with?("-zh") ? "zh-CN" : "en")
     abort "Unexpected profile writes" unless Contact.sole.tags == [ "Studio, weekly", "试读" ] && ChannelIdentity.count == 3 &&
       !ChannelIdentity.exists?(subscribed: true) && MarketingPermission.none? && Delivery.none? && DeliveryAttempt.none?
   end

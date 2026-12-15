@@ -25,6 +25,57 @@ class WorkspaceGuideTest < ActionDispatch::IntegrationTest
     ENV["RELAYMILL_PAUSE_DISPATCH"] = @pause
   end
 
+  test "language follows the signed in member without changing access or the selected workspace" do
+    other_user = User.create!(email_address: "teammate@example.test", password: SecureRandom.hex(16))
+    @other.memberships.create!(role: "admin", user: @user)
+    @member.update!(role: "viewer", approver: true)
+    get root_path
+    assert_select "html[lang=en] main .workspace-language button[lang=zh-CN]", text: "简体中文"
+    patch "/account/language", params: { locale: "zh-CN", user_id: other_user.id, workspace_id: @other.id,
+      role: "admin", approver: false, authenticity_token: css_select('meta[name="csrf-token"]').sole["content"] }
+    assert_response :see_other
+    follow_redirect!
+    assert_equal "zh-CN", @user.reload.locale
+    assert_equal "en", other_user.reload.locale
+    assert_equal [ "viewer", true ], [ @member.reload.role, @member.approver? ]
+    assert_equal "no-store", response.headers["Cache-Control"]
+    assert_select "html[lang=zh-CN] h1", text: @workspace.name
+    assert_select "a[href=?]", workspace_contacts_path(@workspace), text: "联系人"
+    assert_select "a[href=?]", workspace_reviews_path(@workspace), text: "审批请求"
+    assert_select ".guide-entry strong", text: "已暂停投递"
+    assert_select "a[href='/admin'], a[href=?]", workspace_ses_channel_path(@workspace), count: 0
+    assert_select ".workspace-language button[lang=en]", text: "English"
+    get @guide, params: { locale: "en" }
+    assert_select "html[lang=en]"
+    get root_path, params: { locale: "en" }
+    assert_select "html[lang=zh-CN]"
+    patch "/account/language", params: { locale: "en", authenticity_token: css_select('meta[name="csrf-token"]').sole["content"] }
+    assert_redirected_to root_path
+    assert_equal "en", @user.reload.locale
+  end
+
+  test "the language form rejects unsupported inputs and never creates a workspace" do
+    @member.destroy!
+    get root_path
+    token = css_select('meta[name="csrf-token"]').sole["content"]
+    [ "fr", [ "zh-CN" ], { code: "en" }, "" ].each do |value|
+      patch "/account/language", params: { locale: value, authenticity_token: token }
+      assert_response :bad_request
+    end
+    assert_equal "en", @user.reload.locale
+    assert_no_difference [ "Workspace.count", "Membership.count" ] do
+      patch "/account/language", params: { locale: "zh-CN", authenticity_token: token }
+      assert_redirected_to root_path
+      follow_redirect!
+      assert_select "h1", text: "你的工作区"
+      assert_select "a[href=?]", @guide, count: 0
+      post workspaces_path, params: { name: "  ", authenticity_token: token }
+      assert_response :unprocessable_content
+      assert_select "[role=alert]", text: "请输入工作区名称。"
+      assert_equal "no-store", response.headers["Cache-Control"]
+    end
+  end
+
   test "the active membership is required even for a bookmarked link" do
     @other.memberships.create!(role: "admin", user: @user)
     get workspace_guide_path(@other)

@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261215-61 — Let each member choose the workspace language
+
+The [workspace language checks](../../RE_ENTRY.md#change-the-workspace-language) passed on a 1280 px desktop and a 360 px viewport. A new reviewer saved Chinese before membership, kept it after joining and had no administrator links. The author stayed in English. The guide retained its temporary language switch. Both contact and post-send review languages, Chinese permissions and export, and desktop and touch admin navigation passed. Core passed 316 tests with 6,595 assertions, the synthetic log check, scoped RuboCop, Zeitwerk and Brakeman. No real delivery or full translation claim.
+
 ### WORK-20261215-60 — Find delivery, hard bounce and complaint receipts on the same report
 
 The [receipt checks](SES_QUALIFICATION.md#find-recipients-by-ses-receipt) retained earlier delivery after a complaint, kept both attempts on a retry, deduplicated the 25-row page boundary and kept SMTP limited to its own results. Replaced an early browser navigation with a wait for the saved subject. The two-account browser drill passed twice, including a 360 px refresh and switching to attributed opt-outs. The previous marketing drill also passed. Core passed 313 tests and 6,535 assertions, the log check, scoped RuboCop, Zeitwerk and Brakeman. All provider events were synthetic.

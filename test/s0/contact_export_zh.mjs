@@ -12,7 +12,7 @@ try {
   await page.getByLabel("Email", { exact: true }).fill("operator@example.test")
   await page.getByLabel("Password", { exact: true }).fill(process.env.RELAYMILL_BROWSER_PASSWORD)
   await page.getByRole("button", { name: "Sign in" }).click()
-  await page.getByRole("link", { name: "Contacts", exact: true }).click()
+  await page.getByRole("link", { name: "联系人", exact: true }).click()
   await checkContactReport(page, 502, "zh-CN")
 } finally {
   await browser.close()

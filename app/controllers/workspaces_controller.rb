@@ -1,6 +1,14 @@
 class WorkspacesController < ApplicationController
+  around_action :use_account_language
+
   def show
-    no_store
+  end
+
+  def language
+    return head :bad_request unless %w[en zh-CN].include?(params[:locale])
+
+    current_user.update!(locale: params[:locale])
+    redirect_to root_path, status: :see_other
   end
 
   def create
@@ -12,12 +20,19 @@ class WorkspacesController < ApplicationController
     session[:workspace_id] = workspace.id
     redirect_to root_path, status: :see_other
   rescue ActiveRecord::RecordInvalid
-    flash.now[:alert] = "Enter a workspace name."
+    flash.now[:alert] = t("workspace_home.invalid_name")
     render :show, status: :unprocessable_content
   end
 
   def select
     session[:workspace_id] = current_user.workspaces.find(params[:id]).id
     redirect_to root_path, status: :see_other
+  end
+
+  private
+
+  def use_account_language(&action)
+    no_store
+    I18n.with_locale(current_user.locale, &action)
   end
 end

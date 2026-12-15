@@ -58,6 +58,14 @@ With compiled assets, run `bundle exec bin/test-browser-s0 --first-broadcast` in
 
 Run `bin/rails test test/workspace_reviews_test.rb test/workspace_guide_test.rb test/broadcast_approval_access_test.rb test/broadcast_approval_test.rb test/sequence_test.rb` and repeat the browser runner with `--sequence`, `--sequence-zh`, `--workspace-guide` and `--approval`. Use `RELAYMILL_SCREENSHOT_DIR` with separate private directories to retain synthetic screenshots.
 
+### Change the workspace language
+
+On the workspace home page, choose **简体中文** or **English** beside **Sign out**. This saves the language for your account across workspaces, even before you join one. Check the workspace name, your role and your separate review permission before opening a task. To visit another workspace, use **Switch workspace** below the task links. Changing the language inside the broadcast guide affects only that visit. Some destinations still use English.
+
+在工作区首页选择「退出登录」旁的「English」或「简体中文」，即可保存个人语言偏好。尚未加入工作区时也可设置。进入工作区后，请先核对名称、角色和审批权限。要进入其他工作区，请在任务列表下方选择「切换工作区」。在「广播操作与帮助」内切换语言只影响本次阅读。部分页面仍使用英文。
+
+Run `bin/rails test test/workspace_guide_test.rb test/identity_test.rb` against isolated test storage. After building the assets, run `bundle exec bin/test-browser-s0 --workspace-guide`, then repeat with `--first-broadcast` and `--contacts-zh`. The invited reviewer chooses Chinese by keyboard before the fixture grants membership. The author stays in English. Only the fixture assigns approval rights. The delivery request is intercepted locally.
+
 ### Review the workspace broadcast guide
 
 After sign-in, choose the intended workspace and open **Broadcast guide and help** from home, a draft or an approval request. The guide follows the account language. Use **简体中文** or **English** for a temporary switch. Only administrators see the channel shortcut. Check the approval capability separately from the workspace role. With no current workspace, select an existing workspace or check membership before creating another.

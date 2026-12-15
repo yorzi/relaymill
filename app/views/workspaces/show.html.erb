@@ -1,55 +1,90 @@
-<% content_for :head do %>
-  <meta name="turbo-cache-control" content="no-cache">
-<% end %>
-<main>
-  <h1><%= current_membership&.workspace&.name || "Your workspaces" %></h1>
-  <% if current_membership %>
-    <div class="guide-entry" lang="<%= current_user.locale %>">
-      <%= link_to t("guide.title", locale: current_user.locale), workspace_guide_path(current_membership.workspace) %>
-      <% if Broadcasts.dispatch_paused? %>
-        <strong><%= t("guide.paused", locale: current_user.locale) %></strong>
+<% turbo_exempts_page_from_cache %>
+<% content_for :page_language, I18n.locale.to_s %>
+<% content_for :page_title, "#{t("workspace_home.title")} · RelayMill" %>
+<% alternate = I18n.locale == :en ? "zh-CN" : "en" %>
+<% workspace = current_membership&.workspace %>
+<% choices = current_user.workspaces.order(:name).reject { |item| item == workspace } %>
+<main class="workspace-home" lang="<%= I18n.locale %>">
+  <header class="home-bar">
+    <span class="home-brand">
+      <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+        <rect width="32" height="32" rx="8" fill="#155843"/>
+        <path d="M6 11 16 18 26 11M6 15v8h20v-8M6 8h20" stroke="white" fill="none" stroke-width="2" stroke-linejoin="round"/>
+      </svg>
+      RelayMill
+    </span>
+    <%= button_to (alternate == "en" ? "English" : "简体中文"), account_language_path,
+      method: :patch, params: { locale: alternate }, lang: alternate, title: t("workspace_home.language"),
+      form: { class: "workspace-language" } %>
+    <%= button_to t("workspace_home.sign_out"), session_path, method: :delete %>
+  </header>
+  <h1><%= workspace&.name || t("workspace_home.title") %></h1>
+  <% if workspace %>
+    <p class="home-role"><%= t("guide.roles.#{current_membership.role}") %> · <%= t(current_membership.approver? ? "guide.reviewer" : "guide.no_review") %></p>
+    <% paused = Broadcasts.dispatch_paused? %>
+    <section class="guide-entry">
+      <div>
+        <%= link_to t("guide.title"), workspace_guide_path(workspace) %>
+        <p><%= t(paused ? "workspace_home.paused_hint" : "workspace_home.guide_hint") %></p>
+      </div>
+      <% if paused %><strong><%= t("guide.paused") %></strong><% end %>
+    </section>
+    <nav aria-label="<%= t("workspace_home.navigation") %>">
+      <section>
+        <h2><%= t("workspace_home.campaigns") %></h2>
+        <%= link_to t("workspace_home.broadcasts"), workspace_broadcasts_path(workspace) %>
+        <%= link_to t("reviews.title"), workspace_reviews_path(workspace) %>
+        <%= link_to t("flow.title"), workspace_sequences_path(workspace) %>
+        <% RelayMill::Channels::Campaigns.links(current_membership, current_user.locale).each do |entry| %>
+          <%= link_to entry.label, entry.path %>
+        <% end %>
+      </section>
+      <section>
+        <h2><%= t("workspace_home.audience") %></h2>
+        <%= link_to t("contacts.title"), workspace_contacts_path(workspace) %>
+        <%= link_to t("segments.title"), workspace_segments_path(workspace) %>
+      </section>
+      <section>
+        <h2><%= t("workspace_home.tools") %></h2>
+        <%= link_to t("workspace_home.mcp"), workspace_mcp_tokens_path(workspace) %>
+        <% unless current_membership.role == "viewer" %>
+          <%= link_to t("workspace_home.proposals"), workspace_draft_proposals_path(workspace) %>
+        <% end %>
+        <% RelayMill::Connectors::DraftSources.links(current_membership, current_user.locale).each do |entry| %>
+          <%= link_to entry.label, entry.path %>
+        <% end %>
+      </section>
+      <% if current_membership.role == "admin" %>
+        <section>
+          <h2><%= t("workspace_home.settings") %></h2>
+          <%= link_to t("workspace_home.email"), workspace_ses_channel_path(workspace) %>
+          <%= link_to t("workspace_home.models"), workspace_model_settings_path(workspace) %>
+          <% RelayMill::Connectors::Orders.settings_links(workspace.id).each do |path| %>
+            <%= link_to t("flow.connections"), path %>
+          <% end %>
+          <%= link_to t("workspace_home.administration"), "/admin", data: { turbo: false } %>
+        </section>
       <% end %>
-    </div>
-  <% else %>
-    <p lang="<%= current_user.locale %>"><%= t("guide.start", locale: current_user.locale) %></p>
+    </nav>
   <% end %>
-  <nav aria-label="Workspace navigation">
-    <% current_user.workspaces.order(:name).each do |workspace| %>
-      <%= button_to workspace.name, select_workspace_path(workspace) %>
-    <% end %>
-    <%= link_to "Contacts", workspace_contacts_path(current_membership.workspace) if current_membership %>
-    <%= link_to t("segments.title", locale: current_user.locale), workspace_segments_path(current_membership.workspace) if current_membership %>
-    <%= link_to "Broadcast drafts", workspace_broadcasts_path(current_membership.workspace) if current_membership %>
-    <% if current_membership %>
-      <%= link_to t("reviews.title", locale: current_user.locale), workspace_reviews_path(current_membership.workspace), lang: current_user.locale %>
-      <% RelayMill::Channels::Campaigns.links(current_membership, current_user.locale).each do |entry| %>
-        <%= link_to entry.label, entry.path, lang: current_user.locale %>
+  <% if choices.any? %>
+    <section class="home-switch">
+      <h2><%= t(workspace ? "workspace_home.switch" : "workspace_home.select") %></h2>
+      <% choices.each do |item| %>
+        <%= button_to item.name, select_workspace_path(item) %>
       <% end %>
-      <%= link_to t("flow.title", locale: current_user.locale), workspace_sequences_path(current_membership.workspace) %>
-      <%= link_to "MCP access", workspace_mcp_tokens_path(current_membership.workspace) %>
-      <%= link_to current_user.locale == "zh-CN" ? "草稿建议" : "Draft suggestions", workspace_draft_proposals_path(current_membership.workspace) unless current_membership.role == "viewer" %>
-      <% RelayMill::Connectors::DraftSources.links(current_membership, current_user.locale).each do |entry| %>
-        <%= link_to entry.label, entry.path, lang: current_user.locale %>
-      <% end %>
-    <% end %>
-    <% if current_membership&.role == "admin" %>
-      <% RelayMill::Connectors::Orders.settings_links(current_membership.workspace_id).each do |path| %>
-        <%= link_to t("flow.connections", locale: current_user.locale), path, lang: current_user.locale %>
-      <% end %>
-      <%= link_to "Email channel", workspace_ses_channel_path(current_membership.workspace) %>
-      <%= link_to "Model settings", workspace_model_settings_path(current_membership.workspace) %>
-      <%= link_to "Administration", "/admin", data: { turbo: false } %>
-    <% end %>
-  </nav>
-  <%= form_with url: workspaces_path do |form| %>
-    <%= form.label :name, "New workspace name" %>
+    </section>
+  <% end %>
+  <% unless workspace %><p class="home-start"><%= t("guide.start") %></p><% end %>
+  <%= form_with url: workspaces_path, class: "home-create" do |form| %>
+    <%= form.label :name, t("workspace_home.name") %>
     <%= form.text_field :name, required: true %>
-    <%= form.submit "Create workspace" %>
+    <%= form.submit t("workspace_home.create") %>
   <% end %>
-  <%= button_to "Sign out", session_path, method: :delete %>
-  <section data-controller="connection">
+  <footer data-controller="connection">
     <button type="button" aria-controls="connection-details" aria-expanded="false"
-      data-connection-target="button" data-action="connection#toggle">Show connection details</button>
-    <p id="connection-details" data-connection-target="details" hidden>RelayMill Core is connected.</p>
-  </section>
+      data-connection-target="button" data-action="connection#toggle"
+      data-show="<%= t("workspace_home.show_connection") %>" data-hide="<%= t("workspace_home.hide_connection") %>"><%= t("workspace_home.show_connection") %></button>
+    <p id="connection-details" data-connection-target="details" hidden><%= t("workspace_home.connected") %></p>
+  </footer>
 </main>

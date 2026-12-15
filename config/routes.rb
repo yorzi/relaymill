@@ -1,6 +1,7 @@
 Rails.application.routes.draw do
   get "/up", to: "rails/health#show", as: :rails_health_check
   root "workspaces#show"
+  patch "/account/language", to: "workspaces#language", as: :account_language
   match "/mcp", to: ->(env) { McpEndpoint.call(env) }, via: %i[get post delete], format: false
   post "/ses/notifications/:account_id", to: "ses_notifications#create", constraints: { account_id: /[1-9]\d*/ }, format: false
   get "/mail/:signal", to: "engagements#show", constraints: { signal: /open|click|probe/ }, format: false

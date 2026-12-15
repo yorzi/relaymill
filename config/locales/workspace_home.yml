@@ -1,0 +1,52 @@
+en:
+  workspace_home:
+    title: Your workspaces
+    navigation: Workspace navigation
+    sign_out: Sign out
+    campaigns: Campaigns
+    audience: Audience
+    tools: Tools
+    settings: Settings
+    broadcasts: Broadcast drafts
+    proposals: Draft suggestions
+    mcp: MCP access
+    email: Email channel
+    models: Model settings
+    administration: Administration
+    switch: Switch workspace
+    select: Select a workspace
+    name: New workspace name
+    create: Create workspace
+    invalid_name: Enter a workspace name.
+    show_connection: Show connection details
+    hide_connection: Hide connection details
+    connected: RelayMill Core is connected.
+    guide_hint: Check the sender, consent and approval steps before sending.
+    paused_hint: Review saved schedules before dispatch resumes.
+    language: Account language
+zh-CN:
+  workspace_home:
+    title: 你的工作区
+    navigation: 工作区导航
+    sign_out: 退出登录
+    campaigns: 邮件活动
+    audience: 受众
+    tools: 工具
+    settings: 设置
+    broadcasts: 广播草稿
+    proposals: 草稿建议
+    mcp: MCP 访问
+    email: 邮件通道
+    models: 模型设置
+    administration: 管理后台
+    switch: 切换工作区
+    select: 选择工作区
+    name: 新工作区名称
+    create: 创建工作区
+    invalid_name: 请输入工作区名称。
+    show_connection: 显示连接详情
+    hide_connection: 收起连接详情
+    connected: 已连接 RelayMill Core。
+    guide_hint: 发送前请核对发件身份、订阅许可和审批步骤。
+    paused_hint: 恢复投递前请先核对已保存的排期。
+    language: 账号界面语言
