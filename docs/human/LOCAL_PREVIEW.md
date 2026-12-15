@@ -165,6 +165,14 @@ node "$core/test/local-preview.mjs" --resume --forwarded
 
 Check the worker and scheduler, queue, delivery history and existing sites on the server separately. Stop the trial, close the dedicated tunnel and dispose of the private client directory including its synthetic password.
 
+### Live port and reinstall trial · 2026-12-15
+
+The [disposable archive test](#test-the-archive-on-a-disposable-docker-engine) ran on local Linux ARM64 Docker 29.5.3 with Compose 5.1.4. Core `be02d24` produced archive SHA-256 `e7e36c1a51941463dadada08779f1825cae4c70969a3723d726b22f7a1a59d55`. The first start, repeat start and start after a stop reached CA-verified HTTPS 200 in 4, 4 and 3 seconds respectively. Timings exclude packaging, image import and operator setup.
+
+With the first instance running on a nondefault port, both `--check` and `--local` attempted the default setting. Each stopped before replacement and reported the active port. All three container IDs, the instance key digest and the original HTTPS 200 survived each refusal. The subsequent same-port reinstall and stop/start succeeded. A missing primary and a cache file substituted for the primary both failed before preparation. The original primary was restored before the final start.
+
+The browser resumed the same workspace with its encrypted synthetic contact and closed bootstrap. Worker and scheduler were present with dispatch paused and zero deliveries. The trial containers, networks and both volumes were removed. This covers a local loopback trial only. A fresh reference VPS and publicly trusted HTTPS remain open.
+
 ### Shared Linux trial · 2026-12-14
 
 The ARM64 builder packaged committed Core `14da2b5` with the cross-platform helper under development. The trial archive had 180,814,401 bytes and SHA-256 `8afcc50ca76958d50706496a306ee9f97dd9bb01aab95cc99b09c22c0b2cc339` on both machines. On a shared Ubuntu 26.04.1 amd64 host with four CPUs, about 7.6 GiB of RAM, Docker 29.10.1 and Compose 5.8.1, the two image IDs were absent before import. Transfer took 48 seconds, import 8 seconds. The first install reached a CA-verified HTTPS 200 in 11 seconds and reinstall in 10 seconds, excluding build, transfer, import and operator setup.

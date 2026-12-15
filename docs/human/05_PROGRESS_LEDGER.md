@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261215-67 — Record live port refusal and the same-port reinstall from the packaged installer
+
+The [Linux ARM64 trial](LOCAL_PREVIEW.md#live-port-and-reinstall-trial--2026-12-15) used the committed `be02d24` installer from the archive. Two mismatched port attempts left the three containers, original keys and working HTTPS endpoint unchanged. The browser, store checks and paused reinstall passed. Trial resources were removed. Local synthetic data only.
+
 ### WORK-20261215-66 — Check the running HTTPS port before replacing a local preview
 
 A fresh terminal without the selected port could stop an active preview and try the default port. The installer now compares the requested port with the running project's proxy mapping before setup and again before shutdown. The [reinstall checks](LOCAL_PREVIEW.md#keep-the-running-port-on-reinstall) cover restoring the setting and changing it after a deliberate stop. `sh test/preview-check.sh` passed absent, matching, changed, ambiguous and unavailable bindings with a Docker double. Shell syntax checks passed. The live package test requires a build from this commit.
