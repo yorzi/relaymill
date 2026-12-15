@@ -8,6 +8,7 @@ class BroadcastApproval < ApplicationRecord
   belongs_to :revoked_by, class_name: "User", optional: true
   attr_readonly :broadcast_id, :submitted_by_id, :snapshot, :recipient_input_digests, :intent, :intent_digest, :sender
   scope :current, -> { where(status: %w[pending approved]) }
+  after_create_commit -> { RelayMill::Reviews.requested(:broadcast, id) }, if: -> { status == "pending" }
 
   scope :due, ->(now) {
     where(status: "approved", schedule_state: "scheduled", broadcast_id: Broadcast.where(scheduled_at: ..now).select(:id))
@@ -111,19 +112,20 @@ class BroadcastApproval < ApplicationRecord
     end
   end
 
-  private
-
-  def frozen_status(contact_id, identity_id, version)
-    identity = BroadcastRecipient.frozen_identity(broadcast, contact_id, identity_id)
-    identity&.recipient_status(topic: broadcast.topic, version: version.to_i) || :identity_removed
-  end
-
+  # Read-only freshness check. Extensions need no recipient preview or decision.
   def matches_draft?
     inputs = Broadcasts::Intent.input_digests(broadcast, snapshot, previous: recipient_input_digests)
     inputs == recipient_input_digests && broadcast.channel_account&.sender_snapshot == sender &&
       Broadcasts::Intent.fields(broadcast, snapshot, inputs) == intent && Broadcasts::Intent.digest(intent) == intent_digest && audience_still_current?
   rescue Broadcasts::ContactText::Invalid, InvalidSubmission
     false
+  end
+
+  private
+
+  def frozen_status(contact_id, identity_id, version)
+    identity = BroadcastRecipient.frozen_identity(broadcast, contact_id, identity_id)
+    identity&.recipient_status(topic: broadcast.topic, version: version.to_i) || :identity_removed
   end
 
   def audience_still_current?

@@ -2,6 +2,14 @@
 
 Core owns the Rails host, account sessions, workspace memberships and first-operator setup. Read the [baseline receipt](SPEC_BASELINE.md), [runtime decision](docs/agent/05_SPEC_DELTA_PROTOCOL.md#runtime-decision--2026-12-06) and [acceptance matrix](docs/agent/06_ACCEPTANCE_MATRIX.md). The application supports bearer-based draft suggestions. Host OAuth remains pending.
 
+### Observe committed reviews
+
+Extensions can register a callable once with `RelayMill::Reviews::Registry.register(:observer, listener)` in both the web and worker processes. Each immutable event contains only `kind` (broadcast or sequence), `request_id` (approval or sequence version ID) and `stage`. A new pending record emits `requested` after commit. Reusing a pending broadcast does not create a record. A marketing broadcast can emit `processed` once no claiming or uncertain rows remain, including when all addresses were suppressed. Later delivery receipts may change results. Ongoing sequences have no single completion event.
+
+Listeners run after commit, so other writers can change state before a listener runs. Treat events as hints. Isolate work by the original workspace and submitted version, check eligibility again, deduplicate overlapping events and honor the dispatch pause. Keep external calls out of the listener. The in-app request remains authoritative if a listener fails or an event is missed. No listener is required for approval, scheduling or viewing results.
+
+Apply the primary migration. Run `bin/rails test test/review_events_test.rb test/registry_test.rb test/broadcast_approval_test.rb test/marketing_delivery_test.rb test/sequence_test.rb` and `bundle exec bin/test-browser-s0 --first-broadcast` with compiled assets. In a disposable test database only, roll migration `20261215000200` down and up. Use `EXPLAIN QUERY PLAN SELECT 1 FROM deliveries WHERE broadcast_id=1 AND status IN ('claiming','unknown') LIMIT 1` to check the lookup index.
+
 ### Follow approval requests across accounts
 
 Select the intended workspace and choose **Approval requests**. The two counters show pending records for broadcasts and sequences. Switch between pending requests and history for each type. Each page lists up to 20 submissions, newest first. Open a request number or a sequence revision to check the submitted version. The list includes no message preview or audience. A pending record may have changed or passed its validity period. The detail screen and decision handler check whether a decision is still possible.

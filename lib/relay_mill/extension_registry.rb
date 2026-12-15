@@ -23,5 +23,10 @@ module RelayMill
     def fetch(key)
       @lock.synchronize { @entries.fetch(key.to_s) }
     end
+
+    # Invoke extensions outside the registry lock, including during reloads.
+    def implementations
+      @lock.synchronize { @entries.values.freeze }
+    end
   end
 end

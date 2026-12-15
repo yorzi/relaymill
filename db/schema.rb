@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_000100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_000200) do
   create_table "address_suppressions", force: :cascade do |t|
     t.integer "workspace_id", null: false
     t.string "channel_type", null: false
@@ -191,6 +191,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_000100) do
     t.integer "sequence_version_id"
     t.integer "sequence_step_id"
     t.index ["broadcast_id", "contact_id", "channel_type"], name: "idx_on_broadcast_id_contact_id_channel_type_36446246b4", unique: true
+    t.index ["broadcast_id", "status"], name: "index_deliveries_on_broadcast_id_and_status", where: "broadcast_id IS NOT NULL"
     t.index ["marketing", "status", "id"], name: "index_deliveries_on_marketing_and_status_and_id"
     t.index ["sequence_enrollment_id", "sequence_step_id"], name: "one_delivery_per_member_step", unique: true
     t.check_constraint "(broadcast_id IS NOT NULL AND broadcast_approval_id IS NOT NULL AND sequence_version_id IS NULL AND sequence_step_id IS NULL AND sequence_enrollment_id IS NULL) OR (broadcast_id IS NULL AND broadcast_approval_id IS NULL AND marketing = 1 AND sequence_version_id IS NOT NULL AND sequence_step_id IS NOT NULL AND sequence_enrollment_id IS NOT NULL)", name: "delivery_authority"

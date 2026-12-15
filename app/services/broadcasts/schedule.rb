@@ -32,7 +32,13 @@ module Broadcasts
 
         changed = BroadcastApproval.due(now).where(id: @approval.id)
           .update_all(schedule_state: "sending", updated_at: now)
-        write_deliveries(checks) if changed == 1
+        if changed == 1
+          write_deliveries(checks)
+          # An audience suppressed in full has no subsequent delivery update.
+          if @approval.intent.key?("marketing") && checks.none? { |row| row[:status] == :permission_recorded }
+            ActiveRecord.after_all_transactions_commit { RelayMill::Reviews.processed(@broadcast.id, @approval.id) }
+          end
+        end
       end
     end
 

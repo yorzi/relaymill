@@ -11,6 +11,7 @@ class SequenceVersion < ApplicationRecord
   has_many :enrollments, class_name: "SequenceEnrollment"
   attr_readonly :workspace_id, :sequence_id, :revision, :intent, :intent_digest, :submitted_by_id, *FIELDS
   scope :current, -> { where(status: %w[pending approved]) }
+  after_create_commit -> { RelayMill::Reviews.requested(:sequence, id) }, if: -> { status == "pending" }
   validates :source_topic, format: { with: MarketingPermission::TOPIC }
   validates :period_hours, numericality: { only_integer: true, in: 1..87600 }
   validates :period_limit, numericality: { only_integer: true, in: 1..2_147_483_647 }

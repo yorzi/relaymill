@@ -6,6 +6,7 @@ class Delivery < ApplicationRecord
   belongs_to :sequence_step, optional: true
   has_many :delivery_attempts, -> { order(:id) }
   scope :ready_for_submission, -> { where(marketing: true, status: "claiming").where.not(broadcast_id: nil) }
+  after_update_commit :report_settled_broadcast, if: :saved_change_to_status?
   attr_readonly :sequence_enrollment_id, :sequence_step_id, :sequence_version_id, :workspace_id, :broadcast_id, :broadcast_approval_id, :channel_account_id,
     :contact_id, :channel_type, :channel_identity_id, :address_version, :marketing
 
@@ -23,5 +24,14 @@ class Delivery < ApplicationRecord
     marketing? && status == "failed" && delivery_attempts.any? && delivery_attempts.all? do |attempt|
       attempt.confirmed_rejection? && attempt.unsubscribed_at.nil?
     end
+  end
+
+  private
+
+  def report_settled_broadcast
+    return unless broadcast_id && marketing? && status_before_last_save.in?(%w[claiming unknown])
+    return if status.in?(%w[claiming unknown])
+
+    RelayMill::Reviews.processed(broadcast_id, broadcast_approval_id)
   end
 end

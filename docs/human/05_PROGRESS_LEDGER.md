@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261215-13 — Expose committed review events to optional extensions
+
+The [registry checks](../../RE_ENTRY.md#observe-committed-reviews) passed 90 focused tests with 1,155 assertions and 254 overall with 4,132. The callbacks ran outside transactions. Rollback emitted nothing. A broken listener exposed no exception text and the next listener still saw the committed request. Uncertain results held completion, a fully suppressed audience committed once and an empty registry required no lookup. The isolated index migration reversed and reapplied. SQLite used the covering index. Eager loading, lint of the eight changed Ruby files and the separate account browser drill passed. The browser used one intercepted provider call, a deduplicated synthetic receipt and an attributed opt-out. No provider connection or new approval authority.
+
 ### WORK-20261215-11 — Find and follow broadcast and sequence approval requests
 
 The [workspace review checks](../../RE_ENTRY.md#follow-approval-requests-across-accounts) passed 45 focused tests with 629 assertions and 249 overall with 4,099. A newly invited user had no workspace access. The test operator explicitly assigned that member a viewer role with approval rights. At 360 × 640 the reviewer could inspect and approve the submitted copy without scheduling it. The author scheduled from history. Solid Queue ran the jobs, WebMock intercepted one marketing request, two identical receipt events yielded one record and a separate browser opt-out was attributed to that attempt.
