@@ -1,6 +1,7 @@
 require_relative "../config/environment"
 require "rails/test_help"
 require "webmock/minitest"
+require_relative "support/model_dns"
 
 class ModelConnectionCheckTest < ActiveSupport::TestCase
   self.use_transactional_tests = false

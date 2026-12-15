@@ -6,9 +6,6 @@ module RelayMill
     # Operators pin one destination per workspace. No DNS lookup or request
     # parameter can select a transport, credential or envelope sender.
     class SmtpSettings
-      RESERVED = %w[0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 169.254.0.0/16
-        172.16.0.0/12 192.0.0.0/24 192.0.2.0/24 192.88.99.0/24 192.168.0.0/16
-        198.18.0.0/15 198.51.100.0/24 203.0.113.0/24 224.0.0.0/3].map { |range| IPAddr.new(range) }.freeze
       HOST = /\A(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\z/
       attr_reader :from_address, :reply_to, :workspace_id, :port
       private_class_method :new
@@ -56,7 +53,7 @@ module RelayMill
         return false unless ip.is_a?(String) && ip.match?(/\A\d{1,3}(?:\.\d{1,3}){3}\z/)
 
         address = IPAddr.new(ip)
-        return false if address.to_s != ip || RESERVED.any? { |range| range.include?(address) }
+        return false unless address.to_s == ip && PublicAddress.allowed?(address)
         return false unless [ username, password ].all? { |s| s.is_a?(String) && s.bytesize.between?(1, 512) && s.present? && !s.match?(/[[:cntrl:]]/) }
 
         mailbox?(from_address) && (reply_to.nil? || mailbox?(reply_to))

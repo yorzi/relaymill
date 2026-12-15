@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261215-46 — Pin each model request to an approved provider address
+
+Ran the [model destination checks](../../RE_ENTRY.md#check-model-destinations) with synthetic answers for both presets. The focused suite passed 39/699 and the full suite passed 284/5,958 with 23 watched values across 15 log categories. All five loopback Chromium flows passed. Brakeman reported zero errors and warnings, and Zeitwerk passed. RuboCop passed for 13 files. The browser runner retained the same 80 array-spacing findings as its parent revision. No external model, account or custom endpoint was used. Other integrations need their own evidence.
+
 ### WORK-20261215-44 — Check attachment scope throughout the Core rollback drill
 
 Ran both [upgrade checks](../human/UPGRADE_DRILL.md#check-attachment-scope) against Core `9d457d3` and its local ARM64 image `4b207937b3e2`. All eight phases passed with no attachment store, two withdrawals after replay and an empty rollback queue. In separate disposable copies of the probe an additional regular file and an empty Active Storage table each stopped the seed phase. RuboCop passed for the probe. The production image ran offline with dispatch paused. External file stores and live hosts were outside this check.

@@ -36,6 +36,9 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
   ENV["RELAYMILL_STORAGE_DIR"] = dir
   abort "Could not prepare temporary databases" unless system("bin/rails", "db:prepare")
   require_relative "../config/environment"
+  if %w[--assistant --segment-ai --segment-ai-zh --post-send-review --post-send-review-zh].include?(ARGV.first)
+    require_relative "../test/support/model_dns"
+  end
   if ARGV == [ "--first-broadcast" ]
     require_relative "../test/support/first_broadcast"
     first_broadcast = FirstBroadcast.new

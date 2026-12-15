@@ -1,6 +1,7 @@
 require_relative "../config/environment"
 require "rails/test_help"
 require_relative "support/test_log_audit"
+require "webmock/minitest"
 
 class ModelSettingsFlowTest < ActionDispatch::IntegrationTest
   setup do
@@ -36,6 +37,17 @@ class ModelSettingsFlowTest < ActionDispatch::IntegrationTest
     TestLogAudit.watch(:model_api_key, replacement)
     save_settings(@workspace, replacement)
     assert_equal replacement, preset.reload.api_key
+  end
+
+  test "a URL in place of a model cannot replace a working preset" do
+    key = SecureRandom.hex(24)
+    save_settings(@workspace, key)
+    assert_response :redirect
+    save_settings(@workspace, SecureRandom.hex(24), model: "http://169.254.169.254/latest/meta-data")
+    assert_response :unprocessable_content
+    assert_equal "synthetic-model", @workspace.llm_settings.sole.model
+    assert_equal key, @workspace.llm_settings.sole.api_key
+    WebMock.assert_not_requested :any, /.*/
   end
 
   test "each settings route checks active workspace and current role" do
