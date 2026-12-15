@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261215-58 — Recognize the same preview directory through an absolute alias
+
+The packaged Core trial on `cdfa221` passed first login but rejected a restart and stop when Compose recorded the macOS temporary directory alias. From the physical directory the same fixture rejected a missing or substituted primary, reopened its original workspace and verified its encrypted contact, worker, scheduler and zero deliveries. Updated [checkout ownership](../human/LOCAL_PREVIEW.md#resume-an-interrupted-installation) to compare directory identity. `test/preview-check.sh` accepted an alias and rejected another existing directory, a relative owner and conflicting labels. `test/preview-host.sh` passed. The fixture was local and loopback only.
+
 ### WORK-20261215-57 — Keep a missing store from becoming a new installation
 
 Reproduced `db:prepare` creating an empty primary in isolated test storage after moving aside a database with one workspace and a bootstrap record. The [reinstall checks](../human/LOCAL_PREVIEW.md#resume-an-interrupted-installation) passed with a Docker double and real SQLite fixtures. A failed first prepare kept its keys. A missing file held before shutdown and swapped stores failed the schema check. The Core suite passed 311 tests with 6,471 assertions, the application log check, scoped RuboCop, Zeitwerk and Brakeman. Synthetic checks only. The packaged run and public host timing are separate.

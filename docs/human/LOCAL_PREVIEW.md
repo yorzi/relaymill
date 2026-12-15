@@ -38,6 +38,8 @@ Only Caddy publishes a host port, on 127.0.0.1. The Rails host listens on a shar
 
 ## Resume an interrupted installation
 
+Use the same checkout for start, status and stop. An absolute directory alias resolving to that checkout is accepted, including the macOS `/var` alias for `/private/var`. If another checkout owns the Compose project, return to the original directory to stop it. A relative, missing or conflicting owner path is rejected.
+
 Retry `./install.sh --local` in the same directory after the first command exits. During the first database setup the installer keeps a private `.preparing` file. It reuses the original keys and removes the file after checking all four stores, before starting services. A failure after that point follows the normal reinstall checks. A legacy instance without this file must already have all four stores.
 
 On reinstall a temporary container opens each database read-only before the installer stops existing services. It checks for migration history and the tables for the primary, queue, cache and cable roles. A missing, empty or misplaced file can otherwise cause Rails to prepare a new database. If a check fails, keep the original directory and keys, check the reported store and verify the matching backup. Do not create an empty file, add a preparation marker or run `db:prepare` manually. File and schema checks cannot establish that a database belongs to the expected backup or that no rows are missing.

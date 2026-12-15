@@ -7,7 +7,7 @@ actual=$(openssl dgst -sha256 -r < "$1")
 [ "${actual%% *}" = "$2" ] || { echo 'Wrong preview archive checksum.' >&2; exit 1; }
 core=$(cd "$(dirname "$0")/.." && pwd -P)
 "$core/install.sh" --check
-work=$(mktemp -d)
+work=$(mktemp -d "${TMPDIR:-/tmp}/relaymill-core-preview.XXXXXXXX")
 tar -xzf "$1" -C "$work"
 cd "$work"
 printf 'Disposable preview directory: %s\n' "$work"

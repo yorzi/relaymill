@@ -2,7 +2,7 @@
 # Local trial only. No host trust changes or public listeners.
 set -eu
 umask 077
-cd "$(dirname "$0")"
+cd -P "$(dirname "$0")"
 export LOCAL_UID="$(id -u)" LOCAL_GID="$(id -g)"
 root=storage/local-preview
 keys=$root/instance.keys
@@ -86,7 +86,13 @@ esac
 owners=$(docker ps -a --filter label=com.docker.compose.project=relaymill-local --format '{{.Label "com.docker.compose.project.working_dir"}}') ||
   fail 'Cannot check which checkout owns relaymill-local. Check local Docker access.'
 owners=$(printf '%s\n' "$owners" | sort -u)
-[ -z "$owners" ] || [ "$owners" = "$(pwd -P)" ] || fail 'Another checkout owns relaymill-local.'
+# A previous Compose run may have recorded an alias, such as /var on
+# macOS. Confirm that its absolute path resolves to this same directory.
+case "$owners" in
+  '') ;;
+  /*) [ "$owners" -ef . ] || fail 'Another checkout owns relaymill-local.' ;;
+  *) fail 'Another checkout owns relaymill-local.' ;;
+esac
 case "$mode" in
   --stop) compose down; exit ;;
   --status) compose ps; exit ;;

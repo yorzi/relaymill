@@ -56,6 +56,13 @@ for port in '' 0 443 08443 65536 10000000000000 '8443:9443' '8443-8444' '8443 ';
   ( RELAYMILL_LOCAL_PORT=$port refuses 'RELAYMILL_LOCAL_PORT' --local )
 done
 TEST_OWNER=$(pwd -P) ./install.sh --check >/dev/null
+ln -s . alias
+mkdir another
+TEST_OWNER="$PWD/alias" ./install.sh --check >/dev/null
+TEST_OWNER="$PWD" ./alias/install.sh --check >/dev/null
+( TEST_OWNER="$PWD/another" refuses 'Another checkout' --check )
+( TEST_OWNER=alias refuses 'Another checkout' --check )
+( TEST_OWNER="$(printf '%s\n%s' "$PWD" "$PWD/another")" refuses 'Another checkout' --check )
 refuses 'Usage:' --check --local
 ( DOCKER_HOST=tcp://example.invalid refuses 'local Docker engine' --check )
 ( DOCKER_CONTEXT=other DOCKER_HOST=unix:///var/run/docker.sock TEST_ENDPOINT=ssh://example.invalid refuses 'local Docker engine' --check )
