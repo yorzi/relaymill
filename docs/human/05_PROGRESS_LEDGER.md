@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261215-48 — Check locked npm inputs before fetching preview dependencies
+
+Ran the [npm input checks](../human/LOCAL_PREVIEW.md#check-npm-inputs-before-packaging). Six simulated cache outcomes and seven invalid lockfile cases passed. Checked all 55, 199 and 39 entries. After populating the verifier cache, Node 24.21.0 and npm 11.19.0 installed 24, 199 and 39 packages offline in temporary directories with strict engine checks. Dependency trees passed, lockfiles and the compiled template matched and all five synthetic message tests passed. Node 24.14.0 was below two template dependencies' requirements. RuboCop and the local Docker preflight passed. The local Ruby advisory check returned zero results for both repositories at database revision `d11a2222ee41`. No npm advisory report, remote CI run or live delivery is claimed.
+
 ### WORK-20261215-46 — Pin each model request to an approved provider address
 
 Ran the [model destination checks](../../RE_ENTRY.md#check-model-destinations) with synthetic answers for both presets. The focused suite passed 39/699 and the full suite passed 284/5,958 with 23 watched values across 15 log categories. All five loopback Chromium flows passed. Brakeman reported zero errors and warnings, and Zeitwerk passed. RuboCop passed for 13 files. The browser runner retained the same 80 array-spacing findings as its parent revision. No external model, account or custom endpoint was used. Other integrations need their own evidence.

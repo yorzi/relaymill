@@ -64,6 +64,10 @@ Dir.mktmpdir("relaymill-build-", File.dirname(output)) do |root|
   archive = File.join(root, "source.tar")
   system("git", "archive", "--output", archive, revision, exception: true)
   system("tar", "-xf", archive, "-C", source, exception: true)
+  %w[. scripts/email-template tools/verify-message].each do |directory|
+    count = PreviewNpm.locked_packages(File.join(source, directory)).size - 1
+    puts "Checked #{count} locked npm archives for #{directory}"
+  end
   context = File.join(root, "packages")
   gems = File.join(context, "gems")
   FileUtils.mkdir_p(gems)

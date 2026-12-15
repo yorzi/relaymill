@@ -63,6 +63,14 @@ If npm exits successfully but omits a target-specific Rolldown or Lightning CSS 
 
 Run `test/preview-npm.sh` for six simulated cache outcomes without network access. On 2026-12-14 an amd64 build of Core `ed68384` failed during Vite compilation after a 24-package prefetch omitted the GNU x64 Rolldown binding. The next build with explicit optional dependencies and the preflight installed 25 packages and compiled the assets. A transient retry was exercised with the test double only.
 
+### Check npm inputs before packaging
+
+Run `test/preview-npm.sh`. In addition to the six cache scenarios, seven simulated lockfile failures must stop before npm runs. The final lines count entries for the application, the email template compiler and the message verifier. The packaging command reads all three pairs of manifests and version 3 lockfiles from the committed archive before fetching dependencies. It checks direct declarations, installation paths, versioned public npm archive URLs and the format of each SHA-512 digest. Optional packages for other platforms are included. A new registry or package layout needs a corresponding review of the helper.
+
+Only the application dependencies are installed in the image build. To verify the tools, use a disposable copy of the same commit and Node 24.21.0. Run `npm ci --engine-strict --ignore-scripts --no-audit --no-fund --include=dev --include=optional` and `npm ls --all` separately at the root, in `scripts/email-template` and in `tools/verify-message`. Add `--offline` to reproduce with a populated cache. Preserve the original lockfiles. Run `node scripts/email-template/build.mjs` from the root and compare `app/email_templates/studio_letter.html` byte for byte with its committed copy. Run `node --test tools/verify-message/test.mjs` with the adjacent `bin/check-one-click-headers` in place. All five synthetic signature tests must pass.
+
+These checks validate lock structure and locally installed packages. They cannot establish the safety of a dependency or the contents of an unfetched platform archive. Review advisories and the exact target images separately before a release.
+
 ### Check the shared Linux host before first transfer
 
 Use the source-only `bin/check-preview-host` on the approved Linux trial host. It uses the current account, a local Docker Unix socket and the Linux `ss` tool. Pick an existing private parent directory. The default port and target platform are 18443 and linux/amd64. Match the platform argument to the archive. For example, after confirming the host and directory independently, replace the alias and path below.
