@@ -4,6 +4,7 @@ import { execFile } from "node:child_process"
 import { mkdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { chromium } from "playwright"
+import { tabTo, checkWidths, checkRefresh } from "./broadcast_checks.mjs"
 
 const origin = process.env.RELAYMILL_BROWSER_ORIGIN
 const retryCheck = process.argv.includes("--retry-delivery")
@@ -24,75 +25,6 @@ async function capture(page, file) {
   await page.screenshot({ path: join(dir, file), fullPage: true })
 }
 
-async function tabTo(page, locator) {
-  await locator.waitFor()
-  for (let step = 0; step < 20; step++) {
-    if (await locator.evaluate(node => node === document.activeElement)) return
-    await page.keyboard.press("Tab")
-  }
-  throw new Error("Control was not reachable by keyboard")
-}
-
-async function checkWidths(page) {
-  const previous = page.viewportSize()
-  for (const width of [360, 768, 1440]) {
-    await page.setViewportSize({ width, height: 640 })
-    assert.equal(await page.locator("h1").count(), 1)
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-      "Page overflow at " + width + " px")
-  }
-  await page.setViewportSize(previous)
-}
-
-async function checkRefresh(page, panel) {
-  const link = panel.getByRole("link", { name: "Refresh report" })
-  const message = panel.locator(".report-message")
-  const time = panel.locator(".report-refresh time")
-  const url = new URL(await link.getAttribute("href"), origin)
-  assert.equal(url.hash, "")
-  const lastRead = await time.getAttribute("datetime")
-  const lastResults = await panel.locator(".report-data").innerText()
-  const location = page.url()
-  let requests = 0
-  const offline = Promise.withResolvers()
-  const simulate = async route => {
-    assert.equal(route.request().method(), "GET")
-    requests++
-    if (requests === 1) {
-      await offline.promise
-      return route.abort("internetdisconnected")
-    }
-    if (requests === 2) return route.fulfill({ status: 503, body: "Unavailable" })
-    if (requests === 3) return route.fulfill({ contentType: "text/html", body: "<main>Missing report</main>" })
-    return route.continue()
-  }
-  await page.route(url.href, simulate)
-  try {
-    await link.press("Enter")
-    await message.getByText("Loading records…").waitFor()
-    await page.keyboard.press("Enter")
-    offline.resolve()
-    for (let attempt = 1; attempt <= 3; attempt++) {
-      if (attempt > 1) await link.press("Enter")
-      await panel.locator(".report-message[data-error]").waitFor()
-      assert.match(await message.innerText(), /Could not update report/)
-      assert.equal(requests, attempt)
-      assert.equal(await time.getAttribute("datetime"), lastRead)
-      assert.equal(await panel.locator(".report-data").innerText(), lastResults)
-    }
-    await checkWidths(page)
-    await capture(page, (await panel.getAttribute("id")) + "-retry.png")
-    await link.press("Enter")
-    await panel.getByText("Report updated.").waitFor()
-    assert.equal(requests, 4)
-    assert.equal(page.url(), location)
-    assert.ok(await link.evaluate(node => document.activeElement === node))
-    assert.equal(await panel.locator(".report-data").innerText(), lastResults)
-  } finally {
-    offline.resolve()
-    await page.unroute(url.href, simulate)
-  }
-}
 
 async function checkMobileReview(page) {
   await checkWidths(page)
@@ -332,7 +264,7 @@ try {
       await capture(page, "recipient-results-mobile.png")
       await report.getByRole("link", { name: "Show only accepted without feedback" }).click()
       await report.getByText("Showing accepted submissions without delivery feedback.").waitFor()
-      await checkRefresh(page, report)
+      await checkRefresh(page, report, capture)
       assert.equal(await report.getByRole("article").count(), 1)
       assert.equal(await report.getByRole("button").count(), 0)
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
@@ -382,7 +314,7 @@ try {
       await summary.getByRole("link", { name: "1 unsubscribed" }).waitFor()
       assert.deepEqual(await summary.locator("dd").allTextContents(), ["1", "0", "0", "0", "1", "0", "1"])
       await capture(page, "broadcast-summary-mobile.png")
-      await checkRefresh(page, summary)
+      await checkRefresh(page, summary, capture)
       const plain = await browser.newPage({ javaScriptEnabled: false, storageState: await page.context().storageState() })
       await plain.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort())
       await plain.goto(page.url())

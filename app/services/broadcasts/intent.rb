@@ -11,7 +11,7 @@ module Broadcasts
       when Hash then value.each_value { |item| check_numbers!(item) }
       when Array then value.each { |item| check_numbers!(item) }
       when Integer
-        raise BroadcastApproval::InvalidSubmission, "Use text for large integer identifiers in an approval predicate." if value.abs > (2**53 - 1)
+        raise BroadcastApproval::InvalidSubmission, I18n.t("broadcast_error.identifier") if value.abs > (2**53 - 1)
       end
     end
     private_class_method :check_numbers!
@@ -42,7 +42,7 @@ module Broadcasts
     # reader retains the approved digest. A claim separately checks consent
     # even when the personalized inputs still match.
     def self.fingerprint(identity, contact_fields, include_email, original, &blocked)
-      raise ContactText::Invalid, "The selected identity is unavailable." unless identity
+      raise ContactText::Invalid, I18n.t("broadcast_error.identity") unless identity
 
       values = ContactText.values_for(identity, contact_fields)
       values["email_digest"] = identity.address_digest if include_email

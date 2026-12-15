@@ -6,14 +6,14 @@ module Broadcasts
     def self.settings(account)
       if account.smtp?
         settings = RelayMill::Senders::SmtpSettings.for_account(account)
-        raise BroadcastApproval::InvalidSubmission, "Ask the operator to recheck the SMTP sender." unless settings
+        raise BroadcastApproval::InvalidSubmission, I18n.t("broadcast_error.smtp") unless settings
 
         return settings.marketing
       end
 
       Rails.application.config.x.ses_marketing["channel_#{account.id}".to_sym]
     rescue ActiveRecord::Encryption::Errors::Base
-      raise BroadcastApproval::InvalidSubmission, "Check the instance encryption settings."
+      raise BroadcastApproval::InvalidSubmission, I18n.t("broadcast_error.encryption")
     end
 
     # Only the instance operator may attest to the sender, postal address and
@@ -23,7 +23,7 @@ module Broadcasts
       return unless config && config[:enabled] == true
 
       if issues(account, config).any?
-        raise BroadcastApproval::InvalidSubmission, "Ask the operator to verify the marketing sender, postal address and unsubscribe settings."
+        raise BroadcastApproval::InvalidSubmission, I18n.t("broadcast_error.marketing")
       end
 
       profile = { "postal_address" => config[:postal_address].strip, "public_origin" => config[:public_origin],

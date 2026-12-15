@@ -1,47 +1,47 @@
-<section id="delivery-summary" class="delivery-summary" aria-labelledby="summary-heading" data-controller="report">
+<section id="delivery-summary" lang="<%= I18n.locale %>" class="delivery-summary" aria-labelledby="summary-heading" data-controller="report">
   <% marketing = approval.intent["marketing"] %>
-  <h2 id="summary-heading"><%= marketing ? "Delivery summary" : "Local preparation" %></h2>
+  <h2 id="summary-heading"><%= marketing ? t("delivery.summary") : t("delivery.local") %></h2>
   <%= render "shared/report_refresh", report: report, path: workspace_broadcast_path(@workspace, @broadcast, after: @after) if marketing %>
   <div class="report-data">
-    <p><%= pluralize(approval.snapshot.size, "contact") %> in the approved audience</p>
+    <p><%= t("delivery.approved", count: approval.snapshot.size) %></p>
     <% if marketing %>
       <p><%= t("review.attempted", total: report.attempted, locale: current_user.locale) %></p>
       <dl>
-        <div><dt>Accepted by <%= report.provider_name %></dt><dd><%= report.accepted %></dd></div>
+        <div><dt><%= delivery_result("provider_accepted", report.provider_name) %></dt><dd><%= report.accepted %></dd></div>
         <% unless report.smtp? %>
-          <div><dt>Delivered</dt><dd><%= report.receipts.fetch("delivered", 0) %></dd></div>
-          <div><dt>Hard bounces</dt><dd><%= report.receipts.fetch("bounced", 0) %></dd></div>
-          <div><dt>Complaints</dt><dd><%= report.receipts.fetch("complained", 0) %></dd></div>
+          <div><dt><%= t("delivery.events.delivered") %></dt><dd><%= report.receipts.fetch("delivered", 0) %></dd></div>
+          <div><dt><%= t("delivery.bounces") %></dt><dd><%= report.receipts.fetch("bounced", 0) %></dd></div>
+          <div><dt><%= t("delivery.complaints") %></dt><dd><%= report.receipts.fetch("complained", 0) %></dd></div>
         <% end %>
-        <div><dt>Unsubscribed</dt><dd><%= report.unsubscribed %></dd></div>
-        <div><dt>Failed</dt><dd><%= report.current.fetch("failed", 0) %></dd></div>
-        <div><dt>Suppressed</dt><dd><%= report.current.fetch("suppressed", 0) %></dd></div>
+        <div><dt><%= t("delivery.unsubscribed") %></dt><dd><%= report.unsubscribed %></dd></div>
+        <div><dt><%= t("delivery.events.failed") %></dt><dd><%= report.current.fetch("failed", 0) %></dd></div>
+        <div><dt><%= t("delivery.events.suppressed") %></dt><dd><%= report.current.fetch("suppressed", 0) %></dd></div>
       </dl>
       <% if report.smtp? %>
-        <p class="field-help">SMTP reports acceptance only. Delivery and inbox placement remain unconfirmed.</p>
+        <p class="field-help"><%= t("delivery.smtp_hint") %></p>
       <% else %>
-        <p class="field-help">Delivered means the receiving server accepted the message. Inbox placement is unknown. One contact can appear in several counts.</p>
+        <p class="field-help"><%= t("delivery.receipt_hint") %></p>
       <% end %>
-      <p class="field-help">Unsubscribed counts new opt-outs through this broadcast’s links. Suppressed counts recipients skipped before sending.</p>
+      <p class="field-help"><%= t("delivery.opt_out_hint") %></p>
       <%= render "shared/engagement", metrics: report.engagement if report.engagement %>
       <% if report.current["claiming"] %>
-        <p><%= report.current["claiming"] %> claimed locally</p>
+        <p><%= t("delivery.claimed", total: report.current["claiming"]) %></p>
       <% end %>
       <% if report.current["unknown"] %>
-        <p role="status">Submission uncertain. Check <%= report.provider_name %> before sending again.</p>
+        <p role="status"><%= t("delivery.uncertain", provider: report.provider_name) %></p>
       <% elsif !report.smtp? && report.current["provider_accepted"] %>
-        <p class="field-help">Do not resend based on a missing delivery report.</p>
+        <p class="field-help"><%= t("delivery.missing") %></p>
       <% end %>
       <ul>
         <% report.available_filters.each do |filter, count| %>
-          <li><%= link_to "#{count} #{delivery_filter_label(filter)}", workspace_broadcast_approval_path(@workspace, @broadcast, approval, results: filter, anchor: "delivery-report") %></li>
+          <li><%= link_to t("delivery.filters.#{filter}", total: count), workspace_broadcast_approval_path(@workspace, @broadcast, approval, results: filter, anchor: "delivery-report") %></li>
         <% end %>
       </ul>
     <% else %>
-      <p><%= report.current.fetch("suppressed", 0) %> suppressed · <%= report.current.fetch("claiming", 0) %> claimed locally</p>
-      <p class="field-help">This approval cannot send marketing email.</p>
+      <p><%= t("delivery.counts", blocked: report.current.fetch("suppressed", 0), claimed: report.current.fetch("claiming", 0)) %></p>
+      <p class="field-help"><%= t("delivery.disabled") %></p>
     <% end %>
-    <%= link_to marketing ? "View delivery report" : "View preparation details",
+    <%= link_to marketing ? t("delivery.view") : t("delivery.preparation"),
       workspace_broadcast_approval_path(@workspace, @broadcast, approval, anchor: "delivery-report") %>
     <% if @review %>
       <div class="review-start" lang="<%= current_user.locale %>">

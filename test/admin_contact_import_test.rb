@@ -31,7 +31,7 @@ class AdminContactImportTest < ActionDispatch::IntegrationTest
       assert_select '[data-count="eligible"]', text: "0"
       assert_select '[data-count="blocked"]', text: expected.to_s
       assert_select ".audience-check details li", count: [ expected, 10 ].min
-      assert_select "button[disabled]", text: "Submit for approval"
+      assert_select "button[disabled]", text: @user.locale == "zh-CN" ? "提交审批" : "Submit for approval"
     end
     check_counts.call(0)
     get "/admin/contacts/imports/new"

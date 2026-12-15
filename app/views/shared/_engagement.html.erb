@@ -1,15 +1,15 @@
 <section class="engagement" aria-labelledby="engagement-heading">
-  <h3 id="engagement-heading">Estimated engagement</h3>
-  <p><strong><%= metrics.opened_human %> opened · <%= metrics.clicked_human %> clicked</strong></p>
-  <p class="field-help">Each recipient counts once. Clicks count toward opens even with images blocked. These estimates cannot confirm a human read.</p>
-  <p>Image requests · <%= metrics.opened_raw %> total · <%= metrics.opened_automated %> automated</p>
-  <p>Link requests · <%= metrics.clicked_raw %> total · <%= metrics.clicked_automated %> automated</p>
-  <p class="field-help">Only retained events from messages with separate consent are included. A scanner can change recent estimates.</p>
+  <h3 id="engagement-heading"><%= t("engagement.title") %></h3>
+  <p><strong><%= t("engagement.counts", opened: metrics.opened_human, clicked: metrics.clicked_human) %></strong></p>
+  <p class="field-help"><%= t("engagement.explain") %></p>
+  <p><%= t("engagement.images") %> · <%= t("engagement.totals", total: metrics.opened_raw, auto: metrics.opened_automated) %></p>
+  <p><%= t("engagement.links") %> · <%= t("engagement.totals", total: metrics.clicked_raw, auto: metrics.clicked_automated) %></p>
+  <p class="field-help"><%= t("engagement.consent") %></p>
   <% if metrics.top_links.any? %>
-    <h4>Top links by estimated recipients</h4>
+    <h4><%= t("engagement.top") %></h4>
     <ol>
       <% metrics.top_links.each do |id, label, count| %>
-        <li>Link #<%= id %> · <%= label %> · <%= count %></li>
+        <li><%= t("engagement.link", id: id) %> · <%= label %> · <%= count %></li>
       <% end %>
     </ol>
   <% end %>

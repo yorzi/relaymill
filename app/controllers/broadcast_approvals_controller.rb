@@ -1,5 +1,6 @@
 class BroadcastApprovalsController < ApplicationController
   before_action :require_workspace_member
+  around_action :use_member_language
   before_action :load_broadcast
   before_action :load_approval, except: :create
   rescue_from BroadcastApproval::Forbidden, with: -> { head :forbidden }
@@ -38,7 +39,7 @@ class BroadcastApprovalsController < ApplicationController
     if result == :ok
       redirect_to workspace_broadcast_approval_path(@workspace, @broadcast, @approval), status: :see_other
     else
-      flash.now[:alert] = "Scheduling requires a current approval with a UTC schedule."
+      flash.now[:alert] = t("broadcast_error.schedule")
       render :show, status: :conflict
     end
   end
@@ -48,7 +49,7 @@ class BroadcastApprovalsController < ApplicationController
     if @checks
       render :show
     else
-      flash.now[:alert] = "A current approved request is required for a recipient check."
+      flash.now[:alert] = t("broadcast_error.check")
       render :show, status: :conflict
     end
   end
@@ -60,9 +61,9 @@ class BroadcastApprovalsController < ApplicationController
     delivery = @broadcast.deliveries.find_by!(id: params.expect(:delivery_id), broadcast_approval: @approval)
     attempt = Broadcasts::SubmitDelivery.retry_failed(delivery, attempt_id: params.expect(:attempt_id), user: current_user)
     message = if attempt
-      "One new attempt recorded for contact ##{delivery.contact_id}. Review the result below."
+      t("delivery.retried", id: delivery.contact_id)
     else
-      "No new attempt. Check sending status, approval, permission and recent results."
+      t("delivery.no_retry")
     end
     redirect_to workspace_broadcast_approval_path(@workspace, @broadcast, @approval,
       after: delivery.id - 1, anchor: "delivery-report"), status: :see_other, flash: { retry_result: message }
@@ -85,7 +86,7 @@ class BroadcastApprovalsController < ApplicationController
   def render_decision(result)
     if result == :conflict
       @approval.reload
-      flash.now[:alert] = "This request no longer accepts that decision. Review the current submission."
+      flash.now[:alert] = t("broadcast_error.conflict")
       render :show, status: :conflict
     else
       redirect_to workspace_broadcast_approval_path(@workspace, @broadcast, @approval), status: :see_other

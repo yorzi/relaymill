@@ -4,6 +4,7 @@ import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { createInterface } from "node:readline"
 import { chromium } from "playwright"
+import { tabTo, checkWidths, checkRefresh } from "./broadcast_checks.mjs"
 
 const origin = process.env.RELAYMILL_BROWSER_ORIGIN
 const folder = process.env.RELAYMILL_SCREENSHOT_DIR
@@ -138,13 +139,18 @@ try {
   assert.doesNotMatch(await reviewer.locator("main").innerText(), /Rowan|example\.test|Opening day/)
   await capture(reviewer, "pending-zh")
   await link(reviewer, /First bulletin · 审批单/).press("Enter")
-  await seen(reviewer, "Pending")
+  const decision = reviewer.locator(".approval-version [role=status]")
+  await seen(decision, "待审批")
+  assert.equal(await reviewer.locator("html").getAttribute("lang"), "zh-CN")
+  await checkWidths(reviewer)
   const preview = reviewer.locator(".submitted-body")
   assert.equal((await preview.innerText()).trim(), "Hello Rowan!")
   assert((await preview.boundingBox()).y + 24 <= 640)
-  await click(reviewer, "Approve broadcast")
-  await seen(reviewer, "Approved")
-  assert.equal(await reviewer.getByRole("button", { name: "Schedule broadcast" }).count(), 0)
+  await capture(reviewer, "approval-zh")
+  await tabTo(reviewer, reviewer.getByRole("button", { name: "批准广播", exact: true }))
+  await reviewer.keyboard.press("Enter")
+  await seen(decision, "已批准")
+  assert.equal(await reviewer.getByRole("button", { name: /安排发送|Schedule broadcast/ }).count(), 0)
   await link(reviewer, "审批请求").click()
   await seen(reviewer, "已批准")
   await capture(reviewer, "history-zh")
@@ -191,6 +197,23 @@ try {
   assert.equal(new URL(author.url()).searchParams.get("results"), "unsubscribed")
   assert.equal(await report.locator("details[open] article").count(), 1)
   assert(await author.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await reviewer.goto(author.url())
+  const chinese = reviewer.locator("#delivery-report")
+  await chinese.getByText("投递结果", { exact: true }).waitFor()
+  assert.match(await chinese.locator("article").innerText(), /通过这封邮件退订/)
+  assert.equal(await chinese.locator("form").count(), 0)
+  await link(reviewer, "只看有送达回执的收件人").press("Enter")
+  await chinese.getByText(/当前显示收件服务器已接收邮件/).waitFor()
+  await checkRefresh(reviewer, chinese, page => capture(page, "refresh-failure-zh"), true)
+  assert.equal(new URL(reviewer.url()).searchParams.get("results"), "delivered")
+  assert.match(await chinese.locator("article").innerText(), /SES 通知 · 已送达/)
+  await capture(reviewer, "report-zh")
+  await link(reviewer, "First bulletin").click()
+  const summary = reviewer.locator("#delivery-summary")
+  await summary.getByText("投递概览", { exact: true }).waitFor()
+  await checkRefresh(reviewer, summary, page => capture(page, "summary-failure-zh"), true)
+  await capture(reviewer, "summary-zh")
+  assert.doesNotMatch(await reviewer.locator("main").innerText(), /translation missing|Delivery summary|Refresh report/i)
   assert.deepEqual(rejected, [])
 } finally {
   input.close()

@@ -1,44 +1,46 @@
-<main class="contact-detail">
-  <%= link_to "Broadcast drafts", workspace_broadcasts_path(@workspace) %>
-  <%= link_to t("guide.title", locale: current_user.locale), workspace_guide_path(@workspace), lang: current_user.locale %>
+<% content_for :page_language, I18n.locale.to_s %>
+<% content_for :page_title, "#{@broadcast.name} · RelayMill" %>
+<main lang="<%= I18n.locale %>" class="contact-detail">
+  <%= link_to t("workspace_home.broadcasts"), workspace_broadcasts_path(@workspace) %>
+  <%= link_to t("guide.title"), workspace_guide_path(@workspace) %>
   <h1><%= @broadcast.name %></h1>
   <% status = @broadcast.status %>
   <%= render "delivery_header", status: status %>
   <% editable = %w[draft scheduled].include?(status) && current_membership.role != "viewer" %>
   <%= render "composition" if editable %>
   <section aria-labelledby="audience-heading">
-    <h2 id="audience-heading"><%= @broadcast.segment_id ? "Segment audience" : "Selected recipients" %></h2>
+    <h2 id="audience-heading"><%= @broadcast.segment_id ? t("broadcast.segment") : t("broadcast.selected") %></h2>
     <% if @broadcast.segment_id %>
       <% if @dispatch %>
         <p><%= @broadcast.segment.name %></p>
-        <p class="field-help">The approval records the audience at submission.</p>
+        <p class="field-help"><%= t("broadcast.frozen") %></p>
       <% else %>
         <%= render "segment_review", review: @audience %>
       <% end %>
-      <% if @recipients.any? %><p>Manually selected addresses</p><% end %>
+      <% if @recipients.any? %><p><%= t("broadcast.addresses") %></p><% end %>
     <% elsif @recipients.empty? %>
-      <p>No recipients on this page.</p>
+      <p><%= t("broadcast.empty") %></p>
     <% end %>
     <% @recipients.each do |recipient| %>
       <% review = recipient.review %>
       <dl class="recipient-review">
-        <div class="identity-row"><dt>Contact</dt><dd><%= recipient.contact&.display_name || "Removed contact" %></dd></div>
-        <div class="identity-row"><dt>Selected identity</dt><dd><% if review.address %><%= review.address %> · <% end %>#<%= recipient.channel_identity_id %> · address version <%= recipient.address_version %></dd></div>
-        <div class="identity-row"><dt>Topic permission</dt><dd><strong><%= { permission_recorded: "Permission recorded", unsubscribed: "Blocked · Unsubscribed", no_permission: "Blocked · No consent", suppressed: "Blocked · Address suppressed", address_changed: "Blocked · Address changed", identity_removed: "Blocked · Identity removed" }.fetch(review.status) %></strong></dd></div>
+        <div class="identity-row"><dt><%= t("broadcast.contact") %></dt><dd><%= recipient.contact&.display_name || t("broadcast.removed") %></dd></div>
+        <div class="identity-row"><dt><%= t("broadcast.identity") %></dt><dd><% if review.address %><%= review.address %> · <% end %>#<%= recipient.channel_identity_id %> · <%= t("broadcast.version", version: recipient.address_version) %></dd></div>
+        <div class="identity-row"><dt><%= t("broadcast.permission") %></dt><dd><strong><%= t("broadcast.recipient.#{review.status}") %></strong></dd></div>
       </dl>
     <% end %>
-    <%= link_to "More recipients", workspace_broadcast_path(@workspace, @broadcast, after: @recipients.last.id) if @more %>
-    <%= link_to "Refresh recipient checks", workspace_broadcast_path(@workspace, @broadcast, after: @after) if @recipients.any? %>
+    <%= link_to t("broadcast.more"), workspace_broadcast_path(@workspace, @broadcast, after: @recipients.last.id) if @more %>
+    <%= link_to t("broadcast.refresh"), workspace_broadcast_path(@workspace, @broadcast, after: @after) if @recipients.any? %>
   </section>
   <section>
-    <h2>Approval history</h2>
+    <h2><%= t("broadcast.history") %></h2>
     <% @broadcast.broadcast_approvals.select(:id, :status).order(id: :desc).each do |approval| %>
-      <p><%= link_to "Request ##{approval.id} · #{approval.status.humanize}", workspace_broadcast_approval_path(@workspace, @broadcast, approval) %></p>
+      <p><%= link_to "#{t("reviews.request", number: approval.id)} · #{t("flow.#{approval.status}")}", workspace_broadcast_approval_path(@workspace, @broadcast, approval) %></p>
     <% end %>
-    <%= button_to "Submit for approval", workspace_broadcast_approvals_path(@workspace, @broadcast), disabled: @audience && !@audience.ready? if editable %>
+    <%= button_to t("flow.submit"), workspace_broadcast_approvals_path(@workspace, @broadcast), disabled: @audience && !@audience.ready? if editable %>
   </section>
   <% if editable %>
-    <p>To add an address, open its topic permissions and choose this draft.</p>
-    <%= link_to "Choose a contact", workspace_contacts_path(@workspace) %>
+    <p><%= t("broadcast.add") %></p>
+    <%= link_to t("broadcast.choose"), workspace_contacts_path(@workspace) %>
   <% end %>
 </main>

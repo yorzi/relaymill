@@ -21,10 +21,10 @@ class BroadcastApproval < ApplicationRecord
       role = broadcast.workspace.memberships.where(user: user).pick(:role)
       raise Forbidden unless %w[admin editor].include?(role)
       unless broadcast.subject.present? && broadcast.body_markdown.present? && broadcast.channel_account
-        raise InvalidSubmission, "Save a subject, message body and sender before submitting."
+        raise InvalidSubmission, I18n.t("broadcast_error.required")
       end
 
-      raise InvalidSubmission, "This broadcast has started. Create a new draft." if broadcast.started?
+      raise InvalidSubmission, I18n.t("broadcast_error.started") if broadcast.started?
 
       snapshot = Broadcasts::Audience.new(broadcast).snapshot
       inputs = Broadcasts::Intent.input_digests(broadcast, snapshot)

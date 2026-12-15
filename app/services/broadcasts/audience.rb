@@ -35,20 +35,20 @@ module Broadcasts
       if @broadcast.segment
         each_segment_member do |contact, identity, reason|
           unless identity
-            message = reason == :ambiguous ? "select an email identity." : "no eligible address for this topic."
-            raise Broadcast::InvalidRecipient, "Contact ##{contact.id}: #{message}"
+            key = reason == :ambiguous ? "broadcast_error.ambiguous" : "broadcast_error.ineligible"
+            raise Broadcast::InvalidRecipient, I18n.t(key, id: contact.id)
           end
           rows << [ contact.id, identity.id, identity.address_version ]
         end
       else
         @broadcast.broadcast_recipients.each do |selected|
           unless selected.review.status == :permission_recorded
-            raise Broadcast::InvalidRecipient, "Contact ##{selected.contact_id}: the selected address is unavailable."
+            raise Broadcast::InvalidRecipient, I18n.t("broadcast_error.unavailable", id: selected.contact_id)
           end
           rows << [ selected.contact_id, selected.channel_identity_id, selected.address_version ]
         end
       end
-      raise Broadcast::InvalidRecipient, "Select at least one eligible recipient." if rows.empty?
+      raise Broadcast::InvalidRecipient, I18n.t("broadcast_error.empty") if rows.empty?
 
       rows.sort.map { |row| row.map(&:to_s) }
     end

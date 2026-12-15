@@ -19,7 +19,7 @@ export default class extends Controller {
     const timeout = setTimeout(() => request.abort(), 15000)
     link.setAttribute("aria-disabled", "true")
     delete message.dataset.error
-    message.textContent = "Loading records…"
+    message.textContent = message.dataset.loading
     try {
       const response = await fetch(link.href, {
         mode: "same-origin", redirect: "manual", cache: "no-store", signal: request.signal,
@@ -37,7 +37,7 @@ export default class extends Controller {
       const next = page.getElementById(this.element.id)
       if (!next?.querySelector(".report-data > p") || !next.querySelector(".report-refresh time[datetime]") ||
           next.querySelector(".report-refresh a")?.getAttribute("href") !== link.getAttribute("href")) throw new Error()
-      if (next.dataset.approvalStatus !== this.element.dataset.approvalStatus) {
+      if (next.lang !== this.element.lang || next.dataset.approvalStatus !== this.element.dataset.approvalStatus) {
         window.location.replace(link.href)
         return
       }
@@ -49,10 +49,10 @@ export default class extends Controller {
       if (status) document.getElementById("broadcast-status")?.replaceWith(status)
       this.element.querySelector(".report-refresh time").replaceWith(next.querySelector(".report-refresh time"))
       this.element.querySelector(".report-data").replaceWith(next.querySelector(".report-data"))
-      message.textContent = "Report updated."
+      message.textContent = message.dataset.updated
     } catch {
       message.dataset.error = ""
-      message.textContent = "Could not update report. Showing the last results. Use Refresh report to try again."
+      message.textContent = message.dataset.failure
     } finally {
       clearTimeout(timeout)
       this.request = null

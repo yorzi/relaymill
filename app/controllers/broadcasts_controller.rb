@@ -1,5 +1,6 @@
 class BroadcastsController < ApplicationController
   before_action :require_workspace_member
+  around_action :use_member_language
   before_action :require_editor, only: %i[create update add_recipient]
   before_action :load_broadcast, only: %i[show update add_recipient]
 
@@ -38,7 +39,7 @@ class BroadcastsController < ApplicationController
     broadcast = @workspace.broadcasts.create!(name: input[:name], topic: input[:topic], channel_type: "email")
     redirect_to workspace_broadcast_path(@workspace, broadcast), status: :see_other
   rescue ActiveRecord::RecordInvalid
-    flash.now[:alert] = "Enter a draft name and a lowercase topic key."
+    flash.now[:alert] = t("broadcast_error.name")
     index
     render :index, status: :unprocessable_content
   end
@@ -58,7 +59,7 @@ class BroadcastsController < ApplicationController
     end
     redirect_to workspace_broadcast_path(@workspace, @broadcast), status: :see_other
   rescue ActiveRecord::RecordInvalid, ArgumentError
-    flash.now[:alert] = @broadcast.errors.full_messages.to_sentence.presence || "Check the subject, body and UTC schedule."
+    flash.now[:alert] = @broadcast.errors.full_messages.to_sentence.presence || t("broadcast_error.draft")
     show
     render :show, status: :unprocessable_content
   end

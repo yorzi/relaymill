@@ -104,6 +104,15 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     get @report_path, params: { results: "unsubscribed" }
     assert_select "#delivery-report article p", text: /Unsubscribed through this message ·/
     assert_select "#delivery-report article h3", text: /Accepted by SMTP/
+    @user.update!(locale: "zh-CN")
+    get @report_path, params: { results: "unsubscribed" }
+    assert_select "#delivery-report article h3", text: /SMTP 已受理/
+    assert_select "#delivery-report article p", text: /通过这封邮件退订/
+    refute_match(/SES|硬退信|投诉/, css_select("#delivery-report").text)
+    get workspace_broadcast_path(@workspace, @broadcast)
+    assert_select "#delivery-summary dt", text: "SMTP 已受理"
+    assert_select "#delivery-summary p", text: /无法确认送达或进入收件箱/
+    assert_select "#delivery-summary dt", text: "已送达", count: 0
     assert_empty @delivery.delivery_attempt.delivery_receipts
     assert_equal 1, Broadcasts::DeliveryReport.new(@approval).unsubscribed
   end
@@ -810,6 +819,13 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_select ".retry-delivery input[name=confirm][required]"
     assert_select "#delivery-report p", text: /Refusal · MessageRejected/
     refute_includes response.body, "private provider detail"
+    @user.update!(locale: "zh-CN")
+    get @report_path, params: { results: "failed" }
+    assert_select ".retry-delivery input[name=confirm][required]"
+    assert_select ".retry-delivery label", text: /我授权为联系人 ##{@delivery.contact_id} 再尝试一次/
+    assert_select ".retry-delivery input[type=submit][value=?]", "重试此次投递"
+    assert_select "#delivery-report p", text: /拒绝原因 · MessageRejected/
+    @user.update!(locale: "en")
     @retry_params = { delivery_id: @delivery.id, attempt_id: @attempt.id,
       authenticity_token: css_select('meta[name="csrf-token"]').sole["content"] }
     path = retry_delivery_workspace_broadcast_approval_path(@workspace, @broadcast, @approval)
@@ -1226,6 +1242,22 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
       assert_select "#delivery-report article", count: 1
       refute_match(/@example|receipt-\d|arn:aws/, response.body)
     end
+    @user.update!(locale: "zh-CN")
+    get workspace_broadcast_path(@workspace, @broadcast)
+    assert_select "html[lang=zh-CN] .delivery-summary h2", text: "投递概览"
+    assert_select "#delivery-summary dt", text: "SES 已受理"
+    assert_select "#delivery-summary a", text: "已送达 1 人"
+    get links.fetch("1 delivered")
+    assert_select "html[lang=zh-CN] #delivery-report h2", text: "投递结果"
+    assert_select "#delivery-report article h3", text: "联系人 ##{reader.contact_id} · 投诉"
+    assert_select "#delivery-report article p", text: /SES 通知 · 已送达/, count: 1
+    assert_select "#delivery-report article p", text: /SES 通知 · 投诉/, count: 1
+    assert_select "#delivery-report .report-refresh a", text: "刷新报告"
+    get css_select("#delivery-report .report-refresh a").sole["href"], headers: { "X-RelayMill-Report" => "refresh" }
+    assert_select "#delivery-report[lang=zh-CN] .report-message[data-updated=?]", "报告已更新。"
+    assert_select "#delivery-report a", text: "只看硬退信"
+    assert_select "#delivery-report form", count: 0
+    assert_no_match(/translation missing|translation_missing|Recipient results|Show only|SES notification/i, response.body)
     get workspace_broadcast_approval_path(@workspace.id + 1, @broadcast, @approval), params: { results: "delivered" }
     assert_response :not_found
     assert_not_requested :post, ENDPOINT

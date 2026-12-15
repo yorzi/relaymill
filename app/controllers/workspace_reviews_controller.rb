@@ -30,10 +30,4 @@ class WorkspaceReviewsController < ApplicationController
     @more = @requests.size > 20
     @requests.pop if @more
   end
-
-  private
-
-  def use_member_language(&action)
-    I18n.with_locale(current_user.locale, &action)
-  end
 end

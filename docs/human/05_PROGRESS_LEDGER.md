@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261215-63 — Follow each member’s language through broadcast review and delivery reports
+
+The [broadcast checks](../../RE_ENTRY.md#review-broadcasts-in-both-languages) passed across an English author and a Chinese reviewer. The same approval digest, permission checks and original message survived the language change. Chromium covered keyboard approval and both reports at 360, 768 and 1440 px, three failed refreshes and a successful retry per report. One intercepted SES request, a duplicate notification and an opt-out produced one receipt and one attributed withdrawal. Integration checks kept SMTP acceptance separate from delivery, required explicit retry confirmation and preserved disabled submission after 125 imports. Core passed 323 tests and 6,774 assertions, ten browser flows, asset compilation, JavaScript syntax, focused RuboCop and Zeitwerk. No external delivery or full accessibility review.
+
 ### WORK-20261215-62 — Carry the chosen language through setup, invitation, sign-in and password reset
 
 The [entry checks](../../RE_ENTRY.md#choose-a-language-before-sign-in) passed for the first operator, an invited reviewer and a returning user. The forms keep the original return path and leave established account preferences intact. Local TLS SMTP verified English at 390 px and Chinese at 320 px, including message subject, reset confirmation, sign-in on the phone and sign-out on the original desktop. The two-account broadcast, workspace guide and admin navigation passed. Core passed 321 tests with 6,670 assertions, the synthetic log check, scoped RuboCop, Zeitwerk and Brakeman. No public inbox, external provider or live account was used.

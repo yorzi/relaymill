@@ -1,13 +1,14 @@
 <section>
-  <h2>Message and audience</h2>
+  <h2><%= t("broadcast.compose") %></h2>
   <%= form_with model: [@workspace, @broadcast] do |f| %>
-    <%= f.label :subject, "Subject" %><%= f.text_field :subject, maxlength: 250 %>
-    <%= f.label :email_format, "Email format" %><%= f.select :email_format, [["Plain text", "plain_text"], ["Studio letter · HTML and plain text", "studio_letter"]] %>
-    <%= f.label :body_markdown, "Message body (Markdown)" %><%= f.text_area :body_markdown, rows: 4, maxlength: 100000 %>
-    <p class="field-help">Personalize the subject or body with <code>{{ contact.name }}</code>, <code>{{ contact.email }}</code> or <code>{{ contact.locale }}</code>.</p>
-    <%= f.label :channel_account_id, "Sender" %><%= f.collection_select :channel_account_id, @workspace.channel_accounts.order(:id), :id, :sender_label, include_blank: "Select a sender" %>
-    <%= f.label :segment_id, "Audience" %><%= f.collection_select :segment_id, @workspace.segments.order(:name), :id, :name, include_blank: "Manually selected contacts" %>
-    <%= f.label :scheduled_at, "Scheduled time (UTC, optional)" %><%= f.datetime_local_field :scheduled_at, step: :any %>
-    <%= f.submit "Save draft details" %>
+    <%= f.label :subject, t("flow.subject") %><%= f.text_field :subject, maxlength: 250 %>
+    <%= f.label :email_format, t("broadcast.format") %><%= f.select :email_format, [[t("broadcast.plain"), "plain_text"], [t("broadcast.studio"), "studio_letter"]] %>
+    <%= f.label :body_markdown, t("broadcast.body") %><%= f.text_area :body_markdown, rows: 4, maxlength: 100000 %>
+    <p class="field-help"><%= t("broadcast.personalize_html", name: tag.code("{{ contact.name }}"),
+      email: tag.code("{{ contact.email }}"), language: tag.code("{{ contact.locale }}")) %></p>
+    <%= f.label :channel_account_id, t("broadcast.sender") %><%= f.collection_select :channel_account_id, @workspace.channel_accounts.order(:id), :id, :sender_label, include_blank: t("broadcast.choose_sender") %>
+    <%= f.label :segment_id, t("broadcast.audience") %><%= f.collection_select :segment_id, @workspace.segments.order(:name), :id, :name, include_blank: t("broadcast.manual") %>
+    <%= f.label :scheduled_at, t("broadcast.time") %><%= f.datetime_local_field :scheduled_at, step: :any %>
+    <%= f.submit t("broadcast.save") %>
   <% end %>
 </section>

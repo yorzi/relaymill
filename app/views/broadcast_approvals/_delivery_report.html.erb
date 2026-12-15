@@ -1,5 +1,5 @@
-<section id="delivery-report" data-controller="report" data-approval-status="<%= @approval.status %>">
-  <h2><%= @approval.intent["marketing"] ? "Delivery results" : "Delivery preparation" %></h2>
+<section id="delivery-report" lang="<%= I18n.locale %>" data-controller="report" data-approval-status="<%= @approval.status %>">
+  <h2><%= @approval.intent["marketing"] ? t("delivery.results") : t("delivery.prepare") %></h2>
   <% if flash[:retry_result] %><p role="status"><%= flash[:retry_result] %></p><% end %>
   <% report = Broadcasts::DeliveryReport.new(@approval, filter: params[:results], after: params[:after]) %>
   <% if @approval.intent["marketing"] %>
@@ -8,13 +8,13 @@
   <% end %>
   <div class="report-data">
     <p><%= if @approval.schedule_state == "sending"
-      "Due-time checks completed"
+      t("delivery.checked")
     elsif @approval.status == "approved"
-      "Scheduled"
+      t("delivery.scheduled")
     else
-      "Schedule inactive"
+      t("delivery.inactive")
     end %></p>
-    <p><%= report.current.fetch("suppressed", 0) %> suppressed · <%= report.current.fetch("claiming", 0) %> claimed locally</p>
+    <p><%= t("delivery.counts", blocked: report.current.fetch("suppressed", 0), claimed: report.current.fetch("claiming", 0)) %></p>
     <% if @approval.intent["marketing"] %>
       <%= render "delivery_results", report: report %>
     <% end %>

@@ -10,6 +10,10 @@ class ApplicationController < ActionController::Base
     @workspace = current_membership.workspace
   end
 
+  def use_member_language(&action)
+    I18n.with_locale(current_user.locale, &action)
+  end
+
   def require_workspace_admin
     require_workspace_member
     head :forbidden unless performed? || current_membership.role == "admin"

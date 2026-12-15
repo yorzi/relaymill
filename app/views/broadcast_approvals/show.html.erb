@@ -1,67 +1,69 @@
 <% content_for :head do %>
   <meta name="turbo-cache-control" content="no-cache">
 <% end %>
-<main class="contact-detail approval-review">
+<% content_for :page_language, I18n.locale.to_s %>
+<% content_for :page_title, "#{t("approval.title")} · RelayMill" %>
+<main lang="<%= I18n.locale %>" class="contact-detail approval-review">
   <%= link_to @broadcast.name, workspace_broadcast_path(@workspace, @broadcast) %>
-  <h1>Broadcast approval</h1>
-  <%= link_to t("guide.title", locale: current_user.locale), workspace_guide_path(@workspace), lang: current_user.locale %>
+  <h1><%= t("approval.title") %></h1>
+  <%= link_to t("guide.title"), workspace_guide_path(@workspace), lang: current_user.locale %>
   <div class="approval-version">
-    <span role="status"><%= @approval.status.humanize %></span>
-    <span>Request #<%= @approval.id %></span>
+    <span role="status"><%= t("flow.#{@approval.status}") %></span>
+    <span><%= t("reviews.request", number: @approval.id) %></span>
   </div>
   <% changed = @approval.status == "superseded" || @preview == :changed %>
   <% if changed %>
-    <p role="alert">This is an earlier submission. The content, sender or audience has changed. Review a new request before approving.</p>
+    <p role="alert"><%= t("approval.changed") %></p>
   <% end %>
   <% profile = @approval.intent["marketing"] %>
   <section class="approval-message" aria-labelledby="scope-title">
-    <h2 id="scope-title">Sending scope</h2>
-    <p class="approval-scope"><%= pluralize(@approval.snapshot.size, "contact") %> · <%= @approval.intent.fetch("topic") %> · <%= profile ? "Marketing email" : "Local preparation only" %></p>
+    <h2 id="scope-title"><%= t("approval.scope") %></h2>
+    <p class="approval-scope"><%= t("approval.contacts", count: @approval.snapshot.size) %> · <%= @approval.intent.fetch("topic") %> · <%= profile ? t("approval.marketing") : t("approval.local") %></p>
     <details open class="message-preview">
       <% if @preview && !changed %>
-        <summary>Message preview</summary>
-        <p class="field-help">Plain text for contact #<%= @approval.snapshot.first.first %><%= " · Before the footer" if profile %></p>
+        <summary><%= t("approval.preview") %></summary>
+        <p class="field-help"><%= t("approval.sample", id: @approval.snapshot.first.first) %><%= " · #{t("approval.before_footer")}" if profile %></p>
         <h2><%= @preview.subject %></h2>
         <p class="submitted-body"><%= @preview.text %></p>
       <% else %>
-        <summary>Submitted source</summary>
+        <summary><%= t("approval.source") %></summary>
         <h2><%= @approval.intent.fetch("subject") %></h2>
         <p class="submitted-body"><%= @approval.intent.fetch("body_markdown") %></p>
       <% end %>
     </details>
     <% if @preview && !changed %>
       <details class="message-source">
-        <summary>Submitted source</summary>
+        <summary><%= t("approval.source") %></summary>
         <h2><%= @approval.intent.fetch("subject") %></h2>
         <p><%= @approval.intent.fetch("body_markdown") %></p>
       </details>
     <% end %>
   </section>
   <section>
-    <h2>Delivery settings</h2>
-    <% if @approval.intent["template_id"] == "studio_letter" %><p class="field-help">Studio letter · HTML and plain text</p><% end %>
+    <h2><%= t("approval.settings") %></h2>
+    <% if @approval.intent["template_id"] == "studio_letter" %><p class="field-help"><%= t("broadcast.studio") %></p><% end %>
     <dl>
-      <div class="identity-row"><dt>Sender</dt><dd><%= @approval.sender.fetch("from_address") %></dd></div>
+      <div class="identity-row"><dt><%= t("broadcast.sender") %></dt><dd><%= @approval.sender.fetch("from_address") %></dd></div>
       <% if @approval.sender["reply_to"] %>
-        <div class="identity-row"><dt>Reply-To</dt><dd><%= @approval.sender["reply_to"] %></dd></div>
+        <div class="identity-row"><dt><%= t("approval.reply") %></dt><dd><%= @approval.sender["reply_to"] %></dd></div>
       <% end %>
       <% if profile %>
-        <div class="identity-row"><dt>Delivery</dt><dd>Marketing email via <%= @approval.sender["provider"] == "smtp" ? "SMTP" : "Amazon SES" %></dd></div>
+        <div class="identity-row"><dt><%= t("approval.delivery") %></dt><dd><%= t("approval.via", provider: @approval.sender["provider"] == "smtp" ? "SMTP" : "Amazon SES") %></dd></div>
         <% if @approval.intent["template_id"] == "studio_letter" %>
-          <div class="identity-row"><dt>Open and click tracking</dt><dd><%= profile["track_engagement"] ? "Only with separate recipient consent" : "Off" %></dd></div>
+          <div class="identity-row"><dt><%= t("approval.tracking") %></dt><dd><%= profile["track_engagement"] ? t("approval.consent") : t("approval.disabled") %></dd></div>
         <% end %>
-        <div class="identity-row"><dt>Postal address</dt><dd><%= profile.fetch("postal_address") %></dd></div>
-        <div class="identity-row"><dt>Unsubscribe site</dt><dd><%= profile.fetch("public_origin") %></dd></div>
+        <div class="identity-row"><dt><%= t("approval.postal") %></dt><dd><%= profile.fetch("postal_address") %></dd></div>
+        <div class="identity-row"><dt><%= t("approval.site") %></dt><dd><%= profile.fetch("public_origin") %></dd></div>
       <% else %>
-        <div class="identity-row"><dt>Delivery</dt><dd>Local preparation only. No marketing email will be sent.</dd></div>
+        <div class="identity-row"><dt><%= t("approval.delivery") %></dt><dd><%= t("approval.local_hint") %></dd></div>
       <% end %>
-      <div class="identity-row"><dt>Scheduled time</dt><dd><%= @approval.intent["scheduled_at_iso8601"] || "Unscheduled" %></dd></div>
+      <div class="identity-row"><dt><%= t("approval.time") %></dt><dd><%= @approval.intent["scheduled_at_iso8601"] || t("approval.unscheduled") %></dd></div>
     </dl>
   </section>
   <% if @approval.status == "pending" && current_membership.approver? && !changed %>
     <div class="review-actions">
-      <%= button_to "Approve broadcast", approve_workspace_broadcast_approval_path(@workspace, @broadcast, @approval) %>
-      <%= button_to "Reject broadcast", reject_workspace_broadcast_approval_path(@workspace, @broadcast, @approval) %>
+      <%= button_to t("approval.approve"), approve_workspace_broadcast_approval_path(@workspace, @broadcast, @approval) %>
+      <%= button_to t("approval.reject"), reject_workspace_broadcast_approval_path(@workspace, @broadcast, @approval) %>
     </div>
   <% end %>
   <p><%= link_to t("reviews.title", locale: current_user.locale), workspace_reviews_path(@workspace,
@@ -72,10 +74,10 @@
     <% end %>
     <div class="review-actions">
       <% if @approval.intent["scheduled_at_iso8601"] && !@approval.schedule_state && current_membership.role != "viewer" %>
-        <%= button_to "Schedule broadcast", schedule_workspace_broadcast_approval_path(@workspace, @broadcast, @approval) %>
+        <%= button_to t("approval.schedule"), schedule_workspace_broadcast_approval_path(@workspace, @broadcast, @approval) %>
       <% end %>
-      <%= button_to "Check frozen recipients", eligibility_workspace_broadcast_approval_path(@workspace, @broadcast, @approval), form: { data: { turbo: false } } %>
-      <%= button_to "Revoke approval", revoke_workspace_broadcast_approval_path(@workspace, @broadcast, @approval) if current_membership.approver? %>
+      <%= button_to t("approval.check"), eligibility_workspace_broadcast_approval_path(@workspace, @broadcast, @approval), form: { data: { turbo: false } } %>
+      <%= button_to t("flow.do_revoked"), revoke_workspace_broadcast_approval_path(@workspace, @broadcast, @approval) if current_membership.approver? %>
     </div>
   <% end %>
   <% if @approval.schedule_state %>
@@ -83,19 +85,19 @@
   <% end %>
   <% if @checks %>
     <section>
-      <h2>Current recipient eligibility</h2>
+      <h2><%= t("approval.eligibility") %></h2>
       <% eligible = @checks.count { |row| row[:status] == :permission_recorded } %>
-      <p><%= eligible %> eligible · <%= @checks.size - eligible %> blocked</p>
+      <p><%= t("approval.counts", eligible: eligible, blocked: @checks.size - eligible) %></p>
       <% @checks.each do |row| %>
-        <div class="identity-row"><strong>Contact #<%= row[:contact_id] %></strong>
-          <span>Identity #<%= row[:identity_id] %> · Version <%= row[:version] %> · <%= row[:status].to_s.humanize %></span></div>
+        <div class="identity-row"><strong><%= t("approval.contact", id: row[:contact_id]) %></strong>
+          <span><%= t("approval.identity", id: row[:identity_id], version: row[:version]) %> · <%= t("approval.status.#{row[:status]}") %></span></div>
       <% end %>
     </section>
   <% end %>
-  <details><summary>Frozen recipients and fingerprint</summary>
+  <details><summary><%= t("approval.fingerprint") %></summary>
     <p><code><%= @approval.intent_digest %></code></p>
     <ul><% @approval.snapshot.each do |contact_id, identity_id, version| %>
-      <li>Contact #<%= contact_id %> · Identity #<%= identity_id %> · Version <%= version %></li>
+      <li><%= t("approval.contact", id: contact_id) %> · <%= t("approval.identity", id: identity_id, version: version) %></li>
     <% end %></ul>
   </details>
 </main>

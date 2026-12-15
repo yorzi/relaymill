@@ -30,6 +30,59 @@ class BroadcastApprovalAccessTest < ActionDispatch::IntegrationTest
     @token = css_select('meta[name="csrf-token"]').first["content"]
   end
 
+  test "Chinese draft and review preserve the submitted version and separate review permission" do
+    digest = @approval.intent_digest
+    @member.user.update!(locale: "zh-CN")
+    get workspace_broadcasts_path(@workspace)
+    assert_select "html[lang=zh-CN] h1", text: "广播草稿"
+    assert_select "label", text: "主题键"
+    get workspace_broadcast_path(@workspace, @draft)
+    assert_select "label", text: "邮件正文（Markdown）"
+    assert_select ".recipient-review strong", text: "已记录许可"
+    assert_select "a[href=?]", @path, text: "审批单 ##{@approval.id} · 待审批"
+    assert_select "button", text: "提交审批"
+    assert_no_difference [ "BroadcastApproval.count", "Delivery.count", "DeliveryAttempt.count" ] do
+      post workspace_broadcast_approvals_path(@workspace, @draft), params: { authenticity_token: @token }
+      assert_redirected_to @path
+      follow_redirect!
+      assert_select "html[lang=zh-CN] h1", text: "广播审批"
+      assert_select ".approval-version [role=status]", text: "待审批"
+      assert_select "button", text: "批准广播", count: 0
+      assert_select "details code", text: digest
+      @member.update!(role: "viewer", approver: true)
+      get @path
+      assert_select ".message-preview summary", text: "邮件预览"
+      assert_select ".submitted-body", text: "Synthetic content"
+      assert_select "button", text: "批准广播"
+      post approve_workspace_broadcast_approval_path(@workspace, @draft, @approval), params: { authenticity_token: @token }
+      follow_redirect!
+      assert_select ".approval-version [role=status]", text: "已批准"
+      assert_select "button", text: "撤回批准"
+      assert_select "button", text: "安排发送", count: 0
+      post eligibility_workspace_broadcast_approval_path(@workspace, @draft, @approval), params: { authenticity_token: @token }
+      assert_select "p", text: "符合条件 1 人 · 已拦截 0 人"
+      assert_select ".identity-row span", text: /已记录许可/
+      assert_equal digest, @approval.reload.intent_digest
+      assert_equal @member.user_id, @approval.decided_by_id
+    end
+  end
+
+  test "Chinese draft errors describe invalid personalization, required content and superseded versions" do
+    @member.user.update!(locale: "zh-CN")
+    path = workspace_broadcast_path(@workspace, @draft)
+    patch path, params: { broadcast: { subject: "{{ contact.private }}" }, authenticity_token: @token }
+    assert_response :unprocessable_content
+    assert_select "[role=alert]", text: /邮件标题.*contact.name/
+    assert_equal "Studio notes", @draft.reload.subject
+    @draft.update!(subject: "")
+    post workspace_broadcast_approvals_path(@workspace, @draft), params: { authenticity_token: @token }
+    follow_redirect!
+    assert_select "[role=alert]", text: "请先保存邮件标题、正文和发件人，再提交审批。"
+    get @path
+    assert_select "[role=alert]", text: /较早的送审版本/
+    assert_select "button", text: "批准广播", count: 0
+  end
+
   test "the permission page stops offering a broadcast once dispatch starts" do
     contact = @workspace.contacts.create!(email: "later@example.test")
     identity = contact.channel_identities.sole

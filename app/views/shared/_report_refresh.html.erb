@@ -1,6 +1,7 @@
 <% turbo_exempts_page_from_cache %>
 <div class="report-refresh">
-  <span>Last read <%= delivery_time(report.read_at) %></span>
-  <%= link_to "Refresh report", path, data: { report_target: "link", action: "report#refresh", turbo: false, turbo_prefetch: false } %>
+  <span><%= t("delivery.last_read") %> <%= delivery_time(report.read_at) %></span>
+  <%= link_to t("delivery.refresh"), path, data: { report_target: "link", action: "report#refresh", turbo: false, turbo_prefetch: false } %>
 </div>
-<p class="report-message" aria-live="polite" aria-atomic="true" data-report-target="message"></p>
+<p class="report-message" aria-live="polite" aria-atomic="true" data-report-target="message"
+  data-loading="<%= t("delivery.loading") %>" data-updated="<%= t("delivery.updated") %>" data-failure="<%= t("delivery.error") %>"></p>
