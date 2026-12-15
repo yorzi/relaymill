@@ -4,6 +4,7 @@ require "active_support/testing/constant_stubbing"
 require "webmock/minitest"
 require_relative "support/sequence_host"
 require_relative "../db/migrate/20261215000900_allow_verified_order_sources"
+require_relative "../db/migrate/20261215001100_allow_expired_checkout_sources"
 
 class OrderSequenceTest < ActionDispatch::IntegrationTest
   include SequenceHost
@@ -21,6 +22,7 @@ class OrderSequenceTest < ActionDispatch::IntegrationTest
 
     def order_sources(*) = [ source ]
     def paid_order(_, _, reference) = events[reference]
+    def expired_checkout(_, _, reference) = events[reference]
     def order_settings_path(id) = "/example/#{id}/orders"
     def enqueue_pending_orders = self.scans += 1
   end
@@ -34,7 +36,7 @@ class OrderSequenceTest < ActionDispatch::IntegrationTest
       get "/"
       assert_select "a[href='/example/#{@workspace.id}/orders']", text: "支付连接"
       get new_workspace_sequence_path(@workspace)
-      assert_select "option[value='fixture/orders']", text: "Synthetic shop"
+      assert_select "option[value='fixture/orders']", text: "已核验的付款订单 · Synthetic shop"
       assert_empty Orders.sources(@workspace.id + 1)
       assert_raises(SequenceVersion::Invalid) { submit(connector_source: "fixture/missing") }
       version = approve(connector_source: "fixture/orders")
@@ -52,6 +54,46 @@ class OrderSequenceTest < ActionDispatch::IntegrationTest
       @membership.update!(role: "editor")
       get "/"
       assert_select "a[href='/example/#{@workspace.id}/orders']", count: 0
+    end
+  end
+
+  test "checkout expiry needs its own approval and remains bound to the verified event type" do
+    with_orders do
+      paid = approve(connector_source: "fixture/orders")
+      travel 1.minute
+      identity = @readers.first
+      reference = event(identity)
+      expired = Orders::ExpiredEvent.new(**@adapter.events.fetch(reference).to_h)
+      @adapter.events[reference] = expired
+      enroll(reference)
+      assert_empty entries
+
+      # Even reusing a key and revision cannot turn a paid approval into a reminder.
+      @adapter.source = Orders::ExpiredSource.new(**@adapter.source.to_h)
+      refute paid.matches?
+      enroll(reference)
+      assert_empty entries
+      travel 1.second
+      version = approve(connector_source: "fixture/orders", source_topic: "order_paid")
+      assert_equal "checkout_expired", version.source_topic
+      assert_equal "checkout.expired", version.intent["trigger"]
+      assert_raises(ActiveRecord::IrreversibleMigration) { AllowExpiredCheckoutSources.new.down }
+      travel 1.minute
+      enroll(event(identity))
+      assert_empty entries
+      enroll(reference)
+      assert_equal "before_approval", entries.sole.reason
+      fresh = event(identity)
+      @adapter.events[fresh] = expired.with(reference: fresh, occurred_at: Time.current)
+      2.times { enroll(fresh) }
+      assert_equal 1, @sequence.reload.used
+      assert_equal "running", entries.last.status
+      @adapter.events.delete(fresh)
+      travel 6.minutes
+      DispatchSequenceStepsJob.perform_now
+      assert_equal "unverified_enrollment", entries.last.reason
+      assert_empty entries.open_records
+      assert_empty entries.last.deliveries
     end
   end
 

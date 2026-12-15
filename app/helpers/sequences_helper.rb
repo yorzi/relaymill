@@ -1,4 +1,8 @@
 module SequencesHelper
+  def commerce_trigger(topic)
+    t(topic == "checkout_expired" ? "flow.expired_source" : "flow.order_source")
+  end
+
   def sequence_step_state(entry, step, delivery, current)
     return delivery.status if delivery
     return "stopped" if entry.status == "stopped"

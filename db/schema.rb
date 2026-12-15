@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_000900) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_001100) do
   create_table "address_suppressions", force: :cascade do |t|
     t.integer "workspace_id", null: false
     t.string "channel_type", null: false
@@ -737,7 +737,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_000900) do
     t.index ["workspace_id", "connector_source", "status"], name: "sequence_connector"
     t.index ["workspace_id", "sequence_id", "id"], name: "index_sequence_versions_on_workspace_id_and_sequence_id_and_id", unique: true
     t.index ["workspace_id", "source_account_id", "source_topic", "status"], name: "sequence_source"
-    t.check_constraint "(source_account_id IS NOT NULL AND connector_source IS NULL) OR (source_account_id IS NULL AND connector_source IS NOT NULL AND source_topic = 'order_paid')", name: "sequence_source_kind"
+    t.check_constraint "(source_account_id IS NOT NULL AND connector_source IS NULL) OR (source_account_id IS NULL AND connector_source IS NOT NULL AND source_topic IN ('order_paid', 'checkout_expired'))", name: "sequence_source_kind"
     t.check_constraint "(until_revoked = 1 AND ends_at IS NULL) OR (until_revoked = 0 AND ends_at IS NOT NULL AND ends_at > starts_at)"
     t.check_constraint "period_hours > 0 AND period_limit > 0 AND revision > 0"
     t.check_constraint "status != 'approved' OR (decided_by_id IS NOT NULL AND decided_at IS NOT NULL)"

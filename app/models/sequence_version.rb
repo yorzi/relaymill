@@ -30,7 +30,9 @@ class SequenceVersion < ApplicationRecord
       version.connector_source = version.connector_source.presence
       if version.connector_source
         version.source_account_id = nil
-        version.source_topic = "order_paid"
+        source = RelayMill::Connectors::Orders.find(sequence.workspace_id, version.connector_source)
+        raise Invalid unless source
+        version.source_topic = source.topic
       end
       version.assign_attributes(workspace_id: sequence.workspace_id, revision: prior&.revision.to_i + 1, submitted_by: user)
       version.validate!
@@ -117,9 +119,10 @@ class SequenceVersion < ApplicationRecord
   def trigger_intent
     if connector_source
       source = RelayMill::Connectors::Orders.find(workspace_id, connector_source)
-      raise Invalid unless source && source_account_id.nil? && source_topic == "order_paid"
+      raise Invalid unless source && source_account_id.nil? && source_topic == source.topic
 
-      return { "trigger" => "order.paid", "source" => { "key" => source.key, "label" => source.label },
+      return { "trigger" => RelayMill::Connectors::Orders::TOPICS.fetch(source.topic),
+        "source" => { "key" => source.key, "label" => source.label },
         "source_revision" => source.revision }
     end
 

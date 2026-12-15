@@ -31,7 +31,7 @@ class SequenceEnrollment < ApplicationRecord
     return if source_attempt_id || source_delivery_id
 
     event = RelayMill::Connectors::Orders.event(workspace_id, key, notification_id)
-    return unless event && event.revision == sequence_version.intent["source_revision"] &&
+    return unless event && event.topic == sequence_version.source_topic && event.revision == sequence_version.intent["source_revision"] &&
       event.contact_id == contact_id && event.channel_identity_id == channel_identity_id &&
       event.address_version == address_version && event.occurred_at == occurred_at
 

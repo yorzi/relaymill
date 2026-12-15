@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261215-36 — Require separate approval for expired checkouts
+
+The [sequence checks](../../RE_ENTRY.md#admit-verified-orders-to-an-approved-sequence) passed 40 tests and 789 assertions. Reusing the same key and revision with a changed event type invalidated a paid approval. Earlier events, wrong evidence and lost proof produced no reminder. The empty primary migrated down and up, a recorded expiry approval blocked rollback, and 10 Ruby lint checks, Zeitwerk and 275 tests with 4,364 assertions passed. Synthetic evidence only.
+
 ### WORK-20261215-33 — Bind sequence approvals to verified order evidence
 
 The [order admission checks](../../RE_ENTRY.md#admit-verified-orders-to-an-approved-sequence) passed 39 tests and 769 assertions. Two workers consumed a single slot, and a missing order stopped the second step. Isolated schema rollback and reapplication, Zeitwerk, 10 Ruby lint checks and 274 tests with 4,344 assertions passed. All order evidence and delivery responses were local fixtures.

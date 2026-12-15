@@ -17,8 +17,8 @@
       <fieldset>
         <legend><%= t(@order_sources.empty? ? "flow.trigger" : "flow.choose_trigger") %></legend>
         <% if @order_sources.any? || @fields["connector_source"].present? %>
-          <%= form.label :connector_source, t("flow.order_source") %>
-          <% options = @order_sources.map { |source| [source.label, source.key] } %>
+          <%= form.label :connector_source, t("flow.commerce_source") %>
+          <% options = @order_sources.map { |source| ["#{commerce_trigger(source.topic)} · #{source.label}", source.key] } %>
           <% if @fields["connector_source"].present? && options.none? { |_, key| key == @fields["connector_source"] } %>
             <% options << [t("flow.source_missing"), @fields["connector_source"]] %>
           <% end %>

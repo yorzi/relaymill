@@ -10,7 +10,7 @@
     <% next unless version %>
     <section>
       <h2><%= link_to sequence.name, review_workspace_sequence_path(@workspace, sequence, version) %></h2>
-      <p>v<%= version.revision %> · <%= t("flow.#{version.status}") %> · <%= version.source_topic %></p>
+      <p>v<%= version.revision %> · <%= t("flow.#{version.status}") %> · <%= version.connector_source ? commerce_trigger(version.source_topic) : version.source_topic %></p>
       <% if sequence.period_start %><p><%= t("flow.use", used: sequence.used, limit: sequence.period_limit) %> · <%= delivery_time(sequence.period_end) %></p><% end %>
     </section>
   <% end %>

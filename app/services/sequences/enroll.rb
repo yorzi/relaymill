@@ -22,7 +22,7 @@ module Sequences
       event = RelayMill::Connectors::Orders.event(workspace_id, key, reference)
       return unless event
 
-      SequenceVersion.where(workspace_id:, connector_source: key, status: "approved").find_each do |version|
+      SequenceVersion.where(workspace_id:, connector_source: key, source_topic: event.topic, status: "approved").find_each do |version|
         new(version, nil, reference, nil, order: event).record
       end
     end
@@ -42,7 +42,8 @@ module Sequences
         @version.reload
         return unless @version.workspace_id == @source.workspace_id
         if @order
-          return unless @version.connector_source == @order.key && @version.intent["source_revision"] == @order.revision
+          return unless @version.connector_source == @order.key && @version.source_topic == @order.topic &&
+            @version.intent["source_revision"] == @order.revision
           existing = @sequence.enrollments.find_by(source_delivery_id: nil, notification_id: @event)
         else
           return unless @version.source_account_id == @source.channel_account_id && @source.broadcast_id &&

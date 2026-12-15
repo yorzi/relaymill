@@ -5,9 +5,21 @@ module RelayMill
     # Only installed adapters supply evidence. Forms and queued work carry
     # opaque references, never recipient identities or proof of payment.
     module Orders
-      Source = Data.define(:workspace_id, :key, :revision, :label)
+      TOPICS = { "order_paid" => "order.paid", "checkout_expired" => "checkout.expired" }.freeze
+      Source = Data.define(:workspace_id, :key, :revision, :label) do
+        def topic = "order_paid"
+      end
+      class ExpiredSource < Source
+        def topic = "checkout_expired"
+      end
+
       Event = Data.define(:workspace_id, :key, :revision, :reference, :occurred_at,
-        :contact_id, :channel_identity_id, :address_version, :address_digest)
+        :contact_id, :channel_identity_id, :address_version, :address_digest) do
+        def topic = "order_paid"
+      end
+      class ExpiredEvent < Event
+        def topic = "checkout_expired"
+      end
 
       def self.adapters
         Registry.implementations.select { |adapter| adapter.respond_to?(:order_sources) }
@@ -17,7 +29,7 @@ module RelayMill
         adapters.flat_map { |adapter| adapter.order_sources(workspace_id) }.select do |source|
           source.is_a?(Source) && source.workspace_id == workspace_id &&
             source.key.is_a?(String) && source.key.match?(/\A[a-z_]+\/[a-zA-Z0-9_-]{1,96}\z/) &&
-            source.revision.present? && source.label.present?
+            source.revision.present? && source.label.present? && TOPICS.key?(source.topic)
         end
       end
 
@@ -32,10 +44,11 @@ module RelayMill
         return unless source
 
         adapter = Registry.fetch(source.key.split("/").first)
-        return unless adapter.respond_to?(:paid_order)
+        lookup = source.topic == "checkout_expired" ? :expired_checkout : :paid_order
+        return unless adapter.respond_to?(lookup)
 
-        order = adapter.paid_order(workspace_id, key, reference)
-        return unless order.is_a?(Event) && order.workspace_id == workspace_id && order.key == key &&
+        order = adapter.public_send(lookup, workspace_id, key, reference)
+        return unless order.is_a?(Event) && order.topic == source.topic && order.workspace_id == workspace_id && order.key == key &&
           order.revision == source.revision && order.reference == reference && order.address_digest.present?
 
         order

@@ -8,9 +8,9 @@
   </div>
   <% if @changed || @expired %><p role="alert"><%= t(@changed ? "flow.changed" : "flow.expired") %></p><% end %>
   <section class="approval-message">
-    <h2><%= t(@version.connector_source ? "flow.order_source" : "flow.trigger") %></h2>
-    <p class="approval-scope"><%= @version.intent.dig("source", @version.connector_source ? "label" : "from_address") %> · <%= @version.source_topic %> · <%= @version.segment_id ? "#{t("flow.segment")} ##{@version.segment_id}" : t("flow.all") %></p>
-    <% if @version.connector_source %><p><%= t("flow.order_scope") %></p><% end %>
+    <h2><%= @version.connector_source ? commerce_trigger(@version.source_topic) : t("flow.trigger") %></h2>
+    <p class="approval-scope"><%= @version.intent.dig("source", @version.connector_source ? "label" : "from_address") %> · <% unless @version.connector_source %><%= @version.source_topic %> · <% end %><%= @version.segment_id ? "#{t("flow.segment")} ##{@version.segment_id}" : t("flow.all") %></p>
+    <% if @version.connector_source %><p><%= t(@version.source_topic == "checkout_expired" ? "flow.expired_scope" : "flow.order_scope") %></p><% end %>
     <% @version.intent.fetch("steps").each do |fields| %>
       <% step = SequenceStep.new(fields.slice(*SequenceStep::FIELDS)) %>
       <% preview = step.preview unless @changed %>
