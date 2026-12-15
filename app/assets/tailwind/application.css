@@ -243,3 +243,17 @@
 .test-copy form { margin: .5rem 0 0; }
 .test-copy button { padding: .4rem .8rem; color: #fff; background: #27533f; border-color: #27533f; font-weight: 600; }
 .test-result { grid-column: 1 / -1; }
+
+.contact-report h1 { font-size: clamp(1.6rem, 4vw, 2rem); line-height: 1.25; }
+.contact-report header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-bottom: .85rem; border-bottom: 1px solid #d2ddd7; }
+.contact-report header span { flex-shrink: 0; background: #edf4ef; color: #27533f; border-radius: .35rem; padding: .2rem .55rem; font-size: .9rem; font-weight: 600; }
+.contact-report progress { display: block; width: 100%; height: .65rem; accent-color: #165843; }
+.contact-report p { color: #425c54; }
+.contact-report .report-caution { border-inline-start: 3px solid #bc8733; padding-inline-start: .7rem; color: #6f4c14; font-size: .9rem; }
+.contact-report .report-primary button { background: #165843; color: white; font-weight: 600; padding: .6rem .9rem; }
+.contact-report .report-primary button:disabled { background: #ebefed; color: #566760; }
+.contact-report section > details { margin-top: 1rem; }
+.contact-report section > ul { list-style: none; padding: 0; }
+.contact-report li a { display: flex; justify-content: space-between; gap: .45rem 1rem; flex-wrap: wrap; font-size: .93rem; }
+.contact-report time, .contact-report .report-total { font-variant-numeric: tabular-nums; }
+.contact-report .report-total { margin-top: 1rem; color: #19322c; font-weight: 650; }

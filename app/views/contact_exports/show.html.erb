@@ -1,0 +1,33 @@
+<main class="contact-detail audience-check contact-report" lang="<%= current_user.locale %>">
+  <%= link_to t("contact_exports.all"), admin_workspace_contact_exports_path(@workspace) %>
+  <h1><%= t("contact_exports.title") %></h1>
+  <section>
+    <header>
+      <h2><%= @workspace.name %></h2>
+      <span role="status"><%= t("contact_exports.state.#{@export.status}") %></span>
+    </header>
+    <p class="report-total" id="report-progress"><%= t("contact_exports.progress", done: number_with_delimiter(@export.processed), total: number_with_delimiter(@export.total)) %></p>
+    <% if @export.status == "preparing" %>
+      <progress aria-labelledby="report-progress" max="<%= [@export.total, 1].max %>" value="<%= @export.processed %>"></progress>
+      <p><%= t("contact_exports.wait") %></p>
+      <%= link_to t("contact_exports.refresh"), admin_workspace_contact_export_path(@workspace, @export.reference), data: { turbo: false } %>
+      <%= button_to t("contact_exports.resume"), resume_admin_workspace_contact_export_path(@workspace, @export.reference), form: { data: { turbo: false } } %>
+    <% elsif @export.status == "ready" %>
+      <p class="report-caution"><%= t("contact_exports.consent") %></p>
+      <p><%= t("contact_exports.until", deadline: (@export.created_at + ContactExport::LIFETIME).utc.strftime("%Y-%m-%d %H:%M UTC")) %></p>
+      <%= button_to t("contact_exports.download"), download_admin_workspace_contact_export_path(@workspace, @export.reference), form: { class: "report-primary", data: { turbo: false } } %>
+      <% if @export.parts.many? %>
+        <details>
+          <summary><%= t("contact_exports.parts") %></summary>
+          <% @export.parts.each_index do |index| %>
+            <% first = index * ContactReport::SIZE + 1 %>
+            <% last = [first + ContactReport::SIZE - 1, @export.total].min %>
+            <%= button_to t("contact_exports.part", first: first, last: last), download_admin_workspace_contact_export_path(@workspace, @export.reference), params: { part: index + 1 }, form: { data: { turbo: false } } %>
+          <% end %>
+        </details>
+      <% end %>
+    <% else %>
+      <p><%= t("contact_exports.restart") %></p>
+    <% end %>
+  </section>
+</main>

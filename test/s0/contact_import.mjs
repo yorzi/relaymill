@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { chromium } from "playwright"
+import { checkContactReport } from "./contact_export.mjs"
 
 const origin = process.env.RELAYMILL_BROWSER_ORIGIN
 assert.equal(new URL(origin).hostname, "127.0.0.1")
@@ -101,6 +102,8 @@ try {
   await review.getByRole("link", { name: "Topic permissions" }).click()
   await review.getByText("No consent recorded for this address version.").waitFor()
   await review.close()
+  await page.goto(origin + "/admin/contacts")
+  await checkContactReport(page, 125, "en")
   console.log("Chromium confirmed a 125-row review and Solid Queue receipt, zero matches before confirmation, then 125 matches, ten samples and no eligible recipients")
 } finally {
   await browser.close()

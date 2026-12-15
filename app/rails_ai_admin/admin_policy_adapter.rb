@@ -50,6 +50,12 @@ class AdminPolicyAdapter < RailsAiAdmin::Authorization::Adapter
     resource.key == :contacts && administrator?(context)
   end
 
+  # Keep general resource exports denied. The host report has its own
+  # fixed, redacted projection, narrower than the admin detail view.
+  def contact_report?(context:)
+    administrator?(context)
+  end
+
   def view_history?(context:, resource:, record:)
     resource.key == :workspaces && allowed?(context: context, resource: resource, action: :show, record: record)
   end

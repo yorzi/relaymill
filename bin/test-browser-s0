@@ -11,6 +11,7 @@ when ["--ses-channel"] then ["node", "test/s0/ses_channel.mjs"]
 when ["--unsubscribe"] then ["node", "test/s0/unsubscribe.mjs"]
 when ["--broadcast-draft"] then ["node", "test/s0/broadcast_draft.mjs"]
 when ["--contact-import"] then ["node", "test/s0/contact_import.mjs"]
+when ["--contact-export-zh"] then [ "node", "test/s0/contact_export_zh.mjs" ]
 when ["--admin-resources"] then ["node", "test/s0/admin_resources.mjs"]
 when %w[--segment-ai], %w[--segment-ai-zh] then [ "node", "test/s0/segment_ai.mjs", ARGV.first ]
 when %w[--segments], %w[--segments-zh] then [ "node", "test/s0/segments.mjs", ARGV.first ]
@@ -22,7 +23,7 @@ when %w[--sequence], %w[--sequence-zh] then [ "node", "test/s0/sequence.mjs", AR
 when ["--post-send-review"], ["--post-send-review-zh"] then ["node", "test/s0/post_send_review.mjs", ARGV.first]
 when ["--assistant"] then ["node", "test/s0/assistant.mjs"]
 when ["--ios-safari"] then [RbConfig.ruby, "test/s0/ios_navigation.rb"]
-else abort "Usage: bin/test-browser-s0 [--ios-safari | --ses-channel | --contacts | --password-recovery | --unsubscribe | --broadcast-draft | --segments | --segments-zh | --segment-ai | --segment-ai-zh | --approval | --marketing | --retry-delivery | --admin-resources | --contact-import | --steps | --steps-zh | --sequence | --sequence-zh | --assistant | --post-send-review | --post-send-review-zh]"
+else abort "Usage: bin/test-browser-s0 [--ios-safari | --ses-channel | --contacts | --password-recovery | --unsubscribe | --broadcast-draft | --segments | --segments-zh | --segment-ai | --segment-ai-zh | --approval | --marketing | --retry-delivery | --admin-resources | --contact-import | --contact-export-zh | --steps | --steps-zh | --sequence | --sequence-zh | --assistant | --post-send-review | --post-send-review-zh]"
 end
 ENV["RAILS_ENV"] = "test"
 ENV["RELAYMILL_BROWSER_PASSWORD"] = SecureRandom.hex(32)
@@ -212,8 +213,19 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
     end
   end
 
-  if ARGV == ["--contact-import"]
+  if ARGV == [ "--contact-export-zh" ]
+    User.sole.update!(locale: "zh-CN")
+    workspace = Workspace.sole
+    Contact.transaction do
+      502.times do |index|
+        workspace.contacts.create!(name: "Synthetic reader", email: "review-#{index}@example.test", locale: "zh-CN")
+      end
+    end
+  end
+
+  if %w[--contact-import --contact-export-zh].include?(ARGV.first)
     RailsAiAdmin::ImportBatchJob.queue_adapter = :solid_queue
+    ContactExportJob.queue_adapter = :solid_queue
     worker = SolidQueue::Worker.new(queues: [RailsAiAdmin.configuration.queue_name], threads: 1, polling_interval: 0.05)
     worker.start
   end
@@ -297,6 +309,13 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
       ChannelIdentity.where(workspace: Workspace.sole, subscribed: false).count == 125 && MarketingPermission.count.zero? &&
       Segment.sole.preview[:count] == 125 && Broadcast.sole.segment == Segment.sole &&
       BroadcastApproval.none? && Delivery.none? && DeliveryAttempt.none?
+  end
+  if %w[--contact-import --contact-export-zh].include?(ARGV.first)
+    report = ContactExport.sole
+    events = RailsAiAdmin::AuditEvent.where(correlation_ref: report.reference)
+    abort "Unexpected export result" unless report.status == "ready" && report.processed == Workspace.sole.contacts.count &&
+      events.where(code: "PREPARED", origin: "job").one? && events.where(code: "DOWNLOAD", origin: "ui").one? &&
+      Delivery.none? && DeliveryAttempt.none? && MarketingPermission.none?
   end
   WebMock.assert_requested(letter_request, times: 1) if letter_request
   WebMock.assert_requested(marketing_request, times: retry_check ? 2 : 1) if marketing_request

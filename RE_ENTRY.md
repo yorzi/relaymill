@@ -40,6 +40,27 @@ In the active workspace, open **Administration → Contacts**, expand the list t
 
 For more than 100 selected rows, run a Solid Queue worker listening on `rails_ai_admin`. Refresh the draft for created, waiting, failed and skipped counts. If a queued continuation is lost, run `bin/rails rails_ai_admin:imports:scan` with the worker running. Each chunk rechecks the admitting membership and resumes from queued rows. The interrupted-run request test is `bin/rails test test/admin_contact_import_test.rb`. A complete browser run with a local worker is `bundle exec bin/test-browser-s0 --contact-import`. [Review screen](docs/human/screenshots/admin/contact-import-review.png) · [Completed import](docs/human/screenshots/admin/contact-import-result.png)
 
+### Export a redacted contact CSV
+
+From **Contacts** or **Administration → Contacts** in the active workspace, choose **Export a redacted contact CSV**. Check the workspace and total, then choose **Prepare CSV**. The report covers all contacts through the final contact ID at request time. Page filters do not carry over. A later insert is excluded. Only the requesting workspace administrator with the original membership version can view, resume or download it.
+
+Use the `rails_ai_admin` queue worker. Return to the report list to check progress. If preparation stops, choose **Resume preparation** to continue after the last 500-row checkpoint. Download one UTF-8 CSV or individual numbered batches. Each batch includes the same header. Keep the header only once when joining the files. If the source changed, discard earlier batches and start again.
+
+Each row has a report-local ordinal, language, creation month in UTC, counts for seven channel types and a count of identities marked subscribed. There are no names, raw IDs, addresses, tags, custom attributes, event details or free-text fields. It is a business report and cannot be used as a recipient list, evidence of permission, a personal record disclosure or an instance backup. General resource CSV exports stay disabled. Keep downloaded files private.
+
+The worker records batch boundaries and checksums. The server recalculates the requested rows before serving a file and rejects a mismatch. Changes outside those fields do not invalidate the report. The file exists only during the response. Requests expire after 24 hours. Keep the recurring scheduler running for hourly metadata cleanup. The administration audit retains the requester, workspace, event, columns and correlation reference. A download event records server preparation and cannot confirm that the browser saved the file.
+
+Run the following checks with isolated test storage and the browser assets installed.
+
+```sh
+bin/rails test test/contact_export_test.rb test/admin_resources_test.rb test/admin_contact_import_test.rb test/contacts_flow_test.rb
+bundle exec bin/test-browser-s0 --contact-import
+bundle exec bin/test-browser-s0 --contact-export-zh
+bundle exec ruby test/s0/contact_export_volume.rb
+```
+
+The browser checks exercise a 125-row reviewed import and a 502-row mobile-width report. The standalone volume script creates temporary SQLite stores, pauses after 5,000 contacts and verifies all 50,005 rows. It runs the job in process and writes to a local file. Use separate evidence for network speed and host capacity.
+
 ### Use model credentials
 
 A workspace administrator can open **Model settings** from their active workspace, configure either preset and check saved model metadata.

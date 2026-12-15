@@ -1,5 +1,11 @@
 # Progress ledger
 
+### WORK-20261215-07 — Prepare resumable redacted workspace contact reports
+
+The [report checks](../../RE_ENTRY.md#export-a-redacted-contact-csv) passed 23 focused tests with 523 assertions and 240 overall with 3,914. Confirmed workspace, actor and membership version checks, unchanged generic export denial, interrupted preparation, duplicate jobs, changes and deletion, audit, expiry and no new permission or delivery. Chromium with Solid Queue checked 125 imported contacts in English and a 502-row Chinese report at 360 pixels. The full Chinese download matched both batches in order. The local volume drill checked 50,005 synthetic rows in 101 batches after resuming at 5,000. Preparation took 0.731 seconds and local writing 0.669 seconds in one run. These timings exclude network and queue delays.
+
+With fresh disposable test storage containing a workspace, contact and identity, run `VERSION=20261215000100 bin/rails db:migrate:down:primary` then `VERSION=20261215000100 bin/rails db:migrate:up:primary`. Both directions preserved the three counts and passed SQLite integrity and foreign key checks. The schema matched the original candidate after reapplying. The migration down removes report metadata. This check does not authorize a live downgrade.
+
 ### WORK-20261215-05 — Recover an account password through a separate instance sender
 
 The [recovery checks](../../RE_ENTRY.md#recover-an-account-password) passed 14 focused tests with 422 assertions and the Core suite passed 233 tests with 3,708 assertions. The browser check passed twice after waiting for the recovery form before entering the email. A 390-pixel Chromium window and a separate desktop exercised first-operator recovery through Solid Queue and loopback SMTP. Verified English and Chinese messages, no sender, paused dispatch, stale jobs, uncertain responses, throttling, code expiry, single use, unchanged roles and unrelated sessions. Recovery remains disabled without its separate configuration. Live mailbox delivery and rollout remain unverified.

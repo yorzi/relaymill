@@ -1,4 +1,7 @@
 production:
+  expire_contact_exports:
+    class: ExpireContactExportsJob
+    schedule: every hour
   refresh_sequence_versions:
     class: RefreshSequenceVersionsJob
     schedule: every minute

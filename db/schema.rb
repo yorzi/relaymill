@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_000700) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_000100) do
   create_table "address_suppressions", force: :cascade do |t|
     t.integer "workspace_id", null: false
     t.string "channel_type", null: false
@@ -123,6 +123,27 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_000700) do
     t.string "fingerprint", null: false
     t.datetime "deleted_at", null: false
     t.index ["workspace_id", "contact_id"], name: "index_contact_deletions_on_workspace_id_and_contact_id", unique: true
+  end
+
+  create_table "contact_exports", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.integer "user_id", null: false
+    t.string "security_version", null: false
+    t.string "reference", null: false
+    t.string "status", default: "preparing", null: false
+    t.integer "last_contact_id", null: false
+    t.integer "total", null: false
+    t.integer "processed", default: 0, null: false
+    t.json "parts", default: [], null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_at"], name: "index_contact_exports_on_created_at"
+    t.index ["reference"], name: "index_contact_exports_on_reference", unique: true
+    t.index ["user_id"], name: "index_contact_exports_on_user_id"
+    t.index ["workspace_id", "user_id", "created_at"], name: "idx_on_workspace_id_user_id_created_at_5206746328"
+    t.index ["workspace_id"], name: "index_contact_exports_on_workspace_id"
+    t.check_constraint "processed >= 0 AND processed <= total"
+    t.check_constraint "status IN ('preparing', 'ready', 'changed', 'revoked')"
   end
 
   create_table "contact_topic_opt_outs", force: :cascade do |t|
@@ -799,6 +820,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_000700) do
   add_foreign_key "channel_identities", "contacts", column: ["workspace_id", "contact_id"], primary_key: ["workspace_id", "id"]
   add_foreign_key "channel_identities", "workspaces"
   add_foreign_key "contact_deletions", "workspaces", on_delete: :cascade
+  add_foreign_key "contact_exports", "users", on_delete: :cascade
+  add_foreign_key "contact_exports", "workspaces", on_delete: :cascade
   add_foreign_key "contact_topic_opt_outs", "contacts", column: ["workspace_id", "contact_id"], primary_key: ["workspace_id", "id"], on_delete: :cascade
   add_foreign_key "contacts", "workspaces"
   add_foreign_key "deliveries", "broadcast_approvals", column: ["broadcast_id", "broadcast_approval_id"], primary_key: ["broadcast_id", "id"]

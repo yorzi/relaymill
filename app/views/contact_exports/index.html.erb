@@ -1,0 +1,25 @@
+<main class="contact-detail audience-check contact-report" lang="<%= current_user.locale %>">
+  <%= link_to t("contact_exports.back"), workspace_contacts_path(@workspace) %>
+  <h1><%= t("contact_exports.title") %></h1>
+  <section>
+    <header><h2><%= @workspace.name %></h2><span>CSV · UTF-8</span></header>
+    <p><%= t("contact_exports.scope", total: number_with_delimiter(@count)) %></p>
+    <p><%= t("contact_exports.omitted") %></p>
+    <p class="report-caution"><%= t("contact_exports.consent") %></p>
+    <%= button_to t("contact_exports.create"), admin_workspace_contact_exports_path(@workspace), disabled: @count.zero?, form: { class: "report-primary", data: { turbo: false } } %>
+  </section>
+  <section>
+    <h2><%= t("contact_exports.recent") %></h2>
+    <p><%= t("contact_exports.retention") %></p>
+    <ul>
+      <% @exports.each do |export| %>
+        <li>
+          <%= link_to admin_workspace_contact_export_path(@workspace, export.reference) do %>
+            <%= time_tag export.created_at, export.created_at.utc.strftime("%Y-%m-%d %H:%M:%S UTC") %>
+            <span><%= t("contact_exports.state.#{export.status}") %> · <%= export.processed %>/<%= export.total %></span>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  </section>
+</main>

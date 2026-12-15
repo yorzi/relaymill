@@ -1,6 +1,9 @@
 <main>
   <%= link_to @workspace.name, root_path %>
   <h1>Contacts</h1>
+  <% if current_membership.role == "admin" %>
+    <%= link_to t("contact_exports.title", locale: current_user.locale), admin_workspace_contact_exports_path(@workspace) %>
+  <% end %>
   <% if current_membership.role != "viewer" %>
     <%= form_with scope: :contact, url: workspace_contacts_path(@workspace) do |f| %>
       <%= f.label :name, "Contact name (optional)" %>

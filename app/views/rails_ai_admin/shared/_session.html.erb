@@ -1,1 +1,4 @@
 <%= link_to "Workspace", main_app.root_path, data: { turbo: false } %>
+<% if @context && @resource&.key == :contacts && AdminPolicyAdapter.new.contact_report?(context: @context) %>
+  <%= link_to t("contact_exports.title", locale: @context.actor.locale), main_app.admin_workspace_contact_exports_path(@context.tenant), data: { turbo: false } %>
+<% end %>

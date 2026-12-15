@@ -66,6 +66,12 @@ Rails.application.routes.draw do
     end
     post :select, on: :member
   end
+  scope "/admin/workspaces/:workspace_id", as: "admin_workspace" do
+    resources :contact_exports, only: %i[index create show], param: :reference do
+      post :resume, on: :member
+      post :download, on: :member
+    end
+  end
   mount RailsAiAdmin::Engine => "/admin", as: :rails_ai_admin
   # Keep the host's original URL helpers for callers outside a request as well.
   direct :admin do |options|
