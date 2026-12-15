@@ -16,6 +16,26 @@ class ContactsController < ApplicationController
   def show
   end
 
+  def lookup
+    input = request.request_parameters["lookup"]
+    return head :bad_request unless input.is_a?(Hash) && input.keys.sort == %w[address channel_type] &&
+      input.values.all?(String) && ChannelIdentity::CHANNELS.key?(input["channel_type"])
+
+    channel = input["channel_type"]
+    address = ChannelIdentity.new(channel_type: channel, address: input["address"]).normalized_address
+    return head :bad_request if address.blank? || address.length > 320 || address.match?(/[[:cntrl:]]/)
+
+    digest = ChannelIdentity.digest_for(@workspace.id, channel, address)
+    match = ChannelIdentity.select(:id, :contact_id, :address_version)
+      .find_by(workspace_id: @workspace.id, channel_type: channel, address_digest: digest)
+    if match
+      redirect_to workspace_contact_path(@workspace, match.contact_id, anchor: match.lookup_anchor), status: :see_other
+    else
+      flash[:lookup_miss] = channel
+      redirect_to workspace_contacts_path(@workspace), status: :see_other
+    end
+  end
+
   def edit
     @revision = @contact.profile_revision
     @tags = @contact.tags.join("\n")

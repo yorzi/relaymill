@@ -86,6 +86,13 @@
 .contact-detail dd { min-width: 0; overflow-wrap: anywhere; }
 .contact-detail .topic-opt-outs { grid-column: 2; border-inline-start: 3px solid #b67b48; padding-left: .6rem; color: #664525; font-size: .875rem; }
 .contact-detail form { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; margin-bottom: 0; }
+.contact-detail form.contact-lookup { grid-template-columns: minmax(7rem, 1fr) minmax(0, 2fr) auto; align-items: end; gap: .5rem .8rem; margin-bottom: 1.25rem; }
+.contact-lookup label { display: block; margin-bottom: .4rem; }
+.contact-lookup #lookup-result { grid-column: 1 / -1; margin: .25rem 0 0; color: #664525; background: #fff6e7; border-color: #b56623; }
+.contact-detail .identity-row:target { scroll-margin-top: 1rem; background: #eaf3ec; outline: 2px solid #165843; outline-offset: .25rem; }
+@media (max-width: 38rem) {
+  .contact-detail form.contact-lookup { grid-template-columns: minmax(0, 1fr); }
+}
 .contact-detail select, .contact-detail input[type=text] { width: 100%; min-width: 0; border: 1px solid #879a91; border-radius: .35rem; padding: .4rem .7rem; }
 .contact-detail input[type=submit] { justify-self: start; margin-top: .6rem; background: #165843; color: white; }
 

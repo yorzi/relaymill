@@ -1,3 +1,4 @@
+<% turbo_exempts_page_from_cache %>
 <% content_for :page_language, I18n.locale.to_s %>
 <% content_for :page_title, t("contacts.profile.title") %>
 <main class="contact-detail">
@@ -20,7 +21,7 @@
     <% opt_outs = @contact.topic_opt_outs %>
     <dl>
       <% @contact.channel_identities.order(:id).each do |identity| %>
-        <div class="identity-row">
+        <div class="identity-row" id="<%= identity.lookup_anchor %>" tabindex="-1">
           <dt>
             <span><%= ChannelIdentity::CHANNELS.fetch(identity.channel_type) %></span>
             <%= link_to t("contacts.permissions"), workspace_contact_identity_permission_path(@workspace, @contact, identity), class: "permission-link" %>

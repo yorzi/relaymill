@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261215-55 — Find the exact channel identity across the contact directory
+
+Ran the [workspace lookup checks](../../RE_ENTRY.md#find-a-contact-by-address). A secondary email outside the first page matched without changing consent. A replaced phone number lost its highlight. Viewers retained only existing read access. Wrong-channel, partial, cross-workspace and revoked access checks passed. Chromium confirmed English desktop and 360 px Chinese keyboard use, focus and address-free navigation, first-broadcast interception, a 502-row redacted report and withdrawal. The isolated suite passed 305 tests and 6,348 assertions without skips, with 31 log samples in 19 categories. RuboCop on five files, Zeitwerk and Brakeman passed. No live provider or device test.
+
 ### WORK-20261215-54 — Match draft selection and tracking notices to current permission
 
 Ran the [topic permission checks](../../RE_ENTRY.md#record-marketing-consent). Reproduced a withdrawn topic retaining its draft button and an old form selecting a changed address with separate consent. The web action now requires the displayed address version inside the broadcast lock. The old version returned 422 with no recipient, a missing version returned 400 and a fresh form selected the new version. The bilingual view separates current eligibility from historical tracking consent and keeps revocation available. Focused Rails tests passed 74 runs and 937 assertions. The complete suite passed 301 runs and 6,271 assertions without skips. The log audit covered 27 values in 17 categories. Five Chromium flows, RuboCop on seven files, Zeitwerk and Brakeman passed. The 360 px test used separate operator and recipient contexts. All addresses and providers were synthetic.

@@ -100,6 +100,12 @@ From the contact detail page, use **Add channel identity** to attach another add
 
 With Chromium and the host assets installed, run `bundle exec bin/test-browser-s0 --contacts` to create a synthetic contact, bind email and Slack, and reopen the saved record from the list.
 
+### Find a contact by address
+
+Open **Contacts**, select a channel and enter the full address or account ID. Lookups cover the current workspace, including older contacts and secondary addresses. Email is lowercased. Other IDs retain their case. The highlighted row identifies the address version that matched. If the address changes before you open the link, repeat the lookup. A match says nothing about marketing permission or purchase history.
+
+Run `bin/rails test test/contacts_flow_test.rb test/log_privacy_test.rb` in isolated storage. Check the secondary address outside the first 50 rows, changed addresses, read-only access, a revoked membership and another workspace. Run `bundle exec bin/test-browser-s0 --contacts` and `bundle exec bin/test-browser-s0 --contacts-zh` with compiled assets. Submit a wrong-case account ID and verify the channel stays selected, the field is empty and focus returns to it. Submit the exact ID and verify only the correct row is highlighted. The form sends a POST body. Neither the search nor its redirect puts the address in the URL.
+
 ### Edit a contact profile
 
 Open **Contacts**, choose a contact in the active workspace and select **Edit contact**. An administrator or editor can change the display name, the contact's language and tags. The interface follows the signed-in user's language. Enter one tag per line. The form removes surrounding spaces and duplicate lines, preserves commas and case, and accepts an empty field to remove all tags. To discard changes, choose **Cancel**.

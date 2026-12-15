@@ -63,6 +63,11 @@ class ChannelIdentity < ApplicationRecord
     channel_type == "email" ? value&.downcase : value
   end
 
+  # A bookmarked lookup must not highlight a replacement address.
+  def lookup_anchor
+    "channel-identity-#{id}-v#{address_version}"
+  end
+
   def self.digest_for(workspace_id, channel_type, address)
     key = Rails.application.key_generator.generate_key("relaymill/contact-address-index/v1", 32)
     # Raw SQLite clients bind binary strings as BLOBs. Match the stored TEXT

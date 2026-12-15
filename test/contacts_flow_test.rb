@@ -237,7 +237,95 @@ class ContactsFlowTest < ActionDispatch::IntegrationTest
     assert_equal "<b>姓名</b>", contact.reload.name
   end
 
+  test "looks up a secondary email beyond the first page without changing consent or logging the request" do
+    create_contact("email", "primary@example.test")
+    contact = @workspace.contacts.sole
+    address = "secondary-#{SecureRandom.hex(7)}@example.test"
+    TestLogAudit.watch("contact lookup", address, address.upcase)
+    attach_identity(contact, "email", address)
+    identity = contact.channel_identities.order(:id).last
+    TopicUnsubscribe.record!(TopicUnsubscribe.resolve(TopicUnsubscribe.issue(identity, topic: "news")))
+    @workspace.contacts.insert_all!(50.times.map { |n| { name: "Recent #{n}", external_id: "recent-#{n}" } })
+    get workspace_contacts_path(@workspace)
+    assert_select ".contact-directory li", count: 50
+    assert_select "a[href=?]", workspace_contact_path(@workspace, contact), count: 0
+    assert_select "form[method=post][action=?][role=search][autocomplete=off][aria-label=?]", lookup_workspace_contacts_path(@workspace), "Find contact"
+    assert_select "meta[name='turbo-cache-control'][content=no-cache]"
+    assert_no_difference([ "Contact.count", "ChannelIdentity.count", "MarketingPermission.count", "Suppression.count", "Delivery.count" ]) do
+      lookup("email", "  #{address.upcase} ")
+    end
+    assert_response :see_other
+    assert_includes response.headers["Cache-Control"], "no-store"
+    assert_redirected_to workspace_contact_path(@workspace, contact, anchor: identity.lookup_anchor)
+    follow_redirect!
+    assert_select "##{identity.lookup_anchor} dd", text: address
+    assert_select "##{identity.lookup_anchor} .topic-opt-outs li", text: "News"
+    refute identity.reload.subscribed?
+  end
+
+  test "a saved lookup cannot highlight a replacement address" do
+    create_contact("phone", "+12025550122")
+    identity = @workspace.contacts.sole.channel_identities.sole
+    lookup("phone", identity.address)
+    assert_response :see_other
+    anchor = URI.parse(response.location).fragment
+    assert_equal identity.lookup_anchor, anchor
+    identity.update!(address: "+12025550123")
+    follow_redirect!
+    assert_select "##{anchor}", count: 0
+    assert_select "##{identity.lookup_anchor} dd", text: identity.address
+    lookup("phone", "+12025550122")
+    assert_redirected_to workspace_contacts_path(@workspace)
+  end
+
+  test "scopes exact lookup to the current membership, workspace and channel" do
+    id = "Member-#{SecureRandom.hex(6)}"
+    TestLogAudit.watch("account lookup", id, id.downcase)
+    create_contact("feishu", id)
+    created = @workspace.contacts.sole
+    create_contact("slack", id)
+    hidden = @other.contacts.build(name: "Hidden")
+    hidden.build_identity(channel_type: "wecom", address: id)
+    hidden.save!
+    @membership.user.update!(locale: "zh-CN")
+    @membership.update!(role: "viewer")
+    get workspace_contacts_path(@workspace)
+    assert_select "input[value='查找联系人']"
+    assert_select "input[value='创建联系人']", count: 0
+    lookup("feishu", id)
+    assert_redirected_to workspace_contact_path(@workspace, created, anchor: created.channel_identities.sole.lookup_anchor)
+    [ [ "wecom", id ], [ "slack", id.downcase ], [ "slack", id.first(8) ] ].each do |channel, query|
+      lookup(channel, query)
+      assert_redirected_to workspace_contacts_path(@workspace)
+      follow_redirect!
+      assert_select "#lookup-result", text: /未找到/
+      assert_select "#lookup_channel_type option[selected]", text: ChannelIdentity::CHANNELS.fetch(channel)
+      refute_includes response.body, query
+      refute_includes response.body, hidden.name
+    end
+    lookup("wecom", id, workspace: @other)
+    assert_response :not_found
+    @membership.destroy!
+    lookup("slack", id)
+    assert_response :not_found
+  end
+
+  test "rejects malformed lookups and never takes an address from the URL" do
+    create_contact("email", "lookup@example.test")
+    path = lookup_workspace_contacts_path(@workspace)
+    [ [ "fax", "value" ], [ "email", [ "one" ] ], [ "slack", "   " ], [ "wecom", "a" * 321 ] ].each do |channel, value|
+      lookup(channel, value)
+      assert_response :bad_request
+    end
+    post "#{path}?lookup[channel_type]=email", params: { authenticity_token: @token, lookup: { address: "lookup@example.test" } }
+    assert_response :bad_request
+  end
+
   private
+
+  def lookup(channel, address, workspace: @workspace)
+    post lookup_workspace_contacts_path(workspace), params: { authenticity_token: @token, lookup: { channel_type: channel, address: address } }
+  end
 
   def profile_revision(contact)
     get edit_workspace_contact_path(@workspace, contact)

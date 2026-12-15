@@ -1,3 +1,4 @@
+<% turbo_exempts_page_from_cache %>
 <% content_for :page_language, I18n.locale.to_s %>
 <% content_for :page_title, t("contacts.title") %>
 <main class="contact-detail">
@@ -8,6 +9,22 @@
       <%= link_to t("contact_exports.title"), admin_workspace_contact_exports_path(@workspace) %>
     <% end %>
   </header>
+  <%= form_with scope: :lookup, url: lookup_workspace_contacts_path(@workspace), class: "contact-lookup",
+    data: { turbo: false }, html: { role: "search", autocomplete: "off", aria: { label: t("contacts.find") } } do |f| %>
+    <div>
+      <%= f.label :channel_type, t("contacts.find_on") %>
+      <%= f.select :channel_type, ChannelIdentity::CHANNELS.invert, selected: flash[:lookup_miss] || "email" %>
+    </div>
+    <div>
+      <%= f.label :address, t("contacts.exact_address") %>
+      <%= f.text_field :address, required: true, maxlength: 320, pattern: '.*\S.*', spellcheck: false, autocapitalize: "none",
+        autofocus: flash[:lookup_miss].present?, aria: { describedby: ("lookup-result" if flash[:lookup_miss]) } %>
+    </div>
+    <%= f.submit t("contacts.find") %>
+    <% if flash[:lookup_miss] %>
+      <p id="lookup-result" role="status"><%= t("contacts.no_match") %></p>
+    <% end %>
+  <% end %>
   <% if current_membership.role != "viewer" %>
     <section aria-labelledby="create-contact">
       <h2 id="create-contact"><%= t("contacts.new") %></h2>

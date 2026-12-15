@@ -1,6 +1,10 @@
 en:
   contacts:
     title: Contacts
+    find: Find contact
+    find_on: Search in
+    exact_address: Full address or account ID
+    no_match: No exact match in this workspace. Check the channel and the full address or ID.
     new: New contact
     create: Create contact
     permission_hint: Adding an address does not grant permission to send marketing messages.
@@ -35,6 +39,10 @@ en:
 zh-CN:
   contacts:
     title: 联系人
+    find: 查找联系人
+    find_on: 查找通道
+    exact_address: 完整地址或账号 ID
+    no_match: 当前工作区未找到匹配的联系人。请核对通道和完整地址或账号 ID。
     new: 新联系人
     create: 创建联系人
     permission_hint: 添加地址后，仍需单独记录营销消息的订阅许可。

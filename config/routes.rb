@@ -47,6 +47,7 @@ Rails.application.routes.draw do
       post :add_recipient, on: :member
     end
     resources :contacts, only: %i[index show create edit update] do
+      post :lookup, on: :collection
       resources :identities, only: [] do
         resource :permission, only: %i[show create], controller: "marketing_permissions" do
           post :record_tracking
