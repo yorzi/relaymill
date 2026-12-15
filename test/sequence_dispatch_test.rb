@@ -111,6 +111,7 @@ class SequenceDispatchTest < ActionDispatch::IntegrationTest
     refute Ses::ReconcileRejection.call(@account, Timeout::Error.new)
     refute Ses::ReconcileRejection.call(@account, refusal(attempt, address: @readers.second.address))
     refute Ses::ReconcileRejection.call(@account, refusal(attempt, status: 500))
+    refute Ses::ReconcileRejection.call(@account, refusal(attempt, status: 429))
     refute Ses::ReconcileRejection.call(@account, refusal(attempt, reference: SecureRandom.uuid))
     refute Ses::ReconcileRejection.call(@account, refusal(attempt, set: "other"))
     refute Ses::ReconcileRejection.call(@account, refusal(attempt, source: "other@example.test"))

@@ -54,6 +54,53 @@ class SesSetupTestEmailTest < ActiveSupport::TestCase
     assert_requested :post, @url, times: 4
   end
 
+  test "only a successful structured response with a usable SES identifier confirms the test" do
+    responses = [ "{", "42", "null", "[]", '{"MessageId":"one","MessageId":"two"}' ]
+    [ 3, false, true, {}, [], " ", "two words", "token\n", "x" * 257 ].each do |id|
+      responses << { MessageId: id }.to_json
+    end
+    responses.each do |body|
+      stub_request(:post, @url).to_return(body: body)
+      assert_equal :unknown, deliver
+    end
+    [ 201, 202, 302, 307, 400, 408, 429, 503 ].each do |status|
+      stub_request(:post, @url).to_return_json(status: status, headers: { "Location" => "https://unused.invalid/" },
+        body: { MessageId: "inconsistent" })
+      assert_equal :unknown, deliver
+    end
+    stub_request(:post, @url).to_return(status: 408)
+    assert_equal :unknown, deliver
+    assert_requested :post, @url, times: responses.size + 9
+    assert_not_requested :any, /unused\.invalid/
+  end
+
+  test "conflicting response signals never give retry authorization" do
+    sender = RelayMill::Senders::Registry.fetch(:aws_ses)
+    payload = { from_email_address: @account.from_address, destination: { to_addresses: [ @user.email_address ] },
+      content: { simple: { subject: { data: "Test" }, body: { text: { data: "Synthetic copy" } } } } }
+    { "MessageRejected" => 400, "TooManyRequestsException" => 429, "SendingPausedException" => 400 }.each do |code, status|
+      headers = { "x-amzn-errortype" => code }
+      stub_request(:post, @url).to_return_json(status: status, headers: headers, body: { message: "Refused" })
+      assert_equal [ "failed", nil, code ], sender.submit_marketing(account: @account, payload: payload)
+      stub_request(:post, @url).to_return_json(status: status, headers: headers, body: { code: "Different" })
+      assert_equal [ "unknown", nil ], sender.submit_marketing(account: @account, payload: payload)
+      stub_request(:post, @url).to_return_json(headers: headers, body: { MessageId: "ambiguous" })
+      assert_equal [ "unknown", nil ], sender.submit_marketing(account: @account, payload: payload)
+    end
+    assert_requested :post, @url, times: 9
+  end
+
+  test "malformed diagnostics cannot confirm account readiness" do
+    url = "https://email.us-east-1.amazonaws.com/v2/email/account"
+    sender = RelayMill::Senders::Registry.fetch(:aws_ses)
+    [ "{", "17", '{"SendingEnabled":"true","ProductionAccessEnabled":true}', '{"SendingEnabled":true,"SendQuota":42}' ].each do |body|
+      stub_request(:get, url).to_return(body: body)
+      assert_equal :unavailable, sender.account_status(account: @account)
+    end
+    assert_requested :get, url, times: 4
+    assert_not_requested :post, /.*/
+  end
+
   test "requires a known region and closed transaction before network access" do
     ActiveRecord::Base.transaction do
       assert_raises(OutboundCalls::OpenTransaction) { deliver }

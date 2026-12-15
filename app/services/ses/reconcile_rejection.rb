@@ -7,7 +7,6 @@ module Ses
       code = RelayMill::Senders::AwsSes.rejection_code(error)
       context = error.context
       return false unless code && context.operation_name == :send_email && context.config.region == account.region
-      return false unless [ 400, 401, 403, 404, 429 ].include?(context.http_response.status_code)
       request_id = context.http_response.headers["x-amzn-requestid"]
       return false if request_id.blank?
 

@@ -645,6 +645,93 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_suppressed
   end
 
+  test "an unreadable response holds only its recipient and signed feedback can settle it later" do
+    add_sample(1)
+    add_sample(2)
+    schedule_broadcast
+    DispatchScheduledBroadcastsJob.perform_now
+    first, second, third = @broadcast.deliveries.order(:id)
+    marker = SecureRandom.hex(20)
+    TestLogAudit.watch(:ses_response, marker)
+    stub_request(:post, ENDPOINT).to_return({ body: %({"MessageId":"#{marker}) },
+      { body: { MessageId: { detail: marker } }.to_json }, { body: { MessageId: "accepted-third" }.to_json })
+    2.times { submit }
+    [ first, second ].each do |delivery|
+      assert_equal "unknown", delivery.reload.status
+      refute delivery.retryable?
+      attempt = delivery.delivery_attempts.sole
+      assert attempt.responded_at
+      assert_equal "unknown", attempt.outcome
+      assert_nil attempt.provider_message_id
+      assert_nil attempt.rejection_code
+    end
+    assert_equal "provider_accepted", third.reload.status
+    assert_equal "accepted-third", third.delivery_attempts.sole.provider_message_id
+    @attempt = first.delivery_attempts.sole
+    @identity = ChannelIdentity.find(first.channel_identity_id)
+    with_certificate do
+      [ " ", "bad\nid", "x" * 257, 42 ].each do |id|
+        post_notification(receipt("Delivery").deep_merge("mail" => { "messageId" => id }))
+        assert_response :unprocessable_content
+      end
+      assert_empty @attempt.delivery_receipts
+      assert_equal "unknown", first.reload.status
+      2.times do
+        post_notification(receipt("Delivery"), id: "confirmed-once")
+        assert_response :no_content
+      end
+    end
+    submit
+    assert_equal "delivered", first.reload.status
+    assert_equal "msg-1", @attempt.reload.provider_message_id
+    assert_equal 1, @attempt.delivery_receipts.count
+    assert_equal "unknown", second.reload.status
+    assert_requested :post, ENDPOINT, times: 3
+  end
+
+  test "a reused SES identifier cannot overwrite its owner or interrupt the remaining submissions" do
+    add_sample(1)
+    add_sample(2)
+    schedule_broadcast
+    DispatchScheduledBroadcastsJob.perform_now
+    first, second, third = @broadcast.deliveries.order(:id)
+    replies = %w[original-id original-id third-id].map { |id| { body: { MessageId: id }.to_json } }
+    stub_request(:post, ENDPOINT).to_return(*replies)
+    2.times { submit }
+    assert_equal "provider_accepted", first.reload.status
+    assert_equal "original-id", first.delivery_attempts.sole.provider_message_id
+    assert_equal "unknown", second.reload.status
+    refute second.retryable?
+    @attempt = second.delivery_attempts.sole
+    assert_nil @attempt.provider_message_id
+    assert @attempt.responded_at
+    assert_equal "unknown", @attempt.outcome
+    assert_equal "provider_accepted", third.reload.status
+    assert_equal "third-id", third.delivery_attempts.sole.provider_message_id
+    @identity = ChannelIdentity.find(second.channel_identity_id)
+    with_certificate do
+      post_notification(receipt("Delivery").deep_merge("mail" => { "messageId" => "original-id" }))
+      assert_response :unprocessable_content
+      assert_equal "unknown", second.reload.status
+      post_notification(receipt("Delivery").deep_merge("mail" => { "messageId" => "corrected-id" }))
+      assert_response :no_content
+      assert_equal "delivered", second.reload.status
+    end
+    assert_equal "original-id", first.delivery_attempts.sole.provider_message_id
+    assert_equal "corrected-id", @attempt.reload.provider_message_id
+    assert_requested :post, ENDPOINT, times: 3
+  end
+
+  test "a refusal with a conflicting status never opens a retry" do
+    prepare_delivery
+    stub_request(:post, ENDPOINT).to_return_json(status: 429, headers: { "x-amzn-errortype" => "MessageRejected" },
+      body: { message: "Inconsistent" })
+    2.times { submit }
+    refute @delivery.reload.retryable?
+    assert_nil @delivery.delivery_attempts.sole.rejection_code
+    assert_requested :post, ENDPOINT, times: 1
+  end
+
   test "empty SDK acceptance evidence leaves the attempt unresolved" do
     prepare_delivery
     stub_request(:post, ENDPOINT).to_return_json(body: {})

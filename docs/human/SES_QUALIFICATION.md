@@ -43,6 +43,23 @@ On a scheduled marketing approval, open **Recipient results**. **Show only uncon
 
 Rebuild the host assets as described in [the browser setup](../../RE_ENTRY.md) after switching revisions. Run `bin/rails test test/marketing_delivery_test.rb` and `bin/test-browser-s0 --marketing` with the local browser. Check the 360 px layout, the suppression and the single accepted row, open the filtered view and return to the full results. The test intercepts submissions. A server's acceptance of a message does not establish inbox placement.
 
+## Check ambiguous SES responses
+
+The [SES SendEmail response](https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_SendEmail.html) identifies an accepted submission with HTTP 200 and a string `MessageId`. RelayMill checks the original JSON before the SDK converts values. It requires 1–256 visible ASCII bytes without spaces for both the response ID and the [SES notification ID in mail.messageId](https://docs.aws.amazon.com/ses/latest/dg/event-publishing-retrieving-sns-contents.html). This is a local matching rule. Acceptance does not establish delivery.
+
+If a submission returns unreadable JSON, an unusable ID or an ID already assigned to another attempt on that topic, inspect **Show only unconfirmed**. Keep the original assignment. A separately authenticated notification matching the attempt, recipient and a free ID can reconcile the result. Never resend solely because confirmation is missing. A refusal type paired with an unexpected HTTP status cannot authorize a retry. Check any historical suspect IDs independently because this change does not rewrite prior records.
+
+With disposable test storage and compiled assets, run the following checks. All provider calls are intercepted.
+
+```sh
+bin/rails test test/ses_setup_test_email_test.rb test/ses_preflight_test.rb test/marketing_delivery_test.rb test/sequence_dispatch_test.rb
+for flow in --ses-channel --first-broadcast --marketing --retry-delivery; do
+  bundle exec bin/test-browser-s0 "$flow" || exit 1
+done
+```
+
+Check that a malformed account or identity field prevents a positive finding for that read while independent checks continue. In each three-recipient example the last submission succeeds, the batch makes exactly three requests and a later valid signed event can resolve one held attempt without another request. The browser flows cover the existing operator controls. Keep live account verification and delivery testing separate.
+
 ## Check withdrawals between submission batches
 
 Use disposable test storage with the locked dependencies and precompiled assets. The SDK requests are intercepted. The first command counts uncached SELECTs during two submission scans, excluding fixture setup, scheduling and the due scan.

@@ -8,15 +8,15 @@ module RelayMill
         return [ "failed", nil ] unless client
 
         response = client.send_email(payload)
-        message_id = response.message_id.presence
+        message_id = response.message_id if Ses::Receipt.valid_message_id?(response.message_id)
         [ message_id ? "provider_accepted" : "unknown", message_id ]
       rescue ActiveRecord::Encryption::Errors::Base, KeyError
         [ "failed", nil ]
-      rescue Seahorse::Client::NetworkingError
+      rescue Seahorse::Client::NetworkingError, Ses::ResponseGuard::Invalid
         [ "unknown", nil ]
       rescue Aws::SESV2::Errors::ServiceError => error
         code = error.context.http_response.status_code
-        return [ "unknown", nil ] unless [ 400, 401, 403, 404, 429 ].include?(code)
+        return [ "unknown", nil ] unless Ses::ResponseGuard::REJECTIONS.include?(code)
 
         # Only persist known SDK types. Never use an HTTP status alone as
         # authorization evidence or retain text returned by the provider.
@@ -24,10 +24,11 @@ module RelayMill
       end
 
       def self.rejection_code(error)
+        status = error.context.http_response.status_code
         case error
-        when Aws::SESV2::Errors::MessageRejected then "MessageRejected"
-        when Aws::SESV2::Errors::TooManyRequestsException then "TooManyRequestsException"
-        when Aws::SESV2::Errors::SendingPausedException then "SendingPausedException"
+        when Aws::SESV2::Errors::MessageRejected then "MessageRejected" if status == 400
+        when Aws::SESV2::Errors::TooManyRequestsException then "TooManyRequestsException" if status == 429
+        when Aws::SESV2::Errors::SendingPausedException then "SendingPausedException" if status == 400
         end
       end
 
@@ -47,13 +48,13 @@ module RelayMill
         response = client.send_email(from_email_address: account.from_address,
           destination: { to_addresses: [ user.email_address ] },
           content: { simple: { subject: { data: subject, charset: "UTF-8" }, body: body } })
-        response.message_id.present? ? :accepted : :unknown
+        Ses::Receipt.valid_message_id?(response.message_id) ? :accepted : :unknown
       rescue ActiveRecord::Encryption::Errors::Base, KeyError
         :configuration
-      rescue Seahorse::Client::NetworkingError
+      rescue Seahorse::Client::NetworkingError, Ses::ResponseGuard::Invalid
         :unknown
       rescue Aws::SESV2::Errors::ServiceError => error
-        error.context.http_response.status_code.between?(400, 499) ? :rejected : :unknown
+        Ses::ResponseGuard::REJECTIONS.include?(error.context.http_response.status_code) ? :rejected : :unknown
       end
 
       def self.account_status(account:)
@@ -63,7 +64,7 @@ module RelayMill
         account_state(client.get_account)
       rescue ActiveRecord::Encryption::Errors::Base, KeyError
         :configuration
-      rescue Seahorse::Client::NetworkingError
+      rescue Seahorse::Client::NetworkingError, Ses::ResponseGuard::Invalid
         :unavailable
       rescue Aws::SESV2::Errors::ServiceError => error
         [ 401, 403 ].include?(error.context.http_response.status_code) ? :denied : :unavailable
@@ -111,9 +112,11 @@ module RelayMill
 
         OutboundCalls.check_transactions!
         keys = account.credentials
-        Aws::SESV2::Client.new(region: account.region, endpoint: "https://email.#{account.region}.amazonaws.com",
+        client = Aws::SESV2::Client.new(region: account.region, endpoint: "https://email.#{account.region}.amazonaws.com",
           credentials: Aws::Credentials.new(keys.fetch("access_key_id"), keys.fetch("secret_access_key")),
           http_open_timeout: open_timeout, http_read_timeout: read_timeout, retry_mode: "standard", max_attempts: 1)
+        client.handlers.add(Ses::ResponseGuard, step: :sign, priority: 0)
+        client
       end
       private_class_method :client_for
     end

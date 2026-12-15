@@ -132,7 +132,7 @@ module RelayMill
         when 404 then :not_found
         else :unavailable
         end
-      rescue Seahorse::Client::NetworkingError, Aws::Json::ParseError, JSON::ParserError
+      rescue Seahorse::Client::NetworkingError, Ses::ResponseGuard::Invalid, Aws::Json::ParseError, JSON::ParserError
         :unavailable
       end
 

@@ -2,6 +2,10 @@ module Ses
   class Receipt
     PRIORITY = %w[unknown provider_accepted delivered bounced complained].freeze
 
+    def self.valid_message_id?(value)
+      value.is_a?(String) && value.bytesize.between?(1, 256) && value.match?(/\A[!-~]+\z/)
+    end
+
     def initialize(account, topic, notification_id, event)
       @account, @topic, @notification_id, @event = account, topic, notification_id, event
     end
@@ -9,8 +13,7 @@ module Ses
     def record
       mail = @event["mail"]
       return false unless mail.is_a?(Hash) && mail["sendingAccountId"].is_a?(String) &&
-        mail["sendingAccountId"] == @topic.split(":")[4] && mail["messageId"].is_a?(String) &&
-        mail["messageId"].bytesize.between?(1, 256)
+        mail["sendingAccountId"] == @topic.split(":")[4] && self.class.valid_message_id?(mail["messageId"])
       status, targets = event_data
       return false unless status && targets.is_a?(Array) && targets.one? && targets.first.is_a?(String)
       return false unless mail["destination"] == targets

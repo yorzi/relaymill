@@ -28,5 +28,13 @@ class DeliveryAttempt < ApplicationRecord
       delivery.update!(status: result) if delivery.status == "unknown"
       Sequences::Progress.reconcile!(delivery) if delivery.sequence_enrollment_id
     end
+  rescue ActiveRecord::RecordNotUnique
+    # The unique index owns the race between a provider response and a
+    # signed event. Only a collision with a different attempt is inconclusive.
+    raise unless result == "provider_accepted" && message_id && !topic_arn.empty? &&
+      DeliveryAttempt.where.not(id: id).exists?(topic_arn: topic_arn, provider_message_id: message_id)
+
+    # Record the response without resubmitting or disturbing the other owner.
+    record_response!("unknown", nil)
   end
 end

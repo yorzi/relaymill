@@ -173,6 +173,21 @@ class SesPreflightTest < ActionDispatch::IntegrationTest
     assert_equal %i[production unavailable unavailable unavailable unavailable unmatched], states
   end
 
+  test "malformed nested values never become successful checks or stop independent reads" do
+    stub_account
+    stub_request(:get, IDENTITY).to_return_json(body: @identity.merge(DkimAttributes: 42))
+    stub_feedback([ destination(%w[SEND DELIVERY BOUNCE COMPLAINT]) ], enabled: "true")
+    assert_equal %i[production remaining unavailable unavailable unavailable unavailable covered], states
+    stub_request(:get, IDENTITY).to_return_json(body: @identity.merge(Policies: []))
+    stub_feedback([ nil ])
+    assert_equal %i[production remaining unavailable unavailable unavailable enabled unavailable], states
+    stub_account(quota: @quota.merge(SentLast24Hours: "not a number"))
+    stub_request(:get, IDENTITY).to_return_json(body: @identity.merge(FutureField: true))
+    stub_feedback([ destination(%w[SEND DELIVERY BOUNCE COMPLAINT]) ])
+    assert_equal %i[unavailable unavailable verified signing reject enabled covered], states
+    assert_requested :get, /.*/, times: 12
+  end
+
   test "an identity lookup projects three exact Easy DKIM targets and the custom envelope even while verification is pending" do
     @identity[:DkimAttributes].merge!(SigningAttributesOrigin: "AWS_SES", SigningHostedZone: "dkim.eu-west-1.amazonses.com.",
       Tokens: %w[First second third], Status: "PENDING")

@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261215-51 — Isolate ambiguous SES results within a delivery batch
+
+Reproduced malformed SES JSON interrupting processing, typed values becoming false acceptance IDs and a duplicate ID raising a unique index error. Ran the [response checks](SES_QUALIFICATION.md#check-ambiguous-ses-responses) with intercepted requests. Each three-recipient fixture reached the final recipient exactly once. The first owner kept a conflicting ID and independent signed feedback could settle the held attempt. Only recognized refusal types paired with their expected status qualified for retry review. Focused Rails tests passed 104 runs and 1,640 assertions. The full suite passed 291 runs and 6,058 assertions with no skips and the log audit passed for 24 synthetic values across 16 categories. Four Chromium flows, RuboCop on ten files, Zeitwerk and Brakeman passed. No live provider, DNS or inbox verification.
+
 ### WORK-20261215-48 — Check locked npm inputs before fetching preview dependencies
 
 Ran the [npm input checks](../human/LOCAL_PREVIEW.md#check-npm-inputs-before-packaging). Six simulated cache outcomes and seven invalid lockfile cases passed. Checked all 55, 199 and 39 entries. After populating the verifier cache, Node 24.21.0 and npm 11.19.0 installed 24, 199 and 39 packages offline in temporary directories with strict engine checks. Dependency trees passed, lockfiles and the compiled template matched and all five synthetic message tests passed. Node 24.14.0 was below two template dependencies' requirements. RuboCop and the local Docker preflight passed. The local Ruby advisory check returned zero results for both repositories at database revision `d11a2222ee41`. No npm advisory report, remote CI run or live delivery is claimed.
