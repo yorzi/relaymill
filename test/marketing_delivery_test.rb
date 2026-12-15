@@ -89,6 +89,12 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Accepted by SMTP"
     assert_includes response.body, @smtp[:reply_to]
     refute_match(/SES|without feedback|hard bounce|complaint/i, css_select("#delivery-report").text)
+    %w[delivered bounced complained].each do |filter|
+      get @report_path, params: { results: filter }
+      assert_select "#delivery-report article", count: 1
+      assert_select "#delivery-report details[open]", count: 0
+      assert_select "#delivery-report .report-refresh a[href*='results=']", count: 0
+    end
     get workspace_broadcast_path(@workspace, @broadcast)
     assert_select "#delivery-summary dt", text: "Accepted by SMTP"
     assert_select "#delivery-summary dt", text: "Delivered", count: 0
@@ -427,6 +433,11 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_select "#delivery-report .attempt-history", count: 2
     assert_select "#delivery-report .attempt-history p", text: /Unsubscribed through this message ·/, count: 1
     assert_select "#delivery-report .attempt-history p", text: /SES notification · Complaint/, count: 1
+    get css_select("#delivery-report a").find { |link| link.text == "Show only recipients with complaints" }["href"]
+    assert_select "#delivery-report article", count: 1
+    assert_select "#delivery-report .attempt-history", count: 2
+    assert_select "#delivery-report article button", count: 0
+    assert_select "#delivery-report p", text: /Showing recipients with a complaint/
     [ retried.unsubscribe_digest, URI.decode_www_form(URI(path).query).to_h.fetch("token") ].each do |value|
       refute_includes response.body, value
     end
@@ -1178,6 +1189,48 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_requested :post, ENDPOINT, times: 1
   end
 
+  test "SES receipt filters keep earlier delivery visible after complaint and isolate hard bounces" do
+    reader = @identity
+    bounced = add_sample(1)
+    add_sample(2)
+    @approval = schedule_broadcast
+    DispatchScheduledBroadcastsJob.perform_now
+    with_certificate do
+      { reader => %w[Delivery Complaint Delivery], bounced => %w[Bounce Bounce] }.each do |identity, events|
+        @identity = identity
+        delivery = @broadcast.deliveries.find_by!(contact_id: identity.contact_id)
+        @attempt, = Broadcasts::SubmitDelivery.new(delivery).claim
+        events.each do |event|
+          message = receipt(event)
+          message["mail"]["messageId"] = "receipt-#{identity.id}"
+          post_notification(message)
+          assert_response :no_content
+        end
+      end
+    end
+    @workspace.memberships.sole.update!(role: "viewer", approver: false)
+    sign_in_for_report
+    get workspace_broadcast_path(@workspace, @broadcast)
+    links = css_select(".delivery-summary a").to_h { |link| [ link.text, link["href"] ] }
+    { "1 delivered" => [ reader, "Delivered" ], "1 with complaints" => [ reader, "Complaint" ],
+      "1 with hard bounces" => [ bounced, "Hard bounce" ] }.each do |label, (identity, event)|
+      get links.fetch(label)
+      current = identity == reader ? "Complaint" : "Hard bounce"
+      assert_select "#delivery-report details[open] article", count: 1
+      assert_select "#delivery-report article h3", text: "Contact ##{identity.contact_id} · #{current}"
+      assert_select "#delivery-report article p", text: /SES notification · #{event}/, count: 1
+      assert_select "#delivery-report article button", count: 0
+      refresh = css_select("#delivery-report .report-refresh a").sole["href"]
+      assert_equal links.fetch(label).delete_suffix("#delivery-report"), refresh
+      get refresh, headers: { "X-RelayMill-Report" => "refresh" }
+      assert_select "#delivery-report article", count: 1
+      refute_match(/@example|receipt-\d|arn:aws/, response.body)
+    end
+    get workspace_broadcast_approval_path(@workspace.id + 1, @broadcast, @approval), params: { results: "delivered" }
+    assert_response :not_found
+    assert_not_requested :post, ENDPOINT
+  end
+
   test "broadcast summary links a viewer to the started approval and distinguishes skips from unknowns" do
     withdrawn = add_sample(1)
     @approval = schedule_broadcast
@@ -1218,6 +1271,34 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     get workspace_broadcast_path(@workspace.id + 1, @broadcast), headers: { "X-RelayMill-Report" => "refresh" }
     assert_response :not_found
     assert_requested :post, ENDPOINT, times: 1
+  end
+
+  test "delivery receipt pagination keeps its filter and counts each recipient once" do
+    size = Broadcasts::DeliveryReport::PAGE_SIZE
+    (size + 1).times { |index| add_sample(index) }
+    @approval = schedule_broadcast
+    DispatchScheduledBroadcastsJob.perform_now
+    deliveries = @broadcast.deliveries.order(:id).to_a
+    deliveries.first(size + 1).each do |delivery|
+      attempt, = Broadcasts::SubmitDelivery.new(delivery).claim
+      2.times do
+        attempt.delivery_receipts.create!(event: "delivered", notification_id: SecureRandom.uuid, received_at: Time.current)
+      end
+    end
+    sign_in_for_report
+    get @report_path
+    link = css_select("#delivery-report a").find { |item| item.text == "Show only recipients with a delivery receipt" }
+    get link["href"]
+    assert_select "#delivery-report article", count: size
+    assert_select "#delivery-report p", text: /#{size + 1} delivered/
+    more = css_select("#delivery-report a").find { |item| item.text == "More results" }
+    get more["href"]
+    assert_equal more["href"].delete_suffix("#delivery-report"), css_select("#delivery-report .report-refresh a").sole["href"]
+    assert_select "#delivery-report details[open] article", count: 1
+    assert_select "#delivery-report article h3", text: /Contact ##{deliveries.fetch(size).contact_id} ·/
+    assert_select "#delivery-report article p", text: /SES notification · Delivered/, count: 1
+    assert_select "#delivery-report a", text: "More results", count: 0
+    assert_not_requested :post, ENDPOINT
   end
 
   test "acceptance awaiting feedback is separate from unknown submissions and clears after a late receipt" do

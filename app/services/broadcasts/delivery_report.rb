@@ -3,11 +3,12 @@ module Broadcasts
     PAGE_SIZE = 25
     FILTERS = { "unconfirmed" => "unknown", "awaiting_feedback" => "provider_accepted",
       "failed" => "failed", "suppressed" => "suppressed" }.freeze
+    RECEIPT_EVENTS = %w[delivered bounced complained].freeze
     attr_reader :attempted, :first_attempt_at, :engagement, :current, :accepted, :unsubscribed, :receipts, :rows, :more, :filter, :after, :read_at
 
     def initialize(approval, filter: nil, after: nil, details: true, links: true, at: nil)
       @smtp = approval.sender["provider"] == "smtp"
-      @filter = filter if filters.key?(filter) || filter == "unsubscribed"
+      @filter = filter if filters.key?(filter) || filter == "unsubscribed" || (!smtp? && RECEIPT_EVENTS.include?(filter))
       @after = after.to_s.to_i.clamp(0, 2**63 - 1)
       scope = approval.delivery_rows
       # Keep counts and details on the same snapshot while callbacks arrive.
@@ -25,8 +26,8 @@ module Broadcasts
             .distinct.count(:delivery_id)
           @withdrawals = attempts.where.not(unsubscribed_at: nil)
           @unsubscribed = @withdrawals.distinct.count(:delivery_id)
-          @receipts = DeliveryReceipt.joins(:delivery_attempt).where(delivery_attempt_id: attempts.select(:id))
-            .group(:event).distinct.count("delivery_attempts.delivery_id")
+          @receipt_rows = DeliveryReceipt.joins(:delivery_attempt).where(delivery_attempt_id: attempts.select(:id))
+          @receipts = @receipt_rows.group(:event).distinct.count("delivery_attempts.delivery_id")
           load_page(scope) if details
         end
       end
@@ -48,6 +49,11 @@ module Broadcasts
       choices = filters.filter_map do |key, status|
         [ key, current[status] ] if key != filter && current[status]
       end
+      unless smtp?
+        RECEIPT_EVENTS.each do |event|
+          choices << [ event, receipts[event] ] if event != filter && receipts&.key?(event)
+        end
+      end
       choices << [ "unsubscribed", unsubscribed ] if unsubscribed&.positive? && filter != "unsubscribed"
       choices
     end
@@ -61,6 +67,10 @@ module Broadcasts
     def load_page(scope)
       if filter == "unsubscribed"
         scope = scope.where(id: @withdrawals.select(:delivery_id))
+      elsif RECEIPT_EVENTS.include?(filter)
+        # One delivery may be reported as delivered and later as a complaint.
+        # Keep both events findable without duplicating recipients on a page.
+        scope = scope.where(id: @receipt_rows.where(event: filter).select("delivery_attempts.delivery_id"))
       elsif filter
         scope = scope.where(status: FILTERS.fetch(filter))
       end

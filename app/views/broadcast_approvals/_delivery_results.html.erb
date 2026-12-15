@@ -27,6 +27,12 @@
       <p>Showing submissions with unconfirmed acceptance.</p>
     <% elsif report.filter == "awaiting_feedback" %>
       <p>Showing accepted submissions without delivery feedback.</p>
+    <% elsif report.filter == "delivered" %>
+      <p>Showing recipients whose mail server accepted the message. A later complaint may be the current result.</p>
+    <% elsif report.filter == "bounced" %>
+      <p>Showing recipients with a hard bounce reported by SES.</p>
+    <% elsif report.filter == "complained" %>
+      <p>Showing recipients with a complaint reported by SES.</p>
     <% elsif report.filter == "failed" %>
       <p>Showing failed submissions.</p>
     <% elsif report.filter == "unsubscribed" %>
@@ -35,7 +41,7 @@
       <p>Showing suppressed recipients.</p>
     <% end %>
     <% report.available_filters.each do |filter, _| %>
-      <%= link_to "Show only #{delivery_filter_label(filter)}", workspace_broadcast_approval_path(@workspace, @broadcast, @approval, results: filter, anchor: "delivery-report") %>
+      <%= link_to delivery_filter_action(filter), workspace_broadcast_approval_path(@workspace, @broadcast, @approval, results: filter, anchor: "delivery-report") %>
     <% end %>
     <% if report.rows.empty? %><p>No matching results on this page.</p><% end %>
     <% report.rows.each do |row| %>

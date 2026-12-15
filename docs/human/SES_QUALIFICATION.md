@@ -43,6 +43,12 @@ On a scheduled marketing approval, open **Recipient results**. **Show only uncon
 
 Rebuild the host assets as described in [the browser setup](../../RE_ENTRY.md) after switching revisions. Run `bin/rails test test/marketing_delivery_test.rb` and `bin/test-browser-s0 --marketing` with the local browser. Check the 360 px layout, the suppression and the single accepted row, open the filtered view and return to the full results. The test intercepts submissions. A server's acceptance of a message does not establish inbox placement.
 
+## Find recipients by SES receipt
+
+Open the broadcast summary or **Recipient results** on the associated approval. Choose recipients with a delivery receipt, a hard bounce or a complaint. The heading for each recipient shows the current status. The attempt history shows when each event was first recorded. A contact whose mail server accepted the message and who later complained appears in both filtered lists. Never add the counts together to estimate audience size. Repeated events for one delivery do not create extra rows. The SMTP report has no SES receipt filters.
+
+Run `bin/rails test test/marketing_delivery_test.rb` against isolated test storage. Check overlapping events, a complaint on a retry, viewer access and a second page after 25 distinct deliveries. Run `bundle exec bin/test-browser-s0 --first-broadcast` with the compiled assets. The browser completes the invited review flow, then refreshes the delivery filter and switches to unsubscribes at 360 px. Check that the same recipient appears once in each view and the submission count stays at one. The local test intercepts SES.
+
 ## Check ambiguous SES responses
 
 The [SES SendEmail response](https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_SendEmail.html) identifies an accepted submission with HTTP 200 and a string `MessageId`. RelayMill checks the original JSON before the SDK converts values. It requires 1–256 visible ASCII bytes without spaces for both the response ID and the [SES notification ID in mail.messageId](https://docs.aws.amazon.com/ses/latest/dg/event-publishing-retrieving-sns-contents.html). This is a local matching rule. Acceptance does not establish delivery.

@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261215-60 — Find delivery, hard bounce and complaint receipts on the same report
+
+The [receipt checks](SES_QUALIFICATION.md#find-recipients-by-ses-receipt) retained earlier delivery after a complaint, kept both attempts on a retry, deduplicated the 25-row page boundary and kept SMTP limited to its own results. Replaced an early browser navigation with a wait for the saved subject. The two-account browser drill passed twice, including a 360 px refresh and switching to attributed opt-outs. The previous marketing drill also passed. Core passed 313 tests and 6,535 assertions, the log check, scoped RuboCop, Zeitwerk and Brakeman. All provider events were synthetic.
+
 ### WORK-20261215-59 — Record the packaged reinstall and upgrade drill through a directory alias
 
 The [packaged preview check](LOCAL_PREVIEW.md#repeat-the-acceptance-check) on `8dc0370` passed both refusal cases and recovered the original encrypted contact through loopback HTTPS. `bin/test-upgrade --image "$CORE_IMAGE_ID"` from `a2c7362` kept two opt-outs through upgrade, restart and rollback. One job remained paused during upgrade and restart. Rollback left none. Local synthetic evidence only.
