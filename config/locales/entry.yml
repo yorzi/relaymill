@@ -1,0 +1,76 @@
+en:
+  entry:
+    sign_in: Sign in
+    sign_in_help: Use your account for this RelayMill instance.
+    email: Email
+    password: Password
+    create_account: Create an account
+    register: Create account
+    invite: Invitation code
+    invite_help: Ask your instance operator for an invitation code. Workspace access is assigned separately.
+    account_help: Your language choice will be saved with your new account.
+    account_password: Password (12 characters minimum)
+    setup: Set up this instance
+    setup_help: Create the first operator account and workspace. Use the setup credential from your installer.
+    credential: One-time setup credential
+    workspace_name: First workspace name
+    submit_setup: Create operator and workspace
+    forgot: Forgot your password?
+    reset: Reset your password
+    request_help: Enter your account email. Keep this window open while you check your inbox.
+    request: Request a reset code
+    existing: I already have a code
+    back: Back to sign in
+    choose: Choose a new password
+    code_help: If the email matches an account, check your inbox for a reset code. The code expires after 15 minutes.
+    code: Reset code
+    new_password: New password (12 characters minimum)
+    confirm: Confirm new password
+    change_help: Changing the password signs you out on all devices.
+    change: Change password
+    again: Request a new code
+    changed: Your password has been changed. Sign in again on each device.
+    invalid_login: Email or password is incorrect.
+    invalid_invitation: A valid invitation is required.
+    invalid_account: Check the email address and use a password of at least 12 characters.
+    invalid_setup: Check your email, workspace name and password (at least 12 characters).
+    invalid_password: Enter matching passwords of at least 12 characters and at most 72 bytes.
+    invalid_code: This code is invalid or has expired. Request a new code.
+zh-CN:
+  entry:
+    sign_in: 登录
+    sign_in_help: 请使用此 RelayMill 实例的账号登录。
+    email: 邮箱
+    password: 密码
+    create_account: 创建账号
+    register: 注册
+    invite: 邀请码
+    invite_help: 请向实例运营者索取邀请码。加入工作区还需单独分配权限。
+    account_help: 新账号将使用当前选择的语言。
+    account_password: 密码（至少 12 个字符）
+    setup: 初始化实例
+    setup_help: 请使用安装时生成的一次性凭据，创建首个运营者账号和工作区。
+    credential: 一次性初始化凭据
+    workspace_name: 首个工作区名称
+    submit_setup: 创建运营者账号和工作区
+    forgot: 忘记密码？
+    reset: 重置密码
+    request_help: 请输入账号邮箱。查看收件箱时，请保留此页面。
+    request: 申请重置码
+    existing: 我已有重置码
+    back: 返回登录
+    choose: 设置新密码
+    code_help: 如果此邮箱已注册，请在收件箱中查找重置码。重置码在 15 分钟内有效。
+    code: 重置码
+    new_password: 新密码（至少 12 个字符）
+    confirm: 确认新密码
+    change_help: 修改密码后，所有设备都需要重新登录。
+    change: 修改密码
+    again: 重新申请重置码
+    changed: 密码已修改，请在各设备上重新登录。
+    invalid_login: 邮箱或密码不正确。
+    invalid_invitation: 请输入有效的邀请码。
+    invalid_account: 请检查邮箱，密码至少需要 12 个字符。
+    invalid_setup: 请检查邮箱和工作区名称，密码至少需要 12 个字符。
+    invalid_password: 两次输入的密码必须一致，至少 12 个字符，最多 72 字节。
+    invalid_code: 重置码无效或已过期，请重新申请。

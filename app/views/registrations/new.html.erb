@@ -1,12 +1,13 @@
-<main>
-  <h1>Create an account</h1>
-  <%= form_with url: registration_path do |f| %>
+<% invited = ENV["REGISTRATION_OPEN"] != "true" %>
+<%= render layout: "shared/account_entry", locals: { title: t("entry.create_account"),
+  help: t(invited ? "entry.invite_help" : "entry.account_help"), switch_path: new_registration_path(locale: alternate_locale) } do %>
+  <%= form_with url: registration_path(entry_options) do |f| %>
     <%= render "shared/new_account", form: f %>
-    <% unless ENV["REGISTRATION_OPEN"] == "true" %>
-      <%= f.label :invite_code, "Invitation code" %>
+    <% if invited %>
+      <%= f.label :invite_code, t("entry.invite") %>
       <%= f.password_field :invite_code, autocomplete: "off" %>
     <% end %>
-    <%= f.submit "Create account" %>
+    <%= f.submit t("entry.register") %>
   <% end %>
-  <%= link_to "Sign in", new_session_path %>
-</main>
+  <footer><%= link_to t("entry.sign_in"), new_session_path(entry_options) %></footer>
+<% end %>

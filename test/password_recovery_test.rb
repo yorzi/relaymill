@@ -46,6 +46,27 @@ class PasswordRecoveryTest < ActionDispatch::IntegrationTest
     assert_no_enqueued_jobs
   end
 
+  test "Chinese reset keeps the chosen page language separate from the account language" do
+    get new_session_path(locale: "zh-CN")
+    assert_select "a[href=?]", new_password_path(locale: "zh-CN"), text: "忘记密码？"
+    get new_password_path(locale: "zh-CN")
+    assert_select "a[href=?]", edit_password_path(locale: "zh-CN")
+    assert_no_enqueued_jobs do
+      post password_path(locale: "zh-CN"), params: { email_address: "unknown@example.test", authenticity_token: csrf }
+    end
+    assert_redirected_to edit_password_path(locale: "zh-CN")
+    follow_redirect!
+    assert_select "html[lang=zh-CN] h1", text: "设置新密码"
+    assert_select "a[hreflang=en][href=?]", edit_password_path(locale: "en")
+    patch password_path(locale: "zh-CN"), params: { password: @replacement, token: "bad", authenticity_token: csrf }
+    assert_select "[role=alert]", text: /两次输入/
+    patch password_path(locale: "zh-CN"), params: { password: @replacement, password_confirmation: @replacement,
+      token: "bad", authenticity_token: csrf }
+    assert_select "[role=alert]", text: /已过期/
+    assert_select "a[href=?]", new_password_path(locale: "zh-CN"), text: "重新申请重置码"
+    assert_equal "en", @user.reload.locale
+  end
+
   test "request and confirmation are independent of registration and never grant membership" do
     get new_session_path
     assert_select "a[href=?]", new_password_path

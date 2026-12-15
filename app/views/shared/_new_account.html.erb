@@ -1,4 +1,4 @@
-<%= form.label :email_address, "Email" %>
+<%= form.label :email_address, t("entry.email") %>
 <%= form.email_field :email_address, required: true, autocomplete: "username" %>
-<%= form.label :password, "Password (12 characters minimum)" %>
+<%= form.label :password, t("entry.account_password") %>
 <%= form.password_field :password, required: true, minlength: 12, autocomplete: "new-password" %>

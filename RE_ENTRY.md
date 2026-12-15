@@ -76,13 +76,23 @@ For uncertain results, keep delivery on hold while the operator reconciles recei
 
 Run `bin/rails test test/workspace_guide_test.rb test/broadcast_approval_access_test.rb test/identity_test.rb test/broadcast_approval_test.rb`. With compiled assets run `bundle exec bin/test-browser-s0 --workspace-guide`, repeat with `--approval`, then run without flags to check workspace and admin navigation.
 
+### Choose a language before sign-in
+
+Choose **简体中文** or **English** at the top of the page before entering anything. Switching languages opens an empty form. The first operator and invited users start with the selected language. Invitations still require separate membership and approval assignment. On an existing account, signing in or requesting a reset uses the selected form language without changing your saved preference. Reset mail uses the language stored on the account.
+
+填写表单前，先在页面顶部选择「简体中文」或「English」。切换后会打开空白表单。首次初始化和邀请注册会将所选语言保存到新账号。注册后仍需单独分配工作区和审批权。已有账号登录或重置密码时，页面语言不影响已保存的偏好。重置邮件按账号语言发送。
+
+Run `bin/rails test test/identity_test.rb test/password_recovery_test.rb` with isolated storage. Use `bundle exec bin/test-browser-s0 --first-broadcast` for Chinese bootstrap, invitation and separate reviewer assignment. Run the two [local reset checks](#recover-an-account-password) for the existing account path.
+
 ### Recover an account password
 
 Recovery is off by default. Keep it off until the instance owner has verified the account addresses, approved the dedicated sender and authorized delivery. An enabled deployment uses the separate `password_recovery` section of encrypted Rails credentials. It requires `enabled` set to true, `from_address`, `host`, `ipv4`, `port` (465 or 587), `username` and `password` with the same connection checks as [workspace SMTP](docs/human/SMTP_QUALIFICATION.md). Keep credentials outside the source tree. Workspace senders and marketing settings cannot enable recovery. Run the default queue worker. During recovery drills set `RELAYMILL_PAUSE_DISPATCH=1` in both Web and Worker. Requests, password changes through this form and mail submission stop while paused.
 
+在登录页选择「忘记密码？」。输入账号邮箱，保留原页面，从邮件复制完整重置码，并输入两次新密码。重置码在 15 分钟内有效。重置成功后，所有设备都要重新登录。若看不到入口，请联系实例运营者确认是否已启用密码恢复、投递是否暂停。
+
 From **Sign in**, choose **Forgot your password?**. Enter the account email. Paste the entire code from the message into the form and enter the new password twice. The code lasts 15 minutes. Request a new one if it expires. A successful reset ends this account's browser sessions, then requires a fresh sign-in. It leaves workspace roles, registration, operator status and independent API access unchanged. The form uses the same response for known and unknown email addresses. A delayed, stale or paused job can finish without sending. An uncertain submission is not automatically retried.
 
-Use disposable test storage and run `bin/rails test test/password_recovery_test.rb test/identity_test.rb test/smtp_channel_test.rb`. With the host assets and Chromium installed, run `bundle exec bin/test-browser-s0 --password-recovery`. The browser drill uses an independent temporary database directory, an instance operator, a live Solid Queue worker and a TLS SMTP fixture bound to loopback. It passes the synthetic code in memory to a second browser context, checks that the original desktop must sign in again and confirms the operator still has access. No provider or public inbox is involved.
+Use disposable test storage and run `bin/rails test test/password_recovery_test.rb test/identity_test.rb test/smtp_channel_test.rb`. With the host assets and Chromium installed, run `bundle exec bin/test-browser-s0 --password-recovery` and repeat with `--password-recovery-zh`. The browser drill uses an independent temporary database directory, an instance operator, a live Solid Queue worker and a TLS SMTP fixture bound to loopback. It passes the synthetic code in memory to a second browser context, checks that the original desktop must sign in again and confirms the operator still has access. No provider or public inbox is involved.
 
 ### Initialize an instance
 

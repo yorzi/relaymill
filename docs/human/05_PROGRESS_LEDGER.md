@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261215-62 — Carry the chosen language through setup, invitation, sign-in and password reset
+
+The [entry checks](../../RE_ENTRY.md#choose-a-language-before-sign-in) passed for the first operator, an invited reviewer and a returning user. The forms keep the original return path and leave established account preferences intact. Local TLS SMTP verified English at 390 px and Chinese at 320 px, including message subject, reset confirmation, sign-in on the phone and sign-out on the original desktop. The two-account broadcast, workspace guide and admin navigation passed. Core passed 321 tests with 6,670 assertions, the synthetic log check, scoped RuboCop, Zeitwerk and Brakeman. No public inbox, external provider or live account was used.
+
 ### WORK-20261215-61 — Let each member choose the workspace language
 
 The [workspace language checks](../../RE_ENTRY.md#change-the-workspace-language) passed on a 1280 px desktop and a 360 px viewport. A new reviewer saved Chinese before membership, kept it after joining and had no administrator links. The author stayed in English. The guide retained its temporary language switch. Both contact and post-send review languages, Chinese permissions and export, and desktop and touch admin navigation passed. Core passed 316 tests with 6,595 assertions, the synthetic log check, scoped RuboCop, Zeitwerk and Brakeman. No real delivery or full translation claim.

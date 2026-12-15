@@ -1,4 +1,6 @@
 class RegistrationsController < ApplicationController
+  include EntryLanguage
+
   skip_before_action :require_authentication
 
   def new
@@ -6,15 +8,15 @@ class RegistrationsController < ApplicationController
 
   def create
     unless RegistrationGate.open_for?(params[:invite_code].to_s)
-      flash.now[:alert] = "A valid invitation is required."
+      @entry_error = t("entry.invalid_invitation")
       return render :new, status: :unprocessable_content
     end
 
-    user = User.create!(params.permit(:email_address, :password))
+    user = User.create!(params.permit(:email_address, :password).merge(locale: I18n.locale.to_s))
     start_session(user)
     redirect_to root_path, status: :see_other
   rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique
-    flash.now[:alert] = "Check the email address and use a password of at least 12 characters."
+    @entry_error = t("entry.invalid_account")
     render :new, status: :unprocessable_content
   end
 end

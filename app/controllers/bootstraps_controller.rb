@@ -1,4 +1,6 @@
 class BootstrapsController < ApplicationController
+  include EntryLanguage
+
   skip_before_action :require_authentication
 
   def new
@@ -7,14 +9,14 @@ class BootstrapsController < ApplicationController
 
   def create
     user = InstanceBootstrap.claim!(token: params[:token].to_s, email_address: params[:email_address],
-      password: params[:password], workspace_name: params[:workspace_name])
+      password: params[:password], workspace_name: params[:workspace_name], locale: I18n.locale.to_s)
     destination = destination_after_login
     start_session(user)
     redirect_to destination || root_path, status: :see_other
   rescue InstanceBootstrap::Unavailable
     head :not_found
   rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique
-    flash.now[:alert] = "Check your email, workspace name and password (at least 12 characters)."
+    @entry_error = t("entry.invalid_setup")
     render :new, status: :unprocessable_content
   end
 end

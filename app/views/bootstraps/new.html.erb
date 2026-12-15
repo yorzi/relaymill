@@ -1,11 +1,11 @@
-<main>
-  <h1>Set up this instance</h1>
-  <%= form_with url: bootstrap_path do |f| %>
-    <%= f.label :token, "One-time setup credential" %>
+<%= render layout: "shared/account_entry", locals: { title: t("entry.setup"), help: t("entry.setup_help"),
+  switch_path: new_bootstrap_path(locale: alternate_locale) } do %>
+  <%= form_with url: bootstrap_path(entry_options) do |f| %>
+    <%= f.label :token, t("entry.credential") %>
     <%= f.password_field :token, required: true, autocomplete: "off" %>
     <%= render "shared/new_account", form: f %>
-    <%= f.label :workspace_name, "First workspace name" %>
+    <%= f.label :workspace_name, t("entry.workspace_name") %>
     <%= f.text_field :workspace_name, required: true %>
-    <%= f.submit "Create operator and workspace" %>
+    <%= f.submit t("entry.submit_setup") %>
   <% end %>
-</main>
+<% end %>

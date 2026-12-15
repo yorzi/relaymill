@@ -1,0 +1,14 @@
+<% turbo_exempts_page_from_cache %>
+<% content_for :page_language, I18n.locale.to_s %>
+<% content_for :page_title, "#{title} · RelayMill" %>
+<main class="account-entry" lang="<%= I18n.locale %>">
+  <header class="home-bar">
+    <%= render "shared/brand" %>
+    <%= link_to (alternate_locale == "en" ? "English" : "简体中文"), switch_path,
+      lang: alternate_locale, hreflang: alternate_locale, data: { turbo: false } %>
+  </header>
+  <h1><%= title %></h1>
+  <p><%= help %></p>
+  <% if @entry_error %><p role="alert"><%= @entry_error %></p><% end %>
+  <%= yield %>
+</main>

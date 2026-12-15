@@ -13,11 +13,11 @@ class InstanceBootstrap < ApplicationRecord
     token
   end
 
-  def self.claim!(token:, email_address:, password:, workspace_name:)
+  def self.claim!(token:, email_address:, password:, workspace_name:, locale: "en")
     transaction do
       grant = find_by(id: 1, operator_id: nil, token_digest: Digest::SHA256.hexdigest(token))
       raise Unavailable unless grant && grant.expires_at.future?
-      user = User.create!(email_address: email_address, password: password)
+      user = User.create!(email_address: email_address, password: password, locale: locale)
       workspace = Workspace.create!(name: workspace_name)
       workspace.memberships.create!(user: user, role: "admin")
       grant.update!(operator: user, token_digest: nil)
