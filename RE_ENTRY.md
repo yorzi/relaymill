@@ -2,6 +2,10 @@
 
 Core owns the Rails host, account sessions, workspace memberships and first-operator setup. Read the [baseline receipt](SPEC_BASELINE.md), [runtime decision](docs/agent/05_SPEC_DELTA_PROTOCOL.md#runtime-decision--2026-12-06) and [acceptance matrix](docs/agent/06_ACCEPTANCE_MATRIX.md). The application supports bearer-based draft suggestions. Host OAuth remains pending.
 
+### Inspect a saved SES sender
+
+In **Email channel**, an instance operator who administers the selected workspace can run the [read-only SES checks](docs/human/SES_QUALIFICATION.md#run-a-read-only-ses-preflight) separately from the local marketing checks and test email. Obtain authorization for provider access first. Leave marketing disabled during qualification. For offline verification use `bin/rails test test/ses_preflight_test.rb test/ses_setup_test_email_test.rb test/ses_channel_test.rb test/marketing_delivery_test.rb` and, with compiled assets, `bundle exec bin/test-browser-s0 --ses-channel`.
+
 ### Check optional campaign extensions
 
 An installed channel may register through `RelayMill::Channels::Registry`. Its optional `campaign_link(workspace_id, locale)` returns a `RelayMill::Channels::Campaigns::Link` with a label and an absolute local path for the selected workspace. Only use this for navigation. The destination must authenticate the session and check current workspace membership and permissions. The recurring broadcast job also calls `dispatch_campaigns_due(now)` on participating channels with its UTC clock. Extensions must recheck the pause, permission, frozen request and unique claim before any external operation. A failing extension emits a fixed warning and leaves other handlers available.

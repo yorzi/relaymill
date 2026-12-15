@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261215-25 — Inspect the saved SES sender and receipt route without sending
+
+The [operator preflight](../../RE_ENTRY.md#inspect-a-saved-ses-sender) passed 73 focused tests with 990 assertions and 265 overall with 4,235. Chromium 159 exercised the separate checks and test action at 360 px. WebMock intercepted regional account, quota, exact domain, DKIM, MAIL FROM, configuration set and SNS routing reads. Stale revisions, pauses and access errors cannot produce a fresh success. No live provider, DNS, inbox, certificate, send or release evidence.
+
 ### WORK-20261215-18 — Share the approval decision and schedule clock with optional channel extensions
 
 The [extension checks](../../RE_ENTRY.md#check-optional-campaign-extensions) passed 90 focused tests with 1,203 assertions and 256 overall with 4,144. Workspace changes selected a different local link. Invalid paths and a failing extension left the host and other handlers available. The scheduling clock respected pause. The browser rehearsal completed the existing invited review, one intercepted email request, one deduplicated receipt and one opt-out. No external call or new role.

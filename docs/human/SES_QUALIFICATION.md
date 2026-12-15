@@ -17,6 +17,18 @@ The panel uses the approval checks for the workspace and saved sender revision, 
 
 Run `bin/rails test test/marketing_delivery_test.rb test/ses_channel_test.rb` and `bin/test-browser-s0 --ses-channel` with rebuilt assets. Verify disabled settings, a changed channel, each missing attestation and the separately intercepted account and test actions.
 
+## Run a read-only SES preflight
+
+With permission to read the intended AWS account, save the sender and region and choose **Run read-only SES checks** in **Email channel**. Only an instance operator who also administers the selected workspace sees this action. Opening the page does not contact SES. A dispatch pause prevents the preflight. Do not resume dispatch just to run it. An outdated channel form or a rotation during the check discards the report. Review the current sender before trying again.
+
+1. [GetAccount](https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_GetAccount.html) checks sending and sandbox status. [SendQuota](https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_SendQuota.html) gives a regional snapshot. RelayMill rounds remaining capacity down to whole recipients. A positive number neither reserves capacity nor overrides restrictions.
+2. [GetEmailIdentity](https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_GetEmailIdentity.html) checks the exact domain after the saved From address's @ sign, DKIM signing status and [custom MAIL FROM](https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_MailFromAttributes.html) subdomain and fallback behavior. No parent domain or individual address is substituted. Compare the specific subdomain and DNS records with your plan separately.
+3. An operator can stage the encrypted SES profile with `enabled: false`. Its workspace, sender, region and channel revision must match, with a valid set name and a topic ARN for that region. Otherwise the two route checks are skipped. [GetConfigurationSet](https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_GetConfigurationSet.html) checks the set's sending flag. [GetConfigurationSetEventDestinations](https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_GetConfigurationSetEventDestinations.html) checks whether enabled destinations on the configured SNS topic together cover send, delivery, bounce and complaint events. Verify subscriptions, certificate trust and actual receipt handling separately.
+
+Each lookup uses the saved regional client once, with a two-second connect timeout and a three-second read timeout. If one fails, review the remaining results independently. No report is stored. The checks cannot validate DNS or signed message headers, approve a broadcast, send a message or establish inbox placement.
+
+Repeat the [offline tests](../../RE_ENTRY.md#inspect-a-saved-ses-sender) with synthetic credentials. Expect only intercepted reads during preflight, no job or delivery, separate findings for access failures, and a cleared report after leaving the page. The browser scenario then tests the existing message action with a simulated timeout.
+
 ## Separate unconfirmed submissions from missing delivery feedback
 
 On a scheduled marketing approval, open **Recipient results**. **Show only unconfirmed** lists attempts for which acceptance is unknown. **Show only accepted without feedback** lists messages already accepted by SES without a recorded delivery, hard bounce or complaint. A Send notification can establish acceptance. A later delivery, bounce or complaint moves the row out of this second filter. A late Send notification cannot undo a stronger result. Counts above the list always cover the whole approval. Neither filter sends or retries a message. Missing feedback alone is not evidence of failure.

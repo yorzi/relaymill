@@ -2,12 +2,24 @@ class SesChannelsController < ApplicationController
   before_action :require_workspace_admin
 
   def show
+    no_store
     @account = @workspace.channel_accounts.find_by(provider: "aws_ses")
     @smtp_settings = RelayMill::Senders::SmtpSettings.for_workspace(@workspace.id)
     @smtp_account = @workspace.channel_accounts.find_by(provider: "smtp")
     @smtp_active = @smtp_settings&.matches?(@smtp_account) if @smtp_account
   rescue ActiveRecord::Encryption::Errors::Base
     head :service_unavailable
+  end
+
+  def preflight
+    return head :forbidden unless current_user.instance_operator?
+
+    show
+    return if performed?
+    return head :not_found unless @account
+
+    @ses_report = RelayMill::Senders::Registry.fetch(:aws_ses).preflight(account: @account, revision: params[:channel_revision])
+    render :show, status: @ses_report == :stale ? :conflict : :ok
   end
 
   def account_status

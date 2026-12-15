@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S2/S4 · FR-07 partial · SES channel diagnostics | Repeat the [saved sender tests](../../RE_ENTRY.md#inspect-a-saved-ses-sender). | PASS · LOCAL · WORK-20261215-25 · Intercepted SES reads only during preflight. No marketing activation, delivery or external verification. |
 | S2/S3 · FR-07, FR-10 partial · optional campaigns | Run [the extension and existing review checks](../../RE_ENTRY.md#check-optional-campaign-extensions). | PASS · LOCAL · WORK-20261215-18 · Local navigation, isolated scheduling and existing approval decisions. Channel-specific activity needs its own verification. |
 | S2/S4 · FR-10 partial · extension events | Run the [committed review checks](../../RE_ENTRY.md#observe-committed-reviews). | PASS · LOCAL · WORK-20261215-13 · Version references only, no events on rollback, isolated failures, resolved outcomes and full suppression. External notifications and live transport remain open. |
 | S1/S2 · FR-01, FR-02, FR-07 and FR-10 partial · workspace requests | Run [the separate author and reviewer checks](../../RE_ENTRY.md#follow-approval-requests-across-accounts). | PASS · LOCAL · WORK-20261215-11 · Workspace isolation, read-only lists, sequence revisions, two accounts, explicit operator fixtures, queued dispatch to intercepted SES, deduplicated local receipt and browser opt-out. External notifications, live delivery and independent human use remain open. |

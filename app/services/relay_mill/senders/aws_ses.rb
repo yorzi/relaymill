@@ -60,15 +60,7 @@ module RelayMill
         client = client_for(account)
         return :configuration unless client
 
-        result = client.get_account
-        return :disabled if result.sending_enabled == false
-        return :unavailable unless result.sending_enabled == true
-
-        case result.production_access_enabled
-        when true then :production
-        when false then :sandbox
-        else :unavailable
-        end
+        account_state(client.get_account)
       rescue ActiveRecord::Encryption::Errors::Base, KeyError
         :configuration
       rescue Seahorse::Client::NetworkingError
@@ -77,14 +69,40 @@ module RelayMill
         [ 401, 403 ].include?(error.context.http_response.status_code) ? :denied : :unavailable
       end
 
-      def self.client_for(account)
+      def self.account_state(result)
+        return :disabled if result.sending_enabled == false
+        return :unavailable unless result.sending_enabled == true
+
+        case result.production_access_enabled
+        when true then :production
+        when false then :sandbox
+        else :unavailable
+        end
+      end
+
+      def self.preflight(account:, revision:)
+        return :paused if Broadcasts.dispatch_paused?
+        return :stale unless revision == account.updated_at.utc.iso8601(6)
+
+        client = client_for(account, open_timeout: 2, read_timeout: 3)
+        return :configuration unless client
+
+        report = SesPreflight.new(client, account).call
+        return :stale unless account.reload.updated_at.utc.iso8601(6) == revision
+
+        report
+      rescue ActiveRecord::Encryption::Errors::Base, KeyError
+        :configuration
+      end
+
+      def self.client_for(account, open_timeout: 10, read_timeout: 20)
         return nil unless account.provider == "aws_ses" && ChannelAccount::SES_REGIONS.include?(account.region)
 
         OutboundCalls.check_transactions!
         keys = account.credentials
         Aws::SESV2::Client.new(region: account.region, endpoint: "https://email.#{account.region}.amazonaws.com",
           credentials: Aws::Credentials.new(keys.fetch("access_key_id"), keys.fetch("secret_access_key")),
-          http_open_timeout: 10, http_read_timeout: 20, retry_mode: "standard", max_attempts: 1)
+          http_open_timeout: open_timeout, http_read_timeout: read_timeout, retry_mode: "standard", max_attempts: 1)
       end
       private_class_method :client_for
     end

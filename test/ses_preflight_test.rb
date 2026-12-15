@@ -1,0 +1,215 @@
+require_relative "../config/environment"
+require "rails/test_help"
+require "webmock/minitest"
+
+class SesPreflightTest < ActionDispatch::IntegrationTest
+  self.use_transactional_tests = false
+  include WebMock::API
+
+  API = "https://email.eu-west-1.amazonaws.com/v2/email"
+  DOMAIN = "news.example.test"
+  IDENTITY = "#{API}/identities/#{DOMAIN}"
+  SET = "#{API}/configuration-sets/saved-route"
+  TOPIC = "arn:aws:sns:eu-west-1:123456789012:private-topic"
+
+  setup do
+    @prefix = Rack::Attack.cache.prefix
+    Rack::Attack.cache.prefix = "preflight-#{SecureRandom.hex(6)}"
+    @workspace = Workspace.create!(name: "Station")
+    @password = SecureRandom.hex(16)
+    @user = User.create!(email_address: "#{SecureRandom.hex(6)}@example.test", password: @password)
+    @membership = @workspace.memberships.create!(user: @user, role: "admin")
+    @account = @workspace.configure_ses!(region: "eu-west-1", from_address: "operator@News.example.test",
+      access_key_id: SecureRandom.hex(10), secret_access_key: SecureRandom.hex(20))
+    @revision = @account.updated_at.utc.iso8601(6)
+    @settings = { enabled: false, workspace_id: @workspace.id, from_address: @account.from_address, region: @account.region,
+      channel_revision: @revision, topic_arn: TOPIC, configuration_set: "saved-route" }
+    Rails.application.config.x.ses_marketing = { "channel_#{@account.id}".to_sym => @settings }
+    @quota = { Max24HourSend: 200, SentLast24Hours: 10.5, MaxSendRate: 1.5 }
+    @identity = { IdentityType: "DOMAIN", VerifiedForSendingStatus: true, VerificationStatus: "SUCCESS",
+      DkimAttributes: { SigningEnabled: true, Status: "SUCCESS" },
+      MailFromAttributes: { MailFromDomain: "bounce.#{DOMAIN}", MailFromDomainStatus: "SUCCESS", BehaviorOnMxFailure: "REJECT_MESSAGE" } }
+  end
+
+  teardown do
+    Rack::Attack.cache.prefix = @prefix
+    Rails.application.config.x.ses_marketing = {}
+    @bootstrap&.destroy!
+    @workspace.destroy!
+    @user.destroy!
+    assert_not_requested :post, /.*/
+  end
+
+  test "the operator checks the saved regional route while marketing stays off" do
+    sign_in
+    get workspace_ses_channel_path(@workspace)
+    assert_select "#ses-preflight button", text: "Run read-only SES checks"
+    assert_select "#ses-preflight input[name=channel_revision][value=?]", @revision
+    assert_not_requested :any, /.*/
+    stub_account
+    stub_request(:get, IDENTITY).to_return_json(body: @identity)
+    stub_feedback([ destination(%w[SEND DELIVERY]), destination(%w[BOUNCE COMPLAINT]) ])
+    assert_no_difference %w[Delivery.count DeliveryAttempt.count BroadcastApproval.count SolidQueue::Job.count] do
+      post @path, params: @params.merge(region: "us-west-2", from_address: "someone@other.test", configuration_set: "other")
+    end
+    assert_response :success
+    assert_includes response.headers.fetch("Cache-Control"), "no-store"
+    assert_select "#ses-preflight li", count: 7
+    [ /production access/, /189 more recipients.*1.5 per second/, /domain verified/, /signing enabled/,
+      /reject messages/, /enabled on this set/, /cover send, delivery, bounce and complaint/ ].each do |match|
+      assert_select "#ses-preflight li", text: match
+    end
+    [ TOPIC, "saved-route", *@account.credentials.values ].each { |value| refute_includes response.body, value }
+    assert_equal @revision, @account.reload.updated_at.utc.iso8601(6)
+    assert_nil Broadcasts::MarketingProfile.for(@account)
+    get workspace_ses_channel_path(@workspace)
+    assert_select "#ses-preflight li", count: 0
+    assert_requested :get, /.*/, times: 4
+  end
+
+  test "an operator must still administer the selected workspace and post with CSRF" do
+    sign_in(operator: false)
+    get workspace_ses_channel_path(@workspace)
+    assert_select "#ses-preflight", count: 0
+    post @path, params: @params
+    assert_response :forbidden
+    grant_operator
+    post @path, params: @params.except(:authenticity_token)
+    assert_response :unprocessable_content
+    post preflight_workspace_ses_channel_path(-1), params: @params
+    assert_response :not_found
+    @membership.update!(role: "editor")
+    post @path, params: @params
+    assert_response :forbidden
+    assert_not_requested :any, /.*/
+  end
+
+  test "pause and stale revisions stop reads and rotation during the last read discards every finding" do
+    sign_in
+    previous = ENV["RELAYMILL_PAUSE_DISPATCH"]
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = "1"
+    post @path, params: @params
+    assert_select "#ses-preflight [role=alert]", text: /paused/
+    assert_select "#ses-preflight button", count: 0
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = "0"
+    post @path, params: @params.merge(channel_revision: "stale")
+    assert_response :conflict
+    assert_not_requested :any, /.*/
+    stub_account
+    stub_request(:get, IDENTITY).to_return_json(body: @identity)
+    stub_request(:get, SET).to_return_json(body: {})
+    stub_request(:get, "#{SET}/event-destinations").to_return do
+      @account.update!(credentials: { access_key_id: SecureRandom.hex(10), secret_access_key: SecureRandom.hex(20) }.stringify_keys)
+      { body: "{}" }
+    end
+    post @path, params: @params
+    assert_response :conflict
+    assert_select "#ses-preflight [role=alert]", text: /channel changed/
+    assert_select "#ses-preflight li", count: 0
+  ensure
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = previous
+  end
+
+  test "incomplete identity, sandbox, fallback, paused set and misrouted events stay distinct" do
+    stub_account(production: false)
+    @identity[:VerificationStatus] = "PENDING"
+    @identity[:DkimAttributes][:SigningEnabled] = false
+    @identity[:MailFromAttributes][:BehaviorOnMxFailure] = "USE_DEFAULT_VALUE"
+    stub_request(:get, IDENTITY).to_return_json(body: @identity)
+    stub_feedback([ destination(%w[SEND DELIVERY]), destination(%w[BOUNCE], enabled: false),
+      destination(%w[COMPLAINT], topic: "#{TOPIC}-other") ], enabled: false)
+    assert_equal %i[sandbox remaining verify_domain check_dkim fallback check_set check_events], states
+    @identity[:MailFromAttributes][:MailFromDomain] = "different#{DOMAIN}"
+    @identity[:IdentityType] = "EMAIL_ADDRESS"
+    @identity[:VerificationStatus] = "SUCCESS"
+    stub_request(:get, IDENTITY).to_return_json(body: @identity)
+    assert_equal %i[verify_domain check_dkim check_mail_from], states[2, 3]
+  end
+
+  test "only exact operator bindings allow the set queries" do
+    stub_account
+    stub_request(:get, IDENTITY).to_return_json(body: {})
+    original = @settings.dup
+    [ { channel_revision: "old" }, { workspace_id: -1 }, { region: "us-east-1" }, { from_address: "different@example.test" },
+      { topic_arn: TOPIC.sub("eu-west-1", "us-east-1") }, { configuration_set: "../other" } ].each do |change|
+      @settings.replace(original.merge(change))
+      assert_equal %i[production remaining verify_domain check_dkim check_mail_from unmatched], states
+    end
+    assert_not_requested :get, %r{/configuration-sets}
+  end
+
+  test "quota never overstates a partial recipient and tolerates absent or unlimited values" do
+    @settings.clear
+    stub_request(:get, IDENTITY).to_return_json(body: {})
+    [ [ { SentLast24Hours: 199.2 }, :exhausted ], [ { SentLast24Hours: 201 }, :exhausted ],
+      [ { Max24HourSend: -1 }, :unlimited ], [ { Max24HourSend: -2 }, :unavailable ],
+      [ { SentLast24Hours: nil }, :unavailable ], [ { MaxSendRate: 0 }, :unavailable ] ].each do |change, expected|
+      stub_account(quota: @quota.merge(change))
+      assert_equal expected, states[1]
+    end
+  end
+
+  test "partial failures retain independent checks without reflecting raw errors or retrying" do
+    sign_in
+    @user.update!(locale: "zh-CN")
+    stub_request(:get, "#{API}/account").to_timeout
+    stub_request(:get, IDENTITY).to_return_json(status: 404, body: { message: "hidden-provider-data" })
+    stub_request(:get, SET).to_return_json(status: 403, body: { message: "hidden-provider-data" })
+    stub_request(:get, "#{SET}/event-destinations").to_return_json(status: 503, body: {})
+    post @path, params: @params
+    assert_response :success
+    assert_select "#ses-preflight li", text: /未找到资源/, count: 3
+    assert_select "#ses-preflight li", text: /拒绝访问/, count: 1
+    assert_select "#ses-preflight li", text: /暂时无法取得 SES 账号状态/, count: 1
+    assert_select "#ses-preflight li", text: /未取得可靠结果/, count: 2
+    refute_includes response.body, "hidden-provider-data"
+    assert_requested :get, /.*/, times: 4
+  end
+
+  test "a malformed response and non-finite quota do not produce a success" do
+    @settings.clear
+    stub_account(quota: @quota.merge(SentLast24Hours: "NaN"))
+    stub_request(:get, IDENTITY).to_return(body: "{")
+    assert_equal %i[production unavailable unavailable unavailable unavailable unmatched], states
+  end
+
+  test "the adapter rejects an open transaction or unsupported region before network access" do
+    ActiveRecord::Base.transaction { assert_raises(OutboundCalls::OpenTransaction) { states } }
+    @account.region = "unsupported"
+    assert_equal :configuration, RelayMill::Senders::AwsSes.preflight(account: @account, revision: @revision)
+    assert_not_requested :any, /.*/
+  end
+
+  private
+
+  def grant_operator
+    @bootstrap = InstanceBootstrap.create!(id: 1, operator: @user, expires_at: 1.minute.ago)
+  end
+
+  def sign_in(operator: true)
+    grant_operator if operator
+    get new_session_path
+    token = css_select('meta[name="csrf-token"]').sole["content"]
+    post session_path, params: { email_address: @user.email_address, password: @password, authenticity_token: token }
+    get workspace_ses_channel_path(@workspace)
+    @path = preflight_workspace_ses_channel_path(@workspace)
+    @params = { authenticity_token: css_select('meta[name="csrf-token"]').sole["content"], channel_revision: @revision }
+  end
+
+  def stub_account(quota: @quota, production: true)
+    stub_request(:get, "#{API}/account").to_return_json(body: { SendingEnabled: true, ProductionAccessEnabled: production, SendQuota: quota })
+  end
+
+  def destination(events, enabled: true, topic: TOPIC)
+    { Name: "route", Enabled: enabled, MatchingEventTypes: events, SnsDestination: { TopicArn: topic } }
+  end
+
+  def stub_feedback(destinations, enabled: true)
+    stub_request(:get, SET).to_return_json(body: { ConfigurationSetName: "saved-route", SendingOptions: { SendingEnabled: enabled } })
+    stub_request(:get, "#{SET}/event-destinations").to_return_json(body: { EventDestinations: destinations })
+  end
+
+  def states
+    RelayMill::Senders::AwsSes.preflight(account: @account, revision: @revision).values.map(&:state)
+  end
+end

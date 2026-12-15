@@ -12,6 +12,9 @@
       <%= button_to "Send test email to me", test_email_workspace_ses_channel_path(@workspace) %>
     <% end %>
     <%= render "ses_channels/marketing_check", account: @account %>
+    <% if current_user.instance_operator? %>
+      <%= render "ses_channels/preflight", account: @account, report: @ses_report, url: preflight_workspace_ses_channel_path(@workspace, anchor: "ses-preflight") %>
+    <% end %>
   <% end %>
   <%= render "smtp_channels/settings", chinese: current_user.locale == "zh-CN" %>
 </main>

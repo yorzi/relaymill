@@ -102,6 +102,8 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
     WebMock.disable_net_connect!
     WebMock.stub_request(:get, "https://email.eu-west-1.amazonaws.com/v2/email/account")
       .to_return_json(body: { SendingEnabled: false })
+    identity_request = WebMock.stub_request(:get, "https://email.eu-west-1.amazonaws.com/v2/email/identities/example.test")
+      .to_return_json(body: { IdentityType: "DOMAIN", VerificationStatus: "SUCCESS", VerifiedForSendingStatus: true })
     setup_request = WebMock.stub_request(:post, "https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails")
       .to_timeout
   end
@@ -348,4 +350,5 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
       second.outcome == "provider_accepted" && first.delivery_id == second.delivery_id
   end
   WebMock.assert_requested(setup_request, times: 1) if setup_request
+  WebMock.assert_requested(identity_request, times: 1) if identity_request
 end

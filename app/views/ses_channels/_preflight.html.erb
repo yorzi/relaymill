@@ -1,0 +1,24 @@
+<% locale = current_user.locale %>
+<section id="ses-preflight" class="local-checks" aria-labelledby="ses-preflight-heading" tabindex="-1">
+  <h2 id="ses-preflight-heading"><%= t("ses_preflight.title", locale: locale) %></h2>
+  <p><%= t("ses_preflight.scope", locale: locale, domain: account.from_address.split("@").last.downcase, region: account.region) %></p>
+  <% if report.is_a?(Hash) %>
+    <div role="status" data-turbo-temporary>
+      <ul>
+        <% report.each do |key, check| %>
+          <% scope = key == :account ? "ses_status" : "ses_preflight" %>
+          <li><strong><%= t("ses_preflight.labels.#{key}", locale: locale) %></strong> · <%= t("#{scope}.#{check.state}", locale: locale, **check.values) %></li>
+        <% end %>
+      </ul>
+      <p class="field-help"><%= t("ses_preflight.limits", locale: locale) %></p>
+    </div>
+  <% elsif report %>
+    <p role="alert"><%= t("ses_preflight.#{report}", locale: locale) %></p>
+  <% end %>
+  <% if Broadcasts.dispatch_paused? %>
+    <% unless report == :paused %><p><%= t("ses_preflight.paused", locale: locale) %></p><% end %>
+  <% else %>
+    <%= button_to t("ses_preflight.run", locale: locale), url, form: { data: { turbo: false } },
+      params: { workspace_id: account.workspace_id, channel_revision: account.updated_at.utc.iso8601(6) } %>
+  <% end %>
+</section>

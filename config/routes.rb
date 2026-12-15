@@ -56,6 +56,7 @@ Rails.application.routes.draw do
       post :add_identity, on: :member
     end
     resource :ses_channel, only: %i[show update] do
+      post :preflight
       post :account_status
       post :test_email
     end

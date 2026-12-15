@@ -48,6 +48,16 @@ module Broadcasts
       findings
     end
 
+    # Check the saved receipt route before enabling marketing. Never take a
+    # configuration set name or topic from a diagnostic request.
+    def self.ses_feedback(account)
+      config = settings(account)
+      return unless account.provider == "aws_ses" && config.is_a?(Hash)
+      return if issues(account, config).intersect?(%i[sender configuration_set topic])
+
+      config.slice(:configuration_set, :topic_arn)
+    end
+
     def self.issues(account, config)
       findings = []
       if account.smtp?

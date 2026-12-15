@@ -25,7 +25,15 @@ try {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
   assert.equal(await page.getByLabel("Access key ID", { exact: true }).inputValue(), "")
   assert.equal(await page.getByLabel("Secret access key").inputValue(), "")
+  const preflight = page.locator("#ses-preflight")
+  assert.equal(await preflight.getByRole("status").count(), 0)
+  await preflight.getByRole("button", { name: "Run read-only SES checks" }).click()
+  await preflight.getByText(/domain verified for sending/).waitFor()
+  await preflight.getByText(/account sending disabled/).waitFor()
+  await preflight.getByText(/Skipped/).waitFor()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
   await page.getByRole("button", { name: "Check SES account status" }).click()
+  await preflight.getByRole("status").waitFor({ state: "detached" })
   await page.getByRole("status").filter({ hasText: "account sending disabled" }).waitFor()
   await page.getByRole("button", { name: "Send test email to me" }).click()
   await page.getByRole("status").filter({ hasText: "acceptance is unknown" }).waitFor()
@@ -49,7 +57,7 @@ try {
     await page.reload()
     assert.equal(await sender.locator("option:checked").textContent(), label)
   }
-  console.log("Chromium " + browser.version() + " checked SES timeout, SMTP activation and switching senders at 360 px")
+  console.log("Chromium " + browser.version() + " checked read-only SES preflight, SES timeout, SMTP activation and switching senders at 360 px")
 } finally {
   await browser.close()
 }
