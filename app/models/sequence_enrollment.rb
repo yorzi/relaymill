@@ -3,8 +3,8 @@ class SequenceEnrollment < ApplicationRecord
   belongs_to :sequence_version
   has_many :deliveries
   belongs_to :current_step, class_name: "SequenceStep", optional: true
-  belongs_to :source_delivery, class_name: "Delivery"
-  belongs_to :source_attempt, class_name: "DeliveryAttempt"
+  belongs_to :source_delivery, class_name: "Delivery", optional: true
+  belongs_to :source_attempt, class_name: "DeliveryAttempt", optional: true
   attr_readonly :workspace_id, :sequence_id, :sequence_version_id, :source_delivery_id, :source_attempt_id,
     :notification_id, :occurred_at, :period_start, :contact_id, :channel_identity_id, :address_version
   scope :open_records, -> { where(status: %w[running paused]) }
@@ -12,6 +12,8 @@ class SequenceEnrollment < ApplicationRecord
   def self.suppress!(workspace_id, digest, contact_id: nil, topic: TopicUnsubscribe::ALL_TOPICS)
     entries = open_records.where(workspace_id: workspace_id)
     matching = entries.where(source_attempt_id: DeliveryAttempt.where(address_digest: digest).select(:id))
+    identities = ChannelIdentity.where(workspace_id: workspace_id, channel_type: "email", address_digest: digest)
+    matching = matching.or(entries.where(source_attempt_id: nil, channel_identity_id: identities.select(:id)))
     matching = matching.or(entries.where(contact_id: contact_id)) if contact_id
     unless topic == TopicUnsubscribe::ALL_TOPICS
       matching = matching.where(sequence_version_id: SequenceStep.where(topic: topic).select(:sequence_version_id))
@@ -23,10 +25,25 @@ class SequenceEnrollment < ApplicationRecord
     ChannelIdentity.find_by(workspace_id: workspace_id, contact_id: contact_id, id: channel_identity_id, channel_type: "email")
   end
 
+  def source_digest
+    key = sequence_version.connector_source
+    return source_attempt&.address_digest unless key
+    return if source_attempt_id || source_delivery_id
+
+    event = RelayMill::Connectors::Orders.event(workspace_id, key, notification_id)
+    return unless event && event.revision == sequence_version.intent["source_revision"] &&
+      event.contact_id == contact_id && event.channel_identity_id == channel_identity_id &&
+      event.address_version == address_version && event.occurred_at == occurred_at
+
+    event.address_digest
+  end
+
   def eligibility(at_event: false)
     target = identity
     return "identity_removed" unless target
-    return "address_changed" unless target.address_version == address_version && target.address_digest == source_attempt.address_digest
+    digest = source_digest
+    return "unverified_enrollment" unless digest
+    return "address_changed" unless target.address_version == address_version && target.address_digest == digest
 
     topics = sequence_version.steps.map(&:topic).uniq
     topics.each do |topic|

@@ -45,8 +45,13 @@ module Sequences
     private
 
     def original_event?
+      if @version.connector_source
+        return @entry.occurred_at > @version.effective_at && @entry.occurred_at >= @entry.period_start &&
+          @entry.source_digest.present?
+      end
       source = @entry.source_delivery
       attempt = @entry.source_attempt
+      return false unless source && attempt
       source.broadcast_id && source.marketing? && source.workspace_id == @entry.workspace_id &&
         source.contact_id == @entry.contact_id && source.channel_identity_id == @entry.channel_identity_id &&
         source.address_version == @entry.address_version && source.channel_account_id == @version.source_account_id &&
@@ -69,7 +74,7 @@ module Sequences
       return false unless %w[provider_accepted delivered].include?(delivery.status)
 
       delivery.delivery_attempts.any? do |attempt|
-        next false unless attempt.address_digest == @entry.source_attempt.address_digest
+        next false unless attempt.address_digest == @entry.source_digest
         if attempt.topic_arn.empty?
           delivery.sender_snapshot["provider"] == "smtp" && attempt.outcome == "provider_accepted" && attempt.responded_at?
         else

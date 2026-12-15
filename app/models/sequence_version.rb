@@ -2,9 +2,9 @@ class SequenceVersion < ApplicationRecord
   class Invalid < StandardError; end
   class Conflict < StandardError; end
 
-  FIELDS = %w[source_account_id source_topic segment_id starts_at ends_at until_revoked period_hours period_limit expand_now].freeze
+  FIELDS = %w[source_account_id source_topic connector_source segment_id starts_at ends_at until_revoked period_hours period_limit expand_now].freeze
   belongs_to :sequence
-  belongs_to :source_account, class_name: "ChannelAccount"
+  belongs_to :source_account, class_name: "ChannelAccount", optional: true
   belongs_to :segment, optional: true
   belongs_to :submitted_by, class_name: "User"
   has_many :steps, -> { order(:position) }, class_name: "SequenceStep", inverse_of: :sequence_version, dependent: :delete_all
@@ -27,6 +27,11 @@ class SequenceVersion < ApplicationRecord
       raise Invalid unless steps.is_a?(Array) && steps.any?
 
       version = sequence.versions.build(attributes.stringify_keys.slice(*FIELDS))
+      version.connector_source = version.connector_source.presence
+      if version.connector_source
+        version.source_account_id = nil
+        version.source_topic = "order_paid"
+      end
       version.assign_attributes(workspace_id: sequence.workspace_id, revision: prior&.revision.to_i + 1, submitted_by: user)
       version.validate!
       raise Invalid if version.segment_id && version.segment&.workspace_id != sequence.workspace_id
@@ -48,18 +53,14 @@ class SequenceVersion < ApplicationRecord
   end
 
   def live_intent
-    raise Invalid unless source_account&.provider == "aws_ses" && source_account.workspace_id == workspace_id
-    trigger_profile = Broadcasts::MarketingProfile.for(source_account)
-    raise Invalid unless trigger_profile
     raise Invalid if segment_id && segment&.workspace_id != workspace_id
     raise Invalid unless steps.any? && steps.each_with_index.all? { |step, i| step.position == i + 1 }
     raise Invalid unless steps.each_cons(2).all? { |a, b| a.offset_minutes <= b.offset_minutes }
 
-    attributes.slice(*FIELDS, "sequence_id", "workspace_id", "revision").merge(
+    attributes.slice(*FIELDS, "sequence_id", "workspace_id", "revision").except("connector_source").merge(trigger_intent).merge(
       "starts_at" => starts_at.utc.iso8601(6), "ends_at" => ends_at&.utc&.iso8601(6),
       # Enrollment-only previews never authorized outbound messages.
-      "dispatch" => "ordered_email/v1", "trigger" => "ses.broadcast.delivered", "channel" => "email", "source" => source_account.sender_snapshot,
-      "source_revision" => source_account.updated_at.utc.iso8601(6), "source_arn" => trigger_profile.fetch("topic_arn"), "segment" => segment&.predicate,
+      "dispatch" => "ordered_email/v1", "channel" => "email", "segment" => segment&.predicate,
       "exit" => "permission_identity_segment_or_manual", "renderer" => "contact-text/v1", "steps" => steps.map(&:snapshot))
   end
 
@@ -112,6 +113,23 @@ class SequenceVersion < ApplicationRecord
   end
 
   private
+
+  def trigger_intent
+    if connector_source
+      source = RelayMill::Connectors::Orders.find(workspace_id, connector_source)
+      raise Invalid unless source && source_account_id.nil? && source_topic == "order_paid"
+
+      return { "trigger" => "order.paid", "source" => { "key" => source.key, "label" => source.label },
+        "source_revision" => source.revision }
+    end
+
+    raise Invalid unless source_account&.provider == "aws_ses" && source_account.workspace_id == workspace_id
+    profile = Broadcasts::MarketingProfile.for(source_account)
+    raise Invalid unless profile
+
+    { "trigger" => "ses.broadcast.delivered", "source" => source_account.sender_snapshot,
+      "source_revision" => source_account.updated_at.utc.iso8601(6), "source_arn" => profile.fetch("topic_arn") }
+  end
 
   def valid_end
     return if until_revoked? && ends_at.nil?

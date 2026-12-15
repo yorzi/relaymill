@@ -2,6 +2,12 @@
 
 Core owns the Rails host, account sessions, workspace memberships and first-operator setup. Read the [baseline receipt](SPEC_BASELINE.md), [runtime decision](docs/agent/05_SPEC_DELTA_PROTOCOL.md#runtime-decision--2026-12-06) and [acceptance matrix](docs/agent/06_ACCEPTANCE_MATRIX.md). The application supports bearer-based draft suggestions. Host OAuth remains pending.
 
+### Admit verified orders to an approved sequence
+
+Only mounted order adapters can offer payment connections. Administrators configure them in the selected workspace. Editors can choose a verified paid order instead of a broadcast delivery. The approval binds the exact source and its revision. Provider-specific validation and durable pending work live in the private edition. A one-minute scan asks installed adapters to requeue pending work. Neither the scanner nor a queue payload can grant marketing permission.
+
+Run `bin/rails test test/order_sequence_test.rb test/sequence_test.rb test/sequence_dispatch_test.rb` in isolated test storage. Verify the connection in the localized review, replay under concurrent workers, consent and withdrawal, timing, period limits, and loss of evidence between steps. The fixture intercepts provider requests. These checks do not test a live purchase. For a migration rehearsal run `bin/rails db:prepare`, then on an empty disposable primary run `bin/rails db:migrate:down:primary VERSION=20261215000900` followed by `bin/rails db:migrate:up:primary VERSION=20261215000900`. A recorded order approval prevents rollback. Keep a matched pre-upgrade copy and the later history separately.
+
 ### Review material before requesting a draft
 
 An installed source can register a local `draft_source_link(workspace_id, locale)` and `draft_material(workspace_id, reference)` with `RelayMill::Connectors::Registry`. Use the link and material types in `RelayMill::Connectors::DraftSources`. Return only authorized material for the requested workspace and change the revision when the item or its binding changes. Only current editors and administrators see these links. Pass the registered `connector` key and opaque `material` reference to the workspace draft suggestions route. Never put notes or credentials in links.

@@ -3,7 +3,7 @@
   <%= link_to t("flow.title"), workspace_sequences_path(@workspace) %>
   <h1><%= @sequence ? @sequence.name : t("flow.new") %></h1>
   <p class="sequence-note"><%= t(Broadcasts.dispatch_paused? ? "flow.halted" : "flow.preview") %></p>
-  <% if @sources.empty? %>
+  <% if @sources.empty? && (@order_sources.empty? || @senders.empty?) %>
     <p role="alert"><%= t("flow.need_sender") %></p>
   <% else %>
     <% path = @sequence ? revise_workspace_sequence_path(@workspace, @sequence) : workspace_sequences_path(@workspace) %>
@@ -15,11 +15,20 @@
         <%= form.text_field :name, value: @fields["name"], required: true, maxlength: 160 %>
       <% end %>
       <fieldset>
-        <legend><%= t("flow.trigger") %></legend>
+        <legend><%= t(@order_sources.empty? ? "flow.trigger" : "flow.choose_trigger") %></legend>
+        <% if @order_sources.any? || @fields["connector_source"].present? %>
+          <%= form.label :connector_source, t("flow.order_source") %>
+          <% options = @order_sources.map { |source| [source.label, source.key] } %>
+          <% if @fields["connector_source"].present? && options.none? { |_, key| key == @fields["connector_source"] } %>
+            <% options << [t("flow.source_missing"), @fields["connector_source"]] %>
+          <% end %>
+          <%= form.select :connector_source, options, include_blank: t("flow.trigger"), selected: @fields["connector_source"] %>
+          <p class="field-help"><%= t("flow.order_help") %></p>
+        <% end %>
         <%= form.label :source_account_id, t("flow.source") %>
         <%= form.collection_select :source_account_id, @sources, :id, :sender_label, selected: @fields["source_account_id"] %>
         <%= form.label :source_topic, t("flow.source_topic") %>
-        <%= form.text_field :source_topic, value: @fields["source_topic"], required: true, pattern: "[a-z0-9][a-z0-9_\\-]{0,79}" %>
+        <%= form.text_field :source_topic, value: @fields["connector_source"].present? ? nil : @fields["source_topic"], required: @order_sources.empty?, pattern: "[a-z0-9][a-z0-9_\\-]{0,79}" %>
         <%= form.label :segment_id, t("flow.segment") %>
         <%= form.collection_select :segment_id, @segments, :id, :name, include_blank: t("flow.all"), selected: @fields["segment_id"] %>
         <%= form.label :starts_at, t("flow.start") %>

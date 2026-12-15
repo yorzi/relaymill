@@ -1,4 +1,7 @@
 production:
+  scan_order_events:
+    class: ScanOrderEventsJob
+    schedule: every minute
   expire_contact_exports:
     class: ExpireContactExportsJob
     schedule: every hour

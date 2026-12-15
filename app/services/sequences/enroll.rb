@@ -1,6 +1,6 @@
 module Sequences
-  # Called inside the authenticated SES receipt transaction. There is no
-  # public enrollment endpoint and no entry point for raw contact imports.
+  # Called by authenticated receipt processing. Order jobs supply only a
+  # reference and must recover the verified event from the mounted adapter.
   class Enroll
     def self.from_receipt(receipt, timestamp)
       attempt = receipt.delivery_attempt
@@ -16,10 +16,22 @@ module Sequences
       end
     end
 
-    def initialize(version, attempt, notification_id, timestamp)
+    def self.from_order(workspace_id:, key:, reference:)
+      return if Broadcasts.dispatch_paused?
+
+      event = RelayMill::Connectors::Orders.event(workspace_id, key, reference)
+      return unless event
+
+      SequenceVersion.where(workspace_id:, connector_source: key, status: "approved").find_each do |version|
+        new(version, nil, reference, nil, order: event).record
+      end
+    end
+
+    def initialize(version, attempt, notification_id, timestamp, order: nil)
       @version = version
       @sequence = version.sequence
-      @source = attempt.delivery
+      @order = order
+      @source = order || attempt.delivery
       @attempt = attempt
       @event = notification_id
       @timestamp = timestamp
@@ -28,15 +40,21 @@ module Sequences
     def record
       @sequence.with_lock do
         @version.reload
-        return unless @version.workspace_id == @source.workspace_id && @version.source_account_id == @source.channel_account_id &&
-          @source.broadcast_id && @version.source_topic == @source.broadcast_approval.intent.fetch("topic")
-        existing = @sequence.enrollments.find_by(source_delivery_id: @source.id)
+        return unless @version.workspace_id == @source.workspace_id
+        if @order
+          return unless @version.connector_source == @order.key && @version.intent["source_revision"] == @order.revision
+          existing = @sequence.enrollments.find_by(source_delivery_id: nil, notification_id: @event)
+        else
+          return unless @version.source_account_id == @source.channel_account_id && @source.broadcast_id &&
+            @version.source_topic == @source.broadcast_approval.intent.fetch("topic")
+          existing = @sequence.enrollments.find_by(source_delivery_id: @source.id)
+        end
         return existing if existing
 
         now = Time.current
         @sequence.roll!(now)
         entry = @sequence.enrollments.new(workspace_id: @source.workspace_id, sequence_version: @version,
-          source_delivery: @source, source_attempt: @attempt, notification_id: @event, occurred_at: occurred_at,
+          source_delivery: @attempt&.delivery, source_attempt: @attempt, notification_id: @event, occurred_at: occurred_at,
           contact_id: @source.contact_id, channel_identity_id: @source.channel_identity_id, address_version: @source.address_version)
         reason = rejection(entry, now)
         if reason
@@ -54,6 +72,7 @@ module Sequences
     private
 
     def occurred_at
+      return @order.occurred_at if @order
       return unless @timestamp.is_a?(String) && @timestamp.match?(/\A\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)\z/)
       return unless Date.valid_date?(*@timestamp[0, 10].split("-").map(&:to_i))
       Time.iso8601(@timestamp).utc
@@ -66,7 +85,7 @@ module Sequences
       reason = @version.invalid_reason(now)
       return reason if reason
       time = entry.occurred_at
-      return "time_unproven" unless time && time <= now && time >= @attempt.started_at
+      return "time_unproven" unless time && time <= now && (@order || time >= @attempt.started_at)
       return "before_approval" if time < @version.effective_at
       return "order_unproven" if time == @version.effective_at
       return "past_period" if time < @sequence.period_start

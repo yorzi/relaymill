@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_000200) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_000900) do
   create_table "address_suppressions", force: :cascade do |t|
     t.integer "workspace_id", null: false
     t.string "channel_type", null: false
@@ -658,8 +658,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_000200) do
     t.integer "workspace_id", null: false
     t.integer "sequence_id", null: false
     t.integer "sequence_version_id", null: false
-    t.integer "source_delivery_id", null: false
-    t.integer "source_attempt_id", null: false
+    t.integer "source_delivery_id"
+    t.integer "source_attempt_id"
     t.string "notification_id", null: false
     t.datetime "occurred_at"
     t.integer "contact_id", null: false
@@ -675,12 +675,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_000200) do
     t.datetime "updated_at", null: false
     t.index ["changed_by_id"], name: "index_sequence_enrollments_on_changed_by_id"
     t.index ["sequence_id", "contact_id"], name: "one_open_enrollment", unique: true, where: "status IN ('running','paused')"
+    t.index ["sequence_id", "notification_id"], name: "one_connector_enrollment", unique: true, where: "source_delivery_id IS NULL"
     t.index ["sequence_id", "period_start"], name: "sequence_usage"
     t.index ["sequence_id", "source_attempt_id", "notification_id"], name: "one_sequence_notification", unique: true
     t.index ["sequence_id", "source_delivery_id"], name: "one_sequence_trigger", unique: true
     t.index ["sequence_version_id", "period_start", "contact_id"], name: "one_member_per_window", unique: true
     t.index ["status", "due_at"], name: "index_sequence_enrollments_on_status_and_due_at"
     t.index ["workspace_id", "sequence_version_id", "id", "contact_id", "channel_identity_id", "address_version"], name: "enrolled_identity_key", unique: true
+    t.check_constraint "(source_delivery_id IS NULL AND source_attempt_id IS NULL) OR (source_delivery_id IS NOT NULL AND source_attempt_id IS NOT NULL)", name: "sequence_source_pair"
     t.check_constraint "(status IN ('held','suppressed') AND period_start IS NULL AND current_step_id IS NULL AND due_at IS NULL) OR\n        (status NOT IN ('held','suppressed') AND period_start IS NOT NULL AND current_step_id IS NOT NULL AND due_at IS NOT NULL AND occurred_at IS NOT NULL)"
     t.check_constraint "status IN ('running','paused','stopped','completed','held','suppressed')"
   end
@@ -707,7 +709,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_000200) do
     t.integer "workspace_id", null: false
     t.integer "sequence_id", null: false
     t.integer "revision", null: false
-    t.integer "source_account_id", null: false
+    t.integer "source_account_id"
     t.string "source_topic", null: false
     t.integer "segment_id"
     t.datetime "starts_at", null: false
@@ -726,13 +728,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_000200) do
     t.datetime "revoked_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "connector_source"
     t.index ["decided_by_id"], name: "index_sequence_versions_on_decided_by_id"
     t.index ["revoked_by_id"], name: "index_sequence_versions_on_revoked_by_id"
     t.index ["sequence_id", "revision"], name: "index_sequence_versions_on_sequence_id_and_revision", unique: true
     t.index ["sequence_id"], name: "one_current_sequence_version", unique: true, where: "status IN ('pending','approved')"
     t.index ["submitted_by_id"], name: "index_sequence_versions_on_submitted_by_id"
+    t.index ["workspace_id", "connector_source", "status"], name: "sequence_connector"
     t.index ["workspace_id", "sequence_id", "id"], name: "index_sequence_versions_on_workspace_id_and_sequence_id_and_id", unique: true
     t.index ["workspace_id", "source_account_id", "source_topic", "status"], name: "sequence_source"
+    t.check_constraint "(source_account_id IS NOT NULL AND connector_source IS NULL) OR (source_account_id IS NULL AND connector_source IS NOT NULL AND source_topic = 'order_paid')", name: "sequence_source_kind"
     t.check_constraint "(until_revoked = 1 AND ends_at IS NULL) OR (until_revoked = 0 AND ends_at IS NOT NULL AND ends_at > starts_at)"
     t.check_constraint "period_hours > 0 AND period_limit > 0 AND revision > 0"
     t.check_constraint "status != 'approved' OR (decided_by_id IS NOT NULL AND decided_at IS NOT NULL)"

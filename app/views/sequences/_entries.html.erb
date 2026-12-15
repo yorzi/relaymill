@@ -4,7 +4,7 @@
   <% if @entries.empty? %><p><%= t("flow.empty") %></p><% end %>
   <% @entries.first(50).each do |entry| %>
     <article id="entry-<%= entry.id %>">
-      <p><strong><%= t("flow.contact", id: entry.contact_id) %> · <%= t("flow.#{entry.status}") %></strong> · <%= t("flow.event", id: entry.source_delivery_id) %></p>
+      <p><strong><%= t("flow.contact", id: entry.contact_id) %> · <%= t("flow.#{entry.status}") %></strong> · <%= entry.source_delivery_id ? t("flow.event", id: entry.source_delivery_id) : t("flow.order_event", id: entry.id) %></p>
       <% if entry.reason %><p><%= t("flow.why.#{entry.reason}", default: entry.reason.humanize) %></p><% end %>
       <% if entry.occurred_at %><p><%= delivery_time(entry.occurred_at) %></p><% end %>
       <% if entry.current_step %>

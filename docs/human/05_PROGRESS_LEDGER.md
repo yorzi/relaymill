@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261215-33 — Bind sequence approvals to verified order evidence
+
+The [order admission checks](../../RE_ENTRY.md#admit-verified-orders-to-an-approved-sequence) passed 39 tests and 769 assertions. Two workers consumed a single slot, and a missing order stopped the second step. Isolated schema rollback and reapplication, Zeitwerk, 10 Ruby lint checks and 274 tests with 4,344 assertions passed. All order evidence and delivery responses were local fixtures.
+
 ### WORK-20261215-30 — Review workspace material in the bilingual draft writer
 
 The [draft checks](../../RE_ENTRY.md#review-material-before-requesting-a-draft) passed 9 focused tests with 158 assertions and 270 overall with 4,300. Chromium 159 confirmed the MCP and simulated model path. Synthetic material stayed local on review, overlong copy required manual selection, and stale, paused and unrelated sources could not request a suggestion. No external provider, connector or send evidence.

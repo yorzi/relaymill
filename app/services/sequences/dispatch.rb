@@ -30,7 +30,7 @@ module Sequences
         if operator
           return unless delivery&.retryable? && delivery.delivery_attempt.id.to_s == attempt_id.to_s
           previous = delivery.delivery_attempt
-          return unless previous.address_digest == @entry.source_attempt.address_digest
+          return unless previous.address_digest == @entry.source_digest
         elsif delivery
           progress.advance!(delivery)
           return

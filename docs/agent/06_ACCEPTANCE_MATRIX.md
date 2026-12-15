@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S4 · FR-04 and FR-09-AC-01 partial · order triggers | Repeat [sequence checks](../../RE_ENTRY.md#admit-verified-orders-to-an-approved-sequence). Check prior permission, source revision, effective time, replay, withdrawal and loss of proof at dispatch. | PASS · LOCAL · WORK-20261215-33 · synthetic adapter only |
 | S3/S4 · FR-05 and FR-09 partial · draft source handoff | Repeat the [source and draft checks](../../RE_ENTRY.md#review-material-before-requesting-a-draft). | PASS · LOCAL · WORK-20261215-30 · Optional source interface with synthetic inputs. Saving remains a separate action. |
 | S2 · FR-07 partial · saved identity | Run the [identity adapter checks](../human/SES_QUALIFICATION.md#compare-the-expected-easy-dkim-records). | PASS · LOCAL · WORK-20261215-27 · Expected records only, including pending identities. No DNS lookup by the adapter. |
 | S2/S4 · FR-07 partial · SES channel diagnostics | Repeat the [saved sender tests](../../RE_ENTRY.md#inspect-a-saved-ses-sender). | PASS · LOCAL · WORK-20261215-25 · Intercepted SES reads only during preflight. No marketing activation, delivery or external verification. |
