@@ -1,0 +1,22 @@
+<% content_for :page_language, I18n.locale.to_s %>
+<% content_for :page_title, t("contacts.profile.edit") %>
+<main class="contact-detail edit-profile">
+  <%= link_to t("contacts.profile.back"), workspace_contact_path(@workspace, @contact) %>
+  <h1><%= t("contacts.profile.edit") %></h1>
+  <p class="profile-context"><%= @workspace.name %> · <%= t("contacts.profile.number", id: @contact.id) %></p>
+  <%= form_with scope: :contact, url: workspace_contact_path(@workspace, @contact), method: :patch do |f| %>
+    <%= f.hidden_field :revision, value: @revision %>
+    <%= f.label :name, t("contacts.name") %>
+    <%= f.text_field :name, value: @contact.name, maxlength: 255, autocomplete: "off" %>
+    <%= f.label :locale, t("contacts.language") %>
+    <%= f.select :locale, [["English", "en"], ["简体中文", "zh-CN"]], selected: @contact.locale %>
+    <%= f.label :tags, t("contacts.tags") %>
+    <p id="tags-hint"><%= t("contacts.profile.tags_hint") %></p>
+    <%= f.text_area :tags, value: @tags, rows: 4, spellcheck: false, aria: { describedby: "tags-hint" } %>
+    <p class="profile-impact"><%= t("contacts.profile.impact") %></p>
+    <div class="profile-actions">
+      <%= f.submit t("contacts.profile.save") %>
+      <%= link_to t("contacts.profile.cancel"), workspace_contact_path(@workspace, @contact) %>
+    </div>
+  <% end %>
+</main>

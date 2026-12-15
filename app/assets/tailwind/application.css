@@ -48,7 +48,23 @@
 .review-state { display: flex; flex-wrap: wrap; gap: .35rem; font-size: .875rem; color: #75410e; }
 .review-state span { padding: .15rem .55rem; border-radius: .3rem; background: #fff3de; }
 
-.contact-detail { max-width: 44rem; color: #19322c; }
+.contact-detail { max-width: 44rem; color: #19322c; overflow-wrap: anywhere; }
+.contact-detail .profile-heading, .contact-directory li, .contact-detail .profile-actions { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem 1rem; }
+.contact-detail .profile-heading { margin: .75rem 0; }
+.contact-detail .profile-heading h1, .contact-detail.edit-profile h1 { margin-bottom: 0; line-height: 1.25; }
+.contact-directory li { padding-block: .8rem; border-top: 1px solid #d2ddd7; }
+.contact-directory span, .contact-detail .profile-context, .contact-detail #tags-hint { font-size: .9rem; color: #4b615a; }
+.contact-detail .profile-context { margin-top: .4rem; }
+.contact-tags { display: flex; gap: .4rem; flex-wrap: wrap; margin-block: .8rem; }
+.contact-tags li { padding: .15rem .65rem; background: #eaf3ec; border-radius: 1rem; font-size: .9rem; }
+.contact-detail [role=status] { margin-block: 1rem; padding: .75rem 1rem; background: #eaf3ec; border-inline-start: 3px solid #165843; }
+.contact-detail label { margin-top: .45rem; font-weight: 550; }
+.contact-detail .profile-actions { justify-content: start; align-items: baseline; }
+.contact-detail .profile-impact { font-size: .94rem; background: #f4f7f3; padding: .9rem 1rem; border-radius: .4rem; margin-top: .65rem; }
+.contact-detail :focus-visible { outline: 3px solid #17598a; outline-offset: 3px; }
+.contact-detail.edit-profile { max-width: 37rem; }
+.contact-detail.edit-profile form { border-top: 1px solid #d2ddd7; padding-top: .75rem; }
+.contact-detail input, .contact-detail select { min-height: 2.75rem; }
 .contact-detail h1 { margin: .6rem 0 1.4rem; }
 .contact-detail section { padding: 1.25rem; border: 1px solid #d2ddd7; border-radius: .65rem; }
 .contact-detail h2 { font-size: 1.18rem; font-weight: 650; }

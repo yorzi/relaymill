@@ -6,6 +6,32 @@ require_relative "support/sequence_host"
 class SequenceTest < ActionDispatch::IntegrationTest
   include SequenceHost
 
+  test "profile changes stop a running segment member without reopening the slot or sending a step" do
+    contact = @readers.first.contact
+    contact.update!(tags: [ "weekly" ])
+    rule = { "op" => "AND", "rules" => [ { "field" => "contacts.tags", "operator" => "contains", "value" => "weekly" } ] }
+    approve(segment_id: @workspace.segments.create!(name: "Weekly", predicate: rule).id)
+    travel 1.minute
+    assert record_event(@attempts.first)
+    assert_equal "running", entries.sole.status
+    get new_session_path
+    token = css_select('meta[name="csrf-token"]').sole["content"]
+    post session_path, params: { email_address: @user.email_address, password: @password, authenticity_token: token }
+    [ "", "weekly" ].each do |tags|
+      get edit_workspace_contact_path(@workspace, contact)
+      assert_response :success
+      token = css_select('meta[name="csrf-token"]').sole["content"]
+      revision = css_select("input[name='contact[revision]']").sole["value"]
+      patch workspace_contact_path(@workspace, contact), params: { authenticity_token: token,
+        contact: { name: contact.name, locale: contact.locale, tags: tags, revision: revision } }
+      assert_response :see_other
+      assert_equal [ "stopped", "outside_segment" ], entries.pluck(:status, :reason).sole
+    end
+    travel 6.minutes
+    assert_no_difference([ "Delivery.count", "DeliveryAttempt.count" ]) { DispatchSequenceStepsJob.perform_now }
+    assert_equal 1, @sequence.reload.used
+  end
+
   test "concurrent approval and concurrent events consume two slots with durable first steps" do
     version = submit
     assert_equal [ :ok, :ok ], race(2) { SequenceVersion.find(version.id).decide!(@user, "approved") }

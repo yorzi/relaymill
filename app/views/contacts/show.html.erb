@@ -1,23 +1,37 @@
+<% content_for :page_language, I18n.locale.to_s %>
+<% content_for :page_title, t("contacts.profile.title") %>
 <main class="contact-detail">
-  <%= link_to "Contacts", workspace_contacts_path(@workspace) %>
-  <h1><%= @contact.display_name %></h1>
+  <%= link_to t("contacts.title"), workspace_contacts_path(@workspace) %>
+  <% if flash[:notice] %><p role="status"><%= flash[:notice] %></p><% end %>
+  <header class="profile-heading">
+    <h1><%= @contact.display_name %></h1>
+    <% if current_membership.role != "viewer" %>
+      <%= link_to t("contacts.profile.edit"), edit_workspace_contact_path(@workspace, @contact) %>
+    <% end %>
+  </header>
+  <p><%= t("contacts.language") %> · <%= @contact.locale == "zh-CN" ? "简体中文" : "English" %></p>
+  <% if @contact.tags.any? %>
+    <ul class="contact-tags" aria-label="<%= t("contacts.tags") %>">
+      <% @contact.tags.each do |tag| %><li><%= tag %></li><% end %>
+    </ul>
+  <% end %>
   <section aria-labelledby="identities-heading">
-    <h2 id="identities-heading">Channel identities</h2>
+    <h2 id="identities-heading"><%= t("contacts.identities") %></h2>
     <% opt_outs = @contact.topic_opt_outs %>
     <dl>
       <% @contact.channel_identities.order(:id).each do |identity| %>
         <div class="identity-row">
           <dt>
             <span><%= ChannelIdentity::CHANNELS.fetch(identity.channel_type) %></span>
-            <%= link_to "Topic permissions", workspace_contact_identity_permission_path(@workspace, @contact, identity), class: "permission-link" %>
+            <%= link_to t("contacts.permissions"), workspace_contact_identity_permission_path(@workspace, @contact, identity), class: "permission-link" %>
           </dt>
           <dd><%= identity.address %></dd>
           <% if opt_outs.fetch(identity.address_digest, []).any? %>
             <dd class="topic-opt-outs">
-              <strong>Unsubscribed topics</strong>
+              <strong><%= t("contacts.withdrawn") %></strong>
               <ul>
                 <% opt_outs.fetch(identity.address_digest).each do |topic| %>
-                  <li><%= topic == TopicUnsubscribe::ALL_TOPICS ? "All marketing email" : topic.tr("-", "_").humanize %></li>
+                  <li><%= topic == TopicUnsubscribe::ALL_TOPICS ? t("contacts.all_topics") : topic.tr("-", "_").humanize %></li>
                 <% end %>
               </ul>
             </dd>
@@ -28,10 +42,10 @@
   </section>
   <% if current_membership.role != "viewer" %>
     <section aria-labelledby="add-identity-heading">
-      <h2 id="add-identity-heading">Add a channel identity</h2>
+      <h2 id="add-identity-heading"><%= t("contacts.add_heading") %></h2>
       <%= form_with scope: :identity, url: add_identity_workspace_contact_path(@workspace, @contact) do |f| %>
         <%= render "identity_fields", f: f %>
-        <%= f.submit "Add channel identity" %>
+        <%= f.submit t("contacts.add_identity") %>
       <% end %>
     </section>
   <% end %>

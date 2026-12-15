@@ -1,6 +1,9 @@
 class ContactsController < ApplicationController
   before_action :require_workspace_member
-  before_action :require_editor, only: %i[create add_identity]
+  before_action :no_store
+  around_action :use_account_language
+  before_action :require_editor, only: %i[create add_identity edit update]
+  before_action :load_contact, only: %i[show edit update add_identity]
 
   def index
     records = @workspace.contacts.order(id: :desc)
@@ -11,11 +14,47 @@ class ContactsController < ApplicationController
   end
 
   def show
-    @contact = @workspace.contacts.find(params[:id])
+  end
+
+  def edit
+    @revision = @contact.profile_revision
+    @tags = @contact.tags.join("\n")
+  end
+
+  def update
+    input = params[:contact]
+    unless input.is_a?(ActionController::Parameters) && input.keys.sort == %w[locale name revision tags] &&
+        input.values.all?(String)
+      return head :bad_request
+    end
+
+    result = @contact.with_lock do
+      next :forbidden unless @workspace.memberships.where(role: %w[admin editor]).exists?(id: current_membership.id, user_id: current_user.id)
+      @revision = @contact.profile_revision
+      next :conflict unless input[:revision] == @revision
+
+      @tags = input[:tags]
+      @contact.name = input[:name].strip.presence
+      @contact.locale = input[:locale]
+      @contact.tags = @tags.lines.map(&:strip).reject(&:empty?).uniq
+      @contact.save ? :saved : :invalid
+    end
+
+    case result
+    when :forbidden then head :forbidden
+    when :conflict
+      edit
+      flash.now[:alert] = t("contacts.profile.conflict")
+      render :edit, status: :conflict
+    when :invalid
+      flash.now[:alert] = t("contacts.profile.invalid")
+      render :edit, status: :unprocessable_content
+    when :saved
+      redirect_to workspace_contact_path(@workspace, @contact), notice: t("contacts.profile.saved"), status: :see_other
+    end
   end
 
   def add_identity
-    @contact = @workspace.contacts.find(params[:id])
     input = params.expect(identity: %i[channel_type address])
     @contact.with_lock do
       @contact.build_identity(channel_type: input[:channel_type], address: input[:address])
@@ -24,7 +63,7 @@ class ContactsController < ApplicationController
     redirect_to workspace_contact_path(@workspace, @contact), status: :see_other
   rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique
     @contact.reload
-    flash.now[:alert] = "Check the channel address. Each address can be registered only once per channel in this workspace."
+    flash.now[:alert] = t("contacts.invalid_identity")
     render :show, status: :unprocessable_content
   rescue ActiveRecord::Encryption::Errors::Base
     head :service_unavailable
@@ -37,7 +76,7 @@ class ContactsController < ApplicationController
     contact.save!
     redirect_to workspace_contact_path(@workspace, contact), status: :see_other
   rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique
-    flash.now[:alert] = "Check the contact details and use an address not already registered for this channel."
+    flash.now[:alert] = t("contacts.invalid_contact")
     index
     render :index, status: :unprocessable_content
   rescue ActiveRecord::Encryption::Errors::Base
@@ -45,6 +84,14 @@ class ContactsController < ApplicationController
   end
 
   private
+
+  def use_account_language(&action)
+    I18n.with_locale(current_user.locale, &action)
+  end
+
+  def load_contact
+    @contact = @workspace.contacts.find(params[:id])
+  end
 
   def require_editor
     head :forbidden unless %w[admin editor].include?(current_membership.role)

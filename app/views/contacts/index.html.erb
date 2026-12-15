@@ -1,24 +1,35 @@
-<main>
+<% content_for :page_language, I18n.locale.to_s %>
+<% content_for :page_title, t("contacts.title") %>
+<main class="contact-detail">
   <%= link_to @workspace.name, root_path %>
-  <h1>Contacts</h1>
-  <% if current_membership.role == "admin" %>
-    <%= link_to t("contact_exports.title", locale: current_user.locale), admin_workspace_contact_exports_path(@workspace) %>
-  <% end %>
-  <% if current_membership.role != "viewer" %>
-    <%= form_with scope: :contact, url: workspace_contacts_path(@workspace) do |f| %>
-      <%= f.label :name, "Contact name (optional)" %>
-      <%= f.text_field :name, maxlength: 255 %>
-      <%= f.label :locale, "Language" %>
-      <%= f.select :locale, [["English", "en"], ["简体中文", "zh-CN"]] %>
-      <%= render "identity_fields", f: f %>
-      <%= f.submit "Create contact" %>
+  <header class="profile-heading">
+    <h1><%= t("contacts.title") %></h1>
+    <% if current_membership.role == "admin" %>
+      <%= link_to t("contact_exports.title"), admin_workspace_contact_exports_path(@workspace) %>
     <% end %>
+  </header>
+  <% if current_membership.role != "viewer" %>
+    <section aria-labelledby="create-contact">
+      <h2 id="create-contact"><%= t("contacts.new") %></h2>
+      <p class="profile-context"><%= t("contacts.permission_hint") %></p>
+      <%= form_with scope: :contact, url: workspace_contacts_path(@workspace) do |f| %>
+        <%= f.label :name, t("contacts.name") %>
+        <%= f.text_field :name, maxlength: 255 %>
+        <%= f.label :locale, t("contacts.language") %>
+        <%= f.select :locale, [["English", "en"], ["简体中文", "zh-CN"]] %>
+        <%= render "identity_fields", f: f %>
+        <%= f.submit t("contacts.create") %>
+      <% end %>
+    </section>
   <% end %>
-  <% if @contacts.empty? %><p>No contacts on this page.</p><% end %>
-  <ul>
+  <% if @contacts.empty? %><p><%= t("contacts.empty") %></p><% end %>
+  <ul class="contact-directory">
     <% @contacts.each do |contact| %>
-      <li><%= link_to contact.display_name, workspace_contact_path(@workspace, contact) %></li>
+      <li>
+        <%= link_to contact.display_name, workspace_contact_path(@workspace, contact) %>
+        <span><%= contact.locale == "zh-CN" ? "简体中文" : "English" %></span>
+      </li>
     <% end %>
   </ul>
-  <%= link_to "Older contacts", workspace_contacts_path(@workspace, before: @contacts.last.id) if @more %>
+  <%= link_to t("contacts.older"), workspace_contacts_path(@workspace, before: @contacts.last.id) if @more %>
 </main>

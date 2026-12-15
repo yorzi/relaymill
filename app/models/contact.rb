@@ -33,6 +33,14 @@ class Contact < ApplicationRecord
     name.presence || email.presence || "Contact ##{id}"
   end
 
+  # An editor and a payment connector can update the same row within one
+  # timestamp. Bind the form to that data without disclosing connector fields.
+  def profile_revision
+    key = Rails.application.key_generator.generate_key("relaymill/contact-profile/v1", 32)
+    data = [ workspace_id, cache_key_with_version, name, locale, tags, custom_attributes ]
+    OpenSSL::HMAC.hexdigest("SHA256", key, JSON.generate(data))
+  end
+
   private
 
   # Admin imports assign the email column directly. Keep the primary address and its

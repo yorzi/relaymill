@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S1/S4 · FR-01, FR-02 and FR-03 partial · contact profiles | Run the [profile edit flow](../../RE_ENTRY.md#edit-a-contact-profile) and verify access, stale forms, segment exit, withdrawal and retained channel identities. | PASS · LOCAL · WORK-20261215-52 · Synthetic data and two desktop Chromium viewports. |
 | S2/S4 · FR-07 partial · ambiguous SES responses | Repeat the [response checks](../human/SES_QUALIFICATION.md#check-ambiguous-ses-responses) with intercepted provider requests and signed fixtures. | PASS · LOCAL · WORK-20261215-51 · Held unreadable or conflicting IDs without interrupting later recipients or enabling automatic retry. |
 | S5 · NFR-04 partial · package inputs | Run [the three lockfile checks](../human/LOCAL_PREVIEW.md#check-npm-inputs-before-packaging), reject unverified inputs before npm and repeat template and message tests. | PASS · LOCAL · WORK-20261215-48 · 293 records, selected macOS packages and synthetic signatures |
 | S0/S2 · NFR-04-AC-01 partial · model presets | Run the [transport and browser checks](../../RE_ENTRY.md#check-model-destinations) for preset-only paths, DNS changes, mixed IPv4/IPv6, TLS configuration and redirects. | PASS · LOCAL · WORK-20261215-46 · synthetic DNS and WebMock, direct transport only |

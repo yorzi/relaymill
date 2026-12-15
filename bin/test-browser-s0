@@ -6,26 +6,26 @@ require "securerandom"
 
 Dir.chdir(File.expand_path("..", __dir__))
 browser = case ARGV
-when [] then ["node", "test/s0/asset_navigation.mjs"]
+when [] then [ "node", "test/s0/asset_navigation.mjs" ]
 when [ "--workspace-guide" ] then [ "node", "test/s0/workspace_guide.mjs" ]
 when [ "--first-broadcast" ] then [ "node", "test/s0/first_broadcast.mjs" ]
-when ["--ses-channel"] then ["node", "test/s0/ses_channel.mjs"]
-when ["--unsubscribe"] then ["node", "test/s0/unsubscribe.mjs"]
-when ["--broadcast-draft"] then ["node", "test/s0/broadcast_draft.mjs"]
-when ["--contact-import"] then ["node", "test/s0/contact_import.mjs"]
-when ["--contact-export-zh"] then [ "node", "test/s0/contact_export_zh.mjs" ]
-when ["--admin-resources"] then ["node", "test/s0/admin_resources.mjs"]
+when [ "--ses-channel" ] then [ "node", "test/s0/ses_channel.mjs" ]
+when [ "--unsubscribe" ] then [ "node", "test/s0/unsubscribe.mjs" ]
+when [ "--broadcast-draft" ] then [ "node", "test/s0/broadcast_draft.mjs" ]
+when [ "--contact-import" ] then [ "node", "test/s0/contact_import.mjs" ]
+when [ "--contact-export-zh" ] then [ "node", "test/s0/contact_export_zh.mjs" ]
+when [ "--admin-resources" ] then [ "node", "test/s0/admin_resources.mjs" ]
 when %w[--segment-ai], %w[--segment-ai-zh] then [ "node", "test/s0/segment_ai.mjs", ARGV.first ]
 when %w[--segments], %w[--segments-zh] then [ "node", "test/s0/segments.mjs", ARGV.first ]
-when ["--approval"], ["--marketing"], ["--retry-delivery"] then ["node", "test/s0/broadcast_approval.mjs", ARGV.first]
-when ["--contacts"] then ["node", "test/s0/contacts.mjs"]
-when ["--password-recovery"] then [ "node", "test/s0/password_recovery.mjs" ]
+when [ "--approval" ], [ "--marketing" ], [ "--retry-delivery" ] then [ "node", "test/s0/broadcast_approval.mjs", ARGV.first ]
+when %w[--contacts], %w[--contacts-zh] then [ "node", "test/s0/contacts.mjs", ARGV.first ]
+when [ "--password-recovery" ] then [ "node", "test/s0/password_recovery.mjs" ]
 when %w[--steps], %w[--steps-zh] then [ "node", "test/s0/sequence_steps.mjs", ARGV.first ]
 when %w[--sequence], %w[--sequence-zh] then [ "node", "test/s0/sequence.mjs", ARGV.first ]
-when ["--post-send-review"], ["--post-send-review-zh"] then ["node", "test/s0/post_send_review.mjs", ARGV.first]
-when ["--assistant"] then ["node", "test/s0/assistant.mjs"]
-when ["--ios-safari"] then [RbConfig.ruby, "test/s0/ios_navigation.rb"]
-else abort "Usage: bin/test-browser-s0 [--first-broadcast | --workspace-guide | --ios-safari | --ses-channel | --contacts | --password-recovery | --unsubscribe | --broadcast-draft | --segments | --segments-zh | --segment-ai | --segment-ai-zh | --approval | --marketing | --retry-delivery | --admin-resources | --contact-import | --contact-export-zh | --steps | --steps-zh | --sequence | --sequence-zh | --assistant | --post-send-review | --post-send-review-zh]"
+when [ "--post-send-review" ], [ "--post-send-review-zh" ] then [ "node", "test/s0/post_send_review.mjs", ARGV.first ]
+when [ "--assistant" ] then [ "node", "test/s0/assistant.mjs" ]
+when [ "--ios-safari" ] then [ RbConfig.ruby, "test/s0/ios_navigation.rb" ]
+else abort "Usage: bin/test-browser-s0 [--first-broadcast | --workspace-guide | --ios-safari | --ses-channel | --contacts | --contacts-zh | --password-recovery | --unsubscribe | --broadcast-draft | --segments | --segments-zh | --segment-ai | --segment-ai-zh | --approval | --marketing | --retry-delivery | --admin-resources | --contact-import | --contact-export-zh | --steps | --steps-zh | --sequence | --sequence-zh | --assistant | --post-send-review | --post-send-review-zh]"
 end
 ENV["RAILS_ENV"] = "test"
 ENV["RELAYMILL_PAUSE_DISPATCH"] = "1" if ARGV == [ "--workspace-guide" ]
@@ -49,6 +49,8 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
       password: ENV.fetch("RELAYMILL_BROWSER_PASSWORD"), workspace_name: "Workspace")
   end
   require "puma"
+
+  User.sole.update!(locale: "zh-CN") if ARGV == [ "--contacts-zh" ]
 
   if %w[--sequence --sequence-zh --steps --steps-zh].include?(ARGV.first)
     require_relative "../test/support/sequence_fixture"
@@ -74,15 +76,15 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
     User.sole.update!(locale: "zh-CN") if ARGV.first.end_with?("-zh")
     Object.new.extend(ReviewHistory).seed_history(Workspace.sole, User.sole)
     Workspace.sole.configure_model!(provider: "openai", model: "review-local", api_key: SecureRandom.hex(24))
-    original_counts = [DeliveryAttempt.count, DeliveryReceipt.count, Broadcast.count]
+    original_counts = [ DeliveryAttempt.count, DeliveryReceipt.count, Broadcast.count ]
     review_request = WebMock.stub_request(:post, "https://api.openai.com/v1/chat/completions").with do |request|
       data = JSON.parse(JSON.parse(request.body).dig("messages", 1, "content"))
       data["previous"].size == 3 && data.dig("current", "unknown") == 1 &&
         !request.body.match?(/@example|Studio newsletter|Private|reader\.example|private-path/)
-    end.to_return_json(body: { choices: [{ message: { content: %w[hold_uncertain audit_consent separate_scanner_clicks].to_json } }] })
+    end.to_return_json(body: { choices: [ { message: { content: %w[hold_uncertain audit_consent separate_scanner_clicks].to_json } } ] })
   end
 
-  if ARGV == ["--assistant"]
+  if ARGV == [ "--assistant" ]
     require "webmock"
     WebMock.enable!
     WebMock.disable_net_connect!
@@ -94,7 +96,7 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
     end.to_return_json(body: { choices: [ { message: { content: "冬季工作坊\n\n12 月 14 日开课。" } } ] })
   end
 
-  if ARGV == ["--ses-channel"]
+  if ARGV == [ "--ses-channel" ]
     require_relative "../test/support/local_smtp"
     Rails.application.config.x.smtp_channels = { "workspace_#{Workspace.sole.id}": {
       enabled: true, host: "smtp.example.test", ipv4: "93.184.216.34", port: 587, username: SecureRandom.hex(12),
@@ -111,13 +113,13 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
       .to_timeout
   end
 
-  if [%w[--unsubscribe], %w[--broadcast-draft]].include?(ARGV)
+  if [ %w[--unsubscribe], %w[--broadcast-draft] ].include?(ARGV)
     workspace = Workspace.sole
     workspace.update!(name: "Fieldwork Studio")
     contact = workspace.contacts.build(name: "Sample reader")
     identity = contact.build_identity(channel_type: "email", address: "reader@example.test")
     contact.build_identity(channel_type: "slack", address: "sample-reader")
-    contact.build_identity(channel_type: "email", address: "alternate@example.test") if ARGV == ["--broadcast-draft"]
+    contact.build_identity(channel_type: "email", address: "alternate@example.test") if ARGV == [ "--broadcast-draft" ]
     contact.save!
     ENV["RELAYMILL_BROWSER_UNSUBSCRIBE_TOKEN"] = TopicUnsubscribe.issue(identity, topic: "product-updates")
   end
@@ -158,14 +160,14 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
   end
 
   retry_check = ARGV == %w[--retry-delivery]
-  if retry_check || [%w[--approval], %w[--marketing]].include?(ARGV)
+  if retry_check || [ %w[--approval], %w[--marketing] ].include?(ARGV)
     require "webmock"
     WebMock.enable!
     WebMock.disable_net_connect!
     letter_request = WebMock.stub_request(:post, "https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails").with do |request|
       mail = JSON.parse(request.body)
       body = mail.dig("Content", "Simple", "Body")
-      mail["Destination"] == { "ToAddresses" => ["operator@example.test"] } &&
+      mail["Destination"] == { "ToAddresses" => [ "operator@example.test" ] } &&
         mail.dig("Content", "Simple", "Subject", "Data") == "[Test] December studio notes" &&
         body.dig("Text", "Data").include?("Hello Test reader,") && !body.to_json.include?("/mail/") &&
         Nokogiri::HTML5(body.dig("Html", "Data")).at_css("h2").text.strip == "Hello Test reader,"
@@ -175,7 +177,7 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
     membership.update!(approver: true)
     account = workspace.configure_ses!(region: "eu-west-1", from_address: "news@example.test",
       access_key_id: SecureRandom.hex(16), secret_access_key: SecureRandom.hex(24))
-    if retry_check || ARGV == ["--marketing"]
+    if retry_check || ARGV == [ "--marketing" ]
       Rails.application.config.x.ses_marketing = { "channel_#{account.id}".to_sym => {
         enabled: true, tracking_enabled: retry_check, workspace_id: workspace.id, region: account.region, from_address: account.from_address,
         channel_revision: account.updated_at.utc.iso8601(6), public_origin: "https://studio.example.test",
@@ -185,7 +187,7 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
       marketing_request = WebMock.stub_request(:post, "https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails").with do |request|
         mail = JSON.parse(request.body)
         simple = mail.dig("Content", "Simple")
-        mail["Destination"] == { "ToAddresses" => ["birch@example.test"] } &&
+        mail["Destination"] == { "ToAddresses" => [ "birch@example.test" ] } &&
           simple.dig("Body", "Html", "Data").include?("Hello Sample Birch,") &&
           simple.dig("Body", "Text", "Data").include?("45 River Lane, Bay City") &&
           simple.fetch("Headers").map { |item| item["Name"] } == %w[List-Unsubscribe List-Unsubscribe-Post]
@@ -212,7 +214,7 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
         File.write(File.join(dir, "accepted-link"), uri.request_uri, mode: "wx", perm: 0o600)
         { body: { MessageId: "synthetic-marketing" }.to_json }
       end
-      worker = SolidQueue::Worker.new(queues: ["marketing_test"], threads: 1, polling_interval: 0.05)
+      worker = SolidQueue::Worker.new(queues: [ "marketing_test" ], threads: 1, polling_interval: 0.05)
       worker.start
     end
     workspace.segments.create!(name: "Studio readers", predicate: { op: "AND",
@@ -241,7 +243,7 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
   if %w[--contact-import --contact-export-zh].include?(ARGV.first)
     RailsAiAdmin::ImportBatchJob.queue_adapter = :solid_queue
     ContactExportJob.queue_adapter = :solid_queue
-    worker = SolidQueue::Worker.new(queues: [RailsAiAdmin.configuration.queue_name], threads: 1, polling_interval: 0.05)
+    worker = SolidQueue::Worker.new(queues: [ RailsAiAdmin.configuration.queue_name ], threads: 1, polling_interval: 0.05)
     worker.start
   end
 
@@ -290,6 +292,10 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
   end
   abort "HTTP errors: #{failed_requests.size} (first: #{failed_requests.pop})" unless failed_requests.empty?
   abort "Browser checks failed" unless success
+  if %w[--contacts --contacts-zh].include?(ARGV.first)
+    abort "Unexpected profile writes" unless Contact.sole.tags == [ "Studio, weekly", "试读" ] && ChannelIdentity.count == 3 &&
+      !ChannelIdentity.exists?(subscribed: true) && MarketingPermission.none? && Delivery.none? && DeliveryAttempt.none?
+  end
   if ARGV == [ "--workspace-guide" ]
     abort "Unexpected trial writes" unless User.sole.locale == "en" && Contact.count.zero? && Broadcast.count == 1 &&
       BroadcastApproval.count.zero? && Delivery.count.zero? && DeliveryAttempt.count.zero?
@@ -317,7 +323,7 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
   end
   if review_request
     WebMock.assert_requested(review_request, times: 1)
-    abort "Review changed delivery data" unless original_counts == [DeliveryAttempt.count, DeliveryReceipt.count, Broadcast.count] &&
+    abort "Review changed delivery data" unless original_counts == [ DeliveryAttempt.count, DeliveryReceipt.count, Broadcast.count ] &&
       DraftProposal.none? && SolidQueue::Job.none?
   end
   if assistant_request
@@ -325,7 +331,7 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
     abort "Unexpected side effect" unless DraftProposal.where.not(confirmed_at: nil).count == 2 &&
       Broadcast.count == 2 && BroadcastApproval.none? && Delivery.none? && McpToken.active.none?
   end
-  if ARGV == ["--contact-import"]
+  if ARGV == [ "--contact-import" ]
     abort "Unexpected import totals" unless Workspace.sole.contacts.count == 125 &&
       ChannelIdentity.where(workspace: Workspace.sole, subscribed: false).count == 125 && MarketingPermission.count.zero? &&
       Segment.sole.preview[:count] == 125 && Broadcast.sole.segment == Segment.sole &&

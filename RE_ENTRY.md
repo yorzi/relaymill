@@ -100,6 +100,14 @@ From the contact detail page, use **Add channel identity** to attach another add
 
 With Chromium and the host assets installed, run `bundle exec bin/test-browser-s0 --contacts` to create a synthetic contact, bind email and Slack, and reopen the saved record from the list.
 
+### Edit a contact profile
+
+Open **Contacts**, choose a contact in the active workspace and select **Edit contact**. An administrator or editor can change the display name, the contact's language and tags. The interface follows the signed-in user's language. Enter one tag per line. The form removes surrounding spaces and duplicate lines, preserves commas and case, and accepts an empty field to remove all tags. To discard changes, choose **Cancel**.
+
+Before saving, check whether a segment uses those fields or a pending broadcast uses the name or language. Leaving a segment stops the contact's remaining steps for that enrollment. Restoring the tag does not restart the sequence. A change to a referenced message input may require a new approval. Channel identities, topic consent, opt-outs and custom attributes have separate workflows. If another edit or connector update intervenes, review the current profile and reapply the intended changes.
+
+Use isolated test storage and run `bin/rails test test/contacts_flow_test.rb test/sequence_test.rb test/segment_test.rb test/marketing_permissions_test.rb test/contact_export_test.rb test/broadcast_approval_test.rb test/topic_unsubscribe_test.rb test/log_privacy_test.rb`. Check the stale write with identical timestamps, validation retry, cross-workspace and viewer denials, topic withdrawal, segment count and stopped enrollment. With compiled assets, run `bundle exec bin/test-browser-s0 --contacts` and `bundle exec bin/test-browser-s0 --contacts-zh`. Use keyboard controls to save and cancel. Check the same three channel addresses, zero new permission records, no delivery attempts and no horizontal overflow at the tested widths.
+
 ### Import a contact CSV
 
 In the active workspace, open **Administration → Contacts**, expand the list tools and choose the CSV import. Upload a header row with `email` and optionally `name` and `locale` (`en` or `zh-CN`). Choose review, inspect the column mapping and selected rows, then confirm. An address already registered in the workspace cannot create another identity. Exclude the row and refresh the review, or correct the file. Use a distinct address for each new contact. Imports create unsubscribed email identities. Topic consent is recorded separately.

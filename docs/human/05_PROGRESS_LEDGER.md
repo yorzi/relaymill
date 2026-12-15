@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261215-52 — Let workspace editors update contact profiles without changing permission
+
+Ran the [profile checks](../../RE_ENTRY.md#edit-a-contact-profile). A repeated timestamp reproduced an old profile overwriting a newer edit. The form now compares a keyed revision while holding the row lock and rechecks the editor membership. Mismatched forms returned 409 with current details. Removing a tag stopped an enrolled member without restoring the slot or triggering delivery. The focused tests passed 69 runs and 938 assertions. The full Core suite passed 296 runs and 6,167 assertions with no skips. The log audit covered 27 synthetic values in 17 categories. Chromium passed English desktop and Chinese mobile-width edits, the two-account first broadcast with intercepted SES, Chinese export and opt-out. RuboCop on seven files, Zeitwerk and Brakeman passed. Browser launcher array spacing was normalized with an equivalent syntax tree. No real mail, provider or device checks.
+
 ### WORK-20261215-51 — Isolate ambiguous SES results within a delivery batch
 
 Reproduced malformed SES JSON interrupting processing, typed values becoming false acceptance IDs and a duplicate ID raising a unique index error. Ran the [response checks](SES_QUALIFICATION.md#check-ambiguous-ses-responses) with intercepted requests. Each three-recipient fixture reached the final recipient exactly once. The first owner kept a conflicting ID and independent signed feedback could settle the held attempt. Only recognized refusal types paired with their expected status qualified for retry review. Focused Rails tests passed 104 runs and 1,640 assertions. The full suite passed 291 runs and 6,058 assertions with no skips and the log audit passed for 24 synthetic values across 16 categories. Four Chromium flows, RuboCop on ten files, Zeitwerk and Brakeman passed. No live provider, DNS or inbox verification.

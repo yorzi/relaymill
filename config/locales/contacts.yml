@@ -1,0 +1,67 @@
+en:
+  contacts:
+    title: Contacts
+    new: New contact
+    create: Create contact
+    permission_hint: Adding an address does not grant permission to send marketing messages.
+    empty: No contacts on this page.
+    older: Older contacts
+    name: Contact name (optional)
+    language: Language
+    tags: Tags
+    channel: Channel
+    address: Channel address or ID
+    identities: Channel identities
+    permissions: Topic permissions
+    withdrawn: Unsubscribed topics
+    all_topics: All marketing email
+    add_heading: Add a channel identity
+    add_identity: Add channel identity
+    invalid_identity: Check the channel address. Each address can be registered only once per channel in this workspace.
+    invalid_contact: Check the contact details and use an address not already registered for this channel.
+    profile:
+      title: Contact profile
+      edit: Edit contact
+      back: Back to contact
+      number: "Contact #%{id}"
+      tags_hint: Use one tag per line. Identical tags are saved once. Clear all lines to remove every tag.
+      impact: Changes can affect segments, stop sequence steps or require a new broadcast approval. Addresses and permissions stay the same.
+      save: Save changes
+      cancel: Cancel
+      saved: Contact updated.
+      conflict: This contact changed while you were editing. The latest details are shown below. Review them before editing again.
+      invalid: Use a name of up to 255 characters and select a supported language.
+
+zh-CN:
+  contacts:
+    title: 联系人
+    new: 新联系人
+    create: 创建联系人
+    permission_hint: 添加地址后，仍需单独记录营销消息的订阅许可。
+    empty: 本页暂无联系人。
+    older: 较早的联系人
+    name: 联系人姓名（选填）
+    language: 语言
+    tags: 标签
+    channel: 通道
+    address: 通道地址或账号 ID
+    identities: 通道身份
+    permissions: 主题许可
+    withdrawn: 已退订的主题
+    all_topics: 全部营销邮件
+    add_heading: 添加通道身份
+    add_identity: 添加通道身份
+    invalid_identity: 请检查通道地址。同一工作区的同一通道中，每个地址只能登记一次。
+    invalid_contact: 请检查联系人资料，并使用当前通道尚未登记的地址。
+    profile:
+      title: 联系人资料
+      edit: 编辑联系人
+      back: 返回联系人资料
+      number: "联系人 #%{id}"
+      tags_hint: 每行一个标签。相同标签只保留一次。清空全部内容即可移除所有标签。
+      impact: 修改资料可能改变分群、停止后续序列步骤，或需要重新审批广播。通道地址和订阅许可保持不变。
+      save: 保存修改
+      cancel: 取消
+      saved: 已更新联系人资料。
+      conflict: 编辑期间联系人资料有变化，未保存本次修改。请核对下方最新资料后重新编辑。
+      invalid: 姓名不能超过 255 个字符，请选择支持的语言。
