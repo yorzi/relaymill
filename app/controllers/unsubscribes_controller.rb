@@ -2,6 +2,7 @@ class UnsubscribesController < ActionController::Base
   layout "unsubscribe"
   skip_forgery_protection only: :create
   before_action :resolve_target
+  around_action :use_reader_language
 
   def show
     @unsubscribed = TopicUnsubscribe.recorded?(@target)
@@ -21,6 +22,13 @@ class UnsubscribesController < ActionController::Base
 
   private
 
+  def use_reader_language(&action)
+    # Choose the page language independently of the signed target and any operator session.
+    locale = params[:locale].presence_in(%w[en zh-CN])
+    locale ||= request.headers["Accept-Language"].to_s.match?(/\Azh(?:-Hans)?(?:-CN)?(?:,|\z)/i) ? "zh-CN" : "en"
+    I18n.with_locale(locale, &action)
+  end
+
   def resolve_target
     response.set_header("Referrer-Policy", "no-referrer")
     no_store
@@ -31,7 +39,7 @@ class UnsubscribesController < ActionController::Base
     @all_topics = TopicUnsubscribe.recorded?(@target.merge("topic" => TopicUnsubscribe::ALL_TOPICS))
 
     @workspace_name = Workspace.find(@target.fetch("workspace_id")).name
-    @channel = ChannelIdentity::CHANNELS.fetch(@target.fetch("channel_type"))
-    @topic = @target.fetch("topic").tr("-", "_").humanize
+    @channel = @target.fetch("channel_type")
+    @topic = @target.fetch("topic")
   end
 end

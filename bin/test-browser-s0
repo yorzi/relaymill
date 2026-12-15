@@ -297,6 +297,12 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
   end
   abort "HTTP errors: #{failed_requests.size} (first: #{failed_requests.pop})" unless failed_requests.empty?
   abort "Browser checks failed" unless success
+  if ARGV == [ "--unsubscribe" ]
+    expected_topics = [ TopicUnsubscribe::ALL_TOPICS, "product-updates" ]
+    abort "Unexpected withdrawal scope" unless ContactTopicOptOut.for_identity(identity).order(:topic).pluck(:topic) == expected_topics &&
+      Suppression.for_identity(identity).order(:topic).pluck(:topic) == expected_topics && MarketingPermission.none? &&
+      Delivery.none? && DeliveryAttempt.none?
+  end
   if ARGV == [ "--permissions-zh" ]
     abort "Unexpected consent or audience change" unless MarketingPermission.count == 1 && TrackingConsent.sole.revoked_at &&
       identity.reload.topic_opted_out?("product-updates") && ContactTopicOptOut.count == 1 && Suppression.count == 1 &&

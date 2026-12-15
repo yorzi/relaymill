@@ -1,0 +1,44 @@
+en:
+  unsubscribe:
+    title: Subscription preferences
+    choose:
+      heading: Unsubscribe from this topic?
+      description: Unsubscribe to stop messages about this topic on the channel below. Your other subscriptions will stay the same.
+    stopped:
+      heading: You’re unsubscribed
+      description: Messages about this topic have stopped on the channel below. Your other subscriptions are unchanged.
+    all:
+      heading: All marketing email stopped
+      description: You’ve stopped marketing email for every topic in this workspace. Other channels are unchanged.
+    topic: Topic
+    key: Topic key
+    every_topic: All topics
+    channel: Channel
+    contact_scope: This choice covers the original email address and all current and future email addresses on the same contact.
+    address_scope: This choice covers only the email address that received the message.
+    confirm: Unsubscribe
+    expand: Stop all marketing email from this workspace
+    explain_all: This includes every topic, even topics added later. It leaves your other channels unchanged.
+    confirm_all: Yes, stop all marketing email
+zh-CN:
+  unsubscribe:
+    title: 订阅偏好
+    choose:
+      heading: 退订这个主题？
+      description: 退订后，你将不再通过下方渠道收到这个主题的消息。其他订阅保持不变。
+    stopped:
+      heading: 已退订这个主题
+      description: 你已停止通过下方渠道接收这个主题的消息。其他订阅保持不变。
+    all:
+      heading: 已退订全部营销邮件
+      description: 你已退订此工作区所有主题的营销邮件。其他渠道的订阅保持不变。
+    topic: 主题
+    key: 主题标识
+    every_topic: 全部主题
+    channel: 渠道
+    contact_scope: 此选择适用于收到原邮件的邮箱，以及同一联系人名下现有和今后添加的所有邮箱。
+    address_scope: 此选择仅适用于收到原邮件的邮箱。
+    confirm: 退订这个主题
+    expand: 退订此工作区的全部营销邮件
+    explain_all: 退订范围包括现有和今后新增的所有主题。其他渠道的订阅保持不变。
+    confirm_all: 确认退订全部营销邮件

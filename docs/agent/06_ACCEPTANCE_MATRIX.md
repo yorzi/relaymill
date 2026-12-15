@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S1/S2/S4 · FR-02 and FR-11 partial · extend a topic opt-out | Run the [topic link checks](../../RE_ENTRY.md#topic-unsubscribe-links). Verify one-click stays narrow, revisits are read-only, and separate all-email confirmation stops both sequences without duplicating attribution. | PASS · LOCAL · WORK-20261215-56 · Synthetic Rails and Chromium with [mobile confirmation](../human/screenshots/topic-unsubscribe/recipient-confirm-all-zh.png). Live clients pending. |
 | S1 · FR-01 and FR-02 partial · contact lookup | Run the [exact match and isolation checks](../../RE_ENTRY.md#find-a-contact-by-address). | PASS · LOCAL · WORK-20261215-55 · Scoped digest lookup, versioned highlight and no new consent or sends. |
 | S1/S2/S4 · FR-02-AC-01/02 and FR-11 partial · topic permission page | Run the [consent and tracking checks](../../RE_ENTRY.md#record-marketing-consent). | PASS · LOCAL · WORK-20261215-54 · Stale choices held, opt-out removed draft action, independent tracking revocation preserved withdrawal. |
 | S2 · FR-03-AC-01 partial · segment review query count | Run `bin/rails test test/broadcast_approval_test.rb -i /501/` with fresh test storage. | PASS · LOCAL · WORK-20261215-53 · 501 identities across two batches. At most 17 application SELECTs, excluding SCHEMA metadata. |

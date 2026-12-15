@@ -401,7 +401,12 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_response :success
     at = retried.reload.unsubscribed_at
     assert_predicate at, :present?
+    travel 1.minute
+    post path, params: { unsubscribe_all: "yes", locale: "zh-CN" }
+    assert_response :success
+    assert @identity.topic_opted_out?("events")
     post path, params: { "List-Unsubscribe" => "One-Click" }
+    assert_select "h1", text: "All marketing email stopped"
     assert_equal at, retried.reload.unsubscribed_at
     assert_nil @attempt.reload.unsubscribed_at
     report = Broadcasts::DeliveryReport.new(@approval)

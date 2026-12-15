@@ -74,6 +74,23 @@ class SequenceDispatchTest < ActionDispatch::IntegrationTest
     assert_equal "suppressed", @a.reload.reason
   end
 
+  test "expanding a withdrawal stops both topics for the same reader even with late acceptance" do
+    start_three
+    path = unsubscribe_path(token: TopicUnsubscribe.issue(@readers.first, topic: "welcome"))
+    assert_no_difference("MarketingPermission.count") do
+      post path, params: { "List-Unsubscribe" => "One-Click" }
+      assert_equal "suppressed", @a.reload.reason
+      get path
+      assert_select "details button[name=unsubscribe_all]"
+      assert_equal "running", @c.reload.status
+      post path, params: { unsubscribe_all: "yes" }
+      assert_response :success
+      assert_equal "suppressed", @c.reload.reason
+    end
+    confirm_late [ 0, 1, 0 ]
+    assert_equal %w[stopped completed stopped], [ @a, @b, @c ].map { |entry| entry.reload.status }
+  end
+
   test "late acceptance past the planned time allows one catch up within the deadline" do
     start_three
     travel 1.hour

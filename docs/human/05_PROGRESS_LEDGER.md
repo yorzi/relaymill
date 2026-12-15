@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261215-56 — Keep the all-email choice available after a topic withdrawal
+
+Ran the [reader and delivery checks](../../RE_ENTRY.md#topic-unsubscribe-links) with synthetic data. The original link supported an English topic withdrawal, a Chinese keyboard confirmation at 320 px and a cookie-free revisit. Only the separate confirmation stopped the other sequence for that reader. A late receipt did not restart either series or affect the other reader. The retried message kept its first withdrawal time and single attribution. The four focused files passed 104 tests and 1,769 assertions. Core passed 308 tests and 6,440 assertions, the log check, five Chromium flows, scoped RuboCop, Zeitwerk and Brakeman. No external send, mailbox or provider qualification.
+
 ### WORK-20261215-55 — Find the exact channel identity across the contact directory
 
 Ran the [workspace lookup checks](../../RE_ENTRY.md#find-a-contact-by-address). A secondary email outside the first page matched without changing consent. A replaced phone number lost its highlight. Viewers retained only existing read access. Wrong-channel, partial, cross-workspace and revoked access checks passed. Chromium confirmed English desktop and 360 px Chinese keyboard use, focus and address-free navigation, first-broadcast interception, a 502-row redacted report and withdrawal. The isolated suite passed 305 tests and 6,348 assertions without skips, with 31 log samples in 19 categories. RuboCop on five files, Zeitwerk and Brakeman passed. No live provider or device test.

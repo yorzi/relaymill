@@ -1,22 +1,41 @@
 <article>
-  <header><%= @workspace_name %></header>
-  <section aria-labelledby="title">
-    <h1 id="title"><%= @unsubscribed ? "You’re unsubscribed" : "Unsubscribe from this topic?" %></h1>
-    <% if @all_topics %>
-      <p>You have stopped all marketing email from this workspace.</p>
+  <header>
+    <span><%= @workspace_name %></span>
+    <% if I18n.locale == :en %>
+      <%= link_to "简体中文", unsubscribe_path(token: @token, locale: "zh-CN"), lang: "zh-CN" %>
     <% else %>
-      <p><%= @unsubscribed ? "Your preference has been saved. Your other subscriptions are unchanged." : "Choose Unsubscribe to stop receiving messages for this topic on the channel below." %></p>
+      <%= link_to "English", unsubscribe_path(token: @token, locale: "en"), lang: "en" %>
     <% end %>
+  </header>
+  <section aria-labelledby="title">
+    <% state = @all_topics ? "all" : (@unsubscribed ? "stopped" : "choose") %>
+    <h1 id="title"><%= t("unsubscribe.#{state}.heading") %></h1>
+    <p><%= t("unsubscribe.#{state}.description") %></p>
     <dl>
-      <div><dt>Topic</dt><dd><%= @topic %></dd></div>
-      <div><dt>Channel</dt><dd><%= @channel %></dd></div>
+      <% if @all_topics %>
+        <div><dt><%= t("unsubscribe.topic") %></dt><dd><%= t("unsubscribe.every_topic") %></dd></div>
+      <% else %>
+        <div><dt><%= t("unsubscribe.topic") %></dt><dd><%= @topic.tr("-", "_").humanize %></dd></div>
+        <div><dt><%= t("unsubscribe.key") %></dt><dd><code><%= @topic %></code></dd></div>
+      <% end %>
+      <div><dt><%= t("unsubscribe.channel") %></dt><dd><%= t("segments.builder.channels.#{@channel}") %></dd></div>
     </dl>
-    <% unless @unsubscribed %>
+    <% if @channel == "email" %>
+      <p class="scope"><%= t(@target["contact_id"] ? "unsubscribe.contact_scope" : "unsubscribe.address_scope") %></p>
+    <% end %>
+    <% if state == "choose" || (state == "stopped" && @channel == "email") %>
       <form action="<%= unsubscribe_path %>" method="post">
         <input type="hidden" name="token" value="<%= @token %>">
-        <button type="submit" name="List-Unsubscribe" value="One-Click">Unsubscribe</button>
-        <% if @channel == "Email" %>
-          <button type="submit" name="unsubscribe_all" value="yes">Stop all marketing email from this workspace</button>
+        <input type="hidden" name="locale" value="<%= I18n.locale %>">
+        <% unless @unsubscribed %>
+          <button type="submit" name="List-Unsubscribe" value="One-Click"><%= t("unsubscribe.confirm") %></button>
+        <% end %>
+        <% if @channel == "email" %>
+          <details>
+            <summary><%= t("unsubscribe.expand") %></summary>
+            <p><%= t("unsubscribe.explain_all") %></p>
+            <button type="submit" name="unsubscribe_all" value="yes"><%= t("unsubscribe.confirm_all") %></button>
+          </details>
         <% end %>
       </form>
     <% end %>

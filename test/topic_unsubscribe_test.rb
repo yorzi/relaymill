@@ -38,7 +38,62 @@ class TopicUnsubscribeTest < ActionDispatch::IntegrationTest
     assert_empty Suppression.for_identity(@identity).where(topic: "events")
     assert @identity.reload.subscribed?
     get unsubscribe_path(token: @token)
-    assert_select "button", count: 0
+    assert_select "button[name=List-Unsubscribe]", count: 0
+    assert_select "details:not([open]) button[name=unsubscribe_all]"
+  end
+
+  test "reopening a topic link and changing language are read-only until a separate all-email confirmation" do
+    contact = @identity.contact
+    second = contact.build_identity(channel_type: "email", address: "alternate@example.test")
+    slack = contact.build_identity(channel_type: "slack", address: "member")
+    contact.save!
+    headers = { "Accept-Language" => "zh-CN,zh;q=0.9" }
+    post unsubscribe_path(token: @token), params: { "List-Unsubscribe" => "One-Click", unsubscribe_all: "yes" }, headers: headers
+    assert_select "html[lang=zh-CN] h1", text: "已退订这个主题"
+    assert_select "code", text: "product-updates"
+    assert_select "details:not([open]) button[name=unsubscribe_all]", text: "确认退订全部营销邮件"
+    assert_not second.topic_opted_out?("product_updates")
+    assert_no_difference([ "ContactTopicOptOut.count", "Suppression.count" ]) do
+      get css_select("a[lang=en]").sole["href"], headers: headers
+      assert_select "html[lang=en] h1", text: "You’re unsubscribed"
+      assert_select "input[name=locale][value=en]"
+      get unsubscribe_path(token: @token, locale: "invalid", unsubscribe_all: "yes")
+      assert_select "html[lang=en] details summary"
+      post unsubscribe_path(token: @token, unsubscribe_all: "yes")
+      assert_response :bad_request
+      post unsubscribe_path(token: @token), params: { "List-Unsubscribe" => "invalid", unsubscribe_all: "yes" }
+      assert_response :bad_request
+    end
+    assert_difference([ "ContactTopicOptOut.count", "Suppression.count" ], 1) do
+      2.times { post unsubscribe_path, params: { token: @token, unsubscribe_all: "yes", locale: "zh-CN" } }
+    end
+    assert_select "html[lang=zh-CN] h1", text: "已退订全部营销邮件"
+    assert_select "dd", text: "全部主题"
+    assert_select "form", count: 0
+    assert_nil response.headers["Set-Cookie"]
+    assert_includes response.headers["Cache-Control"], "no-store"
+    refute_includes response.body, second.address
+    later = contact.build_identity(channel_type: "email", address: "later@example.test")
+    contact.save!
+    assert second.topic_opted_out?("product_updates")
+    assert later.topic_opted_out?("future")
+    assert_not slack.topic_opted_out?("future")
+    assert_equal [ "*", "product-updates" ], Suppression.for_identity(@identity).order(:topic).pluck(:topic)
+    assert_empty Suppression.for_identity(second)
+  end
+
+  test "a different channel cannot request all email or be retargeted by changing language" do
+    token = TopicUnsubscribe.issue(add_identity(@workspace, "feishu", "member"), topic: "news")
+    get unsubscribe_path(token: token, locale: "zh-CN")
+    assert_select "dd", text: "飞书"
+    assert_select "details", count: 0
+    assert_no_difference([ "ContactTopicOptOut.count", "Suppression.count" ]) do
+      post unsubscribe_path(token: token), params: { locale: "en", channel_type: "email", unsubscribe_all: "yes" }
+      assert_response :bad_request
+    end
+    one_click(token)
+    assert_select "form", count: 0
+    assert_not @identity.topic_opted_out?("news")
   end
 
   test "a link keeps its address scope after a change or recreation of the original contact" do
@@ -107,6 +162,12 @@ class TopicUnsubscribeTest < ActionDispatch::IntegrationTest
     assert_no_difference("ContactTopicOptOut.count") { one_click(legacy) }
     assert_response :success
     assert_equal payload.fetch("topic"), Suppression.for_identity(@identity).sole.topic
+    assert_select ".scope", text: /only the email address/
+    assert_no_difference("ContactTopicOptOut.count") do
+      post unsubscribe_path(token: legacy), params: { unsubscribe_all: "yes", locale: "zh-CN" }
+    end
+    assert_select ".scope", text: "此选择仅适用于收到原邮件的邮箱。"
+    assert @identity.topic_opted_out?("other")
   end
 
   private
