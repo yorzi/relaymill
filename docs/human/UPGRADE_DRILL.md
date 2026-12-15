@@ -15,6 +15,12 @@ All four probes validate the database paths, SQLite integrity, foreign keys, mig
 
 The candidate also creates and destroys one extra synthetic contact after the seed snapshot. Both candidate boots must see the deletion evidence and only the two original contacts. The historical code lacks the deletion table. That additional contact never existed in its snapshot, so this test does not demonstrate replay of an earlier contact deletion on an old build.
 
+## Check attachment scope
+
+Expect `no attachment store` during seed, upgrade, restart and rollback. Run both `bin/test-upgrade` and `bin/test-upgrade --image CORE_IMAGE_ID`. Each phase checks for the Active Storage engine and model API, looks for Active Storage tables in all four SQLite databases and inspects only the disposable storage directory. The four databases, their SQLite sidecars and a local test log are the only allowed regular files. An unexpected file, directory or symlink stops the drill.
+
+This covers the standard installation and the operations above. It cannot establish the contents of a separate object store or a custom host path. If a build adds file storage, freeze an independent inventory with checksums, restore those files and compare them before accepting rollback. Never point the probe at an existing installation.
+
 ## Preserve engagement links
 
 Migration `20261214000500` can be reversed only while all three new tables are empty. After any grant or issued link, keep a compatible application, schema, public origin and keys serving existing redirects with dispatch paused. Older builds cannot resolve these links. Preserve registered URLs and attempt references. Reconcile later revocations, deletion records and event expiry before opening a restored copy. Do not replace current permission state with a stale snapshot. Check a synthetic redirect without following it and confirm paused requests record nothing. See [email engagement](EMAIL_ENGAGEMENT.md).

@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261215-44 — Check attachment scope throughout the Core rollback drill
+
+Ran both [upgrade checks](../human/UPGRADE_DRILL.md#check-attachment-scope) against Core `9d457d3` and its local ARM64 image `4b207937b3e2`. All eight phases passed with no attachment store, two withdrawals after replay and an empty rollback queue. In separate disposable copies of the probe an additional regular file and an empty Active Storage table each stopped the seed phase. RuboCop passed for the probe. The production image ran offline with dispatch paused. External file stores and live hosts were outside this check.
+
 ### WORK-20261215-41 — Limit public requests while keeping one-click withdrawal independent
 
 The [limit tests](../../RE_ENTRY.md#check-public-request-limits) passed 14 cases with 1,808 assertions, including a recorded one-click suppression after exhausting tracking and view counters. Limits reset on the next minute and separated clients. Two lint checks, Brakeman, Zeitwerk and the full 279 tests with 5,834 assertions passed. The Rails log scan checked 23 synthetic values. No public proxy or provider trial.

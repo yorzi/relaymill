@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S0 · NFR-03-AC-02 partial · attachment scope | Run the [four phases](../human/UPGRADE_DRILL.md#check-attachment-scope) against HEAD and a packaged Core image. Require an accounted storage root and no Active Storage integration. | PASS · LOCAL · WORK-20261215-44 · temporary stores and ARM64 container |
 | S0/S4 · NFR-04-AC-01 partial · public endpoints | Repeat the [limit tests](../../RE_ENTRY.md#check-public-request-limits), including separate tracking and withdrawal, shared MCP and SES operations, 429 and recovery. | PASS · LOCAL · WORK-20261215-41 · Rack requests and Solid Cache |
 | S0/S4 · NFR-04-AC-02 partial · Rails log privacy | Repeat the [log tests](../../RE_ENTRY.md#check-application-log-privacy), check the marker and outcome lines and run Brakeman. | PASS · LOCAL · WORK-20261215-39 · synthetic configuration, rejection, callback and job values |
 | S4 · FR-04 and FR-09-AC-01 partial · expired checkout | In the [order tests](../../RE_ENTRY.md#admit-verified-orders-to-an-approved-sequence), swap the event type, replay an expiration and withdraw its evidence before dispatch. | PASS · LOCAL · WORK-20261215-36 · synthetic adapter, no sends |

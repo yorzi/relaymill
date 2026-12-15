@@ -31,6 +31,9 @@ raise "Dispatch active" if packaged && !Broadcasts.dispatch_paused?
   SQLite3::Database.open(config.database, readonly: true) do |db|
     raise "Invalid #{role} database" unless db.execute("PRAGMA integrity_check") == [ [ "ok" ] ] &&
       db.execute("PRAGMA foreign_key_check").empty?
+    if db.get_first_value("SELECT 1 FROM sqlite_master WHERE type = 'table' AND lower(name) GLOB 'active_storage_*'")
+      raise "Attachment schema needs a separate recovery drill"
+    end
   end
 end
 
@@ -115,5 +118,14 @@ raise "Unexpected HTTP request" unless packaged || WebMock::RequestRegistry.inst
 if phase == "seed"
   connection.raw_connection.execute("VACUUM INTO ?", [ File.join(root, "snapshot.sqlite3") ])
 end
+# Only inspect the disposable storage root. New durable files need their own
+# frozen inventory and restore check before this drill can claim coverage.
+raise "Review attachment storage before rollback" if defined?(ActiveStorage::Engine) || ApplicationRecord.respond_to?(:has_one_attached)
+Dir.each_child(store) do |name|
+  path = File.join(store, name)
+  database = /\A#{Rails.env}_(primary|queue|cache|cable)\.sqlite3(?:-wal|-shm|-journal)?\z/.match?(name)
+  log = Rails.env.test? && name == "test.log"
+  raise "Unexpected entry in temporary storage" unless (database || log) && File.lstat(path).file?
+end
 network = packaged ? "isolated container, dispatch paused" : "zero HTTP"
-puts "#{phase}: four stores checked, two encrypted contacts, #{Suppression.count} opt-outs, #{SolidQueue::Job.count} queued, #{network}"
+puts "#{phase}: four stores checked, no attachment store, two encrypted contacts, #{Suppression.count} opt-outs, #{SolidQueue::Job.count} queued, #{network}"
