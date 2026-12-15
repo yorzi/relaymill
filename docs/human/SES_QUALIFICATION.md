@@ -29,6 +29,14 @@ Each lookup uses the saved regional client once, with a two-second connect timeo
 
 Repeat the [offline tests](../../RE_ENTRY.md#inspect-a-saved-ses-sender) with synthetic credentials. Expect only intercepted reads during preflight, no job or delivery, separate findings for access failures, and a cleared report after leaving the page. The browser scenario then tests the existing message action with a simulated timeout.
 
+## Compare the expected Easy DKIM records
+
+An operator interface can separately request `public_identity(account:, revision:)` from the registered SES adapter. This reads only [GetEmailIdentity](https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_GetEmailIdentity.html) for the saved domain. The result contains the sender domain, region, custom MAIL FROM child domain and three selector-to-target pairs. The targets use the [hosted zone returned for this identity](https://docs.aws.amazon.com/ses/latest/dg/creating-identities.html), including a regional suffix when present. Records may be expected before verification succeeds.
+
+The adapter requires three distinct Easy DKIM tokens, the SES signing zone and a dedicated envelope subdomain. A missing or unsupported configuration produces no partial record set. The method does not query public DNS or expose policies, keys or the SDK client. Use the same operator and workspace checks as for preflight. Any interface that compares DNS must identify the resolver and obtain authorization for those queries separately.
+
+Run `bin/rails test test/ses_preflight_test.rb`. Check pending identities, missing and repeated selectors, mismatched envelopes, timeouts and rotation with intercepted requests only.
+
 ## Separate unconfirmed submissions from missing delivery feedback
 
 On a scheduled marketing approval, open **Recipient results**. **Show only unconfirmed** lists attempts for which acceptance is unknown. **Show only accepted without feedback** lists messages already accepted by SES without a recorded delivery, hard bounce or complaint. A Send notification can establish acceptance. A later delivery, bounce or complaint moves the row out of this second filter. A late Send notification cannot undo a stronger result. Counts above the list always cover the whole approval. Neither filter sends or retries a message. Missing feedback alone is not evidence of failure.

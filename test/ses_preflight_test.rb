@@ -173,6 +173,53 @@ class SesPreflightTest < ActionDispatch::IntegrationTest
     assert_equal %i[production unavailable unavailable unavailable unavailable unmatched], states
   end
 
+  test "an identity lookup projects three exact Easy DKIM targets and the custom envelope even while verification is pending" do
+    @identity[:DkimAttributes].merge!(SigningAttributesOrigin: "AWS_SES", SigningHostedZone: "dkim.eu-west-1.amazonses.com.",
+      Tokens: %w[First second third], Status: "PENDING")
+    @identity[:MailFromAttributes][:MailFromDomainStatus] = "PENDING"
+    @identity[:Policies] = { "private" => "private-policy" }
+    stub_request(:get, IDENTITY).to_return_json(body: @identity)
+    assert_equal({ domain: DOMAIN, mail_from_domain: "bounce.#{DOMAIN}", region: "eu-west-1",
+      dkim_targets: %w[first second third].to_h { |token| [ token, "#{token}.dkim.eu-west-1.amazonses.com" ] } }, public_identity.to_h)
+    assert_requested :get, /.*/, times: 1
+  end
+
+  test "never guesses a zone, accepts a partial or duplicate set, or returns an unrelated envelope" do
+    dkim = { SigningAttributesOrigin: "AWS_SES", SigningHostedZone: "dkim.amazonses.com", Tokens: %w[first second third] }
+    [ { SigningAttributesOrigin: "EXTERNAL" }, { SigningHostedZone: nil }, { SigningHostedZone: "dkim.amazonses.com.unrelated.test" },
+      { Tokens: %w[first second] }, { Tokens: %w[first FIRST third] }, { Tokens: %w[first second bad.label] } ].each do |change|
+      stub_request(:get, IDENTITY).to_return_json(body: @identity.merge(DkimAttributes: dkim.merge(change)))
+      assert_equal :incomplete, public_identity
+    end
+    @identity[:DkimAttributes] = dkim
+    [ nil, DOMAIN, "different#{DOMAIN}", "bounce.#{DOMAIN}.unrelated.test" ].each do |domain|
+      @identity[:MailFromAttributes][:MailFromDomain] = domain
+      stub_request(:get, IDENTITY).to_return_json(body: @identity)
+      assert_equal :incomplete, public_identity
+    end
+  end
+
+  test "identity preview shares pause, authorization errors and revision guards with the report" do
+    previous = ENV["RELAYMILL_PAUSE_DISPATCH"]
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = "1"
+    assert_equal :paused, public_identity
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = "0"
+    assert_equal :stale, RelayMill::Senders::AwsSes.public_identity(account: @account, revision: "old")
+    assert_not_requested :any, /.*/
+    stub_request(:get, IDENTITY).to_return_json(status: 403, body: { message: "private-data" })
+    assert_equal :denied, public_identity
+    stub_request(:get, IDENTITY).to_timeout
+    assert_equal :unavailable, public_identity
+    stub_request(:get, IDENTITY).to_return do
+      ChannelAccount.find(@account.id).touch
+      { body: "{}" }
+    end
+    assert_equal :stale, public_identity
+    assert_requested :get, /.*/, times: 3
+  ensure
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = previous
+  end
+
   test "the adapter rejects an open transaction or unsupported region before network access" do
     ActiveRecord::Base.transaction { assert_raises(OutboundCalls::OpenTransaction) { states } }
     @account.region = "unsupported"
@@ -207,6 +254,10 @@ class SesPreflightTest < ActionDispatch::IntegrationTest
   def stub_feedback(destinations, enabled: true)
     stub_request(:get, SET).to_return_json(body: { ConfigurationSetName: "saved-route", SendingOptions: { SendingEnabled: enabled } })
     stub_request(:get, "#{SET}/event-destinations").to_return_json(body: { EventDestinations: destinations })
+  end
+
+  def public_identity
+    RelayMill::Senders::Registry.fetch(:aws_ses).public_identity(account: @account, revision: @revision)
   end
 
   def states

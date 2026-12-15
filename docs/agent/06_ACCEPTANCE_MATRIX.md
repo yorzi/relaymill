@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S2 · FR-07 partial · saved identity | Run the [identity adapter checks](../human/SES_QUALIFICATION.md#compare-the-expected-easy-dkim-records). | PASS · LOCAL · WORK-20261215-27 · Expected records only, including pending identities. No DNS lookup by the adapter. |
 | S2/S4 · FR-07 partial · SES channel diagnostics | Repeat the [saved sender tests](../../RE_ENTRY.md#inspect-a-saved-ses-sender). | PASS · LOCAL · WORK-20261215-25 · Intercepted SES reads only during preflight. No marketing activation, delivery or external verification. |
 | S2/S3 · FR-07, FR-10 partial · optional campaigns | Run [the extension and existing review checks](../../RE_ENTRY.md#check-optional-campaign-extensions). | PASS · LOCAL · WORK-20261215-18 · Local navigation, isolated scheduling and existing approval decisions. Channel-specific activity needs its own verification. |
 | S2/S4 · FR-10 partial · extension events | Run the [committed review checks](../../RE_ENTRY.md#observe-committed-reviews). | PASS · LOCAL · WORK-20261215-13 · Version references only, no events on rollback, isolated failures, resolved outcomes and full suppression. External notifications and live transport remain open. |

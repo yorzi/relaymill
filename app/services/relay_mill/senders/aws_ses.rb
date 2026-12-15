@@ -81,19 +81,30 @@ module RelayMill
       end
 
       def self.preflight(account:, revision:)
+        inspect_channel(account, revision) { |client| SesPreflight.new(client, account).call }
+      end
+
+      # Extensions can compare public DNS records without access to the
+      # signed request, SDK client or other identity attributes.
+      def self.public_identity(account:, revision:)
+        inspect_channel(account, revision) { |client| SesPreflight.new(client, account).public_identity }
+      end
+
+      def self.inspect_channel(account, revision)
         return :paused if Broadcasts.dispatch_paused?
         return :stale unless revision == account.updated_at.utc.iso8601(6)
 
         client = client_for(account, open_timeout: 2, read_timeout: 3)
         return :configuration unless client
 
-        report = SesPreflight.new(client, account).call
+        report = yield client
         return :stale unless account.reload.updated_at.utc.iso8601(6) == revision
 
         report
       rescue ActiveRecord::Encryption::Errors::Base, KeyError
         :configuration
       end
+      private_class_method :inspect_channel
 
       def self.client_for(account, open_timeout: 10, read_timeout: 20)
         return nil unless account.provider == "aws_ses" && ChannelAccount::SES_REGIONS.include?(account.region)

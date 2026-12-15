@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261215-27 — Expose exact Easy DKIM targets for an authorized DNS comparison
+
+The [identity projection](SES_QUALIFICATION.md#compare-the-expected-easy-dkim-records) passed 12 tests with 113 assertions and 268 overall with 4,257. It uses one intercepted regional identity request, requires a dedicated envelope and three unique Easy DKIM selectors and rejects stale revisions. No live provider or DNS verification.
+
 ### WORK-20261215-25 — Inspect the saved SES sender and receipt route without sending
 
 The [operator preflight](../../RE_ENTRY.md#inspect-a-saved-ses-sender) passed 73 focused tests with 990 assertions and 265 overall with 4,235. Chromium 159 exercised the separate checks and test action at 360 px. WebMock intercepted regional account, quota, exact domain, DKIM, MAIL FROM, configuration set and SNS routing reads. Stale revisions, pauses and access errors cannot produce a fresh success. No live provider, DNS, inbox, certificate, send or release evidence.
