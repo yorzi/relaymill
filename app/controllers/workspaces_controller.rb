@@ -1,5 +1,6 @@
 class WorkspacesController < ApplicationController
   def show
+    no_store
   end
 
   def create

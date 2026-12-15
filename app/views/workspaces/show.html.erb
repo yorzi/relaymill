@@ -1,5 +1,18 @@
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+<% end %>
 <main>
   <h1><%= current_membership&.workspace&.name || "Your workspaces" %></h1>
+  <% if current_membership %>
+    <div class="guide-entry" lang="<%= current_user.locale %>">
+      <%= link_to t("guide.title", locale: current_user.locale), workspace_guide_path(current_membership.workspace) %>
+      <% if Broadcasts.dispatch_paused? %>
+        <strong><%= t("guide.paused", locale: current_user.locale) %></strong>
+      <% end %>
+    </div>
+  <% else %>
+    <p lang="<%= current_user.locale %>"><%= t("guide.start", locale: current_user.locale) %></p>
+  <% end %>
   <nav aria-label="Workspace navigation">
     <% current_user.workspaces.order(:name).each do |workspace| %>
       <%= button_to workspace.name, select_workspace_path(workspace) %>

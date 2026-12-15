@@ -1,0 +1,100 @@
+en:
+  guide:
+    start: Choose a workspace above or create one below. If you expected an existing workspace, ask its administrator to check your membership.
+    home: Back to workspace
+    title: Broadcast guide and help
+    roles:
+      admin: Administrator
+      editor: Editor
+      viewer: Viewer
+    reviewer: Can review approvals
+    no_review: No approval rights
+    paused: Dispatch is paused
+    unpaused: Dispatch is not paused
+    hold: Dispatch is paused here. You can still save a schedule. Due broadcasts may start when dispatch resumes. Leave the time blank for a trial. Check workers and saved schedules with the operator.
+    empty: This workspace has no approved broadcasts waiting to start.
+    live: Check the sender and get authorization before any test or live send. Leave the UTC time blank for a trial. A saved sender alone cannot confirm delivery.
+    scheduled: Approved broadcasts waiting to start in this workspace
+    request: "Request #%{id}"
+    older: Older requests
+    latest: Latest requests
+    first: Review a first broadcast
+    channel: Check the email channel
+    sender: Review the sender with the instance operator. A channel test can send real mail. You can write a draft without a sender or a model key.
+    contacts: Check contacts
+    consent: Use a sample email contact for practice. Open Topic permissions to check the address and topic. Record consent only with evidence.
+    read_contacts: Open a contact and check Topic permissions for the selected address. Ask an editor to correct missing information.
+    drafts: Open broadcast drafts
+    write: Save a subject and message. To add an eligible address, use the same topic key and select the draft under Topic permissions. A sender is required to submit.
+    read_drafts: Open a draft to inspect the audience and approval history. An editor or administrator can change the draft.
+    approval: Check the approval history
+    review: Open the current request. Check the content, sender, audience and UTC time before deciding. A changed submission needs a fresh review.
+    ask: Ask the instance operator to identify a designated reviewer. Workspace administration alone does not grant approval rights.
+    trouble: Troubleshooting
+    blocked:
+      title: Why is a recipient blocked?
+      text: Check the exact address version and topic, then refresh the recipient checks. Respect opt-outs and suppressions. Never switch addresses to bypass a block.
+    result:
+      title: Did the email go out?
+      text: Open the request in the approval history. “Local preparation only” means no external delivery. Provider acceptance does not prove inbox delivery. For an unknown result, keep sending on hold and ask the operator to reconcile receipts. Do not resend.
+    support:
+      title: How do I ask for help?
+      text: Copy this note to your usual private channel with the instance operator. Add the time in UTC and a short description. Omit addresses, message text, links, credentials, screenshots and raw logs.
+    note: Local note for the operator · nothing is sent
+    template: |-
+      RelayMill · %{role} · %{review}
+      %{state}
+      Time (UTC)
+      Step
+      Expected result
+      Observed result
+zh-CN:
+  guide:
+    start: 请先选择已有工作区或在下方新建。如果找不到原有工作区，请联系管理员核对成员身份。
+    home: 返回工作区
+    title: 广播操作与帮助
+    roles:
+      admin: 管理员
+      editor: 编辑
+      viewer: 查看者
+    reviewer: 可以审批
+    no_review: 无审批权限
+    paused: 已暂停投递
+    unpaused: 未暂停投递
+    hold: 停发期间仍能保存排期。恢复投递后，到期的广播可能开始执行。试用时请留空排期，并与实例运营者核对后台任务和已有排期。
+    empty: 本工作区暂无已审批且等待执行的广播。
+    live: 测试和正式发送前都要核对发件人并取得授权。试用时请留空 UTC 排期。已保存发件人不代表投递成功。
+    scheduled: 本工作区已审批、等待执行的广播
+    request: "审批单 #%{id}"
+    older: 查看更早的审批单
+    latest: 返回最新审批单
+    first: 复核第一封广播
+    channel: 检查邮件通道
+    sender: 与实例运营者核对发件人。通道测试可能发出真实邮件。没有发件人或模型密钥也能写草稿。
+    contacts: 核对联系人
+    consent: 练习时请用虚构的邮箱地址。打开「Topic permissions」核对地址与主题。有同意凭证时才可记录许可。
+    read_contacts: 选择联系人，在「Topic permissions」核对对应地址的许可。信息缺失时请联系编辑。
+    drafts: 打开广播草稿
+    write: 保存标题和正文。要添加符合条件的地址，请使用相同的主题键，并在「Topic permissions」中选择草稿。提交审批前须选好发件人。
+    read_drafts: 打开草稿查看受众和审批历史。编辑或管理员可以修改草稿。
+    approval: 核对审批历史
+    review: 打开当前审批单，决定前核对文案、发件人、受众和 UTC 排期。提交内容变化后需要重新审核。
+    ask: 请联系实例运营者确认指定审批人。工作区管理员也需单独获得审批权限。
+    trouble: 排查问题
+    blocked:
+      title: 为什么收件人被拦截？
+      text: 核对地址版本和主题，刷新收件人检查结果。请尊重退订和地址抑制记录，切勿换地址绕过拦截。
+    result:
+      title: 邮件发出去了吗？
+      text: 在审批历史中打开审批单。「Local preparation only」只做本地准备。服务商受理不代表已进入收件箱。结果不明时请保持停发，让运营者核对回执，切勿重发。
+    support:
+      title: 怎么求助？
+      text: 将下方内容复制到与实例运营者约定的私密渠道，补充 UTC 时间和简短说明。请勿附带地址、正文、链接、凭据、截图或原始日志。
+    note: 给运营者的本地草稿 · 不会自动发送
+    template: |-
+      RelayMill · %{role} · %{review}
+      %{state}
+      时间（UTC）
+      操作步骤
+      预期结果
+      实际结果

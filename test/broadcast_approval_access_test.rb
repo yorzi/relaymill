@@ -30,6 +30,30 @@ class BroadcastApprovalAccessTest < ActionDispatch::IntegrationTest
     @token = css_select('meta[name="csrf-token"]').first["content"]
   end
 
+  test "a pause warns about stored schedules before and after registration" do
+    previous = ENV["RELAYMILL_PAUSE_DISPATCH"]
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = "1"
+    @member.update!(approver: true)
+    @draft.update!(scheduled_at: 2.hours.from_now)
+    approval = BroadcastApproval.submit!(@draft, @member.user)
+    assert_equal :ok, approval.decide!(@member.user, "approved")
+    path = workspace_broadcast_approval_path(@workspace, @draft, approval)
+    get path
+    assert_select "p.guide-warning", text: /Due broadcasts may start/
+    assert_select "button", text: "Schedule broadcast"
+    post schedule_workspace_broadcast_approval_path(@workspace, @draft, approval), params: { authenticity_token: @token }
+    assert_redirected_to path
+    follow_redirect!
+    assert_select "p.guide-warning", text: /Due broadcasts may start/
+    get workspace_guide_path(@workspace)
+    assert_select "a[href=?]", path
+    assert_equal :ok, approval.revoke!(@member.user)
+    get workspace_guide_path(@workspace)
+    assert_select "a[href=?]", path, count: 0
+  ensure
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = previous
+  end
+
   test "preview renders the specific workspace identity as escaped text without changing delivery or audience" do
     contact = @workspace.contacts.sole
     alternate = contact.build_identity(channel_type: "email", address: "alternate@example.test")

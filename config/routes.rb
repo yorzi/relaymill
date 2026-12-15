@@ -11,6 +11,7 @@ Rails.application.routes.draw do
   resource :registration, only: %i[new create]
   resource :bootstrap, only: %i[new create]
   resources :workspaces, only: :create do
+    resource :guide, only: :show, controller: "workspace_guides"
     resources :sequences, only: %i[index new create show edit] do
       member do
         post :revise

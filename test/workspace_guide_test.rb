@@ -1,0 +1,108 @@
+require_relative "../config/environment"
+require "rails/test_help"
+
+class WorkspaceGuideTest < ActionDispatch::IntegrationTest
+  setup do
+    @pause = ENV["RELAYMILL_PAUSE_DISPATCH"]
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = "1"
+    @prefix = Rack::Attack.cache.prefix
+    Rack::Attack.cache.prefix = "guide-#{SecureRandom.hex(6)}"
+    @user = User.create!(email_address: "private@example.test", password: SecureRandom.hex(16))
+    @workspace = Workspace.create!(name: "Private studio")
+    @other = Workspace.create!(name: "Other studio")
+    @member = @workspace.memberships.create!(role: "admin", user: @user)
+    @guide = workspace_guide_path(@workspace)
+    get @guide
+    assert_redirected_to new_session_path
+    follow_redirect!
+    post session_path, params: { email_address: @user.email_address, password: @user.password,
+      authenticity_token: css_select('meta[name="csrf-token"]').first["content"] }
+    assert_redirected_to @guide
+  end
+
+  teardown do
+    Rack::Attack.cache.prefix = @prefix
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = @pause
+  end
+
+  test "the active membership is required even for a bookmarked link" do
+    @other.memberships.create!(role: "admin", user: @user)
+    get workspace_guide_path(@other)
+    assert_response :not_found
+    get root_path
+    assert_select "a[href=?]", @guide
+    assert_select ".guide-entry strong", text: "Dispatch is paused"
+    @member.destroy!
+    get @guide
+    assert_response :not_found
+    get root_path
+    assert_select ".guide-entry", count: 0
+    assert_select "p", text: /choose a workspace/i
+  end
+
+  test "a local note carries no identifiers or untrusted values and changing language is temporary" do
+    scheduled(@workspace)
+    get @guide, params: { locale: "zh-CN", message: "private" }
+    assert_response :success
+    assert_includes response.headers["Cache-Control"], "no-store"
+    assert_select 'html[lang="zh-CN"]'
+    assert_select "textarea[readonly]", text: /管理员 · 无审批权限\s+已暂停投递/
+    assert_select "a[href=?]", workspace_ses_channel_path(@workspace)
+    assert_select "form, button, a[href^='http'], a[href^='mailto']", count: 0
+    assert_no_match(/private|example\.test|sensitive/i, response.body)
+    assert_equal "en", @user.reload.locale
+    get @guide, params: { locale: "invalid" }
+    assert_select 'html[lang="en"]'
+    assert_select "textarea", text: /Administrator · No approval rights/
+    assert_select "summary", text: "Did the email go out?"
+    assert_select "p", text: /Do not resend/
+  end
+
+  test "viewer advice respects separate approval rights and editor instructions avoid admin actions" do
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = "0"
+    @member.update!(role: "viewer", approver: true)
+    get @guide
+    assert_select ".guide-role", text: "Viewer · Can review approvals"
+    assert_select "a[href=?]", workspace_ses_channel_path(@workspace), count: 0
+    assert_select "li", text: /An editor or administrator/
+    assert_select ".guide-status h2", text: "Dispatch is not paused"
+    @user.update!(locale: "zh-CN")
+    @member.update!(role: "editor", approver: false)
+    get @guide
+    assert_select ".guide-role", text: "编辑 · 无审批权限"
+    assert_select "a[href=?]", workspace_ses_channel_path(@workspace), count: 0
+    assert_select "li", text: /主题键/
+    assert_select "textarea", text: /未暂停投递/
+  end
+
+  test "the review list pages only current scheduled approvals without changing delivery state" do
+    approvals = Array.new(11) { scheduled(@workspace) }
+    scheduled(@other)
+    scheduled(@workspace, status: "revoked")
+    scheduled(@workspace, state: "sending")
+    scheduled(@workspace, state: nil)
+    assert_no_difference [ "Delivery.count", "DeliveryAttempt.count", "BroadcastApproval.count" ] do
+      get @guide
+      assert_equal approvals.reverse.take(10).map { |request| path(request) }, css_select("ul li a").map { |a| a["href"] }
+      assert_select "ul time", count: 10
+      get @guide, params: { before: approvals.second.id }
+      assert_select "ul li a", count: 1
+      assert_select "a[href=?]", path(approvals.first)
+      assert_select "a", text: "Latest requests"
+      get @guide, params: { before: "1" * 30 }
+      assert_response :bad_request
+    end
+  end
+
+  private
+
+  def scheduled(workspace, status: "approved", state: "scheduled")
+    broadcast = workspace.broadcasts.create!(name: "Sensitive", topic: "test", channel_type: "email", scheduled_at: 1.hour.from_now)
+    broadcast.broadcast_approvals.create!(status: status, submitted_by: @user, schedule_state: state, scheduled_by_id: @user.id,
+      intent: { body_markdown: "Private" }, intent_digest: SecureRandom.hex(32), snapshot: [], sender: {})
+  end
+
+  def path(request)
+    workspace_broadcast_approval_path(@workspace, request.broadcast_id, request)
+  end
+end

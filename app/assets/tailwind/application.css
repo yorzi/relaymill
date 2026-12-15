@@ -10,6 +10,28 @@
   button, input[type=submit] { cursor: pointer; }
 }
 
+.guide-entry, .workspace-guide header, .workspace-guide ul li { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; }
+.guide-entry { margin-top: .75rem; }
+.guide-entry strong { color: #8a440f; }
+.workspace-guide { max-width: 45rem; color: #19322c; overflow-wrap: anywhere; }
+.workspace-guide h1 { line-height: 1.2; margin: 1.65rem 0 .4rem; }
+.workspace-guide h2 { font-weight: 650; font-size: 1.18rem; }
+.workspace-guide h3 { margin-top: 1rem; font-weight: 600; }
+.workspace-guide p { margin-top: .25rem; color: #435d53; }
+.guide-status, .guide-warning { padding: 1rem 1.25rem; border-inline-start: .25rem solid #287457; background: #eff7f3; border-radius: .25rem; }
+.guide-warning { color: #753b10; background: #fff6e7; border-color: #b56623; }
+.workspace-guide .guide-warning p { color: inherit; }
+.workspace-guide ul li { padding: .4rem 0; border-bottom: 1px solid #d5dcd6; }
+.workspace-guide time { font-variant-numeric: tabular-nums; }
+.workspace-guide ol { list-style: decimal; padding-inline-start: 1.35rem; }
+.workspace-guide ol li { padding: .5rem 0 .5rem .4rem; }
+.workspace-guide ol li::marker, .workspace-guide ol a { font-weight: 650; }
+.guide-faq h2 { margin-bottom: .5rem; }
+.guide-faq details { border-top: 1px solid #d2ddd7; }
+.guide-faq summary { color: #17598a; cursor: pointer; font-weight: 600; padding: .75rem 0; }
+.guide-faq p { padding-bottom: .85rem; }
+.guide-faq textarea { display: block; width: 100%; padding: .75rem; margin-top: .4rem; border: 1px solid #879a91; border-radius: .4rem; }
+
 .contact-detail { max-width: 44rem; color: #19322c; }
 .contact-detail h1 { margin: .6rem 0 1.4rem; }
 .contact-detail section { padding: 1.25rem; border: 1px solid #d2ddd7; border-radius: .65rem; }

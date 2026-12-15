@@ -2,6 +2,16 @@
 
 Core owns the Rails host, account sessions, workspace memberships and first-operator setup. Read the [baseline receipt](SPEC_BASELINE.md), [runtime decision](docs/agent/05_SPEC_DELTA_PROTOCOL.md#runtime-decision--2026-12-06) and [acceptance matrix](docs/agent/06_ACCEPTANCE_MATRIX.md). The application supports bearer-based draft suggestions. Host OAuth remains pending.
 
+### Review the workspace broadcast guide
+
+After sign-in, choose the intended workspace and open **Broadcast guide and help** from home, a draft or an approval request. The guide follows the account language. Use **简体中文** or **English** for a temporary switch. Only administrators see the channel shortcut. Check the approval capability separately from the workspace role. With no current workspace, select an existing workspace or check membership before creating another.
+
+For a private trial, keep dispatch paused on both web and worker processes. Use synthetic contacts, leave the UTC schedule blank and avoid test sends. A pause still allows a schedule to be saved. Review the waiting approvals under the dispatch notice, ten per page, newest request first. Open the request number to check its actual audience, UTC schedule and delivery settings. Have the designated reviewer revoke unwanted approvals before resuming. Refresh the list after any change. It covers only approved, scheduled broadcasts in the selected workspace. Check started deliveries, sequences, jobs, other workspaces and worker settings separately before resuming.
+
+For uncertain results, keep delivery on hold while the operator reconciles receipts. Open **How do I ask for help?** and copy only the local note to your agreed private channel. Add UTC time, short reproduction steps and expected and observed behavior. Keep identifiers, recipient data, credentials, logs and screenshots out. The page sends no support request.
+
+Run `bin/rails test test/workspace_guide_test.rb test/broadcast_approval_access_test.rb test/identity_test.rb test/broadcast_approval_test.rb`. With compiled assets run `bundle exec bin/test-browser-s0 --workspace-guide`, repeat with `--approval`, then run without flags to check workspace and admin navigation.
+
 ### Recover an account password
 
 Recovery is off by default. Keep it off until the instance owner has verified the account addresses, approved the dedicated sender and authorized delivery. An enabled deployment uses the separate `password_recovery` section of encrypted Rails credentials. It requires `enabled` set to true, `from_address`, `host`, `ipv4`, `port` (465 or 587), `username` and `password` with the same connection checks as [workspace SMTP](docs/human/SMTP_QUALIFICATION.md). Keep credentials outside the source tree. Workspace senders and marketing settings cannot enable recovery. Run the default queue worker. During recovery drills set `RELAYMILL_PAUSE_DISPATCH=1` in both Web and Worker. Requests, password changes through this form and mail submission stop while paused.

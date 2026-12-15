@@ -1,5 +1,11 @@
 # Progress ledger
 
+### WORK-20261215-09 — Guide a first broadcast and review waiting schedules
+
+The [workspace checks](../../RE_ENTRY.md#review-the-workspace-broadcast-guide) passed 34 focused tests with 448 assertions and 245 overall with 4,014. A paused synthetic request remained visible until revocation. The guide excluded other workspaces, broadcasts already started and withdrawn approvals. Chromium checked English at 1,280 pixels and Chinese at 360, keyboard navigation, channel and contact links, one saved draft, a local note without identifiers and zero deliveries. The approval drill observed one suppression and one local claim. Desktop and mobile emulation each completed three admin round trips. Eager loading and lint of the five changed Ruby controller and test files passed.
+
+The notice reports this web process's pause flag. Review workers, other workspaces and outstanding delivery results independently. No new privileges, paid support channel, external delivery or production acceptance.
+
 ### WORK-20261215-07 — Prepare resumable redacted workspace contact reports
 
 The [report checks](../../RE_ENTRY.md#export-a-redacted-contact-csv) passed 23 focused tests with 523 assertions and 240 overall with 3,914. Confirmed workspace, actor and membership version checks, unchanged generic export denial, interrupted preparation, duplicate jobs, changes and deletion, audit, expiry and no new permission or delivery. Chromium with Solid Queue checked 125 imported contacts in English and a 502-row Chinese report at 360 pixels. The full Chinese download matched both batches in order. The local volume drill checked 50,005 synthetic rows in 101 batches after resuming at 5,000. Preparation took 0.731 seconds and local writing 0.669 seconds in one run. These timings exclude network and queue delays.

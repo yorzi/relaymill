@@ -1,0 +1,67 @@
+<% content_for :page_language, I18n.locale.to_s %>
+<% content_for :page_title, "#{t("guide.title")} · RelayMill" %>
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+<% end %>
+<% alternate = I18n.locale == :en ? "zh-CN" : "en" %>
+<% role = t("guide.roles.#{current_membership.role}") %>
+<% review = t(current_membership.approver? ? "guide.reviewer" : "guide.no_review") %>
+<% state = t(@paused ? "guide.paused" : "guide.unpaused") %>
+<main class="workspace-guide" lang="<%= I18n.locale %>">
+  <header>
+    <%= link_to t("guide.home"), root_path %>
+    <%= link_to (alternate == "en" ? "English" : "简体中文"),
+      workspace_guide_path(@workspace, locale: alternate, before: params[:before]), lang: alternate, hreflang: alternate %>
+  </header>
+  <h1><%= t("guide.title") %></h1>
+  <p class="guide-role"><%= role %> · <%= review %></p>
+  <section class="<%= @paused ? "guide-warning" : "guide-status" %>">
+    <h2><%= state %></h2>
+    <p><%= t(@paused ? "guide.hold" : "guide.live") %></p>
+    <% if @scheduled.any? || params.key?(:before) %>
+      <h3><%= t("guide.scheduled") %></h3>
+      <ul>
+        <% @scheduled.each do |id, broadcast_id, time| %>
+          <li><%= link_to t("guide.request", id: id), workspace_broadcast_approval_path(@workspace, broadcast_id, id) %>
+            <%= time_tag(time, time.utc.strftime("%Y-%m-%d %H:%M UTC")) if time %></li>
+        <% end %>
+      </ul>
+      <% if @more %>
+        <%= link_to t("guide.older"), workspace_guide_path(@workspace, locale: I18n.locale, before: @scheduled.last.first) %>
+      <% end %>
+      <% if params.key?(:before) %>
+        <%= link_to t("guide.latest"), workspace_guide_path(@workspace, locale: I18n.locale) %>
+      <% end %>
+    <% elsif @paused %>
+      <p><strong><%= t("guide.empty") %></strong></p>
+    <% end %>
+  </section>
+  <section>
+    <h2><%= t("guide.first") %></h2>
+    <ol>
+      <% if current_membership.role == "admin" %>
+        <li><%= link_to t("guide.channel"), workspace_ses_channel_path(@workspace) %>
+          <p><%= t("guide.sender") %></p></li>
+      <% end %>
+      <li><%= link_to t("guide.contacts"), workspace_contacts_path(@workspace) %>
+        <p><%= t(current_membership.role == "viewer" ? "guide.read_contacts" : "guide.consent") %></p></li>
+      <li><%= link_to t("guide.drafts"), workspace_broadcasts_path(@workspace) %>
+        <p><%= t(current_membership.role == "viewer" ? "guide.read_drafts" : "guide.write") %></p></li>
+      <li><strong><%= t("guide.approval") %></strong>
+        <p><%= t(current_membership.approver? ? "guide.review" : "guide.ask") %></p></li>
+    </ol>
+  </section>
+  <section class="guide-faq">
+    <h2><%= t("guide.trouble") %></h2>
+    <% %w[blocked result support].each do |topic| %>
+      <details>
+        <summary><%= t("guide.#{topic}.title") %></summary>
+        <p><%= t("guide.#{topic}.text") %></p>
+        <% if topic == "support" %>
+          <label for="guide-note"><%= t("guide.note") %></label>
+          <textarea id="guide-note" readonly rows="6"><%= t("guide.template", role: role, review: review, state: state) %></textarea>
+        <% end %>
+      </details>
+    <% end %>
+  </section>
+</main>

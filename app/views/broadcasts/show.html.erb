@@ -1,5 +1,6 @@
 <main class="contact-detail">
   <%= link_to "Broadcast drafts", workspace_broadcasts_path(@workspace) %>
+  <%= link_to t("guide.title", locale: current_user.locale), workspace_guide_path(@workspace), lang: current_user.locale %>
   <h1><%= @broadcast.name %></h1>
   <% status = @broadcast.status %>
   <%= render "delivery_header", status: status %>
