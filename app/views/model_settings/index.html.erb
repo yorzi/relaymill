@@ -1,29 +1,45 @@
-<main class="contact-detail settings-panel">
+<% turbo_exempts_page_from_cache %>
+<% content_for :page_language, I18n.locale.to_s %>
+<% content_for :page_title, "#{t("workspace_home.models")} · RelayMill" %>
+<main class="contact-detail settings-panel model-settings" lang="<%= I18n.locale %>">
   <%= link_to @workspace.name, root_path %>
-  <h1>Model settings</h1>
-  <p class="field-help" lang="<%= current_user.locale %>"><%= t("review.disclosure", locale: current_user.locale) %></p>
-  <% if (message = @diagnostic || flash[:notice]) %>
-    <p role="status"><%= message %></p>
-  <% end %>
-  <% LlmSetting::PROVIDERS.each do |id, name| %>
-    <% saved = @presets[id] %>
-    <section>
-      <h2><%= name %></h2>
-      <%= form_with url: workspace_model_setting_path(@workspace, id), method: :patch, scope: :setting, namespace: id do |f| %>
-        <%= f.label :model, "Model ID" %>
-        <%= f.text_field :model, value: saved&.model, required: true, maxlength: 255 %>
-        <%= f.label :api_key, saved ? "Replacement API key (optional)" : "API key" %>
-        <%= f.password_field :api_key, required: !saved, maxlength: 4096, autocomplete: "new-password" %>
-        <%= f.submit "Save #{name} settings" %>
-      <% end %>
-      <% if saved %>
-        <% if saved.active? %>
-          <p>Default workspace model</p>
-        <% else %>
-          <%= button_to "Use #{name} by default", select_workspace_model_setting_path(@workspace, id), method: :patch %>
+  <h1><%= t("workspace_home.models") %></h1>
+  <p class="field-help"><%= t("review.disclosure") %></p>
+  <p class="field-help" id="model-check-help"><%= t("model_settings.check_help") %></p>
+  <div class="model-presets">
+    <% LlmSetting::PROVIDERS.each do |id, name| %>
+      <% saved = @presets[id] %>
+      <section id="model-<%= id %>" aria-labelledby="<%= id %>-title" tabindex="-1">
+        <header>
+          <h2 id="<%= id %>-title"><%= name %></h2>
+          <% if saved&.active? %>
+            <span class="model-default"><%= t("model_settings.default") %></span>
+          <% end %>
+        </header>
+        <div class="model-feedback" id="<%= id %>-feedback">
+          <%= render "feedback" if @provider == id %>
+        </div>
+        <%= form_with url: workspace_model_setting_path(@workspace, id), method: :patch, scope: :setting, namespace: id do |f| %>
+          <%= f.label :model, t("model_settings.model") %>
+          <%= f.text_field :model, value: saved&.model, required: true, maxlength: 255, spellcheck: false, autocapitalize: "none" %>
+          <%= f.label :api_key, t("model_settings.key") %>
+          <%= f.password_field :api_key, required: !saved, maxlength: 4096, autocomplete: "new-password",
+            aria: { describedby: ("#{id}-keep" if saved) } %>
+          <% if saved %>
+            <p class="field-help" id="<%= id %>-keep"><%= t("model_settings.keep") %></p>
+          <% end %>
+          <%= f.submit t("model_settings.save", name:) %>
         <% end %>
-        <%= button_to "Check saved #{name} model", check_workspace_model_setting_path(@workspace, id) %>
-      <% end %>
-    </section>
-  <% end %>
+        <% if saved %>
+          <div class="model-actions">
+            <% unless saved.active? %>
+              <%= button_to t("model_settings.select", name:), select_workspace_model_setting_path(@workspace, id), method: :patch %>
+            <% end %>
+            <%= button_to t("model_settings.check", name:), check_workspace_model_setting_path(@workspace, id),
+              aria: { describedby: "model-check-help" }, data: { turbo_submits_with: t("model_settings.checking", name:) } %>
+          </div>
+        <% end %>
+      </section>
+    <% end %>
+  </div>
 </main>

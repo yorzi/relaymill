@@ -1,0 +1,6 @@
+<p role="<%= @problem ? "alert" : "status" %>" tabindex="-1" autofocus data-turbo-temporary>
+  <% if @checked_model %>
+    <strong><bdi><%= @checked_model %></bdi></strong><br>
+  <% end %>
+  <%= @message %>
+</p>

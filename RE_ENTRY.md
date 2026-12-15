@@ -163,6 +163,10 @@ The browser checks exercise a 125-row reviewed import and a 502-row mobile-width
 
 A workspace administrator can open **Model settings** from their active workspace, configure either preset and check saved model metadata.
 
+The page uses the administrator’s account language. The first saved provider becomes the workspace default. To change it, save another provider and choose **Use … by default** or **将 … 设为默认**. Leave the replacement key blank to keep the saved key. Saving and switching defaults are local actions. **Check saved … model** queries the provider with the saved ID and key. Run that check only with authorized provider access. The result names the ID that was checked. In the browser, edits made since the last save stay in the form.
+
+With isolated test storage and compiled assets, run `bin/rails test test/model_settings_flow_test.rb test/model_connection_check_test.rb`, then `bundle exec bin/test-browser-s0 --model-settings` and `bundle exec bin/test-browser-s0 --model-settings-zh`. The browser fixtures exercise keyboard saves and default selection at 360 CSS pixels, then check overflow and button sizes at 360, 390 and 1280 CSS pixels. Expect one intercepted metadata request per provider. A successful response and a rate limit must appear next to the appropriate provider, with no prior diagnostic left on screen. Reload to verify the unsaved ID did not persist and key fields are empty.
+
 Provision the instance's `active_record_encryption.primary_key` and `active_record_encryption.key_derivation_salt` in Rails encrypted credentials before configuring models. Keep the encryption material with the instance's protected backup credentials and reuse it across restarts. The test environment generates disposable encryption material in each process.
 
 ### Check model destinations

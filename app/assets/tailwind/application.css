@@ -353,6 +353,26 @@
 .settings-panel .local-checks li { list-style: disc; margin: .5rem 0 .5rem 1.2rem; }
 .settings-panel .local-checks .field-help { margin-top: .75rem; }
 
+.model-settings { max-width: 56rem; }
+.model-settings h1 { margin: .6rem 0 .8rem; line-height: 1.2; }
+.model-settings .field-help { color: #435d53; font-size: .94rem; }
+.model-settings > .field-help + .field-help { margin-top: .45rem; }
+.model-presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; margin-top: 1.5rem; }
+.model-presets section { margin: 0; min-width: 0; }
+.model-presets header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .35rem; }
+.model-default { font-size: .83rem; font-weight: 600; color: #165843; background: #eaf3ec; padding: .24rem .6rem; border-radius: 1rem; }
+.model-presets [role=alert] { margin: 1rem 0; padding: .75rem 1rem; background: #fff4ed; color: #8d3113; border-inline-start: 3px solid #b54725; }
+.model-presets input[type=password] { border-color: #879a91; }
+.model-presets :is(input[type=submit],button) { min-height: 2.75rem; width: 100%; white-space: normal; font-weight: 550; }
+.model-actions { border-top: 1px solid #d2ddd7; margin-top: 1rem; padding-top: .25rem; }
+.model-actions form { margin-top: .75rem; }
+.model-actions button { color: #165843; border-color: #a1b9af; }
+.model-actions button:hover { background: #eff7f3; }
+@media (max-width: 30rem) {
+  .model-settings { padding: 1rem; }
+  .model-presets section { padding: 1rem; }
+}
+
 .preview-parts { display: inline-flex; gap: .2rem; background: #edf2ed; padding: .2rem; border-radius: .5rem; margin: 0; }
 .preview-parts a { padding: .35rem .9rem; border-radius: .35rem; color: #42584c; font-size: .9rem; text-decoration: none; }
 .preview-parts a[aria-current=page] { background: white; color: #173d2f; font-weight: 650; box-shadow: 0 1px 3px #173d2f30; }

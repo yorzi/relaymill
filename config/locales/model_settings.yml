@@ -1,0 +1,28 @@
+en:
+  model_settings:
+    model: Model ID
+    key: API key
+    keep: Leave blank to keep the saved key.
+    save: "Save %{name} settings"
+    saved: "Saved %{name} settings."
+    selected: "%{name} is now the default provider for this workspace."
+    default: Default workspace model
+    select: "Use %{name} by default"
+    check: "Check saved %{name} model"
+    checking: "Checking %{name}…"
+    check_help: Checking a saved model requests its details from the provider. Unsaved edits are ignored.
+    invalid: Enter a valid model ID and API key for a supported provider.
+zh-CN:
+  model_settings:
+    model: 模型 ID
+    key: API 密钥
+    keep: 留空即可沿用已保存的密钥。
+    save: "保存 %{name} 设置"
+    saved: "已保存 %{name} 设置。"
+    selected: "已将 %{name} 设为工作区默认模型。"
+    default: 工作区默认模型
+    select: "将 %{name} 设为默认"
+    check: "检查 %{name} 已保存的模型"
+    checking: "正在检查 %{name}…"
+    check_help: 检查时会向供应商查询已保存的模型信息。未保存的修改不会用于检查。
+    invalid: 请为支持的供应商填写有效的模型 ID 和 API 密钥。

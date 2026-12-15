@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261215-64 — Show localized settings and the checked model in the active workspace
+
+The [model settings checks](../../RE_ENTRY.md#use-model-credentials) reproduced a Chinese account receiving an English page and a successful HTML check that Turbo did not display. Both languages now show provider-specific results without dropping an unsaved model ID. Both flows exercised keyboard saves and default selection at 360 CSS pixels. Six viewport samples checked overflow and button sizes. Each language used two intercepted metadata responses. The HTML fallback, role restrictions and blank-key preservation passed. Core passed 35 focused tests with 673 assertions and 325 full tests with 6,840 assertions, zero skips. Asset compilation, Zeitwerk and focused RuboCop passed. No live provider or physical device was used.
+
 ### WORK-20261215-63 — Follow each member’s language through broadcast review and delivery reports
 
 The [broadcast checks](../../RE_ENTRY.md#review-broadcasts-in-both-languages) passed across an English author and a Chinese reviewer. The same approval digest, permission checks and original message survived the language change. Chromium covered keyboard approval and both reports at 360, 768 and 1440 px, three failed refreshes and a successful retry per report. One intercepted SES request, a duplicate notification and an opt-out produced one receipt and one attributed withdrawal. Integration checks kept SMTP acceptance separate from delivery, required explicit retry confirmation and preserved disabled submission after 125 imports. Core passed 323 tests and 6,774 assertions, ten browser flows, asset compilation, JavaScript syntax, focused RuboCop and Zeitwerk. No external delivery or full accessibility review.

@@ -39,6 +39,54 @@ class ModelSettingsFlowTest < ActionDispatch::IntegrationTest
     assert_equal replacement, preset.reload.api_key
   end
 
+  test "settings and provider feedback follow the member language without contacting a model" do
+    @membership.user.update!(locale: "zh-CN")
+    get workspace_model_settings_path(@workspace), params: { locale: "en" }
+    assert_response :success
+    assert_select "html[lang='zh-CN']"
+    assert_select "title", "模型设置 · RelayMill"
+    assert_select "main[lang='zh-CN'] h1", "模型设置"
+    assert_select "meta[name='turbo-cache-control'][content='no-cache']"
+    assert_includes response.headers["Cache-Control"], "no-store"
+    assert_select "section label", text: "API 密钥", count: 2
+    assert_select "section input[type=password][required]", count: 2
+    assert_select "section button", count: 0
+    assert_select "#model-openai input[type=submit][value=?]", "保存 OpenAI 设置"
+    assert_select "#model-anthropic label", text: "模型 ID"
+    refute_includes response.body, "Model settings"
+    key = SecureRandom.hex(24)
+    TestLogAudit.watch(:model_api_key, key)
+    save_settings(@workspace, key)
+    assert_response :see_other
+    follow_redirect!
+    assert_select "#model-openai [role=status]", "已保存 OpenAI 设置。"
+    assert_select "#model-openai .model-default", "工作区默认模型"
+    assert_select "#model-openai button", text: "检查 OpenAI 已保存的模型"
+    assert_select "#model-openai input[type=password]:not([required])[aria-describedby]"
+    assert_select "#model-openai input[type=password][value]", count: 0
+    assert_select "#model-anthropic [role=status]", count: 0
+    refute_includes response.body, key
+    save_settings(@workspace, key, model: " ")
+    assert_response :unprocessable_content
+    assert_select "#model-openai [role=alert]", /模型 ID/
+    assert_select "#model-anthropic [role=alert]", count: 0
+    assert_select "#model-openai input[value='synthetic-model']"
+    refute_includes response.body, key
+    @workspace.configure_model!(provider: "anthropic", model: "second", api_key: SecureRandom.hex(24))
+    patch select_workspace_model_setting_path(@workspace, "anthropic"), params: { authenticity_token: @token }
+    follow_redirect!
+    assert_select "#model-anthropic [role=status]", "已将 Anthropic 设为工作区默认模型。"
+    assert_select "#model-openai button", text: "将 OpenAI 设为默认"
+    assert_select ".model-default", count: 1
+    @membership.user.update!(locale: "en")
+    get workspace_model_settings_path(@workspace)
+    assert_select "html[lang=en] main[lang=en] h1", "Model settings"
+    assert_select "#model-anthropic .model-default", "Default workspace model"
+    assert_select "#model-openai button", text: "Use OpenAI by default"
+    assert_select "[role=status], [role=alert]", count: 0
+    WebMock.assert_not_requested :any, /.*/
+  end
+
   test "a URL in place of a model cannot replace a working preset" do
     key = SecureRandom.hex(24)
     save_settings(@workspace, key)
@@ -47,6 +95,24 @@ class ModelSettingsFlowTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_content
     assert_equal "synthetic-model", @workspace.llm_settings.sole.model
     assert_equal key, @workspace.llm_settings.sole.api_key
+    WebMock.assert_not_requested :any, /.*/
+  end
+
+  test "the HTML fallback identifies the saved preset and keeps a missing one unavailable" do
+    @membership.user.update!(locale: "zh-CN")
+    key = SecureRandom.hex(24)
+    TestLogAudit.watch(:model_api_key, key)
+    @workspace.configure_model!(provider: "openai", model: "saved", api_key: key)
+    # Exercise a local diagnostic for an older, no longer supported model ID.
+    @workspace.llm_settings.sole.update_column(:model, "unsupported model")
+    post check_workspace_model_setting_path(@workspace, "openai"), params: { authenticity_token: @token }
+    assert_response :success
+    assert_select "#model-openai [role=alert] bdi", "unsupported model"
+    assert_select "#model-openai [role=alert]", /请检查已保存的模型 ID/
+    assert_select "#model-anthropic [role=alert]", count: 0
+    refute_includes response.body, key
+    post check_workspace_model_setting_path(@workspace, "anthropic"), params: { authenticity_token: @token }
+    assert_response :not_found
     WebMock.assert_not_requested :any, /.*/
   end
 
