@@ -28,6 +28,23 @@ trap './install.sh --stop' EXIT
 ./install.sh --local
 node test/local-preview.mjs --initialize
 key_digest=$(openssl dgst -sha256 "$root/instance.keys")
+running=$(docker ps -q --filter label=com.docker.compose.project=relaymill-local | sort)
+test "$(printf '%s\n' "$running" | wc -l)" -eq 3
+active_port=${RELAYMILL_LOCAL_PORT-8443}
+other_port=8443
+if [ "$active_port" = 8443 ]; then other_port=18443; fi
+for mode in --check --local; do
+  if RELAYMILL_LOCAL_PORT=$other_port ./install.sh "$mode" > "$root/check" 2>&1 ||
+    ! grep -Fq "RELAYMILL_LOCAL_PORT=$active_port " "$root/check"; then
+    echo 'A change to the running port was not rejected.' >&2; exit 1
+  fi
+  test "$running" = "$(docker ps -q --filter label=com.docker.compose.project=relaymill-local | sort)"
+  test "$key_digest" = "$(openssl dgst -sha256 "$root/instance.keys")"
+  curl -q --silent --noproxy '*' --cacert "$root/root.crt" --max-time 5 \
+    --resolve "localhost:$active_port:127.0.0.1" "https://localhost:$active_port/up" -o /dev/null -w '%{http_code}' | grep -qx 200
+done
+unlink "$root/check"
+echo 'PASS mismatched port rejected twice, original containers, keys and HTTPS 200 retained.'
 ./install.sh --local
 ./install.sh --stop
 primary="$root/data/production_primary.sqlite3"

@@ -36,6 +36,20 @@ Only Caddy publishes a host port, on 127.0.0.1. The Rails host listens on a shar
 4. Open **Contacts**, add a synthetic email contact, then rerun the installer and sign in. The first workspace and encrypted address should still be readable. The installer restarts the local services, so finish edits before rerunning it.
 5. Stop the services with `./install.sh --stop`. This retains the local data and keys. Store a protected copy of `storage/local-preview/instance.keys` separately from backups. Missing keys or a changed key fingerprint with existing data stop the installer. Restore the matching material before retrying. The fingerprint detects accidental mismatches and is not a signed backup manifest.
 
+## Keep the running port on reinstall
+
+After opening a new shell, run `./install.sh --status` and check the proxy binding. If the preview already runs on 18443, restore that setting before retrying.
+
+```sh
+export RELAYMILL_LOCAL_PORT=18443
+./install.sh --check
+./install.sh --local
+```
+
+Both checks read the running project's Docker port mapping. A different requested port stops the command with the current value to export. If Docker cannot identify a single loopback binding, inspect the project before retrying. An explicit `./install.sh --stop` still works. To move the listener deliberately, save changes, stop the preview, choose a free port and use that setting for all subsequent commands. A stopped project has no running binding to compare. The installer cannot reserve the desired port.
+
+Use `test/preview-check.sh` to reproduce a forgotten or changed port and ambiguous binding without starting services. The [packaged test](#test-the-archive-on-a-disposable-docker-engine) also attempts the wrong port during a live run. The same three containers, key digest and original HTTPS 200 must survive both refusals before the ordinary reinstall. Use the matching test revision for older installers that lack this check.
+
 ## Resume an interrupted installation
 
 Use the same checkout for start, status and stop. An absolute directory alias resolving to that checkout is accepted, including the macOS `/var` alias for `/private/var`. If another checkout owns the Compose project, return to the original directory to stop it. A relative, missing or conflicting owner path is rejected.

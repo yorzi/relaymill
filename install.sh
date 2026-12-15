@@ -10,6 +10,23 @@ stamp=$root/data/.instance
 preparing=$root/.preparing
 compose() { docker compose --project-name relaymill-local --file compose.yaml "$@"; }
 fail() { printf '%s\n' "$1" >&2; exit 1; }
+check_running_port() {
+  # Compose config describes the requested port. Ask the running proxy
+  # separately so a new shell cannot silently move a live installation.
+  problem='Cannot verify the running preview port. Check ./install.sh --status before retrying.'
+  proxy=$(docker ps --filter label=com.docker.compose.project=relaymill-local \
+    --filter label=com.docker.compose.service=proxy --format '{{.ID}}') || fail "$problem"
+  case "$proxy" in
+    '') return ;;
+    *[!0-9a-f]*) fail "$problem" ;;
+  esac
+  binding=$(docker port "$proxy" 8443/tcp) || fail "$problem"
+  case "$binding" in 127.0.0.1:*) active_port=${binding#127.0.0.1:} ;; *) fail "$problem" ;; esac
+  case "$active_port" in ''|0*|*[!0-9]*|??????*) fail "$problem" ;; esac
+  [ "$active_port" -ge 1024 ] && [ "$active_port" -le 65535 ] || fail "$problem"
+  [ "$active_port" = "$port" ] ||
+    fail "Preview is running on port $active_port. Run export RELAYMILL_LOCAL_PORT=$active_port and retry. To change ports, first run ./install.sh --stop."
+}
 check_store_files() {
   for role in primary queue cache cable; do
     file="$root/data/production_${role}.sqlite3"
@@ -97,6 +114,7 @@ case "$mode" in
   --stop) compose down; exit ;;
   --status) compose ps; exit ;;
 esac
+check_running_port
 start=$(date +%s)
 engine=$(docker version --format '{{.Server.Version}} {{.Server.Os}}/{{.Server.Arch}}') || fail 'Cannot read the Docker engine version.'
 compose_version=$(docker compose version --short) || fail 'Install the Docker Compose plugin.'
@@ -145,6 +163,7 @@ if [ "$prebuilt" = false ]; then
   compose pull --policy missing proxy
 fi
 [ -f "$preparing" ] || verify_stores
+check_running_port
 compose down
 compose run --rm --no-deps --pull never web bin/rails db:prepare
 verify_stores

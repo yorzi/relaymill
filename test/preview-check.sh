@@ -14,8 +14,14 @@ case "$1" in
   context) echo "${TEST_ENDPOINT:-unix:///var/run/docker.sock}" ;;
   ps)
     [ "${TEST_QUERY:-ok}" = ok ] || exit 1
+    case "$*" in
+      *'label=com.docker.compose.service=proxy'*) printf '%s\n' "${TEST_PROXY:-}"; exit ;;
+    esac
     printf '%s\n' "${TEST_OWNER:-}"
     ;;
+  port)
+    [ "$2" = "abc123def456" ] && [ "$3" = "8443/tcp" ] && [ -n "${TEST_BINDING:-}" ] || exit 1
+    printf '%s\n' "$TEST_BINDING" ;;
   version) echo '29.9.2 linux/amd64' ;;
   image)
     [ "$2" = inspect ] || { touch unexpected; exit 1; }
@@ -35,6 +41,7 @@ chmod +x "$work/docker"
 export PATH="$work:$PATH"
 unset DOCKER_CONTEXT DOCKER_HOST TEST_ENDPOINT TEST_OWNER TEST_QUERY TEST_CONFIG RELAYMILL_LOCAL_PORT
 unset TEST_IMAGE TEST_ID TEST_PLATFORM
+unset TEST_PROXY TEST_BINDING
 cd "$work"
 refuses() {
   expected=$1
@@ -68,6 +75,19 @@ refuses 'Usage:' --check --local
 ( DOCKER_CONTEXT=other DOCKER_HOST=unix:///var/run/docker.sock TEST_ENDPOINT=ssh://example.invalid refuses 'local Docker engine' --check )
 ( TEST_OWNER=/another/checkout refuses 'Another checkout' --check )
 ( TEST_CONFIG=1 refuses 'configuration validation failed' --check )
+(
+  export TEST_OWNER="$PWD" TEST_PROXY=abc123def456 TEST_BINDING=127.0.0.1:18443
+  RELAYMILL_LOCAL_PORT=18443 ./install.sh --check >/dev/null
+  for mode in --check --local; do
+    refuses 'RELAYMILL_LOCAL_PORT=18443' "$mode"
+    ( RELAYMILL_LOCAL_PORT=28443 refuses 'RELAYMILL_LOCAL_PORT=18443' "$mode" )
+    ( TEST_BINDING='' refuses 'Cannot verify' "$mode" )
+    ( TEST_BINDING='0.0.0.0:8443' refuses 'Cannot verify' "$mode" )
+    ( TEST_BINDING="$(printf '127.0.0.1:8443\n127.0.0.1:8444')" refuses 'Cannot verify' "$mode" )
+    ( TEST_PROXY="$(printf 'abc123def456\nabc123def457')" refuses 'Cannot verify' "$mode" )
+  done
+  test ! -e storage && test ! -e unexpected
+)
 for mode in --check --local --stop --status; do
   ( TEST_QUERY=error refuses 'Cannot check which checkout' "$mode" )
 done
@@ -136,6 +156,16 @@ test "$(tr '\n' ' ' <actions)" = 'down prepare down prepare verify up '
 ( PHASE=damaged refuses 'Preview store check failed' --local )
 test "$(cat actions)" = verify
 : >actions
+(
+  export TEST_OWNER="$PWD" TEST_PROXY=abc123def456 TEST_BINDING=127.0.0.1:18443
+  refuses 'RELAYMILL_LOCAL_PORT=18443' --local
+  test ! -s actions
+  cmp saved "$root/instance.keys"
+  ./install.sh --stop
+  test "$(cat actions)" = down
+)
+: >actions
+echo 'PASS a running preview kept its selected port and keys. An explicit stop still worked.'
 mv "$root/data" retained
 refuses 'Missing instance fingerprint' --check
 refuses 'Missing instance fingerprint' --local

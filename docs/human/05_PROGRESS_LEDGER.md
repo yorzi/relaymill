@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261215-66 — Check the running HTTPS port before replacing a local preview
+
+A fresh terminal without the selected port could stop an active preview and try the default port. The installer now compares the requested port with the running project's proxy mapping before setup and again before shutdown. The [reinstall checks](LOCAL_PREVIEW.md#keep-the-running-port-on-reinstall) cover restoring the setting and changing it after a deliberate stop. `sh test/preview-check.sh` passed absent, matching, changed, ambiguous and unavailable bindings with a Docker double. Shell syntax checks passed. The live package test requires a build from this commit.
+
 ### WORK-20261215-65 — Keep channel tests tied to the sender the operator reviewed
 
 A second session changed the sender and the old test form submitted the replacement address to the local SES stub. [Saved sender checks](../../RE_ENTRY.md#verify-the-saved-sender) now reject stale or missing revisions before SES status or either channel test. A result returned after another edit keeps its original outcome with an explicit warning. English and Chinese two-tab checks at 360 px each observed a single stale response and one intentional simulated submission. The focused suite passed 92 tests with 1,339 assertions. All 329 Core tests passed with 6,882 assertions and no skips. The first-broadcast browser flow passed with one intercepted submission, one deduplicated receipt and one attributed opt-out. Zeitwerk and focused RuboCop passed. No external mail or provider access.
