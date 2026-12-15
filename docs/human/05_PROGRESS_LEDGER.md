@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261215-59 — Record the packaged reinstall and upgrade drill through a directory alias
+
+The [packaged preview check](LOCAL_PREVIEW.md#repeat-the-acceptance-check) on `8dc0370` passed both refusal cases and recovered the original encrypted contact through loopback HTTPS. `bin/test-upgrade --image "$CORE_IMAGE_ID"` from `a2c7362` kept two opt-outs through upgrade, restart and rollback. One job remained paused during upgrade and restart. Rollback left none. Local synthetic evidence only.
+
 ### WORK-20261215-58 — Recognize the same preview directory through an absolute alias
 
 The packaged Core trial on `cdfa221` passed first login but rejected a restart and stop when Compose recorded the macOS temporary directory alias. From the physical directory the same fixture rejected a missing or substituted primary, reopened its original workspace and verified its encrypted contact, worker, scheduler and zero deliveries. Updated [checkout ownership](../human/LOCAL_PREVIEW.md#resume-an-interrupted-installation) to compare directory identity. `test/preview-check.sh` accepted an alias and rejected another existing directory, a relative owner and conflicting labels. `test/preview-host.sh` passed. The fixture was local and loopback only.
