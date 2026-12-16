@@ -233,6 +233,8 @@ On 2026-12-13 the local run used Docker Engine 29.5.3, Compose 5.1.4, Ruby 4.0.1
 
 ## Native optional permissions build · 2026-12-16
 
+Historical standalone rehearsal. See the [migration version correction](UPGRADE_DRILL.md#check-the-optional-permission-migration) before choosing an upgrade candidate.
+
 Run `bin/package-preview --platform linux/amd64 "$ARCHIVE"` from clean Core `d341dd67d9d85132198f408889a219ba44c96a97`. This build checked 141 locked gem archives and 55, 199 and 39 locked npm entries. The following digests identify this run with Docker 29.9.2 and Compose 2.40.3. Check a fresh build separately.
 
 | Component | SHA-256 |

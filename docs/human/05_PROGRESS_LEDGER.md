@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-33 — Separate the optional permissions migration from earlier version records
+
+An existing migration number could suppress the six choices. The [new migration](UPGRADE_DRILL.md#check-the-optional-permission-migration) preserves earlier history and valid opt-ins, adds absent columns and stops on partial or permissive definitions. Fixed the initial fixture to use the Rails connection lease. The focused 19 tests passed with 465 assertions. All 397 tests passed with 8,335 assertions and a clean log audit across 189 synthetic values. The five source boots and changed Ruby lint passed. New image checks remain separate.
+
 ### WORK-20261216-32 — Recheck access after native migration and fallback restart
 
 Ran [five isolated boots](UPGRADE_DRILL.md#recheck-access-with-two-native-images) on both source and the recorded Linux amd64 images. Previous read and draft choices survived migration without adding either broadcast permission. A clean old snapshot still needed explicit revocation and sign-out reconciliation. A second boot verified the corrected copy. The existing packaged upgrade and four-file lint passed. No live accounts, network clients, jobs or deliveries.

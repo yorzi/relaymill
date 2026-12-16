@@ -89,6 +89,16 @@ Run `bin/test-mcp-upgrade` with the locked Ruby dependencies and Core history in
 
 The migration refuses to remove the new columns once any recorded choice would be lost, even after revocation. Keep the original stores and keys. Preserve decisions made after capture independently, hold all writes and dispatch, and use a separate matching copy for any rollback. The synthetic reconciliation is specific to a single test member. Production reconciliation and cutover remain separate work.
 
+## Check the optional permission migration
+
+FR-06 and FR-08 · IMPLEMENTATION_BUG · 2026-12-16. An earlier preview used migration version `20261216000300`. A database with this number in its migration history could skip the permission columns, even if the row came from another migration. The version alone cannot confirm the schema. Use `20261216000400` for the six optional columns. Keep the earlier history intact.
+
+1. Stop writers, keep dispatch paused and work on an independent copy with the matching keys. Inspect the primary migration history and verify the migrations of any mounted extensions separately. Do not delete version rows or run a downgrade on the live store.
+2. Run `bin/rails db:prepare` on the copy. With all six columns absent, existing records receive false defaults. If the six non-null booleans already exist with false defaults, retain the recorded choices, including opt-ins and revocations. A partial set or an unexpected definition stops the migration for operator review. Keep the original database and inspect its schema before proceeding.
+3. Run `bin/rails test test/mcp_choice_migration_test.rb test/mcp_oauth_test.rb` in fresh test storage and repeat `bin/test-mcp-upgrade`. A synthetic older marker survived upgrade both with and without existing columns. Missing columns, invalid defaults and existing decisions have independent regression coverage. The source rehearsal verified the old credentials and a second boot of the reconciled fallback. Repeat the native exercise with newly verified images before accepting a new package.
+
+The following two-image record covers only the earlier standalone builds.
+
 ## Recheck access with two native images
 
 Use the [confirmation build](LOCAL_PREVIEW.md#native-confirmation-build--2026-12-16) and the [optional permissions build](LOCAL_PREVIEW.md#native-optional-permissions-build--2026-12-16) in that order. Compare each trusted archive, its revision, platform and both image IDs before loading the images. Use the application IDs below with a local Docker Unix socket. Never supply installation keys, an existing volume or a live account.

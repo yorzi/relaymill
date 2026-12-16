@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S1/S4 · FR-06 and FR-08 partial · earlier migration history | [Check both schema states](../human/UPGRADE_DRILL.md#check-the-optional-permission-migration), existing choices, refusal and fallback | PASS · CLOUD · WORK-20261216-33 · IMPLEMENTATION_BUG corrected in source. New package and live upgrade not covered |
 | S1/S4 · FR-06 and FR-08 partial · access reconciliation | [Repeat all five boots](../human/UPGRADE_DRILL.md#recheck-access-with-two-native-images) in source and on two pinned application images | PASS · CLOUD · WORK-20261216-32 · Synthetic credentials and separate SQLite captures. Live cutover and client behavior remain unverified |
 | S4 · FR-08-AC-01 and NFR-03 partial · optional permissions build | [Reproduce the source and packaged upgrade](../human/LOCAL_PREVIEW.md#native-optional-permissions-build--2026-12-16), check both image IDs, then reopen the local encrypted sample. | PASS · CLOUD · WORK-20261216-31 · Local HTTPS only. No public VPS or live credentials. |
 | S1/S4 · FR-06-AC-02, FR-10 and NFR-03 partial · operation consent | [Compare the four grant combinations](../human/ASSISTED_DRAFTS.md#choose-email-operations) and [migrate old grants](../human/UPGRADE_DRILL.md#verify-older-access-decisions-during-upgrade). | PASS · CLOUD · WORK-20261216-30 · New personal and OAuth authorizations only. SDK, bilingual Chromium and independent four-store fallback. No live deployment. |

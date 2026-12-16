@@ -3,7 +3,7 @@ require "rails/test_help"
 require_relative "support/test_log_audit"
 require_relative "support/mcp_consent_fixture"
 require_relative "../db/migrate/20261216000200_link_mcp_tokens_to_oauth"
-require_relative "../db/migrate/20261216000300_add_broadcast_choices_to_mcp"
+require_relative "../db/migrate/20261216000400_add_broadcast_choices_to_mcp"
 
 class McpOauthTest < ActionDispatch::IntegrationTest
   include McpConsentFixture
@@ -104,6 +104,9 @@ class McpOauthTest < ActionDispatch::IntegrationTest
 
   test "retain pending and revoked operation decisions on a migration reversal" do
     grant(broadcast_submission: "1", broadcast_scheduling: "1")
+    AddBroadcastChoicesToMcp.new.up
+    assert Doorkeeper::AccessGrant.sole.broadcast_submission?
+    assert Doorkeeper::AccessGrant.sole.broadcast_scheduling?
     assert_raises(ActiveRecord::IrreversibleMigration) { AddBroadcastChoicesToMcp.new.down }
     obtain
     access = Doorkeeper::AccessToken.sole
