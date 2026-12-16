@@ -231,6 +231,20 @@ In a fresh checkout with no local instance, install the locked npm packages and 
 
 On 2026-12-13 the local run used Docker Engine 29.5.3, Compose 5.1.4, Ruby 4.0.10 on Linux ARM64 and Caddy 2.11.9. With base images and dependency layers cached, the script reached its first verified HTTPS 200 in 5 seconds with empty application storage and 4 seconds on repeat. Timing ends before operator creation. The initial build needed an explicit npx executable. The separate proxy network and Unix socket allowed the loopback port to work while keeping Rails on an internal network. A cold VPS install, a public certificate, external mail and hosted AI remain unmeasured.
 
+## Native confirmation build · 2026-12-16
+
+Built `f0c0d2c814de6e2a7fbda614cdc7ba73e5ac810d` from a clean checkout with `bin/package-preview --platform linux/amd64 "$ARCHIVE"`. The build checked 141 Ruby archives and 55, 199 and 39 locked npm entries. This single build ran on Linux amd64 with Docker 29.9.2 and Compose 2.40.3. Recompute the archive checksum and compare the revision, platform and both image IDs before loading it. A new build needs its own recorded digest.
+
+| Component | SHA-256 |
+|---|---|
+| Core archive | `312b3459c00eec9526702796b40ddf94ecec3c6ae4931b41404e3a1451742008` |
+| Application image | `aed2b99797d5e665b3992e3d5bc43e36da94ab3a5ff4cb4383648448b805150e` |
+| Local proxy image | `5813f7eb9b94fac4970f9f576695fe1ed1d53d41586fd3eaa350caf7c4627d9c` |
+
+1. Repeat the [source and packaged upgrade](#native-host-upgrade--2026-12-16) with this application image. The same four-store fixture passed both paths. The encrypted contacts and later opt-out survived restart and rollback into a separate copy. The candidate retained a single queued item under pause. The old code saw an empty restored queue.
+2. Run `RELAYMILL_LOCAL_PORT=19440 test/packaged-preview.sh "$ARCHIVE" "$EXPECTED_SHA256"` with no other local preview on this engine. Local HTTPS returned 200 after 104, 132 and 96 seconds. Other isolated checks shared the host. These times exclude building and provisioning. Missing and incorrect keys, an occupied project on a different port, a simulated mount failure and missing or substituted primary files were refused.
+3. Chromium verified bootstrap closure and the encrypted sample after reinstall. The script checked loopback binding, both loaded image IDs, dispatch pause on web and worker, Worker and Scheduler presence and zero deliveries. It stopped the stack. These checks cover the packaged installation. The [unsegmented web confirmation](../../RE_ENTRY.md#schedule-an-approved-contact-broadcast) and [isolated MCP operations](ASSISTED_DRAFTS.md#check-scheduling-in-the-isolated-mcp-candidate) have separate source-level tests. OAuth remained disabled in this installation. A blank VPS and public HTTPS remain unverified.
+
 ## Native host upgrade · 2026-12-16
 
 Built `8a01dc003414868069fdb36b2ae4ebadabe97f2e` on the [same amd64 builder](#native-amd64-preview--2026-12-16) with `bin/package-preview`. Checked 141 locked Ruby packages, including Doorkeeper 5.9.10, and the three npm lockfiles. Retained the earlier archive separately.

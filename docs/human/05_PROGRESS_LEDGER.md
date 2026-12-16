@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-29 — Verify the confirmation build through upgrade, reinstall and fallback
+
+Recorded the [native amd64 archive and both image IDs](LOCAL_PREVIEW.md#native-confirmation-build--2026-12-16). Rehearsed the four-store upgrade from source and from the packaged image. Both fallback copies kept the later opt-out. The HTTPS loopback exercise reopened the encrypted sample, checked the paused worker and scheduler, and found no deliveries. Public provisioning and live credentials remain out of scope.
+
 ### WORK-20261216-28 — Bind isolated MCP submissions to an exact human review
 
 The [isolated submission check](ASSISTED_DRAFTS.md#check-scheduling-in-the-isolated-mcp-candidate) now previews the eligible count and ties a pending review to the exact saved intent, sender, credential and prior review. The web form and candidate use the same preparation code. A submission cannot approve or schedule. The two official SDK runs and Chromium consent and first-broadcast flows passed. Focused checks passed 51 tests and 876 assertions. All 385 tests passed with 8,090 assertions, no skips and a clean log audit of 133 synthetic values in 26 categories. Eager loading and changed-file lint passed. The normal host still lists only the original two tools. No real submission or delivery.
