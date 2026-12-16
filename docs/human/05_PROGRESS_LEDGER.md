@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-24 — Rehearse the host schema upgrade, packaged restart and rollback
+
+Verified [the new amd64 image and digest](LOCAL_PREVIEW.md#native-host-upgrade--2026-12-16) against the same four-store fixture from source and an isolated container. Both runs kept the later opt-out. Reinstalled over trusted loopback HTTPS, retained the original encrypted contact and verified paused workers and zero deliveries. Native OAuth stayed off for the installation exercise. The empty VPS and public HTTPS checks remain open.
+
 ### WORK-20261216-23 — Connect native OAuth to the host MCP tools and member revocation
 
 Added [resource discovery, S256 exchange and revocation](ASSISTED_DRAFTS.md#check-native-oauth-with-the-host-tools) behind the existing opt-in issuer. Linked each short-lived credential to a membership and the same personal review checks used by workspace tokens. The first form test caught an already-read Rack input stream. Reading the original form after rewind fixed both parsing and size checks. The isolated primary migration passed down and up. Linked history blocks rollback. The official Ruby client negotiated version 2025-11-25 and exercised both tools with two memberships. Chromium passed the native sign-in, denial, callback, exchange, suggestion and member revocation flow plus the existing assistant check. Targeted tests passed 14 runs and 389 assertions. All 368 tests passed with 7,637 assertions, no skips and a clean log audit across 107 synthetic values. Changed-file lint and Zeitwerk passed. No third-party client, hosted issuer or real delivery was exercised.

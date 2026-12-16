@@ -231,6 +231,20 @@ In a fresh checkout with no local instance, install the locked npm packages and 
 
 On 2026-12-13 the local run used Docker Engine 29.5.3, Compose 5.1.4, Ruby 4.0.10 on Linux ARM64 and Caddy 2.11.9. With base images and dependency layers cached, the script reached its first verified HTTPS 200 in 5 seconds with empty application storage and 4 seconds on repeat. Timing ends before operator creation. The initial build needed an explicit npx executable. The separate proxy network and Unix socket allowed the loopback port to work while keeping Rails on an internal network. A cold VPS install, a public certificate, external mail and hosted AI remain unmeasured.
 
+## Native host upgrade · 2026-12-16
+
+Built `8a01dc003414868069fdb36b2ae4ebadabe97f2e` on the [same amd64 builder](#native-amd64-preview--2026-12-16) with `bin/package-preview`. Checked 141 locked Ruby packages, including Doorkeeper 5.9.10, and the three npm lockfiles. Retained the earlier archive separately.
+
+| Component | SHA-256 |
+|---|---|
+| Core archive | `1cb8b63daa0e9478dfb75841569162a5e2fb124ea5034ecdbd2c8a35a74a1596` |
+| Application image | `03c68094eec8a9726a3e6d50a9fba4f05e074572b2902a89d29339a41a23f35b` |
+| Local proxy image | `5813f7eb9b94fac4970f9f576695fe1ed1d53d41586fd3eaa350caf7c4627d9c` |
+
+Run `bin/test-upgrade` and then `bin/test-upgrade --image "$CORE_IMAGE_ID"` with the application image ID prefixed by `sha256:`. Both checks seeded `a2c736249ed964ccf678c891e64a2f5d5cd403d1` and verified four stores on upgrade, restart and fallback to the earlier code with a separate restored copy. Two encrypted contacts and both opt-outs survived, including one recorded after the snapshot. The restarted candidate retained one queued item under pause. The fallback queue was empty. See the [upgrade drill](UPGRADE_DRILL.md) for the limits of this synthetic fixture.
+
+Ran `RELAYMILL_LOCAL_PORT=19440 test/packaged-preview.sh "$ARCHIVE" "$EXPECTED_SHA256"` with the archive digest above. All three starts returned trusted local HTTPS 200 in 73, 83 and 86 seconds. Those times exclude image construction and public provisioning. Missing or mismatched keys, another port, a missing or substituted primary and a simulated mount failure were refused. Chromium initialized a workspace and reopened the encrypted contact after reinstall. Both image IDs, loopback binding, closed bootstrap, paused dispatch, Worker, Scheduler and zero deliveries were verified. The test stopped the services. Native OAuth remained off for the packaged trial. Its [protocol checks](ASSISTED_DRAFTS.md#check-native-oauth-with-the-host-tools) used a disposable Rails host.
+
 ## Native amd64 preview · 2026-12-16
 
 Used Core `53dfe1d2ae0ef4248daf47c9c37819944befb154` on Debian 13 with Ruby 4.0.10, Node 24.22.3, rootless Docker 29.9.2 (vfs) and Compose 2.40.3. The test checkout at `7512cc2` added workflow notes only. Used the tracked Dockerfile and the [packaging procedure](#on-the-build-machine). The build verified 140 Linux gem archives and inspected the three npm lockfiles. The image reported age 1.1.1 as its application user.
