@@ -129,7 +129,7 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
       raise unless DraftProposal.none? && Broadcast.count == 2 && BroadcastApproval.count == 2 && SolidQueue::Job.none?
       raise unless BroadcastApproval.where(status: "revoked", schedule_state: "scheduled").count == 2
       TestLogAudit.verify!
-      puts "PASS isolated schedule candidate, bearer and OAuth, confirmation and approval required, no jobs or sends"
+      puts "PASS isolated preview, submission and schedule, bearer and OAuth, separate operation grants, no jobs or sends"
     else
       raise unless DraftProposal.count == 2 && Broadcast.none? && BroadcastApproval.none?
       phase = "isolated restoration review"

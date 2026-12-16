@@ -32,7 +32,11 @@ class McpBroadcastTest < ActiveSupport::TestCase
     host = Rack::MockRequest.new(Rails.application)
     assert_equal %w[suggest_email_draft workspace_summary], result(rpc("tools/list", {}, host))["tools"].pluck("name").sort
     assert JSON.parse(rpc("tools/call", arguments(@args), host).body).key?("error")
-    tool = result(rpc("tools/list"))["tools"].sole
+    tools = result(rpc("tools/list"))["tools"].index_by { |entry| entry["name"] }
+    assert_equal %w[preview_broadcast_approval request_broadcast_approval schedule_broadcast], tools.keys.sort
+    assert_equal true, tools.fetch("preview_broadcast_approval").dig("annotations", "readOnlyHint")
+    assert_equal true, tools.fetch("request_broadcast_approval").dig("annotations", "destructiveHint")
+    tool = tools.fetch("schedule_broadcast")
     assert_equal "schedule_broadcast", tool["name"]
     assert_equal true, tool.dig("annotations", "destructiveHint")
     assert_equal false, tool.dig("annotations", "readOnlyHint")
@@ -41,6 +45,101 @@ class McpBroadcastTest < ActiveSupport::TestCase
     error "action_not_granted", schedule(broadcast_id: @draft.id + 100)
     bare = McpEndpoint.new(MCP::Server.new(name: "test", tools: [ McpEndpoint::ScheduleBroadcast ]))
     error "action_not_granted", rpc("tools/call", arguments(@args), Rack::MockRequest.new(bare))
+  end
+
+  test "submission requires its own grant, a new preview and explicit confirmation without a segment" do
+    allow_schedule
+    error "action_not_granted", preview
+    error "action_not_granted", request_review("a" * 64)
+    issue
+    @fixture.allow(@token, :submit)
+    current = payload(preview)
+    assert_equal %w[count requires_confirmation review_digest], current.keys.sort
+    assert_equal current, payload(preview)
+    assert_equal true, current["requires_confirmation"]
+    assert_equal 1, current["count"]
+    version = current.fetch("review_digest")
+    assert_match(/\A[0-9a-f]{64}\z/, version)
+    TestLogAudit.watch(:schedule_review, version)
+    error "confirmation_required", request_review(version)
+    error "confirmation_required", request_review(version, confirm_all_contacts: false)
+    assert_empty BroadcastApproval.all
+    submitted = payload(request_review(version, confirm_all_contacts: true))
+    request = BroadcastApproval.sole
+    assert_equal({ "approval_id" => request.id, "state" => "pending" }, submitted)
+    assert_equal @user, request.submitted_by
+    assert_nil request.decided_by
+    assert_nil request.schedule_state
+    assert_no_activity do
+      error "review_active", request_review(version, confirm_all_contacts: true)
+      error "review_active", preview
+      error "action_not_granted", schedule(approval_id: request.id, confirm_all_contacts: true)
+      assert_equal :ok, request.decide!(@reviewer, "rejected")
+      error "review_changed", request_review(version, confirm_all_contacts: true)
+      refute_equal version, payload(preview)["review_digest"]
+    end
+  end
+
+  test "the digest binds sender, content, identity, actor grant and decision history" do
+    @fixture.allow(@token, :submit)
+    version = payload(preview).fetch("review_digest")
+    issue
+    @fixture.allow(@token, :submit)
+    assert_no_activity do
+      error "review_changed", request_review(version, confirm_all_contacts: true)
+      version = payload(preview).fetch("review_digest")
+      @draft.update!(subject: "New copy")
+      error "review_changed", request_review(version, confirm_all_contacts: true)
+      version = payload(preview).fetch("review_digest")
+      @draft.channel_account.update!(from_address: "another@example.test")
+      error "review_changed", request_review(version, confirm_all_contacts: true)
+      version = payload(preview).fetch("review_digest")
+      @workspace.contacts.sole.channel_identities.sole.update!(subscribed: false)
+      error "review_unavailable", request_review(version, confirm_all_contacts: true)
+      error "review_unavailable", preview
+    end
+  end
+
+  test "a re-evaluated segment with one different contact invalidates the same count" do
+    @fixture.allow(@token, :submit)
+    @draft.update!(segment: @workspace.segments.create!(name: "English",
+      predicate: { op: "AND", rules: [ { field: "contacts.locale", operator: "eq", value: "en" } ] }))
+    previous = payload(preview)
+    assert_equal false, previous["requires_confirmation"]
+    @workspace.contacts.sole.update!(locale: "zh-CN")
+    add_reader
+    identity = @workspace.contacts.find_by!(name: "Later reader").channel_identities.sole
+    identity.update!(subscribed: true)
+    identity.marketing_permissions.create!(topic: "notes", address_version: 1, granted_at: 1.day.ago,
+      source: "Synthetic signup", recorded_by: @user)
+    error "review_changed", request_review(previous["review_digest"])
+    assert_empty BroadcastApproval.all
+    current = payload(preview)
+    assert_equal previous["count"], current["count"]
+    refute_equal previous["review_digest"], current["review_digest"]
+    assert_equal "pending", payload(request_review(current["review_digest"]))["state"]
+    assert_equal identity.id.to_s, BroadcastApproval.sole.snapshot.sole.second
+  end
+
+  test "reviewing cannot select an empty audience or reach another workspace or a restore copy" do
+    @fixture.allow(@token, :submit)
+    other = Workspace.create!(name: "Another")
+    empty = @draft.dup
+    empty.save!
+    assert_no_activity do
+      error "review_unavailable", preview(broadcast_id: empty.id)
+      error "review_unavailable", request_review("a" * 64, broadcast_id: empty.id, confirm_all_contacts: true)
+      error "unavailable", preview(workspace_id: other.id)
+      version = payload(preview).fetch("review_digest")
+      ENV["RELAYMILL_RESTORE_REVIEW"] = "1"
+      error "unavailable", preview
+      error "unavailable", request_review(version, confirm_all_contacts: true)
+      ENV["RELAYMILL_RESTORE_REVIEW"] = @restore
+      issue(writable: false)
+      @fixture.allow(@token, :submit)
+      assert_equal 403, request_review(version, confirm_all_contacts: true).status
+      error "action_not_granted", preview
+    end
   end
 
   test "no segment requires exact confirmation before checking a particular decision" do
@@ -213,6 +312,14 @@ class McpBroadcastTest < ActiveSupport::TestCase
 
   def arguments(args)
     { name: "schedule_broadcast", arguments: args }
+  end
+
+  def preview(**args)
+    rpc("tools/call", name: "preview_broadcast_approval", arguments: @args.merge(args))
+  end
+
+  def request_review(version, **args)
+    rpc("tools/call", name: "request_broadcast_approval", arguments: @args.merge(review_digest: version, **args))
   end
 
   def schedule(**args)

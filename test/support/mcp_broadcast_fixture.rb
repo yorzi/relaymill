@@ -18,11 +18,12 @@ class McpBroadcastFixture
   end
 
   def endpoint
-    McpEndpoint.new(MCP::Server.new(name: "relaymill", tools: [ McpEndpoint::ScheduleBroadcast ], server_context: self))
+    tools = [ McpEndpoint::PreviewBroadcastApproval, McpEndpoint::RequestBroadcastApproval, McpEndpoint::ScheduleBroadcast ]
+    McpEndpoint.new(MCP::Server.new(name: "relaymill", tools: tools, server_context: self))
   end
 
   def exercise!(client, member, other)
-    raise unless client.tools.map(&:name) == [ "schedule_broadcast" ]
+    raise unless client.tools.map(&:name).sort == %w[preview_broadcast_approval request_broadcast_approval schedule_broadcast]
     draft = self.class.draft(member)
     args = { workspace_id: member.workspace_id, broadcast_id: draft.id }
     call = lambda do |code, **changes|
@@ -37,13 +38,15 @@ class McpBroadcastFixture
     end
 
     call.call("action_not_granted")
-    allow(McpToken.active.where(membership: member).sole, :schedule)
+    token = McpToken.active.where(membership: member).sole
+    allow(token, :submit)
+    approval = submit!(client, draft, args)
+    args[:approval_id] = approval.id
+    call.call("action_not_granted")
+    allow(token, :schedule)
     call.call("unavailable", workspace_id: other.workspace_id)
     call.call("confirmation_required")
     args[:confirm_all_contacts] = true
-    call.call("approval_required")
-    approval = BroadcastApproval.submit!(draft, member.user)
-    args[:approval_id] = approval.id
     call.call("approval_required")
     reviewer = User.create!(email_address: "review-#{member.id}@example.test", password: SecureRandom.hex(16))
     member.workspace.memberships.create!(user: reviewer, role: "viewer", approver: true)
@@ -54,6 +57,25 @@ class McpBroadcastFixture
     raise unless approval.reload.schedule_state == "scheduled" && approval.scheduled_by_id == member.user_id
     raise unless approval.revoke!(reviewer) == :ok
     call.call("approval_required")
+  end
+
+  def submit!(client, draft, args)
+    preview = client.call_tool(name: "preview_broadcast_approval", arguments: args).fetch("result")
+    data = preview.fetch("structuredContent")
+    raise unless data.keys.sort == %w[count requires_confirmation review_digest] && data["count"] == 1 && data["requires_confirmation"]
+    raise unless draft.broadcast_approvals.empty?
+    submit = lambda do |confirm|
+      client.call_tool(name: "request_broadcast_approval", arguments: args.merge(
+        review_digest: data["review_digest"], confirm_all_contacts: confirm)).fetch("result")
+    end
+    raise unless submit.call(false).dig("structuredContent", "code") == "confirmation_required"
+    raise unless draft.broadcast_approvals.reload.empty?
+    result = submit.call(true).fetch("structuredContent")
+    approval = draft.broadcast_approvals.reload.sole
+    raise unless result == { "approval_id" => approval.id, "state" => "pending" }
+    raise unless submit.call(true).dig("structuredContent", "code") == "review_active"
+    raise unless approval.reload.status == "pending" && approval.schedule_state.nil?
+    approval
   end
 
   def self.draft(member, segment: nil)

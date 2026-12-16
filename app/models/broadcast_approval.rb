@@ -18,27 +18,36 @@ class BroadcastApproval < ApplicationRecord
 
   def self.submit!(broadcast, user)
     broadcast.with_lock do
-      role = broadcast.workspace.memberships.where(user: user).pick(:role)
-      raise Forbidden unless %w[admin editor].include?(role)
-      unless broadcast.subject.present? && broadcast.body_markdown.present? && broadcast.channel_account
-        raise InvalidSubmission, I18n.t("broadcast_error.required")
-      end
-
-      raise InvalidSubmission, I18n.t("channel_tests.select_campaign_sender") if broadcast.channel_account.diagnostic_only?
-      raise InvalidSubmission, I18n.t("broadcast_error.started") if broadcast.started?
-
-      snapshot = Broadcasts::Audience.new(broadcast).snapshot
-      inputs = Broadcasts::Intent.input_digests(broadcast, snapshot)
-      intent = Broadcasts::Intent.fields(broadcast, snapshot, inputs)
-      digest = Broadcasts::Intent.digest(intent)
-      sender = broadcast.channel_account.sender_snapshot
+      request = prepare(broadcast, user)
+      yield request if block_given?
       active = broadcast.broadcast_approvals.current.first
-      return active if active && active.intent_digest == digest && active.sender == sender
+      return active if active && active.intent_digest == request.intent_digest && active.sender == request.sender
 
       active&.update!(status: "superseded")
-      broadcast.broadcast_approvals.create!(submitted_by: user, intent: intent, snapshot: snapshot, recipient_input_digests: inputs,
-        sender: sender, intent_digest: digest)
+      request.save!
+      request
     end
+  end
+
+  # A preview never persists or supersedes a request. Callers hold the
+  # broadcast lock and rebuild the full intent before any later submission.
+  def self.prepare(broadcast, user)
+    role = broadcast.workspace.memberships.where(user: user).pick(:role)
+    raise Forbidden unless %w[admin editor].include?(role)
+    unless broadcast.subject.present? && broadcast.body_markdown.present? && broadcast.channel_account
+      raise InvalidSubmission, I18n.t("broadcast_error.required")
+    end
+
+    raise InvalidSubmission, I18n.t("channel_tests.select_campaign_sender") if broadcast.channel_account.diagnostic_only?
+    raise InvalidSubmission, I18n.t("broadcast_error.started") if broadcast.started?
+
+    snapshot = Broadcasts::Audience.new(broadcast).snapshot
+    inputs = Broadcasts::Intent.input_digests(broadcast, snapshot)
+    intent = Broadcasts::Intent.fields(broadcast, snapshot, inputs)
+    digest = Broadcasts::Intent.digest(intent)
+    sender = broadcast.channel_account.sender_snapshot
+    new(broadcast: broadcast, submitted_by: user, intent: intent, snapshot: snapshot, recipient_input_digests: inputs,
+      sender: sender, intent_digest: digest)
   rescue Broadcasts::ContactText::Invalid => error
     raise InvalidSubmission, error.message
   end

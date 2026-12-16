@@ -90,14 +90,20 @@ Run these commands from the Core checkout with the locked dependencies. Use a fr
 
 ```sh
 RAILS_ENV=test bin/rails db:prepare
-bin/rails test test/mcp_broadcast_test.rb test/mcp_oauth_test.rb test/draft_proposals_test.rb test/broadcast_approval_test.rb
+bin/rails test test/mcp_broadcast_test.rb test/mcp_oauth_test.rb test/draft_proposals_test.rb test/broadcast_approval_test.rb test/broadcast_approval_access_test.rb test/review_events_test.rb
 bundle exec bin/test-mcp-host
 bundle exec bin/test-mcp-host --schedules
 ```
 
-The first SDK run must list exactly the two existing tools. The second uses a separate registry in the disposable test process. It exercises the candidate `schedule_broadcast` tool with the official client, personal and native credentials, and two workspaces. The test fixture separately grants the scheduling operation to one synthetic token at a time. No request argument can grant it. Existing installations and the native consent screen still permit only counts and personal suggestions. Exposing additional operations requires a separate authorization decision.
+The first SDK run must list exactly the two existing tools. The second uses a separate registry in the disposable test process. It exercises preview, submission and registration with the official client, personal and native credentials, and two workspaces. The fixture grants each synthetic token permission to submit for review, verifies that this does not allow scheduling, then separately grants registration. No request argument can grant it. Existing installations and the native consent screen still permit only counts and personal suggestions. Exposing additional operations requires a separate authorization decision.
 
-- Supply the matching `workspace_id`, `broadcast_id` and `approval_id`. The scheduling operation has a destructive hint. A read-only credential receives HTTP 403. A writable credential without the separate decision receives `action_not_granted`. A different workspace or a restored review copy returns `unavailable`.
+1. Run `preview_broadcast_approval` with the matching `workspace_id` and `broadcast_id`. This uses the saved draft and the same validation and audience selection as the web form. The response contains a count, whether explicit confirmation is required and a review digest. It cannot supply an address, subject, body, sender or contact list. Missing consent, incomplete settings or an empty selection produce `review_unavailable`.
+2. Use the same credential and draft with `request_broadcast_approval`. Include the returned `review_digest` and explicitly confirm an unsegmented list. The operation creates one pending request for a person to decide. An active decision or request blocks replacement with `review_active`. A changed draft, sender, audience or intervening review can invalidate the digest with `review_changed`. Preview again. A review digest carries no independent authority.
+3. An authorized reviewer must decide in the application. There is no approval tool. After approval, the separately permitted `schedule_broadcast` operation requires the matching `workspace_id`, `broadcast_id` and `approval_id`. Submission and registration have destructive hints.
+
+The preview checks read scope, current editing rights and the separate submission permission. Both mutations require write scope and their specific operation permission.
+
+- A read-only credential attempting a write receives HTTP 403. A writable credential without the separate decision receives `action_not_granted`. A different workspace or a restored review copy returns `unavailable`.
 - Without a segment, supply the JSON boolean `confirm_all_contacts: true`. Omission or false returns `confirmation_required` before examining the approval. The SDK rejects malformed argument types. Confirmation cannot add anyone to a saved list. An empty selection never expands to the workspace.
 - A missing, pending, rejected, revoked, mismatched or superseded decision returns `approval_required`. A saved time is required. The tool never accepts a replacement time or makes an approval decision. It calls the same scheduling service as the web application, which checks the frozen scope, content and sender under lock. A stale approval can become superseded. A repeated registration preserves its actor and time.
 - For business refusals, compare `structuredContent.code` with the JSON text and check `isError`. Responses must omit recipients and message content. Check for no dispatch attempts or jobs. Both synthetic approvals are revoked before the test finishes. Registration in the test records a schedule while dispatch is paused. Live submission, client interoperability and a public scheduling grant are outside this check.

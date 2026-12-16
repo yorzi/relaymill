@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-28 — Bind isolated MCP submissions to an exact human review
+
+The [isolated submission check](ASSISTED_DRAFTS.md#check-scheduling-in-the-isolated-mcp-candidate) now previews the eligible count and ties a pending review to the exact saved intent, sender, credential and prior review. The web form and candidate use the same preparation code. A submission cannot approve or schedule. The two official SDK runs and Chromium consent and first-broadcast flows passed. Focused checks passed 51 tests and 876 assertions. All 385 tests passed with 8,090 assertions, no skips and a clean log audit of 133 synthetic values in 26 categories. Eager loading and changed-file lint passed. The normal host still lists only the original two tools. No real submission or delivery.
+
 ### WORK-20261216-27 — Confirm the current approved audience before scheduling without a segment
 
 The [unsegmented scheduling check](../../RE_ENTRY.md#schedule-an-approved-contact-broadcast) shows the frozen total and current eligible and blocked counts in both languages. Recheck each identity under lock and require another confirmation for changed outcomes even at the same totals. The 320 px preview exposed awkward wrapping in the count and time. Shorter labels and a separate UTC line passed at double text size. Chromium checked Chinese cancellation with no work, keyboard confirmation and an intercepted submission. The segment and isolated SDK runs passed. All 381 tests passed with 7,934 assertions, a clean 125-value log check and no skips. No external delivery or grant changes.

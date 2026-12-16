@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S1/S2 · FR-06-AC-02 and FR-10 partial · review candidate | [Preview and submit](../human/ASSISTED_DRAFTS.md#check-scheduling-in-the-isolated-mcp-candidate) with the official SDK. Check stale previews, active reviews, changed actors, explicit confirmation and distinct permissions. | PASS · CLOUD · WORK-20261216-28 · Synthetic grants on an isolated host only. Approval stays human. No live submission or scheduling grant. |
 | S2/S4 · FR-04 and FR-10 partial · unsegmented scheduling | [Check explicit confirmation](../../RE_ENTRY.md#schedule-an-approved-contact-broadcast) and same-count eligibility changes. | PASS · CLOUD · WORK-20261216-27 · Bilingual web flow, fresh eligibility and cancellation. Explicit selections only. |
 | S1 · FR-06-AC-02 partial · schedule candidate | [Run both SDK profiles](../human/ASSISTED_DRAFTS.md#check-scheduling-in-the-isolated-mcp-candidate) and check refusal codes, real approval state and no attempts or jobs. | PASS · CLOUD · WORK-20261216-26 · Test registry only. Additional operation grants require an owner decision. |
 | S4 · FR-06 and FR-08 partial · later native revocation | [Review a pre-revocation primary snapshot](../human/UPGRADE_DRILL.md#check-oauth-decisions-after-a-snapshot) with the listener stopped. | PASS · CLOUD · WORK-20261216-25 · Older credential held, confirmation refused, one explicit revocation retained. No automatic replay or production switch. |
