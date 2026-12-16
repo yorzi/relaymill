@@ -108,6 +108,17 @@
 .review-state span { padding: .15rem .55rem; border-radius: .3rem; background: #fff3de; }
 
 .contact-detail { max-width: 44rem; color: #19322c; overflow-wrap: anywhere; }
+.mcp-access h1 { margin-block: .75rem; line-height: 1.25; }
+.mcp-access h2 { font-size: 1.2rem; font-weight: 650; margin-block: 1.75rem .6rem; }
+.mcp-access > form, .mcp-access li { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; }
+.mcp-access > form label { flex-basis: 100%; }
+.mcp-access select { min-width: 0; max-width: 100%; flex: 1 1 18rem; border: 1px solid #91ada2; border-radius: .4rem; padding: .55rem; }
+.mcp-access input[type=submit] { background: #155843; color: white; font-weight: 650; padding-inline: 1rem; }
+.mcp-access li { border-top: 1px solid #cedbd5; padding-block: 1rem; }
+.mcp-access li > div { flex: 1 1 18rem; }
+.mcp-access li form { margin: 0; }
+.mcp-access li button { color: #87341e; min-height: 2.75rem; }
+.mcp-access code { display: block; margin-block: 1rem; padding: 1rem; border-radius: .4rem; background: #eff5f1; user-select: all; }
 .contact-detail .profile-heading, .contact-directory li, .contact-detail .profile-actions { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem 1rem; }
 .contact-detail .profile-heading { margin: .75rem 0; }
 .contact-detail .profile-heading h1, .contact-detail.edit-profile h1 { margin-bottom: 0; line-height: 1.25; }

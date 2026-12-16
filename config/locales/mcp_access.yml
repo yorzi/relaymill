@@ -1,0 +1,36 @@
+en:
+  mcp_access:
+    connection: "Use a personal bearer token to connect your agent to %{endpoint}. The token works only in this workspace (ID %{id}) and expires in 30 days."
+    limits: "Agents can read counts. With permission, they can also suggest drafts for you to review. Only you can save those suggestions as drafts. Agents cannot approve or send messages."
+    access: Token access
+    read: Read counts
+    read_only: Read counts only
+    write: Read counts and suggest drafts
+    limited: Your current role does not allow suggestions. This token can suggest drafts again if your role permits it.
+    create: Create token
+    active: My active tokens
+    empty: You have no active tokens in this workspace.
+    expires: Expires
+    revoke: "Revoke token #%{id}"
+    revoked: "Token #%{id} revoked."
+    save: Save this token now
+    private: "Store this token in your client's private configuration. It will not appear in the token list."
+    back: Return to MCP access
+zh-CN:
+  mcp_access:
+    connection: "使用个人令牌将智能体连接到 %{endpoint}。令牌仅适用于当前工作区（ID %{id}），30 天后到期。"
+    limits: 智能体可以查看数量。授权后还可以提出草稿建议，由你审核并保存为草稿。智能体不能审批或发送消息。
+    access: 令牌权限
+    read: 查看数量
+    read_only: 仅查看数量
+    write: 查看数量并提出草稿建议
+    limited: 当前角色不允许提出草稿建议。若角色重新允许，这枚令牌也会恢复建议权限。
+    create: 创建令牌
+    active: 我的有效令牌
+    empty: 你在此工作区暂无有效令牌。
+    expires: 到期时间
+    revoke: "撤销令牌 #%{id}"
+    revoked: "已撤销令牌 #%{id}。"
+    save: 请立即保存令牌
+    private: 请将令牌保存到客户端的私密配置中。令牌列表不会再次显示它。
+    back: 返回 MCP 访问

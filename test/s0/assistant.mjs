@@ -1,4 +1,6 @@
 import assert from "node:assert/strict"
+import { mkdir } from "node:fs/promises"
+import { join } from "node:path"
 import { chromium } from "playwright"
 
 const origin = process.env.RELAYMILL_BROWSER_ORIGIN
@@ -9,6 +11,24 @@ try {
   page.setDefaultTimeout(6000)
   await page.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort())
   const click = name => page.getByRole("button", { name }).click()
+  const accessList = async (locale, title, label) => {
+    await page.getByRole("heading", { name: title, exact: true }).waitFor()
+    assert.equal(await page.locator("html").getAttribute("lang"), locale)
+    assert.equal(await page.title(), title + " · RelayMill")
+    assert.equal(await page.getByLabel(label).inputValue(), "read")
+    assert.equal(await page.locator("li time").count(), 1)
+    assert.equal(await page.locator("main code").count(), 0)
+    for (const width of [320, 768, 1280]) {
+      await page.setViewportSize({ width, height: 844 })
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      const folder = process.env.RELAYMILL_SCREENSHOT_DIR
+      if (folder) {
+        await mkdir(folder, { recursive: true })
+        await page.screenshot({ path: join(folder, "access-" + locale + "-" + width + ".png"), fullPage: true })
+      }
+    }
+    await page.setViewportSize({ width: 390, height: 844 })
+  }
   const visit = async name => {
     await page.goto(origin)
     await page.getByRole("link", { name, exact: true }).click()
@@ -41,8 +61,32 @@ try {
   await page.getByLabel("Subject", { exact: true }).waitFor()
   assert.equal((await call("workspace_summary")).broadcasts, 1)
   await visit("MCP access")
+  await accessList("en", "MCP access", "Token access")
   await click(/Revoke token/)
-  await page.getByRole("button", { name: /Revoke token/ }).waitFor({ state: "detached" })
+  await page.getByRole("status").filter({ hasText: /revoked/ }).waitFor()
+  await page.goto(origin)
+  await page.getByRole("button", { name: "简体中文" }).press("Enter")
+  await page.getByRole("link", { name: "MCP 访问" }).press("Enter")
+  await page.getByText("你在此工作区暂无有效令牌。").waitFor()
+  const access = page.getByLabel("令牌权限")
+  assert.equal(await access.inputValue(), "read")
+  await access.focus()
+  await page.keyboard.press("Tab")
+  assert.equal(await page.getByRole("button", { name: "创建令牌" }).evaluate(el => el === document.activeElement), true)
+  await page.keyboard.press("Enter")
+  await page.getByRole("heading", { name: "请立即保存令牌" }).waitFor()
+  assert.equal(await page.locator("html").getAttribute("lang"), "zh-CN")
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await page.getByRole("link", { name: "返回 MCP 访问" }).press("Enter")
+  await accessList("zh-CN", "MCP 访问", "令牌权限")
+  await page.getByText(/仅查看数量/).waitFor()
+  await page.getByRole("button", { name: /撤销令牌/ }).press("Enter")
+  await page.getByRole("status").filter({ hasText: /已撤销/ }).waitFor()
+  await page.getByText("你在此工作区暂无有效令牌。").waitFor()
+  console.log("PASS bilingual access list at three widths and Chinese keyboard return to an empty list")
+  await page.goto(origin)
+  await page.getByRole("button", { name: "English" }).press("Enter")
+  await page.getByRole("link", { name: "Draft suggestions" }).waitFor()
   await visit("Draft suggestions")
   await page.getByLabel("Topic key").fill("studio")
   await page.getByLabel("Language").selectOption("zh-CN")

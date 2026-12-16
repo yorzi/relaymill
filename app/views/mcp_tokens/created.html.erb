@@ -1,6 +1,9 @@
-<main class="contact-detail" data-turbo-temporary>
-  <h1>Save this token now</h1>
-  <p>Store it privately in your client. It will not appear in the token list.</p>
-  <code style="overflow-wrap:anywhere"><%= @raw %></code>
-  <p><%= link_to "Return to MCP access", workspace_mcp_tokens_path(@workspace), data: { turbo: false } %></p>
+<% turbo_exempts_page_from_cache %>
+<% content_for :page_language, I18n.locale.to_s %>
+<% content_for :page_title, "#{t("mcp_access.save")} · RelayMill" %>
+<main class="contact-detail mcp-access" lang="<%= I18n.locale %>" data-turbo-temporary>
+  <h1><%= t("mcp_access.save") %></h1>
+  <p><%= t("mcp_access.private") %></p>
+  <code><%= @raw %></code>
+  <p><%= link_to t("mcp_access.back"), workspace_mcp_tokens_path(@workspace), data: { turbo: false } %></p>
 </main>

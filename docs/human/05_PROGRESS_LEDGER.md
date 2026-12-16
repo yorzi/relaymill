@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-01 — Show effective MCP access in the member's language
+
+The list previously showed the original permission after a role change. It now uses the endpoint's existing permission check and explains when suggestion access can return. The [English and Chinese checks](ASSISTED_DRAFTS.md#review-access-in-the-workspace-language) covered a viewer, a restored editor, revocation feedback, keyboard access and both lists at three widths. The focused suite passed 10 tests with 180 assertions. The full suite passed 332 tests with 6,938 assertions and no skips. Only loopback clients and intercepted model responses were used. Issuance, lifetime and authorization are unchanged.
+
 ### WORK-20261215-68 — Let instance operators return to mounted settings from the workspace
 
 An operator could reach the workspace from instance settings and then had to remember a URL. The [workspace header](../../RE_ENTRY.md#return-to-instance-tools-from-the-workspace) now accepts optional navigation from an installed extension for the operator only. A viewer or an operator without a selected workspace retains the instance entry point without gaining workspace admin actions. Standalone, absent and unmounted checks showed no extra links. The focused tests passed 16 tests and 269 assertions. The full Core suite passed 330 tests and 6,896 assertions with no skips. The standalone browser and both private editions passed keyboard checks with synthetic data.

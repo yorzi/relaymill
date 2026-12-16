@@ -46,7 +46,11 @@ Only the originating member sees their pending suggestions. Review dates, names,
 
 ## Reproduce the checks
 
-Run `bin/rails test test/draft_proposals_test.rb` with disposable test databases, followed by `bundle exec bin/test-browser-s0 --assistant` with compiled assets and Playwright Chromium. The latter issues a token through the UI, makes real loopback MCP calls, verifies the broadcast count before and after confirmation, revokes the token and confirms a Chinese suggestion using an intercepted model response. No customer records, paid inference or sends are needed.
+### Review access in the workspace language
+
+Open **MCP access** or **MCP 访问**. The list shows the effective permissions and UTC expiry for each active token. Changing an editor to a viewer limits existing suggestion tokens to counts. The list explains that suggestion access can return if the role allows it again. A revoked token disappears from the list. The confirmation names its number. New tokens default to counts only.
+
+Run `bin/rails test test/draft_proposals_test.rb` with disposable test databases, followed by `bundle exec bin/test-browser-s0 --assistant` with compiled assets and Playwright Chromium. The browser checks both languages at 320, 768 and 1280 pixels, follows the Chinese keyboard flow and verifies the empty list after revocation. Optional `RELAYMILL_SCREENSHOT_DIR` captures only the synthetic lists. The same trial makes loopback MCP calls, checks the broadcast count before and after confirmation and confirms a Chinese suggestion using an intercepted model response. No customer records, paid inference or sends are needed.
 
 The host offers bearer authentication and two tools. OAuth, PKCE and dynamic registration are exercised only in the isolated S0 fixture. Third-party desktop clients, live model quality, streaming and provider-specific model compatibility require separate checks.
 

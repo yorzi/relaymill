@@ -1,8 +1,9 @@
 class McpTokensController < ApplicationController
   before_action :require_workspace_member
+  around_action :use_member_language
 
   def index
-    @tokens = McpToken.active.where(membership: current_membership).order(id: :desc)
+    @tokens = McpToken.active.where(membership: current_membership).preload(:membership).order(id: :desc)
   end
 
   def create
@@ -12,7 +13,8 @@ class McpTokensController < ApplicationController
   end
 
   def destroy
-    McpToken.where(membership: current_membership).find(params[:id]).update!(revoked_at: Time.current)
-    redirect_to workspace_mcp_tokens_path(@workspace), status: :see_other
+    token = McpToken.where(membership: current_membership).find(params[:id])
+    token.update!(revoked_at: Time.current)
+    redirect_to workspace_mcp_tokens_path(@workspace), status: :see_other, notice: t("mcp_access.revoked", id: token.id)
   end
 end

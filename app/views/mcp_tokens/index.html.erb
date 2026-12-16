@@ -1,16 +1,38 @@
-<main class="contact-detail">
+<% turbo_exempts_page_from_cache %>
+<% content_for :page_language, I18n.locale.to_s %>
+<% content_for :page_title, "#{t("workspace_home.mcp")} · RelayMill" %>
+<main class="contact-detail mcp-access" lang="<%= I18n.locale %>">
   <%= link_to @workspace.name, root_path %>
-  <h1>MCP access</h1>
-  <p>Connect your agent to <code>/mcp</code> with a personal bearer token. It expires in 30 days and only works in this workspace (ID <%= @workspace.id %>).</p>
-  <p>Read access returns counts only. Write access can suggest a draft. Only you can turn it into a draft here. Neither access level can approve or send a message.</p>
-  <%= form_with url: workspace_mcp_tokens_path(@workspace), data: { turbo: false } do |f| %>
-    <%= f.label :access, "Token access" %>
-    <%= f.select :access, [["Read counts", "read"]] + (current_membership.role == "viewer" ? [] : [["Read counts and suggest drafts", "write"]]) %>
-    <%= f.submit "Create token" %>
+  <h1><%= t("workspace_home.mcp") %></h1>
+  <% if flash[:notice] %>
+    <p role="status" tabindex="-1" autofocus data-turbo-temporary><%= flash[:notice] %></p>
   <% end %>
-  <h2>My active tokens</h2>
-  <% @tokens.each do |token| %>
-    <p>#<%= token.id %> · <%= token.writable? ? "Read and suggest" : "Read" %> · expires <%= token.expires_at.utc %></p>
-    <%= button_to "Revoke token ##{token.id}", workspace_mcp_token_path(@workspace, token), method: :delete %>
+  <p><%= t("mcp_access.connection", endpoint: "/mcp", id: @workspace.id) %></p>
+  <p id="access-limits" class="profile-impact"><%= t("mcp_access.limits") %></p>
+  <%= form_with url: workspace_mcp_tokens_path(@workspace), data: { turbo: false } do |f| %>
+    <% options = [[t("mcp_access.read"), "read"]] %>
+    <% options << [t("mcp_access.write"), "write"] unless current_membership.role == "viewer" %>
+    <%= f.label :access, t("mcp_access.access") %>
+    <%= f.select :access, options, {}, aria: { describedby: "access-limits" } %>
+    <%= f.submit t("mcp_access.create") %>
+  <% end %>
+  <h2><%= t("mcp_access.active") %></h2>
+  <% if @tokens.empty? %>
+    <p class="profile-context"><%= t("mcp_access.empty") %></p>
+  <% else %>
+    <ul>
+      <% @tokens.each do |token| %>
+        <li>
+          <div>
+            <strong>#<%= token.id %> · <%= t(token.write_allowed? ? "mcp_access.write" : "mcp_access.read_only") %></strong>
+            <p class="profile-context"><%= t("mcp_access.expires") %> <time datetime="<%= token.expires_at.utc.iso8601 %>"><%= token.expires_at.utc %></time></p>
+            <% if token.writable? && !token.write_allowed? %>
+              <p class="profile-context"><%= t("mcp_access.limited") %></p>
+            <% end %>
+          </div>
+          <%= button_to t("mcp_access.revoke", id: token.id), workspace_mcp_token_path(@workspace, token), method: :delete %>
+        </li>
+      <% end %>
+    </ul>
   <% end %>
 </main>

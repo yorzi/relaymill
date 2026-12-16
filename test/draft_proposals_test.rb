@@ -56,6 +56,48 @@ class DraftProposalsTest < ActionDispatch::IntegrationTest
     assert_equal 401, rpc("tools/list").status
   end
 
+  test "MCP access describes the effective workspace role after a role change" do
+    McpToken.issue!(@member, writable: true)
+    @member.update!(role: "viewer")
+    get @tokens
+    assert_response :ok
+    assert_select "main", text: /Read and suggest/, count: 0
+    assert_select "select[name=access] option", count: 1, text: "Read counts"
+    assert_select "li", text: /Read counts only/
+    @user.update!(locale: "zh-CN")
+    get @tokens
+    assert_select "html[lang='zh-CN'] main[lang='zh-CN'] h1", "MCP 访问"
+    assert_select "li", text: /仅查看数量/
+    assert_select "li", text: /当前角色/
+    assert_select "select[name=access] option[value=write]", count: 0
+    @member.update!(role: "editor")
+    get @tokens
+    assert_select "li", text: /查看数量并提出草稿建议/
+    assert_select "li", text: /当前角色/, count: 0
+    assert_select "select[name=access] option[value=write]", "查看数量并提出草稿建议"
+  end
+
+  test "the personal access pages keep the workspace language and show the next step" do
+    @user.update!(locale: "zh-CN")
+    get @tokens
+    assert_select "html[lang='zh-CN'] title", "MCP 访问 · RelayMill"
+    assert_select "label[for=access]", "令牌权限"
+    assert_select "p", text: /暂无有效令牌/
+    assert_select "p", text: /不能审批或发送/
+    post @tokens, params: { access: "read", authenticity_token: csrf }
+    assert_response :created
+    assert_select "html[lang='zh-CN'] h1", "请立即保存令牌"
+    assert_select "a[href=?]", @tokens, "返回 MCP 访问"
+    assert_includes response.headers["Cache-Control"], "no-store"
+    get @tokens
+    assert_select "time[datetime]", text: /UTC/
+    assert_select "button", text: /撤销令牌/
+    delete workspace_mcp_token_path(@workspace, McpToken.find_by!(membership: @member)), params: { authenticity_token: csrf }
+    follow_redirect!
+    assert_select "p[role=status]", text: /已撤销/
+    assert_select "p", text: /暂无有效令牌/
+  end
+
   test "personal review is isolated and saves one unaddressed draft" do
     @raw = McpToken.issue!(@member, writable: true)
     other = Workspace.create!(name: "Hidden")
