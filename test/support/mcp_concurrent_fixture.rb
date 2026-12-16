@@ -82,7 +82,56 @@ class McpConcurrentFixture
     raise unless @arrivals.empty? && @release.empty?
   end
 
+  # The scheduler is the member who chose the native app in the test browser.
+  # Exercise the workspace form on the very approval created by the two calls.
+  def review_after_revocation!(browser)
+    routes = Rails.application.routes.url_helpers
+    workspace = @scheduler.workspace
+    token = McpToken.active.find_by!(membership: @scheduler)
+    author_token = McpToken.active.find_by!(membership: @author)
+    approval = BroadcastApproval.sole
+    original = approval.attributes
+    time = approval.broadcast.scheduled_at
+    path = routes.workspace_mcp_tokens_path(workspace)
+    action = routes.workspace_mcp_token_path(workspace, token)
+    guide = routes.workspace_guide_path(workspace, anchor: "scheduled-broadcasts")
+
+    # Consent selected the second membership for the app, while the website
+    # still shows the first workspace. Use its normal workspace switcher.
+    home = local_page(browser, routes.root_path)
+    switch = home.css(".home-switch form").sole
+    submit_form(browser, switch, routes.select_workspace_path(workspace), routes.root_path)
+    page = local_page(browser, path)
+    form = page.css("li form").sole
+    raise unless form.at_css("button")["aria-describedby"] == "schedule-reminder"
+    raise unless form.at_css("input[name=_method]")["value"] == "delete"
+    submit_form(browser, form, action, path)
+
+    confirmation = local_page(browser, path)
+    link = confirmation.css("[role=status] #schedule-reminder a").sole
+    raise unless link["href"] == guide && confirmation.css("li form").empty?
+    waiting = local_page(browser, guide.split("#").first).css("#scheduled-broadcasts li").sole
+    raise unless waiting.at_css("a")["href"] == routes.workspace_broadcast_approval_path(workspace, approval.broadcast_id, approval)
+    raise unless Time.iso8601(waiting.at_css("time")["datetime"]).to_i == time.to_i
+    raise unless token.reload.revoked_at && token.oauth_access_token.revoked?
+    raise unless McpToken.active.sole == author_token && BroadcastApproval.sole.attributes == original
+    raise unless approval.broadcast.reload.scheduled_at == time && SolidQueue::Job.none? && Delivery.none? && DeliveryAttempt.none?
+  end
+
   private
+
+  def submit_form(browser, form, action, destination)
+    raise unless form["action"] == action && form["method"] == "post"
+    fields = form.css("input[type=hidden]").to_h { |input| [ input["name"], input["value"] ] }
+    browser.post(@origin.to_s + action, fields)
+    raise unless browser.last_response.status == 303 && browser.last_response.location == @origin.to_s + destination
+  end
+
+  def local_page(browser, path)
+    browser.get(@origin.to_s + path)
+    raise unless browser.last_response.status == 200
+    Nokogiri::HTML(browser.last_response.body)
+  end
 
   def user(name)
     password = SecureRandom.hex(24)

@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261217-04 — Follow a concurrent schedule through workspace revocation
+
+Extended the [independent client check](ASSISTED_DRAFTS.md#check-simultaneous-submission-and-scheduling-requests) to switch workspaces, revoke the scheduling app and verify the same waiting approval and UTC time. Three new runs preserved the author's separate access and created no delivery jobs. The original consent and dispatch behavior is unchanged.
+
 ### WORK-20261217-03 — Link revocation of scheduling access to waiting broadcasts
 
 The token list and revocation confirmation explain why an existing schedule can still start. [Checked both types of grant](ASSISTED_DRAFTS.md#check-saved-schedules-after-revoking-access) and followed the link to the current workspace in English and Simplified Chinese. The guide now shows an empty list message even when dispatch is active. No approval, permission or scheduling behavior changed.

@@ -64,6 +64,8 @@ On 2026-12-17, three regression checks reproduced the unclear status or base lab
 
 ### Check saved schedules after revoking access
 
+If you belong to more than one workspace, select the workspace you authorized on the home page. Choosing a workspace in the OAuth form does not switch the website to that workspace.
+
 When you revoke a personal token or an app from **MCP access**, any broadcast already scheduled can still start at its saved time. If the token included scheduling, use **Review broadcasts waiting to start** above the list or in the revocation message. The link opens the broadcast guide for the same workspace. You can still check this list after a role change. The message does not say whether any broadcast was scheduled.
 
 The guide lists approved broadcasts that are still waiting, including schedules saved by other members. Check the UTC times and open the approval records. An empty list does not account for work already in progress or completed. For a rehearsal keep dispatch paused. If you need to stop a delivery, check its current state with the operator.
@@ -164,6 +166,9 @@ Run `bundle exec bin/test-mcp-host --concurrent` with the same dependencies. The
 1. Give a synthetic author submission only through a new workspace token. Give a different editor scheduling only through a new native grant. Pair the two list requests at the server. Each list must contain just the base tools and its own operations. Neither credential may operate on the other workspace.
 2. Preview one unsegmented draft. Release two confirmed submissions together. Expect one pending request and one `review_active` result. Scheduling before review must return `approval_required`.
 3. Have a separate reviewer approve the frozen version in the test fixture. Release two scheduling requests together. Check both responses against the same approval, one committed transition to `scheduled`, three distinct actors, no queue jobs, no deliveries and no attempts.
+4. In the test browser, use the home page to select the workspace authorized for the native app. Revoke the app from the member's token list. Follow the confirmation link to the waiting broadcasts. Check the original request link and UTC time, unchanged approval record and saved time, the author's remaining access, and no new jobs or delivery attempts.
+
+On 2026-12-17 the first attempt to open the second workspace directly did not reach its token list. Using the normal workspace selector fixed the test. Three fresh concurrent runs passed through revocation and schedule review. The Ruby and Python SDK checks and the separate scheduling check also passed. Each log check covered eight synthetic values in five categories. The browser steps here use an in-process Rails client. The [separate keyboard checks](#check-saved-schedules-after-revoking-access) use Chromium.
 
 On 2026-12-16 all three fresh runs passed. Each log check covered eight synthetic values in five categories. Both official SDK runs above also passed. In a separate test store, run `bin/rails test test/mcp_broadcast_test.rb test/mcp_consent_test.rb test/mcp_oauth_test.rb test/mcp_registration_test.rb test/draft_proposals_test.rb`. The result was 51 tests and 1,228 assertions with no failures, errors or skips. The log check covered 147 values in seven categories.
 
