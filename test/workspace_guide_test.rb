@@ -35,6 +35,9 @@ class WorkspaceGuideTest < ActionDispatch::IntegrationTest
     @user.update!(locale: "zh-CN")
     get root_path
     assert_select ".restore-review", text: /恢复副本.*投递已暂停/
+    get workspace_draft_proposals_path(@workspace)
+    assert_response :success
+    assert_select 'html[lang="zh-CN"] .restore-review', text: /恢复副本.*投递已暂停/
     get new_session_path(locale: "zh-CN")
     assert_select ".restore-review", text: /恢复副本/
   ensure

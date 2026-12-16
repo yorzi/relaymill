@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-07 — Use the page language for a restored copy notice
+
+A Chinese draft page and the paired setup page declared Chinese but rendered an English [review notice](LOCAL_PREVIEW.md#keep-a-review-copy-on-a-dedicated-volume) with Core 5ca466f. The layout now uses the declared page language when present. The added draft regression failed before the fix and passed after. The focused suite passed 13 tests and 236 assertions. All 336 Core tests and 7,014 assertions, Zeitwerk, focused RuboCop and preview shell checks passed without skips. Rebuild the paired image before repeating browser acceptance.
+
 ### WORK-20261216-06 — Keep a verified restore separate and identify it in the workspace
 
 The [review copy](LOCAL_PREVIEW.md#keep-a-review-copy-on-a-dedicated-volume) preserves committed rows and the original operator, discards copied sign-ins and refuses occupied storage. It appears only after verification. The paused review banner is localized. Focused tests passed 13 cases and 233 assertions. All 336 tests and 7,011 assertions, Zeitwerk, focused RuboCop and the preview shell checks passed. Local fixtures only. Starting a paired web review requires the matching installer.

@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S5 · NFR-05 partial · restored notice language | Run `bin/rails test test/workspace_guide_test.rb` and check the Chinese draft page, workspace and login. | PASS · LOCAL · WORK-20261216-07 · Declared page language honored. Supersedes the earlier localized notice on pages using their own language. |
 | S5 · FR-08, FR-15 and FR-16 partial · independent review storage | Repeat the [isolated copy checks](../human/LOCAL_PREVIEW.md#keep-a-review-copy-on-a-dedicated-volume). | PASS · LOCAL · WORK-20261216-06 · Committed rows copied, original sign-ins left on source, failed copy unpublished. Two languages. |
 | S5 · FR-15 and FR-16 partial · isolated restore | Repeat the [restore store checks](../human/LOCAL_PREVIEW.md#check-an-isolated-restore). | PASS · LOCAL · WORK-20261216-05 · Invalid ownership and auxiliary rows refused. Reinstall retained rows. No cutover. |
 | S1/S5 · FR-02, FR-09 and NFR-05 partial · separate contact and order lookup | Repeat the [directory and profile checks](../../RE_ENTRY.md#look-up-an-order-separately). | PASS · LOCAL · WORK-20261216-04 · Standalone English and Chinese and two paired admin flows. Editors and viewers had no shortcut. |
