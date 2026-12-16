@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S4 · FR-06 and FR-08 partial · later native revocation | [Review a pre-revocation primary snapshot](../human/UPGRADE_DRILL.md#check-oauth-decisions-after-a-snapshot) with the listener stopped. | PASS · CLOUD · WORK-20261216-25 · Older credential held, confirmation refused, one explicit revocation retained. No automatic replay or production switch. |
 | S4 · FR-08-AC-01 and NFR-03 partial · packaged host upgrade | [Verify both archive and application digests and repeat the upgrade and HTTPS checks](../human/LOCAL_PREVIEW.md#native-host-upgrade--2026-12-16). | PASS · CLOUD · WORK-20261216-24 · Four stores from source and image, two opt-outs on rollback and three local HTTPS starts. No public host. |
 | S0/S1 · FR-06-AC-01 · native host protocol | [Run the SDK, browser and Rails checks](../human/ASSISTED_DRAFTS.md#check-native-oauth-with-the-host-tools) on loopback. | PASS · CLOUD · WORK-20261216-23 · Official Ruby SDK and Chromium. DCR, S256, scoped counts and suggestions, replay, revocation and membership changes. Independent desktop clients and public HTTPS pending. |
 | S0/S1 · FR-06-AC-01 and NFR-05 partial · host consent | [Run consent, login, registration, log and browser checks](../human/ASSISTED_DRAFTS.md#review-a-native-app-request). | PASS · CLOUD · WORK-20261216-22 · English denial and Chinese approval. Anonymous return, membership selection and role changes verified. No access token issued. |

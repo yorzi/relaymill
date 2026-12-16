@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-25 — Rehearse an OAuth revocation recorded after a snapshot
+
+Extended the [official SDK check](UPGRADE_DRILL.md#check-oauth-decisions-after-a-snapshot) with a separate test-only primary database copy. The source revocation happened after capture. Restore review withheld the old native credential and blocked confirmation of its outstanding suggestion. Explicitly applying the matching synthetic decision kept the credential revoked after review. The local SDK, two memberships, log audit and changed-file lint passed. This drill leaves production reconciliation and eventual reactivation to a separately authorized cutover.
+
 ### WORK-20261216-24 — Rehearse the host schema upgrade, packaged restart and rollback
 
 Verified [the new amd64 image and digest](LOCAL_PREVIEW.md#native-host-upgrade--2026-12-16) against the same four-store fixture from source and an isolated container. Both runs kept the later opt-out. Reinstalled over trusted loopback HTTPS, retained the original encrypted contact and verified paused workers and zero deliveries. Native OAuth stayed off for the installation exercise. The empty VPS and public HTTPS checks remain open.

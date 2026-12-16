@@ -107,13 +107,18 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
     raise unless (expected - observed).empty? && DraftProposal.count == 2 && Broadcast.none? && Delivery.none? && BroadcastApproval.none?
     raise unless Doorkeeper::AccessGrant.sole.revoked? && Doorkeeper::AccessToken.sole.membership_id == second.id
 
+    phase = "isolated restoration review"
+    server.stop(true)
+    server = nil
+    require_relative "../test/support/mcp_restore_probe"
+    McpRestoreProbe.verify!(dir, second.id)
     TestLogAudit.verify!
     puts "PASS official SDK, two memberships, bearer and OAuth, exact tools, isolated suggestions and no approvals or sends"
   rescue StandardError => error
     # Never print HTTP exceptions, callback contents or member credentials.
     abort "Host SDK check failed during #{phase} (#{error.class.name})"
   ensure
-    server.stop(true)
+    server&.stop(true)
     ActiveRecord::Base.connection_handler.clear_all_connections!
   end
 end

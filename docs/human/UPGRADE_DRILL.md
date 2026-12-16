@@ -71,6 +71,14 @@ Keep outbound traffic isolated. Requests already in flight, account diagnostics 
 
 Keep a record of the snapshot time, later deletions, withdrawals, address suppressions and provider activity. Reconcile against an independent source before resuming. Preserve unknown results for review. After operator approval, unset the variable or set it to exactly `0` and recreate the affected processes. Every other value, including an empty string, pauses dispatch. The next scan can process overdue work immediately and checks consent again.
 
+## Check OAuth decisions after a snapshot
+
+Run `bundle exec bin/test-mcp-host` with the locked development dependencies. The SDK fixture stops its local server, captures the disposable primary SQLite store with a live native credential and records a subsequent member revocation in the source. It opens a separate copy under dispatch pause and restore review. The stored token in that older copy still predates the decision. The issuer is unavailable, the native credential is excluded from active access and its outstanding suggestion cannot be saved. The test explicitly reapplies one matching synthetic revocation in the isolated copy and checks that it remains revoked after review. No broadcast or delivery is created.
+
+**Reconcile later changes before restoring access.** A snapshot alone cannot supply revocations or role changes made after capture. Keep the target isolated, keep dispatch paused, leave native OAuth unconfigured and retain later decisions separately. Compare workspace, member, client and credential history with the stopped source in a protected environment. Do not put credential values or database extracts in a handoff. Hold the cutover if any change remains unresolved. Review personal workspace tokens and signed-in sessions separately. Dispatch pause by itself only addresses delivery.
+
+This check covers a same-version synthetic primary copy and one explicit reconciliation. It does not replay revocations automatically, test a customer restore, or replace the four-store upgrade and rollback checks above.
+
 ## Limits for a real cutover
 
 The test deliberately assumes the later unsubscribe can be obtained independently and the original keys remain available. A snapshot alone cannot establish who unsubscribed or received a message after it was taken. The pipe is temporary test evidence. A production recovery needs a durable independent source of these events.
