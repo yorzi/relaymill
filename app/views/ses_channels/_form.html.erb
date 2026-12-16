@@ -1,5 +1,5 @@
 <%= form_with scope: :channel, url: url, method: :patch do |form| %>
-  <fieldset>
+  <fieldset id="ses" tabindex="-1">
     <legend>Amazon SES · <%= workspace.name %></legend>
     <%= hidden_field_tag :workspace_id, workspace.id, id: nil %>
     <%= form.label :region, chinese ? "AWS 区域" : "AWS region" %>

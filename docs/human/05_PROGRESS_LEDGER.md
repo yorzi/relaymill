@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-14 — Navigate directly to the installed email senders
+
+The [navigation check](../../RE_ENTRY.md#navigate-installed-senders) first found no labelled shortcuts. After rendering the extension slot once, standalone pages exposed SES and SMTP in both languages. With both private editions, the browser reached four visible targets at four widths in each language. The isolated stylesheet check used current assets. Core passed 73 focused tests and 342 total tests with 7,094 assertions. No sender or permission was activated by navigation.
+
 ### WORK-20261216-13 — Preserve the receipt order used by retained recovery engines
 
 The original private recovery comparison failed on Core `6ba6231` because the shared receipt extraction removed `Ses::Receipt::PRIORITY`. Restored the original name as an alias to the single frozen order. [Regression and paired checks](../../RE_ENTRY.md#verify-a-mounted-broadcast-sender) passed with the retained private `22ed01c` source and the new engine. Both replayed the same synthetic changes twice. Core passed 341 tests, 7,084 assertions, eager loading and eight-file formatting. No production restore.

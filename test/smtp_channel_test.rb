@@ -22,6 +22,18 @@ class SmtpChannelTest < ActionDispatch::IntegrationTest
     Rails.application.config.x.smtp_channels = {}
   end
 
+  test "email channel shortcuts match the installed sections in both languages" do
+    { "en" => "Jump to sender", "zh-CN" => "跳到发件通道" }.each do |locale, label|
+      @membership.user.update!(locale: locale)
+      get workspace_ses_channel_path(@workspace)
+      assert_response :ok
+      links = css_select("nav.settings-links[aria-label='#{label}'] a")
+      assert_equal %w[SES SMTP], links.map(&:text)
+      assert_equal %w[#ses #smtp], links.map { |link| link["href"] }
+      links.each { |link| assert_select "#{link["href"]}[tabindex='-1']", count: 1 }
+    end
+  end
+
   test "admin activates only the provisioned identity without copying connection secrets or changing SES" do
     assert_select "#smtp button", text: "Activate SMTP sender"
     assert_select "#smtp input[name=password]", count: 0

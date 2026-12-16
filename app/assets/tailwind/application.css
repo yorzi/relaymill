@@ -374,9 +374,14 @@
 .settings-panel input:not([type=submit]), .settings-panel select { min-width: 0; width: 100%; max-width: 100%; }
 .settings-panel label { margin-top: .4rem; }
 .settings-panel .settings-links { display: flex; flex-wrap: wrap; gap: .3rem .9rem; }
-.settings-panel .settings-links a { display: inline-flex; align-items: center; min-height: 2.5rem; text-underline-offset: .22em; }
-.settings-panel section[tabindex] { scroll-margin-top: 1rem; }
-.settings-panel section[tabindex]:focus-visible { outline: 2px solid #165843; outline-offset: .2rem; }
+.settings-panel .settings-links a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; text-underline-offset: .22em; }
+.settings-panel :is(fieldset, section)[tabindex] { scroll-margin-top: 1rem; }
+.settings-panel :is(fieldset, section)[tabindex]:focus-visible { outline: 2px solid #165843; outline-offset: .2rem; }
+.sender-settings section[aria-labelledby] > * + * { margin-top: .75rem; }
+.sender-settings section[aria-labelledby] summary { min-height: 44px; padding-block: .625rem; cursor: pointer; font-weight: 600; }
+.sender-settings section[aria-labelledby] details > * + * { margin-top: .6rem; }
+.sender-settings section[aria-labelledby] code { white-space: normal; overflow-wrap: anywhere; }
+.sender-settings section[aria-labelledby] dd + dt { margin-top: .5rem; }
 .settings-panel .local-checks { background: #f4f8f6; }
 .settings-panel .local-checks li { list-style: disc; margin: .5rem 0 .5rem 1.2rem; }
 .settings-panel .local-checks .field-help { margin-top: .75rem; }

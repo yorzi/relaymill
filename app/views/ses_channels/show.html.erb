@@ -1,10 +1,17 @@
 <% turbo_exempts_page_from_cache %>
 <% content_for :page_language, current_user.locale %>
 <% content_for :page_title, "#{t("workspace_home.email")} · RelayMill" %>
-<main class="contact-detail settings-panel" lang="<%= current_user.locale %>">
+<% if lookup_context.exists?("ses_channels/additional_senders", [], true) %>
+  <% additional_senders = render "ses_channels/additional_senders", workspace: @workspace %>
+<% end %>
+<main class="contact-detail settings-panel sender-settings" lang="<%= current_user.locale %>">
   <%= link_to @workspace.name, root_path %>
   <h1><%= t("workspace_home.email") %></h1>
-  <%= link_to "SMTP", "#smtp" %>
+  <nav class="settings-links" aria-label="<%= t("email_channel.jump") %>" data-turbo="false">
+    <%= link_to "SES", "#ses" %>
+    <%= link_to "SMTP", "#smtp" %>
+    <%= content_for :sender_shortcuts %>
+  </nav>
   <% if flash[:notice] %><p role="status" tabindex="-1" autofocus data-turbo-temporary><%= flash[:notice] %></p><% end %>
   <%= render "ses_channels/form", account: @account, workspace: @workspace, url: workspace_ses_channel_path(@workspace), chinese: current_user.locale == "zh-CN" %>
   <% if @account %>
@@ -25,7 +32,5 @@
     <% end %>
   <% end %>
   <%= render "smtp_channels/settings", chinese: current_user.locale == "zh-CN" %>
-  <% if lookup_context.exists?("ses_channels/additional_senders", [], true) %>
-    <%= render "ses_channels/additional_senders", workspace: @workspace %>
-  <% end %>
+  <%= additional_senders %>
 </main>

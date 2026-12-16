@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S5 · FR-07-AC-01 and NFR-05 partial · installed senders | Run the [channel navigation checks](../../RE_ENTRY.md#navigate-installed-senders) in Core and both mounted editions. | PASS · LOCAL · WORK-20261216-14 · Two standalone links and four mounted links with keyboard focus. |
 | S4 · FR-07 and FR-08 partial · retained engine compatibility | Run [both recovery checks](../../RE_ENTRY.md#verify-a-mounted-broadcast-sender) and compare the receipt order. | PASS · LOCAL · WORK-20261216-13 · Corrects Core 6ba6231. Retained and proposed engines replayed later changes. |
 | S3 · FR-07-AC-01/02 partial · approved broadcast extension | Run [the host, receipt and sequence checks](../../RE_ENTRY.md#verify-a-mounted-broadcast-sender). | PASS · LOCAL · WORK-20261216-12 · Verified profile gates, existing SES receipt behavior, SMTP and sequence boundaries. Each adapter still needs independent checks. |
 | S3 · FR-07-AC-01 and FR-04-AC-01 partial · test-only sender | Repeat [the sender checks](../../RE_ENTRY.md#check-a-test-only-sender-extension). | PASS · LOCAL · WORK-20261216-10 · Signed-in copy only. No campaign approval, sequence selection or delivery after extension removal. |

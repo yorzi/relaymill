@@ -2,6 +2,12 @@
 
 Core owns the Rails host, account sessions, workspace memberships and first-operator setup. Read the [baseline receipt](SPEC_BASELINE.md), [runtime decision](docs/agent/05_SPEC_DELTA_PROTOCOL.md#runtime-decision--2026-12-06) and [acceptance matrix](docs/agent/06_ACCEPTANCE_MATRIX.md). The application supports bearer-based draft suggestions. Host OAuth remains pending.
 
+### Navigate installed senders
+
+Run `bin/rails test test/smtp_channel_test.rb test/diagnostic_sender_test.rb test/marketing_delivery_test.rb` with isolated storage. In both languages the standalone page must link directly to SES and SMTP. A mounted `ses_channels/additional_senders` partial can append a local link to `content_for(:sender_shortcuts)` for each section that it actually renders. Give the target a unique ID and `tabindex="-1"`. Links must never activate or submit a sender.
+
+Repeat the private host browser check in both editions. At 320, 390, 768 and 1280 pixels, enter each link by keyboard, require a visible focused target and check for horizontal overflow. Each link must measure at least 44 pixels in both dimensions. Rebuild styles for the test and use a disposable asset manifest so a stale local production build cannot mask styling changes.
+
 ### Verify a mounted broadcast sender
 
 Skip Core `6ba6231` for paired installations. The first provider-neutral implementation removed the constant retained private engines use for comparing receipt states after a snapshot. Run `bin/rails test test/diagnostic_sender_test.rb`, then run the private checkout's `bin/check-core-host` against this Core using both the retained private revision `22ed01c` and the proposed revision. Require the isolated recovery to replay the late acceptance and refusal history twice without queuing work. A green host-only test cannot establish engine recovery compatibility.

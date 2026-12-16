@@ -1,5 +1,6 @@
 en:
   email_channel:
+    jump: Jump to sender
     saved: Email channel saved.
     invalid: Check the region, sender address and credential pair.
     stale: The sender settings have changed or the page is out of date. No request was made. Review the saved sender before trying again.
@@ -12,6 +13,7 @@ en:
     sending: Sending test…
 zh-CN:
   email_channel:
+    jump: 跳到发件通道
     saved: 已保存邮件通道。
     invalid: 请检查区域、发件地址和密钥对。
     stale: 发件设置已更改或页面已过期，未向供应商发出请求。请先核对当前保存的发件设置。
