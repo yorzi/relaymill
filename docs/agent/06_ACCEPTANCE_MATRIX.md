@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S0/S1 · FR-06-AC-01 · native host protocol | [Run the SDK, browser and Rails checks](../human/ASSISTED_DRAFTS.md#check-native-oauth-with-the-host-tools) on loopback. | PASS · CLOUD · WORK-20261216-23 · Official Ruby SDK and Chromium. DCR, S256, scoped counts and suggestions, replay, revocation and membership changes. Independent desktop clients and public HTTPS pending. |
 | S0/S1 · FR-06-AC-01 and NFR-05 partial · host consent | [Run consent, login, registration, log and browser checks](../human/ASSISTED_DRAFTS.md#review-a-native-app-request). | PASS · CLOUD · WORK-20261216-22 · English denial and Chinese approval. Anonymous return, membership selection and role changes verified. No access token issued. |
 | S1 · FR-05 and FR-06 partial · simulated requests | Run `bin/rails test test/model_transport_test.rb` and `bundle exec bin/test-browser-s0` separately with `--assistant`, `--model-settings-zh`, `--segment-ai-zh` and `--post-send-review-zh`. | PASS · CLOUD · WORK-20261216-21 · Four browser checks. Mocked Faraday requests skip environment proxy discovery. No provider traffic. |
 | S0 · FR-06-AC-01 partial · native client registration | [Exercise the host and existing tools](../human/ASSISTED_DRAFTS.md#check-native-client-registration-in-the-application) in disposable storage. | PASS · CLOUD · WORK-20261216-20 · Registration only. Issuer and callback checks, default read scope, migration retention and separate request limit. No OAuth grant or tool access. |

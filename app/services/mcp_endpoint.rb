@@ -4,11 +4,16 @@ class McpEndpoint
   class Credential < MCP::Server::OAuth::AccessToken
     attr_reader :missing_scope
 
+    def self.lookup(raw)
+      McpToken.authenticate(raw)
+    end
+
     def self.verify(raw)
-      record = McpToken.authenticate(raw)
+      record = lookup(raw)
       return unless record
 
-      scopes = [ "mcp:read" ]
+      scopes = []
+      scopes << "mcp:read" if record.read_allowed?
       scopes << "mcp:write" if record.write_allowed?
       new(token: raw, scopes: scopes, expires_at: record.expires_at.to_i,
         subject: record.membership.user_id.to_s, claims: { workspace_id: record.membership.workspace_id })
@@ -19,11 +24,17 @@ class McpEndpoint
         @missing_scope = scope
         raise MCP::Server::OAuth::InsufficientScopeError.new(required_scopes: [ scope ])
       end
-      record = McpToken.authenticate(token)
+      record = self.class.lookup(token)
       unless record && record.membership.workspace_id == workspace_id && record.membership.user_id.to_s == subject
         raise DraftProposal::Unavailable
       end
       record
+    end
+  end
+
+  class NativeCredential < Credential
+    def self.lookup(raw)
+      super || McpToken.authenticate_oauth(raw)
     end
   end
 
@@ -71,17 +82,31 @@ class McpEndpoint
   end
 
   SERVER = MCP::Server.new(name: "relaymill", tools: [ Summary, Suggest ])
-  TRANSPORT = MCP::Server::Transports::StreamableHTTPTransport.new(SERVER, stateless: true,
-    enable_json_response: true, serve_subscriptions_listen: false, token_verifier: Credential,
-    allowed_hosts: [ ENV["RELAYMILL_MCP_HOST"].presence ].compact)
+  def self.transport(verifier)
+    MCP::Server::Transports::StreamableHTTPTransport.new(SERVER, stateless: true,
+      enable_json_response: true, serve_subscriptions_listen: false, token_verifier: verifier,
+      allowed_hosts: [ ENV["RELAYMILL_MCP_HOST"].presence ].compact)
+  end
+
+  TRANSPORT = transport(Credential)
+  NATIVE_TRANSPORT = transport(NativeCredential)
   SERVER.transport = TRANSPORT
 
   def self.call(env)
-    response = TRANSPORT.call(env)
+    issuer = McpOauth.issuer(Rack::Request.new(env))
+    metadata = "#{issuer}/.well-known/oauth-protected-resource/mcp" if issuer
+    response = (issuer ? NATIVE_TRANSPORT : TRANSPORT).call(env)
+    if issuer && response.first == 401
+      response.last.close if response.last.respond_to?(:close)
+      challenge = MCP::Server::OAuth::Challenge
+      return challenge.missing_token_response(resource_metadata: metadata) if env["HTTP_AUTHORIZATION"].blank?
+
+      return challenge.invalid_token_response(resource_metadata: metadata)
+    end
     missing = env[MCP::Server::OAuth::ENV_KEY]&.missing_scope
     return response unless missing
 
     response.last.close if response.last.respond_to?(:close)
-    MCP::Server::OAuth::Challenge.insufficient_scope_response(scope: missing)
+    MCP::Server::OAuth::Challenge.insufficient_scope_response(scope: missing, resource_metadata: metadata)
   end
 end

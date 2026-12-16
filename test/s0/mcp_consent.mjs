@@ -40,6 +40,7 @@ try {
     client_id, scope, state, resource: origin + "/mcp", redirect_uri: callback, response_type: "code",
     code_challenge_method: "S256", code_challenge: createHash("sha256").update(verifier).digest("base64url")
   })
+  let workspace_id
   const authorize = origin + "/oauth/authorize?" + fields
   step = "login and return"
   await page.goto(authorize)
@@ -66,7 +67,11 @@ try {
       }
     }
     await select.focus()
-    if (locale === "zh-CN") await select.press("ArrowDown")
+    if (locale === "zh-CN") {
+      await select.press("ArrowDown")
+      const selected = await select.locator("option:checked").innerText()
+      workspace_id = Number(selected.match(/ID (\d+)/)[1])
+    }
     await page.keyboard.press("Tab")
     if (locale === "zh-CN") await page.keyboard.press("Tab")
     assert(await page.getByRole("button", { name: decision }).evaluate(el => el === document.activeElement))
@@ -86,6 +91,45 @@ try {
       assert(received.has("code") && !received.has("error"))
     }
   }
+  step = "exchange"
+  const exchanged = await fetch(origin + "/oauth/token", {
+    method: "POST", redirect: "error",
+    body: new URLSearchParams({
+      client_id, grant_type: "authorization_code", code: received.get("code"), redirect_uri: callback,
+      resource: origin + "/mcp", code_verifier: verifier
+    })
+  })
+  assert.equal(exchanged.status, 200)
+  const access = await exchanged.json()
+  assert(access.access_token && access.scope === scope && !access.refresh_token)
+  step = "application tools"
+  const tool = async (name, values) => {
+    const result = await fetch(origin + "/mcp", {
+      method: "POST", redirect: "error",
+      headers: {
+        authorization: "Bearer " + access.access_token, accept: "application/json, text/event-stream",
+        "content-type": "application/json", "mcp-protocol-version": "2025-11-25"
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: { workspace_id, ...values } } })
+    })
+    assert.equal(result.status, 200)
+    const value = (await result.json()).result
+    assert(!value.isError)
+    return JSON.parse(value.content[0].text)
+  }
+  assert.equal((await tool("workspace_summary", {})).broadcasts, 0)
+  const proposal = await tool("suggest_email_draft", {
+    request_id: "workshop", topic: "studio", subject: "冬季工作坊", body_markdown: "合成测试"
+  })
+  assert(Number.isInteger(proposal.proposal_id))
+  assert.equal((await tool("workspace_summary", {})).broadcasts, 0)
+  step = "member revocation"
+  await page.goto(origin)
+  await page.getByRole("link", { name: "MCP 访问" }).press("Enter")
+  await page.getByText("Studio Desktop · 本地工作台").waitFor()
+  await page.getByRole("button", { name: /撤销令牌/ }).press("Enter")
+  await page.getByText("你在此工作区暂无有效令牌。").waitFor()
+  console.log("PASS S256 exchange, counts, personal suggestion with no broadcast, and Chinese revocation")
   console.log("PASS bilingual consent, login return, four widths and keyboard denial and approval")
 } catch (error) {
   // A failed navigation may include the sensitive callback URL.

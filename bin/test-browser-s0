@@ -371,7 +371,8 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
   end
   if ARGV == [ "--mcp-consent" ]
     abort "Unexpected consent results" unless Doorkeeper::Application.count == 1 && Doorkeeper::AccessGrant.count == 1 &&
-      Doorkeeper::AccessToken.none? && McpToken.none? && Broadcast.none? && Delivery.none? && DraftProposal.none?
+      Doorkeeper::AccessGrant.sole.revoked? && Doorkeeper::AccessToken.sole.revoked? && McpToken.active.none? &&
+      Broadcast.none? && Delivery.none? && BroadcastApproval.none? && DraftProposal.count == 1 && DraftProposal.sole.confirmed_at.nil?
   end
   if assistant_request
     WebMock.assert_requested(assistant_request, times: 1)

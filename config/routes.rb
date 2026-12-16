@@ -2,6 +2,10 @@ Rails.application.routes.draw do
   get "/up", to: "rails/health#show", as: :rails_health_check
   root "workspaces#show"
   patch "/account/language", to: "workspaces#language", as: :account_language
+  get "/.well-known/oauth-authorization-server", to: ->(env) { McpOauth::Discovery.call(env) }, format: false
+  get "/.well-known/oauth-protected-resource/mcp", to: ->(env) { McpOauth::Discovery.call(env) }, format: false
+  post "/oauth/token", to: ->(env) { McpOauth::TokenEndpoint.call(env) }, format: false
+  post "/oauth/revoke", to: ->(env) { McpOauth::TokenEndpoint.call(env) }, format: false
   get "/oauth/authorize", to: "mcp_authorizations#new", as: :mcp_authorization, format: false
   post "/oauth/authorize", to: "mcp_authorizations#create", format: false
   post "/oauth/register", to: ->(env) { McpOauth::Registration.call(env) }, format: false

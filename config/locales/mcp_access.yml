@@ -5,6 +5,8 @@ en:
     access: Token access
     read: Read counts
     read_only: Read counts only
+    suggest_only: Suggest drafts only
+    inactive: No permissions in your current role
     write: Read counts and suggest drafts
     limited: Your current role does not allow suggestions. This token can suggest drafts again if your role permits it.
     create: Create token
@@ -23,6 +25,8 @@ zh-CN:
     access: 令牌权限
     read: 查看数量
     read_only: 仅查看数量
+    suggest_only: 仅提出草稿建议
+    inactive: 当前角色下无可用权限
     write: 查看数量并提出草稿建议
     limited: 当前角色不允许提出草稿建议。若角色重新允许，这枚令牌也会恢复建议权限。
     create: 创建令牌

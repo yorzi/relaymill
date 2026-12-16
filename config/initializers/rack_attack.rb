@@ -38,3 +38,8 @@ end
 Rack::Attack.throttle("MCP client registrations per IP", limit: 12, period: 1.minute) do |request|
   request.ip if request.post? && normalized_path.call(request) == "/oauth/register"
 end
+
+Rack::Attack.throttle("MCP OAuth operations per IP and action", limit: 60, period: 1.minute) do |request|
+  path = normalized_path.call(request)
+  "#{path}:#{request.ip}" if %w[/oauth/authorize /oauth/token /oauth/revoke].include?(path)
+end

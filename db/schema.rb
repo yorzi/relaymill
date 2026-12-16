@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_000100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_000200) do
   create_table "address_suppressions", force: :cascade do |t|
     t.integer "workspace_id", null: false
     t.string "channel_type", null: false
@@ -314,7 +314,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_000100) do
     t.datetime "revoked_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "oauth_access_token_id"
     t.index ["membership_id"], name: "index_mcp_tokens_on_membership_id"
+    t.index ["oauth_access_token_id"], name: "index_mcp_tokens_on_oauth_access_token_id", unique: true
     t.index ["token_digest"], name: "index_mcp_tokens_on_token_digest", unique: true
     t.index ["user_id"], name: "index_mcp_tokens_on_user_id"
     t.index ["workspace_id"], name: "index_mcp_tokens_on_workspace_id"
@@ -905,6 +907,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_000100) do
   add_foreign_key "marketing_permissions", "channel_identities", on_delete: :cascade
   add_foreign_key "marketing_permissions", "users", column: "recorded_by_id"
   add_foreign_key "mcp_tokens", "memberships", column: ["workspace_id", "user_id", "membership_id"], primary_key: ["workspace_id", "user_id", "id"], on_delete: :cascade
+  add_foreign_key "mcp_tokens", "oauth_access_tokens", on_delete: :cascade
   add_foreign_key "memberships", "users"
   add_foreign_key "memberships", "workspaces"
   add_foreign_key "oauth_access_grants", "memberships", column: ["workspace_id", "resource_owner_id", "membership_id"], primary_key: ["workspace_id", "user_id", "id"], on_delete: :cascade
