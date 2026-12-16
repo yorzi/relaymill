@@ -127,6 +127,8 @@ GEM
       base64
       ssrf_filter (~> 1.5)
     date (3.6.0)
+    doorkeeper (5.9.10)
+      railties (>= 5)
     drb (2.2.3)
     dry-cli (1.4.1)
     erb (6.0.7)
@@ -422,6 +424,7 @@ DEPENDENCIES
   brakeman
   bundler-audit
   commonmarker (~> 2.0)
+  doorkeeper (= 5.9.10)
   json (~> 3.2)
   liquid (~> 5.5)
   mail (~> 2.9)
@@ -485,6 +488,7 @@ CHECKSUMS
   crass (1.0.9) sha256=5d39d4246b0b2d42abf3af08dde783c0d1015d3e7dbec0e764bbf0c61baa215c
   css_parser (3.6.0) sha256=df31b784984bd4bf0b7a699464ff20afef34484381e2399981c3fbc0ed7971f6
   date (3.6.0) sha256=18ac945c4e24ebd93534f8eab8c2fd8c5604b3e977105b3798d62a1e8d27b580
+  doorkeeper (5.9.10) sha256=6345423418223edb196d1609dc31165315e40b96945ab2c77850b98eea3f1375
   drb (2.2.3) sha256=0b00d6fdb50995fe4a45dea13663493c841112e4068656854646f418fda13373
   dry-cli (1.4.1) sha256=b8015bb76c708aa8705a36faf694973e75eeeffca39b89c8e172dc6f66a7d874
   erb (6.0.7) sha256=c5ca6dc25b0ef974a44dc8f59fe847577122483b1968a38dec305c60bf91ee92

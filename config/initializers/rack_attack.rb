@@ -34,3 +34,7 @@ end
 Rack::Attack.throttle("SES notifications per IP", limit: 600, period: 1.minute) do |request|
   request.ip if request.post? && normalized_path.call(request).start_with?("/ses/notifications/")
 end
+
+Rack::Attack.throttle("MCP client registrations per IP", limit: 12, period: 1.minute) do |request|
+  request.ip if request.post? && normalized_path.call(request) == "/oauth/register"
+end

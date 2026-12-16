@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_001100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_000100) do
   create_table "address_suppressions", force: :cascade do |t|
     t.integer "workspace_id", null: false
     t.string "channel_type", null: false
@@ -332,6 +332,59 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_001100) do
     t.index ["workspace_id", "user_id", "id"], name: "index_memberships_on_workspace_id_and_user_id_and_id", unique: true
     t.index ["workspace_id"], name: "index_memberships_on_workspace_id"
     t.check_constraint "role IN ('admin','editor','viewer')"
+  end
+
+  create_table "oauth_access_grants", force: :cascade do |t|
+    t.integer "application_id", null: false
+    t.integer "resource_owner_id", null: false
+    t.integer "workspace_id", null: false
+    t.integer "membership_id", null: false
+    t.string "resource", null: false
+    t.string "token", null: false
+    t.integer "expires_in", null: false
+    t.string "scopes", null: false
+    t.datetime "created_at", null: false
+    t.datetime "revoked_at"
+    t.text "redirect_uri", null: false
+    t.string "code_challenge", null: false
+    t.string "code_challenge_method", null: false
+    t.index ["application_id"], name: "index_oauth_access_grants_on_application_id"
+    t.index ["membership_id"], name: "index_oauth_access_grants_on_membership_id"
+    t.index ["resource_owner_id"], name: "index_oauth_access_grants_on_resource_owner_id"
+    t.index ["token"], name: "index_oauth_access_grants_on_token", unique: true
+    t.index ["workspace_id"], name: "index_oauth_access_grants_on_workspace_id"
+  end
+
+  create_table "oauth_access_tokens", force: :cascade do |t|
+    t.integer "application_id", null: false
+    t.integer "resource_owner_id", null: false
+    t.integer "workspace_id", null: false
+    t.integer "membership_id", null: false
+    t.string "resource", null: false
+    t.string "token", null: false
+    t.integer "expires_in", null: false
+    t.string "scopes", null: false
+    t.datetime "created_at", null: false
+    t.datetime "revoked_at"
+    t.string "refresh_token"
+    t.index ["application_id"], name: "index_oauth_access_tokens_on_application_id"
+    t.index ["membership_id"], name: "index_oauth_access_tokens_on_membership_id"
+    t.index ["resource_owner_id"], name: "index_oauth_access_tokens_on_resource_owner_id"
+    t.index ["token"], name: "index_oauth_access_tokens_on_token", unique: true
+    t.index ["workspace_id"], name: "index_oauth_access_tokens_on_workspace_id"
+  end
+
+  create_table "oauth_applications", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "uid", null: false
+    t.string "secret"
+    t.text "redirect_uri", null: false
+    t.string "scopes", null: false
+    t.boolean "confidential", null: false
+    t.string "issuer", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["uid"], name: "index_oauth_applications_on_uid", unique: true
   end
 
   create_table "rails_ai_admin_audit_events", force: :cascade do |t|
@@ -854,6 +907,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_001100) do
   add_foreign_key "mcp_tokens", "memberships", column: ["workspace_id", "user_id", "membership_id"], primary_key: ["workspace_id", "user_id", "id"], on_delete: :cascade
   add_foreign_key "memberships", "users"
   add_foreign_key "memberships", "workspaces"
+  add_foreign_key "oauth_access_grants", "memberships", column: ["workspace_id", "resource_owner_id", "membership_id"], primary_key: ["workspace_id", "user_id", "id"], on_delete: :cascade
+  add_foreign_key "oauth_access_grants", "oauth_applications", column: "application_id"
+  add_foreign_key "oauth_access_grants", "users", column: "resource_owner_id"
+  add_foreign_key "oauth_access_grants", "workspaces"
+  add_foreign_key "oauth_access_tokens", "memberships", column: ["workspace_id", "resource_owner_id", "membership_id"], primary_key: ["workspace_id", "user_id", "id"], on_delete: :cascade
+  add_foreign_key "oauth_access_tokens", "oauth_applications", column: "application_id"
+  add_foreign_key "oauth_access_tokens", "users", column: "resource_owner_id"
+  add_foreign_key "oauth_access_tokens", "workspaces"
   add_foreign_key "rails_ai_admin_batch_items", "rails_ai_admin_operation_runs", column: "operation_run_id"
   add_foreign_key "rails_ai_admin_batch_items", "rails_ai_admin_operation_runs", column: "parent_run_id"
   add_foreign_key "rails_ai_admin_batch_items", "rails_ai_admin_selection_items", column: "selection_item_id"

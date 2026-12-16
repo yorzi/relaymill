@@ -20,6 +20,7 @@ gem "solid_cable"
 gem "rails_ai_admin", "1.0.0.rc1"
 gem "ruby_llm", "~> 2.2", require: false
 gem "mcp", "1.13.1", require: false
+gem "doorkeeper", "5.9.10"
 gem "aws-sdk-sesv2", "~> 1", require: false
 gem "aws-sdk-s3", "1.245.2", require: false
 gem "mail", "~> 2.9", require: false

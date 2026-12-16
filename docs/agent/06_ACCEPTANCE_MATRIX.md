@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S0 · FR-06-AC-01 partial · native client registration | [Exercise the host and existing tools](../human/ASSISTED_DRAFTS.md#check-native-client-registration-in-the-application) in disposable storage. | PASS · CLOUD · WORK-20261216-20 · Registration only. Issuer and callback checks, default read scope, migration retention and separate request limit. No OAuth grant or tool access. |
 | S4 · FR-08-AC-01 and NFR-03 partial · native amd64 | [Repeat the packaged preview](../human/LOCAL_PREVIEW.md#native-amd64-preview--2026-12-16) and verify the original encrypted contact and stopped dispatch. | PASS · CLOUD · WORK-20261216-19 · Three loopback HTTPS starts, refusal checks and zero deliveries. Public VPS pending. |
 | Repository workflow · main synchronization | [Check the branch, remote, ledger and readback](../../RE_ENTRY.md#confirm-each-main-update) before continuing. | WORK-20261216-18 · Cloud HTTPS preflight passed against matching tips. Verify each actual push separately by SHA and ancestry. |
 | S4 · FR-08-AC-02 partial · scheduled backup hook | Run the [backup registry tests](../../RE_ENTRY.md#check-the-scheduled-backup-hook) against initialized, paused and empty hosts. | PASS · LOCAL · WORK-20261216-17 · Empty host inert. No registry callback under pause or before bootstrap. Actual retention is extension-owned. |

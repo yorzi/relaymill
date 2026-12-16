@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-20 — Register native MCP clients on an explicitly configured host
+
+Added [public client registration](ASSISTED_DRAFTS.md#check-native-client-registration-in-the-application) with an exact instance origin, limited callback profile, independent request budget and no workspace access. Pinned Doorkeeper 5.9.10. Rehearsed migration down and up on empty test storage and checked refusal after registration. A loopback Puma check returned 404 before configuration and 201 afterwards, with no grants or tokens and an unauthenticated MCP response of 401. Focused tests passed 20 runs and 1,747 assertions. The full suite passed 353 runs and 7,246 assertions with no skips. Zeitwerk and changed-file lint passed. Chromium completed the existing bearer and Chinese suggestion flow with Faraday proxy discovery disabled for the mocked run. The ordinary browser run timed out in proxy DNS lookup. Host discovery, consent, code exchange, revocation and client interoperability remain open.
+
 ### WORK-20261216-19 — Verify native amd64 packaging and a retained Core installation
 
 Recorded [archive and image digests, three local starts and the Chromium reinstall check](LOCAL_PREVIEW.md#native-amd64-preview--2026-12-16). A missing Vite manifest initially broke page rendering. The relocated interpreter also loaded the earlier standard JSON implementation ahead of the lock, failing canonical hashing. After building assets and correcting the [Ruby search path](../../RE_ENTRY.md#run-the-host-checks), 346 tests passed with 7,143 assertions, zero failures, errors or skips. The log check covered 35 synthetic values. The separate MCP prototype passed 15 tests and 126 assertions. No public endpoint or delivery.

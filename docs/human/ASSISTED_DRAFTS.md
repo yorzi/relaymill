@@ -52,7 +52,17 @@ Open **MCP access** or **MCP 访问**. The list shows the effective permissions 
 
 Run `bin/rails test test/draft_proposals_test.rb` with disposable test databases, followed by `bundle exec bin/test-browser-s0 --assistant` with compiled assets and Playwright Chromium. The browser checks both languages at 320, 768 and 1280 pixels, follows the Chinese keyboard flow and verifies the empty list after revocation. Optional `RELAYMILL_SCREENSHOT_DIR` captures only the synthetic lists. The same trial makes loopback MCP calls, checks the broadcast count before and after confirmation and confirms a Chinese suggestion using an intercepted model response. No customer records, paid inference or sends are needed.
 
-The host offers bearer authentication and two tools. OAuth, PKCE and dynamic registration are exercised only in the isolated S0 fixture. Third-party desktop clients, live model quality, streaming and provider-specific model compatibility require separate checks.
+Third-party desktop clients, live model quality, streaming and provider-specific model compatibility require separate checks.
+
+### Check native client registration in the application
+
+The main Rails host can now register a public MCP client in a disposable instance. Registration stores the issuer, display name, supported scopes and exact callback list. A client ID gives no user, workspace, token or tool access. Existing workspace tokens continue to work. The host does not advertise a complete OAuth service. Discovery, member consent, S256 code exchange and OAuth use of the two application tools still need end-to-end verification. The separate S0 fixture uses probe tools.
+
+Keep `RELAYMILL_MCP_ORIGIN` unset on existing instances. For an isolated test use the exact origin with no trailing slash, for example `http://127.0.0.1:43211`. The request origin must match. Only HTTPS and the IPv4 loopback HTTP exception qualify. This setting is separate from `RELAYMILL_MCP_HOST`, which controls the MCP transport. Use a separate issuer per installation. Register only against a disposable test database.
+
+Send a JSON object to `POST /oauth/register`. The current native profile accepts one to eight distinct HTTP callback URLs on 127.0.0.1, a public authorization-code client and the `code` response type. No credentials are required or returned. The default requested scope is `mcp:read`. The only additional supported scope is `mcp:write`. The app limits the body to 16 KiB and registration to 12 requests per minute per IP. Do not use a personal email address, token or other private value in a client name or URL.
+
+Run `bin/rails test test/mcp_registration_test.rb test/public_request_limit_test.rb test/draft_proposals_test.rb` with built assets and isolated test storage. Check creation, no account or grant side effects, exact issuer handling, callback validation, malformed metadata, rate limits and existing workspace access. Rehearse migration down and up in a fresh disposable store with no registrations. With registered clients the down migration refuses to discard them. Retain the database and use the matching pre-upgrade backup for an independent rollback.
 
 ## Record the separate approval workflow
 
