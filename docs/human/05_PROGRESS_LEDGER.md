@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-16 — Reconcile an authenticated complaint before the provider ID arrives
+
+Added a [complaint-only path](../../RE_ENTRY.md#reconcile-reference-only-complaints) for extensions returning the original reference. Tested missing or wrong identifiers, route, addresses, duplicate reports and later delivery with a realigned provider ID. The synthetic fixture initially failed on the missing method. Passed 129 focused tests with 2,089 assertions, 344 full tests with 7,132 assertions, eager loading and formatting. Signature verification stays with each adapter.
+
 ### WORK-20261216-15 — Distinguish fixed channel tests from draft copies
 
 The first [fixed-template fixture](../../RE_ENTRY.md#separate-channel-tests-from-draft-copies) could not activate. The host now accepts a setup-only binding and checks draft support in the picker, update, preview, send and marketing qualification paths. The fixture cannot issue a preview revision or submit a campaign. Passed 74 focused tests with 1,177 assertions, 343 full tests with 7,108 assertions, eager loading and four-file formatting. Synthetic adapters only.

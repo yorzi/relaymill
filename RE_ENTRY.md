@@ -2,6 +2,10 @@
 
 Core owns the Rails host, account sessions, workspace memberships and first-operator setup. Read the [baseline receipt](SPEC_BASELINE.md), [runtime decision](docs/agent/05_SPEC_DELTA_PROTOCOL.md#runtime-decision--2026-12-06) and [acceptance matrix](docs/agent/06_ACCEPTANCE_MATRIX.md). The application supports bearer-based draft suggestions. Host OAuth remains pending.
 
+### Reconcile reference-only complaints
+
+Run `bin/rails test test/diagnostic_sender_test.rb test/marketing_delivery_test.rb test/sequence_dispatch_test.rb test/sequence_test.rb test/smtp_channel_test.rb test/broadcast_approval_test.rb` with isolated storage. After authenticating an extension's complaint and checking the original Message-ID, an adapter can call `Broadcasts::ProviderReceipt.record_reference_complaint` with the UUID from that ID, its signed route, account, event identity, frozen sender and recipient. The host verifies those against the original attempt. Expect no invented provider ID, one suppression and no downgrade when a late delivery supplies the provider ID. Other receipt types still require a provider ID. The host fixture does not verify provider signatures.
+
 ### Separate channel tests from draft copies
 
 Run `bin/rails test test/diagnostic_sender_test.rb test/smtp_channel_test.rb test/marketing_delivery_test.rb` with isolated storage. A registered adapter with a valid binding and only `setup_test` may send a fixed test from channel settings. Only adapters implementing `test_message` can appear in draft choices. With a retained draft, expect no revision, preview submission or marketing approval for a setup-only adapter. An optional `display_name` supplies the adapter label. Existing adapters without a custom label still use the humanized provider key.

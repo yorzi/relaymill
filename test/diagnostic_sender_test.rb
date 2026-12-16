@@ -131,6 +131,46 @@ class DiagnosticSenderTest < ActiveSupport::TestCase
     assert_nil Broadcasts::MarketingProfile.for(@account)
   end
 
+  test "a verified extension complaint can arrive before the provider assigns a known ID" do
+    RelayMill::Senders::Registry.register(:qualified, Qualified)
+    @account.update!(provider: "qualified")
+    contact = @workspace.contacts.build(name: "Maple")
+    reader = contact.build_identity(channel_type: "email", address: "reader@example.test")
+    reader.subscribed = true
+    contact.save!
+    reader.marketing_permissions.create!(address_version: 1, topic: "letters", granted_at: 1.day.ago, recorded_by: @user, source: "Fixture")
+    draft = build_draft
+    draft.add_recipient!(contact_id: contact.id, identity_id: reader.id)
+    approval = BroadcastApproval.submit!(draft, @user)
+    delivery = draft.deliveries.create!(workspace_id: @workspace.id, broadcast_approval: approval, contact_id: contact.id,
+      channel_identity_id: reader.id, channel_type: "email", address_version: 1, channel_account_id: @account.id,
+      status: "claiming", marketing: true)
+    attempt, = Broadcasts::MarketingSubmission.prepare(delivery, draft, reader, approval.intent.fetch("marketing"))
+    event = { account: @account, route: attempt.topic_arn, reference: attempt.reference, notification_id: "complaint-1",
+      from: @account.from_address, to: reader.address }
+    receipts = Broadcasts::ProviderReceipt
+    refute receipts.record(**event, message_id: nil, status: "complained")
+    refute receipts.record(**event, message_id: "", status: "delivered")
+    { route: "", notification_id: nil, reference: nil, from: "else@example.test", to: "other@example.test" }.each do |key, value|
+      refute receipts.record_reference_complaint(**event.merge(key => value))
+    end
+    refute receipts.record_reference_complaint(**event, reference: SecureRandom.uuid)
+    assert_empty attempt.delivery_receipts
+    assert_empty AddressSuppression.all
+
+    2.times { assert receipts.record_reference_complaint(**event) }
+    assert_nil attempt.reload.provider_message_id
+    assert_equal "complained", delivery.reload.status
+    assert_equal "complaint", AddressSuppression.sole.reason
+    assert_equal "complained", attempt.delivery_receipts.sole.event
+    assert receipts.record(**event, notification_id: "delivery-1", message_id: "provider-1", status: "delivered")
+    assert_equal "provider-1", attempt.reload.provider_message_id
+    refute receipts.record(**event, notification_id: "delivery-2", message_id: "provider-2", status: "delivered")
+    assert receipts.record_reference_complaint(**event)
+    assert_equal "complained", delivery.reload.status
+    assert_equal 2, attempt.delivery_receipts.count
+  end
+
   private
 
   def build_draft
