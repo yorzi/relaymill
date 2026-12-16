@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-30 — Offer separate opt-in submission and scheduling for new MCP credentials
+
+Implemented the [owner-selected choices](ASSISTED_DRAFTS.md#choose-email-operations) for new personal and native grants. Discovery and execution follow the two choices independently. Existing choices stay off. Only a human can approve. Tested all four combinations, consent, revocation, demotion and restore review. Recompiled the production stylesheet after the first 320 px screenshot showed stale inline checkboxes. Both browser flows and both official SDK profiles passed. The [four-store upgrade](UPGRADE_DRILL.md#verify-older-access-decisions-during-upgrade) preserved old rights, restarted after revocation and sign-out, then reconciled the separate previous-version copy. All 393 tests passed with 8,300 assertions, no skips and a clean 189-value log check. Eager loading and 14 changed Ruby files passed. No live credentials or external delivery.
+
 ### WORK-20261216-29 — Verify the confirmation build through upgrade, reinstall and fallback
 
 Recorded the [native amd64 archive and both image IDs](LOCAL_PREVIEW.md#native-confirmation-build--2026-12-16). Rehearsed the four-store upgrade from source and from the packaged image. Both fallback copies kept the later opt-out. The HTTPS loopback exercise reopened the encrypted sample, checked the paused worker and scheduler, and found no deliveries. Public provisioning and live credentials remain out of scope.

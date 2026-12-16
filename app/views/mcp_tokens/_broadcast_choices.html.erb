@@ -1,0 +1,11 @@
+<fieldset class="mcp-choices" aria-describedby="broadcast-impact" data-mcp-access-target="choices">
+  <legend><%= t("mcp_access.optional") %></legend>
+  <% if personal %><p class="profile-context"><%= t("mcp_access.require_write") %></p><% end %>
+  <% if submission %>
+    <label><%= form.check_box :broadcast_submission, include_hidden: false, autocomplete: "off" %>
+      <span><%= t("mcp_access.submit") %></span></label>
+  <% end %>
+  <label><%= form.check_box :broadcast_scheduling, include_hidden: false, autocomplete: "off" %>
+    <span><%= t("mcp_access.schedule") %></span></label>
+  <p id="broadcast-impact"><%= t("mcp_access.impact") %></p>
+</fieldset>

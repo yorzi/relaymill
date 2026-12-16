@@ -119,6 +119,13 @@
 .mcp-access > form label { flex-basis: 100%; }
 .mcp-access select { min-width: 0; max-width: 100%; flex: 1 1 18rem; border: 1px solid #91ada2; border-radius: .4rem; padding: .55rem; }
 .mcp-access input[type=submit] { background: #155843; color: white; font-weight: 650; padding-inline: 1rem; }
+.mcp-choices { flex: 1 0 100%; min-width: 0; border: 1px solid #91ada2; padding: .8rem; border-radius: .55rem; overflow-wrap: anywhere; }
+.mcp-choices legend { font-weight: 650; padding-inline: .25rem; max-width: 100%; }
+.mcp-choices label { display: flex; align-items: start; padding-block: .65rem; min-height: 2.75rem; gap: .7rem; }
+.mcp-choices input { flex: none; width: 1.2rem; height: 1.2rem; margin-top: .15rem; accent-color: #155843; }
+.mcp-choices input:focus-visible { outline: 3px solid #075985; outline-offset: 3px; }
+.mcp-choices:disabled label { color: #54645f; }
+.mcp-choices #broadcast-impact { font-size: .95rem; color: #78371b; }
 .mcp-access li { border-top: 1px solid #cedbd5; padding-block: 1rem; }
 .mcp-access li > div { flex: 1 1 18rem; }
 .mcp-access li form { margin: 0; }

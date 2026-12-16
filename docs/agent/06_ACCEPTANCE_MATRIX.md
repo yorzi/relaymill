@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S1/S4 · FR-06-AC-02, FR-10 and NFR-03 partial · operation consent | [Compare the four grant combinations](../human/ASSISTED_DRAFTS.md#choose-email-operations) and [migrate old grants](../human/UPGRADE_DRILL.md#verify-older-access-decisions-during-upgrade). | PASS · CLOUD · WORK-20261216-30 · New personal and OAuth authorizations only. SDK, bilingual Chromium and independent four-store fallback. No live deployment. |
 | S4 · FR-08-AC-01 and NFR-03 partial · confirmation build | [Repeat upgrade and reinstall](../human/LOCAL_PREVIEW.md#native-confirmation-build--2026-12-16) with both image IDs and the archive digest. | PASS · CLOUD · WORK-20261216-29 · Synthetic four-store fixture and local HTTPS only. No public VPS or delivery. |
 | S1/S2 · FR-06-AC-02 and FR-10 partial · review candidate | [Preview and submit](../human/ASSISTED_DRAFTS.md#check-scheduling-in-the-isolated-mcp-candidate) with the official SDK. Check stale previews, active reviews, changed actors, explicit confirmation and distinct permissions. | PASS · CLOUD · WORK-20261216-28 · Synthetic grants on an isolated host only. Approval stays human. No live submission or scheduling grant. |
 | S2/S4 · FR-04 and FR-10 partial · unsegmented scheduling | [Check explicit confirmation](../../RE_ENTRY.md#schedule-an-approved-contact-broadcast) and same-count eligibility changes. | PASS · CLOUD · WORK-20261216-27 · Bilingual web flow, fresh eligibility and cancellation. Explicit selections only. |

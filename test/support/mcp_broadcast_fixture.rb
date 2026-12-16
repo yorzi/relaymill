@@ -1,29 +1,13 @@
 # frozen_string_literal: true
 
-# Only the disposable test endpoint receives a per-token operation grant.
-# A request argument or client metadata cannot supply it.
+# A synthetic client exercises the same registry as all other clients.
 class McpBroadcastFixture
   def initialize
     raise "Test only" unless Rails.env.test? && Broadcasts.dispatch_paused?
-
-    @grants = {}
-  end
-
-  def allow(token, action)
-    @grants[[ token.id, action ]] = true
-  end
-
-  def broadcast_allowed?(token, action)
-    @grants.fetch([ token.id, action ], false)
-  end
-
-  def endpoint
-    tools = [ McpEndpoint::PreviewBroadcastApproval, McpEndpoint::RequestBroadcastApproval, McpEndpoint::ScheduleBroadcast ]
-    McpEndpoint.new(MCP::Server.new(name: "relaymill", tools: tools, server_context: self))
   end
 
   def exercise!(client, member, other)
-    raise unless client.tools.map(&:name).sort == %w[preview_broadcast_approval request_broadcast_approval schedule_broadcast]
+    raise unless client.tools.map(&:name).sort == %w[preview_broadcast_approval request_broadcast_approval schedule_broadcast suggest_email_draft workspace_summary]
     draft = self.class.draft(member)
     args = { workspace_id: member.workspace_id, broadcast_id: draft.id }
     call = lambda do |code, **changes|
@@ -37,13 +21,8 @@ class McpBroadcastFixture
       end
     end
 
-    call.call("action_not_granted")
-    token = McpToken.active.where(membership: member).sole
-    allow(token, :submit)
     approval = submit!(client, draft, args)
     args[:approval_id] = approval.id
-    call.call("action_not_granted")
-    allow(token, :schedule)
     call.call("unavailable", workspace_id: other.workspace_id)
     call.call("confirmation_required")
     args[:confirm_all_contacts] = true

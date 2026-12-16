@@ -7,7 +7,13 @@ class McpTokensController < ApplicationController
   end
 
   def create
-    @raw = McpToken.issue!(current_membership, writable: params[:access] == "write")
+    writable = request.request_parameters["access"] == "write"
+    choices = McpToken.broadcast_choices(request.request_parameters, read: true, write: writable)
+    unless choices
+      return redirect_to workspace_mcp_tokens_path(@workspace), status: :see_other, notice: t("mcp_access.invalid")
+    end
+
+    @raw = McpToken.issue!(current_membership, writable: writable, **choices)
     response.set_header("Cache-Control", "no-store")
     render :created, status: :created
   end

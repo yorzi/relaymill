@@ -1,14 +1,20 @@
 en:
   mcp_access:
     connection: "Use a personal bearer token to connect your agent to %{endpoint}. The token works only in this workspace (ID %{id}) and expires in 30 days."
-    limits: "Agents can read counts. With permission, they can also suggest drafts for you to review. Only you can save those suggestions as drafts. Agents cannot approve or send messages."
+    limits: "Agents can read counts. With permission, they can also suggest drafts for you to review. Only you can save those suggestions as drafts. Agents cannot approve messages. Scheduled broadcasts can be sent by the worker."
     access: Token access
     read: Read counts
     read_only: Read counts only
     suggest_only: Suggest drafts only
     inactive: No permissions in your current role
     write: Read counts and suggest drafts
-    limited: Your current role does not allow suggestions. This token can suggest drafts again if your role permits it.
+    optional: Optional email permissions
+    require_write: Choose “Read counts and suggest drafts” to enable these options.
+    submit: Preview the eligible count and request human approval for a saved broadcast
+    schedule: Schedule an approved broadcast at its saved time
+    impact: Each choice is independent. Scheduling may start delivery immediately if the saved time has arrived. Revoking access does not cancel an existing schedule.
+    invalid: No token was created. Check the selected access and email permissions.
+    limited: Your current role suspends write permissions. They can resume if your role changes.
     create: Create token
     active: My active tokens
     empty: You have no active tokens in this workspace.
@@ -21,14 +27,20 @@ en:
 zh-CN:
   mcp_access:
     connection: "使用个人令牌将智能体连接到 %{endpoint}。令牌仅适用于当前工作区（ID %{id}），30 天后到期。"
-    limits: 智能体可以查看数量。授权后还可以提出草稿建议，由你审核并保存为草稿。智能体不能审批或发送消息。
+    limits: 智能体可以查看数量。授权后还可以提出草稿建议，由你审核并保存为草稿。智能体不能审批或发送即时消息。已排期的广播可由后台任务投递。
     access: 令牌权限
     read: 查看数量
     read_only: 仅查看数量
     suggest_only: 仅提出草稿建议
     inactive: 当前角色下无可用权限
     write: 查看数量并提出草稿建议
-    limited: 当前角色不允许提出草稿建议。若角色重新允许，这枚令牌也会恢复建议权限。
+    optional: 可选邮件权限
+    require_write: 选择「查看数量并提出草稿建议」后可分别勾选。
+    submit: 预览符合条件的人数，并将已保存的广播提交给人工审批
+    schedule: 按已保存的时间为已批准的广播排期
+    impact: 两项权限分别生效。若已到发送时间，排期后可能立即开始投递。撤销访问不会取消已有排期。
+    invalid: 未创建令牌。请核对所选的令牌权限和邮件权限。
+    limited: 当前角色暂停了写入权限。角色变更后，已授予的写入权限可能恢复。
     create: 创建令牌
     active: 我的有效令牌
     empty: 你在此工作区暂无有效令牌。

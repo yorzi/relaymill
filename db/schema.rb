@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_000200) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_000300) do
   create_table "address_suppressions", force: :cascade do |t|
     t.integer "workspace_id", null: false
     t.string "channel_type", null: false
@@ -315,6 +315,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_000200) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.integer "oauth_access_token_id"
+    t.boolean "broadcast_submission", default: false, null: false
+    t.boolean "broadcast_scheduling", default: false, null: false
     t.index ["membership_id"], name: "index_mcp_tokens_on_membership_id"
     t.index ["oauth_access_token_id"], name: "index_mcp_tokens_on_oauth_access_token_id", unique: true
     t.index ["token_digest"], name: "index_mcp_tokens_on_token_digest", unique: true
@@ -350,6 +352,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_000200) do
     t.text "redirect_uri", null: false
     t.string "code_challenge", null: false
     t.string "code_challenge_method", null: false
+    t.boolean "broadcast_submission", default: false, null: false
+    t.boolean "broadcast_scheduling", default: false, null: false
     t.index ["application_id"], name: "index_oauth_access_grants_on_application_id"
     t.index ["membership_id"], name: "index_oauth_access_grants_on_membership_id"
     t.index ["resource_owner_id"], name: "index_oauth_access_grants_on_resource_owner_id"
@@ -369,6 +373,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_000200) do
     t.datetime "created_at", null: false
     t.datetime "revoked_at"
     t.string "refresh_token"
+    t.boolean "broadcast_submission", default: false, null: false
+    t.boolean "broadcast_scheduling", default: false, null: false
     t.index ["application_id"], name: "index_oauth_access_tokens_on_application_id"
     t.index ["membership_id"], name: "index_oauth_access_tokens_on_membership_id"
     t.index ["resource_owner_id"], name: "index_oauth_access_tokens_on_resource_owner_id"

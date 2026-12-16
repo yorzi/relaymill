@@ -34,6 +34,36 @@ class DraftProposalsTest < ActionDispatch::IntegrationTest
     @client = Rack::MockRequest.new(Rails.application)
   end
 
+  test "personal access requires fresh independent choices and a writable role" do
+    assert_select ".mcp-choices input[type=checkbox]", count: 2
+    assert_select ".mcp-choices input[checked]", count: 0
+    [ false, true ].repeated_permutation(2) do |submit, schedule|
+      form = { access: "write", authenticity_token: @csrf }
+      form[:broadcast_submission] = "1" if submit
+      form[:broadcast_scheduling] = "1" if schedule
+      post @tokens, params: form
+      assert_response :created
+      token = McpToken.authenticate(css_select("code").first.text)
+      assert_equal submit, token.broadcast_allowed?(:submit)
+      assert_equal schedule, token.broadcast_allowed?(:schedule)
+      assert_equal false, token.broadcast_allowed?(:approve)
+    end
+    assert_no_difference "McpToken.count" do
+      [ { access: "read", broadcast_submission: "1" }, { access: "read", broadcast_scheduling: "1" },
+        { access: "write", broadcast_scheduling: "true" } ].each do |form|
+        post @tokens, params: form.merge(authenticity_token: @csrf)
+        assert_redirected_to @tokens
+      end
+      @member.update!(role: "viewer")
+      get @tokens
+      assert_select ".mcp-choices", count: 0
+      assert_select "li", text: /suspends write permissions/, count: 4
+      assert McpToken.all.none? { |token| token.broadcast_allowed?(:submit) || token.broadcast_allowed?(:schedule) }
+      post @tokens, params: { access: "write", broadcast_scheduling: "1", authenticity_token: @csrf }
+      assert_response :not_found
+    end
+  end
+
   test "the token is shown once, scoped and immediately revocable" do
     post @tokens, params: { access: "read", authenticity_token: @csrf }
     assert_response :created

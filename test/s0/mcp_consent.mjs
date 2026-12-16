@@ -57,6 +57,9 @@ try {
     const select = page.getByLabel(label, { exact: true })
     assert.equal(await select.inputValue(), "")
     assert.equal(await page.locator("main li").count(), 2)
+    const choices = page.getByRole("checkbox")
+    assert.equal(await choices.count(), 2)
+    assert.equal(await page.locator("input:checked").count(), 0)
     for (const width of [320, 390, 768, 1280]) {
       await page.setViewportSize({ width, height: 800 })
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
@@ -71,6 +74,13 @@ try {
       await select.press("ArrowDown")
       const selected = await select.locator("option:checked").innerText()
       workspace_id = Number(selected.match(/ID (\d+)/)[1])
+    }
+    for (const [index, language] of ["zh-CN", "en"].entries()) {
+      await page.keyboard.press("Tab")
+      const box = choices.nth(index)
+      assert(await box.evaluate(el => el === document.activeElement))
+      if (locale === language) await page.keyboard.press("Space")
+      assert.equal(await box.isChecked(), locale === language)
     }
     await page.keyboard.press("Tab")
     if (locale === "zh-CN") await page.keyboard.press("Tab")
@@ -127,6 +137,8 @@ try {
   await page.goto(origin)
   await page.getByRole("link", { name: "MCP 访问" }).press("Enter")
   await page.getByText("Studio Desktop · 本地工作台").waitFor()
+  await page.locator("li").getByText(/提交给人工审批/).waitFor()
+  assert.equal(await page.locator("li").getByText(/广播排期/).count(), 0)
   await page.getByRole("button", { name: /撤销令牌/ }).press("Enter")
   await page.getByText("你在此工作区暂无有效令牌。").waitFor()
   console.log("PASS S256 exchange, counts, personal suggestion with no broadcast, and Chinese revocation")

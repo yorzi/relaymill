@@ -18,6 +18,9 @@
       <%= f.label :membership_id, t("mcp_consent.workspace") %>
       <%= f.select :membership_id, @memberships.map { |m| ["#{m.workspace.name} (ID #{m.workspace_id})", m.id] },
                    { include_blank: t("mcp_consent.choose") }, required: true, aria: { describedby: "access-limits" } %>
+      <% if @write %>
+        <%= render "mcp_tokens/broadcast_choices", form: f, submission: @read, personal: false %>
+      <% end %>
     <% else %>
       <p role="status"><%= t("mcp_consent.unavailable") %></p>
     <% end %>

@@ -16,7 +16,8 @@ class McpEndpoint
       scopes << "mcp:read" if record.read_allowed?
       scopes << "mcp:write" if record.write_allowed?
       new(token: raw, scopes: scopes, expires_at: record.expires_at.to_i,
-        subject: record.membership.user_id.to_s, claims: { workspace_id: record.membership.workspace_id })
+        subject: record.membership.user_id.to_s, claims: { workspace_id: record.membership.workspace_id,
+          submit: record.broadcast_allowed?(:submit), schedule: record.broadcast_allowed?(:schedule) })
     end
 
     def access(scope, workspace_id)
@@ -93,9 +94,17 @@ class McpEndpoint
       allowed_hosts: [ ENV["RELAYMILL_MCP_HOST"].presence ].compact)
   end
 
-  # Existing grants cover counts and personal suggestions only. Additional
-  # tool checks run with a separate registry and never change this endpoint.
-  HOST = new(MCP::Server.new(name: "relaymill", tools: [ Summary, Suggest ]))
+  # The SDK uses this list for both discovery and resolution. Keep the
+  # original pair for older grants and never modify a shared tool list.
+  HOST = new(MCP::Server.new(name: "relaymill", tools: [ Summary, Suggest ]).tap do |server|
+    server.tools_list_handler do |_params, server_context:|
+      choices = server_context.auth_info.claims
+      tools = [ Summary, Suggest ]
+      tools.push(PreviewBroadcastApproval, RequestBroadcastApproval) if choices[:submit]
+      tools << ScheduleBroadcast if choices[:schedule]
+      tools
+    end
+  end)
 
   def self.call(env)
     HOST.call(env)

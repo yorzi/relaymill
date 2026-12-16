@@ -5,6 +5,8 @@ class McpToken < ApplicationRecord
   belongs_to :user
   attr_readonly :oauth_access_token_id, :membership_id, :workspace_id, :user_id, :token_digest, :writable, :expires_at
 
+  attr_readonly :broadcast_submission, :broadcast_scheduling
+
   scope :active, -> {
     live = where(revoked_at: nil).where("expires_at > ?", Time.current)
     personal = live.where(oauth_access_token_id: nil)
@@ -17,6 +19,30 @@ class McpToken < ApplicationRecord
     end
   }
 
+  # Only explicit choices on a fresh consent form extend the base access.
+  # Neither client metadata nor a tool argument is a source of these values.
+  def self.broadcast_choices(form, read:, write:)
+    submit, schedule = form.values_at("broadcast_submission", "broadcast_scheduling")
+    return unless [ submit, schedule ].compact.all? { |value| value == "1" }
+    return if (submit || schedule) && (!write || ENV["RELAYMILL_RESTORE_REVIEW"] == "1")
+    return if submit && !read
+
+    { broadcast_submission: submit == "1", broadcast_scheduling: schedule == "1" }
+  end
+
+  def broadcast_allowed?(action)
+    return false if ENV["RELAYMILL_RESTORE_REVIEW"] == "1" || !write_allowed?
+
+    case action
+    when :submit
+      read_allowed? && broadcast_submission? && (!oauth_access_token_id || oauth_access_token.broadcast_submission?)
+    when :schedule
+      broadcast_scheduling? && (!oauth_access_token_id || oauth_access_token.broadcast_scheduling?)
+    else
+      false
+    end
+  end
+
   # The same membership and lifetime must govern tool access and later
   # personal confirmation of a proposal. Persist only the hashed token.
   def self.attach!(member, access)
@@ -25,6 +51,7 @@ class McpToken < ApplicationRecord
 
     create!(membership: member, user: member.user, workspace: member.workspace,
       token_digest: access.token, writable: access.scopes.include?("mcp:write"),
+      broadcast_submission: access.broadcast_submission?, broadcast_scheduling: access.broadcast_scheduling?,
       expires_at: access.created_at + access.expires_in.seconds, oauth_access_token: access)
   end
 
@@ -48,12 +75,16 @@ class McpToken < ApplicationRecord
     !oauth_access_token_id || oauth_access_token.scopes.include?("mcp:read")
   end
 
-  def self.issue!(membership, writable:)
+  def self.issue!(membership, writable:, broadcast_submission: false, broadcast_scheduling: false)
     membership.with_lock do
       raise ActiveRecord::RecordNotFound if writable && membership.role == "viewer"
+      if broadcast_submission || broadcast_scheduling
+        raise ActiveRecord::RecordNotFound unless writable && ENV["RELAYMILL_RESTORE_REVIEW"] != "1"
+      end
       raw = "rm_" + SecureRandom.urlsafe_base64(32)
       create!(membership: membership, workspace: membership.workspace, user: membership.user, token_digest: Digest::SHA256.hexdigest(raw),
-        writable: writable, expires_at: 30.days.from_now)
+        writable: writable, broadcast_submission: broadcast_submission.equal?(true),
+        broadcast_scheduling: broadcast_scheduling.equal?(true), expires_at: 30.days.from_now)
       raw
     end
   end

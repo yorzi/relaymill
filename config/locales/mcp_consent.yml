@@ -5,7 +5,7 @@ en:
     access: Requested permissions
     read: Count contacts, segments and broadcasts.
     write: Suggest email copy for your personal review.
-    limits: Access lasts 15 minutes in one workspace. The app cannot approve or send messages. You can revoke access under MCP access.
+    limits: Access lasts 15 minutes in one workspace. Only a person can approve a broadcast in RelayMill. You can revoke access under MCP access.
     workspace: Workspace
     choose: Choose a workspace
     unavailable: Your current roles do not allow these permissions in any workspace.
@@ -18,7 +18,7 @@ zh-CN:
     access: 申请的权限
     read: 查看联系人、分群和广播的数量。
     write: 提出邮件草稿建议，由你本人审核。
-    limits: 访问仅限所选工作区，15 分钟后到期。应用不能审批或发送消息。你可以在「MCP 访问」中撤销授权。
+    limits: 访问仅限所选工作区，15 分钟后到期。广播只能由获授权的人员在站内审批。你可以在「MCP 访问」中撤销授权。
     workspace: 工作区
     choose: 选择工作区
     unavailable: 你在所有工作区的当前角色均不允许这些权限。

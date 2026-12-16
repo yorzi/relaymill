@@ -13,3 +13,7 @@ Track an unresolved delta against its affected row in the [acceptance matrix](06
 ### Runtime decision · 2026-12-06
 
 The owner selected Ruby 4.0.10 for both repositories, including development, CI and deployment. This intentional implementation delta supersedes the Ruby 3.4.x selection in baseline 1.0.0's technical architecture for these builds. The host and engine already passed their S0 checks on 4.0.10. The Gemfile reads the repository's `.ruby-version`. Revisit the pin when the owner selects a runtime upgrade and repeat the host and engine checks together.
+
+### MCP broadcast choices · 2026-12-16
+
+FR-06-AC-02 and FR-10 require explicit full-list confirmation, an approved decision before scheduling and human-only approval. The earlier two-tool grant did not authorize either submission or scheduling. The product owner chose independent unchecked options for new credentials under those existing operations. Keep the same 1.0.0 workspace, role, consent and review rules. No existing authorization, protocol scope, license or release decision changes. An independent [grant matrix](../human/ASSISTED_DRAFTS.md#choose-email-operations) and [migration rehearsal](../human/UPGRADE_DRILL.md#verify-older-access-decisions-during-upgrade) check this implementation. Revisit before changing the defaults, actors or eligible operations.

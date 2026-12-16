@@ -3,6 +3,7 @@ require "rails/test_help"
 require_relative "support/test_log_audit"
 require_relative "support/mcp_consent_fixture"
 require_relative "../db/migrate/20261216000200_link_mcp_tokens_to_oauth"
+require_relative "../db/migrate/20261216000300_add_broadcast_choices_to_mcp"
 
 class McpOauthTest < ActionDispatch::IntegrationTest
   include McpConsentFixture
@@ -75,6 +76,55 @@ class McpOauthTest < ActionDispatch::IntegrationTest
     assert_difference("Broadcast.count") { DraftProposal.sole.resolve!(@editor, confirm: true) }
     assert_equal 0, Delivery.count
     assert_equal 0, BroadcastApproval.count
+  end
+
+  [ true, false ].repeated_permutation(2) do |submit, schedule|
+    test "fresh OAuth consent with submission #{submit} and scheduling #{schedule}" do
+      choices = {}
+      choices[:broadcast_submission] = "1" if submit
+      choices[:broadcast_scheduling] = "1" if schedule
+      grant(**choices)
+      assert_equal 400, exchange(broadcast_submission: "1").status
+      obtain
+      [ Doorkeeper::AccessGrant.sole, Doorkeeper::AccessToken.sole, McpToken.sole ].each do |row|
+        assert_equal submit, row.broadcast_submission?
+        assert_equal schedule, row.broadcast_scheduling?
+      end
+      expected = %w[suggest_email_draft workspace_summary]
+      expected += %w[preview_broadcast_approval request_broadcast_approval] if submit
+      expected << "schedule_broadcast" if schedule
+      assert_equal expected.sort, result(rpc("tools/list"))["tools"].pluck("name").sort
+      get workspace_mcp_tokens_path(@editor.workspace)
+      assert_select "li", text: /eligible count/, count: submit ? 1 : 0
+      assert_select "li", text: /Schedule an approved/, count: schedule ? 1 : 0
+      assert_equal 200, revoke(@fields[:client_id]).status
+      assert_equal 401, rpc("tools/list").status
+    end
+  end
+
+  test "retain pending and revoked operation decisions on a migration reversal" do
+    grant(broadcast_submission: "1", broadcast_scheduling: "1")
+    assert_raises(ActiveRecord::IrreversibleMigration) { AddBroadcastChoicesToMcp.new.down }
+    obtain
+    access = Doorkeeper::AccessToken.sole
+    access.update!(broadcast_submission: false)
+    assert_equal %w[schedule_broadcast suggest_email_draft workspace_summary], result(rpc("tools/list"))["tools"].pluck("name").sort
+    assert_equal 200, revoke(@fields[:client_id]).status
+    assert_raises(ActiveRecord::IrreversibleMigration) { AddBroadcastChoicesToMcp.new.down }
+  end
+
+  test "only eligible choices appear and explicit selection requires the corresponding base access" do
+    [ [ "mcp:read", 0 ], [ "mcp:write", 1 ], [ "mcp:read mcp:write", 2 ] ].each do |scope, count|
+      get mcp_authorization_path, params: @fields.merge(scope: scope)
+      assert_select ".mcp-choices input[type=checkbox]", count: count
+      assert_select ".mcp-choices input[checked]", count: 0
+      post mcp_authorization_path, params: consent.merge(broadcast_submission: count == 2 ? "true" : "1")
+      assert_response :bad_request
+    end
+    assert_empty Doorkeeper::AccessGrant.all
+    grant(scope: "mcp:write", broadcast_scheduling: "1")
+    obtain
+    assert_equal %w[schedule_broadcast suggest_email_draft workspace_summary], result(rpc("tools/list"))["tools"].pluck("name").sort
   end
 
   test "read scope only, specific resource, exact issuer, and a short expiry" do
@@ -184,10 +234,10 @@ class McpOauthTest < ActionDispatch::IntegrationTest
 
   private
 
-  def grant(scope: "mcp:read mcp:write", member: @editor)
+  def grant(scope: "mcp:read mcp:write", member: @editor, **choices)
     get mcp_authorization_path, params: @fields.merge(scope: scope)
     assert_response :ok
-    post mcp_authorization_path, params: consent.merge(membership_id: member.id)
+    post mcp_authorization_path, params: consent.merge(choices, membership_id: member.id)
     assert_response :see_other
     code = returned.fetch("code")
     TestLogAudit.watch(:oauth_code, code)

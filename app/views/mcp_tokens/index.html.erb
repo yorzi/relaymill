@@ -9,11 +9,15 @@
   <% end %>
   <p><%= t("mcp_access.connection", endpoint: "/mcp", id: @workspace.id) %></p>
   <p id="access-limits" class="profile-impact"><%= t("mcp_access.limits") %></p>
-  <%= form_with url: workspace_mcp_tokens_path(@workspace), data: { turbo: false } do |f| %>
+  <%= form_with url: workspace_mcp_tokens_path(@workspace), data: { turbo: false, controller: "mcp-access" } do |f| %>
     <% options = [[t("mcp_access.read"), "read"]] %>
     <% options << [t("mcp_access.write"), "write"] unless current_membership.role == "viewer" %>
     <%= f.label :access, t("mcp_access.access") %>
-    <%= f.select :access, options, {}, aria: { describedby: "access-limits" } %>
+    <%= f.select :access, options, {}, aria: { describedby: "access-limits" },
+                 data: { mcp_access_target: "access", action: "change->mcp-access#sync" } %>
+    <% if current_membership.role != "viewer" && ENV["RELAYMILL_RESTORE_REVIEW"] != "1" %>
+      <%= render "mcp_tokens/broadcast_choices", form: f, submission: true, personal: true %>
+    <% end %>
     <%= f.submit t("mcp_access.create") %>
   <% end %>
   <h2><%= t("mcp_access.active") %></h2>
@@ -31,6 +35,12 @@
               <strong>#<%= token.id %> · <%= t(token.write_allowed? ? "mcp_access.write" : "mcp_access.read_only") %></strong>
             <% else %>
               <strong>#<%= token.id %> · <%= t(token.write_allowed? ? "mcp_access.suggest_only" : "mcp_access.inactive") %></strong>
+            <% end %>
+            <% if token.broadcast_submission? %>
+              <p><%= t("mcp_access.submit") %></p>
+            <% end %>
+            <% if token.broadcast_scheduling? %>
+              <p><%= t("mcp_access.schedule") %></p>
             <% end %>
             <p class="profile-context"><%= t("mcp_access.expires") %> <time datetime="<%= token.expires_at.utc.iso8601 %>"><%= token.expires_at.utc %></time></p>
             <% if token.writable? && !token.write_allowed? %>

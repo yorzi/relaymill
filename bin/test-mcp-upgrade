@@ -1,0 +1,48 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "tmpdir"
+require "open3"
+require "fileutils"
+require "sqlite3"
+
+abort "Usage: bin/test-mcp-upgrade" unless ARGV.empty?
+File.umask(0o077)
+Dir.chdir(File.expand_path("..", __dir__))
+previous = "f0c0d2c814de6e2a7fbda614cdc7ba73e5ac810d"
+probe = File.expand_path("test/upgrade/mcp_access.rb")
+
+Dir.mktmpdir("relaymill-access-") do |root|
+  old, live, fallback = %w[previous live fallback].map { |name| File.join(root, name).tap { |dir| Dir.mkdir(dir) } }
+  archive = File.join(root, "previous.tar")
+  system("git", "archive", "-o", archive, previous, exception: true)
+  system("tar", "-xf", archive, "-C", old, exception: true)
+  run = lambda do |path, store, phase|
+    env = {
+      "BUNDLE_GEMFILE" => File.join(path, "Gemfile"), "BUNDLE_FROZEN" => "true",
+      "RAILS_ENV" => "test", "RELAYMILL_STORAGE_DIR" => store, "RELAYMILL_PAUSE_DISPATCH" => "1",
+      "RELAYMILL_MCP_ORIGIN" => "https://localhost", "RELAYMILL_RESTORE_REVIEW" => nil,
+      "RELAYMILL_KEY_FILE" => nil, "SCHEMA" => nil, "DATABASE_URL" => nil,
+      "PRIMARY_DATABASE_URL" => nil, "QUEUE_DATABASE_URL" => nil, "CACHE_DATABASE_URL" => nil, "CABLE_DATABASE_URL" => nil
+    }
+    [ %w[bin/rails db:prepare], [ RbConfig.ruby, probe, phase ] ].each do |command|
+      # Never forward application output, database rows or credential material.
+      output, _, status = Open3.capture3(env, *command, chdir: path)
+      abort "Check failed during #{phase} (#{command.first == 'bin/rails' ? 'prepare' : 'probe'})" unless status.success?
+      raise unless command.first == "bin/rails" || output.lines.include?("PASS #{phase}\n")
+    end
+    puts "PASS #{phase}"
+  end
+
+  run.call(old, live, "seed")
+  %w[primary queue cache cable].each do |name|
+    file = "test_#{name}.sqlite3"
+    SQLite3::Database.open(File.join(live, file)) do |db|
+      db.execute("VACUUM INTO ?", [ File.join(fallback, file) ])
+    end
+  end
+  run.call(Dir.pwd, live, "upgrade")
+  run.call(Dir.pwd, live, "restart")
+  run.call(old, fallback, "fallback")
+  puts "PASS four stores, prior choices default off, revocations and sign-out reconciled, no delivery"
+end

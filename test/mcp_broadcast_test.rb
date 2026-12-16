@@ -17,8 +17,9 @@ class McpBroadcastTest < ActiveSupport::TestCase
     @reviewer = User.create!(email_address: "review@example.test", password: SecureRandom.hex(16))
     @workspace.memberships.create!(user: @reviewer, role: "viewer", approver: true)
     @draft = McpBroadcastFixture.draft(@member)
-    @fixture = McpBroadcastFixture.new
-    @candidate = Rack::MockRequest.new(@fixture.endpoint)
+    # Also exercise the handler checks independently of the SDK visibility filter.
+    tools = [ McpEndpoint::PreviewBroadcastApproval, McpEndpoint::RequestBroadcastApproval, McpEndpoint::ScheduleBroadcast ]
+    @unfiltered = Rack::MockRequest.new(McpEndpoint.new(MCP::Server.new(name: "test", tools: tools)))
     issue
     @args = { workspace_id: @workspace.id, broadcast_id: @draft.id }
   end
@@ -28,7 +29,7 @@ class McpBroadcastTest < ActiveSupport::TestCase
     ENV["RELAYMILL_RESTORE_REVIEW"] = @restore
   end
 
-  test "the real endpoint stays unchanged and a writable token alone cannot schedule" do
+  test "the default tool pair stays unchanged and a writable token alone cannot schedule" do
     host = Rack::MockRequest.new(Rails.application)
     assert_equal %w[suggest_email_draft workspace_summary], result(rpc("tools/list", {}, host))["tools"].pluck("name").sort
     assert JSON.parse(rpc("tools/call", arguments(@args), host).body).key?("error")
@@ -47,12 +48,42 @@ class McpBroadcastTest < ActiveSupport::TestCase
     error "action_not_granted", rpc("tools/call", arguments(@args), Rack::MockRequest.new(bare))
   end
 
+  test "the host lists and resolves only opted-in operations on each request" do
+    host = Rack::MockRequest.new(Rails.application)
+    original = @raw
+    base = %w[suggest_email_draft workspace_summary]
+    list = -> { result(rpc("tools/list", {}, host))["tools"].pluck("name").sort }
+    [ true, false ].repeated_permutation(2) do |submit, schedule|
+      issue(submit: submit, schedule: schedule)
+      expected = base.dup
+      expected += %w[preview_broadcast_approval request_broadcast_approval] if submit
+      expected << "schedule_broadcast" if schedule
+      assert_equal expected.sort, list.call
+      reply = rpc("tools/call", arguments(@args), host)
+      if schedule
+        error "confirmation_required", reply
+      else
+        assert JSON.parse(reply.body).key?("error")
+      end
+    end
+    issue(submit: true, schedule: true)
+    @member.update!(role: "viewer")
+    assert_equal base, list.call
+    @member.update!(role: "editor")
+    assert_equal 5, list.call.size
+    ENV["RELAYMILL_RESTORE_REVIEW"] = "1"
+    assert_equal base, list.call
+    ENV["RELAYMILL_RESTORE_REVIEW"] = @restore
+    @raw = original
+    assert_equal base, list.call
+    assert_empty BroadcastApproval.all
+  end
+
   test "submission requires its own grant, a new preview and explicit confirmation without a segment" do
     allow_schedule
     error "action_not_granted", preview
     error "action_not_granted", request_review("a" * 64)
-    issue
-    @fixture.allow(@token, :submit)
+    issue(submit: true)
     current = payload(preview)
     assert_equal %w[count requires_confirmation review_digest], current.keys.sort
     assert_equal current, payload(preview)
@@ -81,10 +112,9 @@ class McpBroadcastTest < ActiveSupport::TestCase
   end
 
   test "the digest binds sender, content, identity, actor grant and decision history" do
-    @fixture.allow(@token, :submit)
+    issue(submit: true)
     version = payload(preview).fetch("review_digest")
-    issue
-    @fixture.allow(@token, :submit)
+    issue(submit: true)
     assert_no_activity do
       error "review_changed", request_review(version, confirm_all_contacts: true)
       version = payload(preview).fetch("review_digest")
@@ -101,7 +131,7 @@ class McpBroadcastTest < ActiveSupport::TestCase
   end
 
   test "a re-evaluated segment with one different contact invalidates the same count" do
-    @fixture.allow(@token, :submit)
+    issue(submit: true)
     @draft.update!(segment: @workspace.segments.create!(name: "English",
       predicate: { op: "AND", rules: [ { field: "contacts.locale", operator: "eq", value: "en" } ] }))
     previous = payload(preview)
@@ -122,7 +152,7 @@ class McpBroadcastTest < ActiveSupport::TestCase
   end
 
   test "reviewing cannot select an empty audience or reach another workspace or a restore copy" do
-    @fixture.allow(@token, :submit)
+    issue(submit: true)
     other = Workspace.create!(name: "Another")
     empty = @draft.dup
     empty.save!
@@ -136,7 +166,6 @@ class McpBroadcastTest < ActiveSupport::TestCase
       error "unavailable", request_review(version, confirm_all_contacts: true)
       ENV["RELAYMILL_RESTORE_REVIEW"] = @restore
       issue(writable: false)
-      @fixture.allow(@token, :submit)
       assert_equal 403, request_review(version, confirm_all_contacts: true).status
       error "action_not_granted", preview
     end
@@ -265,9 +294,7 @@ class McpBroadcastTest < ActiveSupport::TestCase
       @token.revoke!
       assert_equal 401, schedule.status
       issue(writable: false)
-      allow_schedule
       assert_equal 403, schedule.status
-      issue
       allow_schedule
       travel 31.days do
         assert_equal 401, schedule.status
@@ -286,14 +313,14 @@ class McpBroadcastTest < ActiveSupport::TestCase
     contact.save!
   end
 
-  def issue(writable: true)
-    @raw = McpToken.issue!(@member, writable: writable)
+  def issue(writable: true, submit: false, schedule: false)
+    @raw = McpToken.issue!(@member, writable: writable, broadcast_submission: submit, broadcast_scheduling: schedule)
     TestLogAudit.watch(:personal, @raw)
     @token = McpToken.authenticate(@raw)
   end
 
   def allow_schedule
-    @fixture.allow(@token, :schedule)
+    issue(schedule: true)
   end
 
   def approve
@@ -304,7 +331,7 @@ class McpBroadcastTest < ActiveSupport::TestCase
     assert_no_difference %w[Delivery.count DeliveryAttempt.count SolidQueue::Job.count BroadcastApproval.count], &block
   end
 
-  def rpc(method, params = {}, client = @candidate)
+  def rpc(method, params = {}, client = @unfiltered)
     client.post("http://localhost/mcp", "HTTP_HOST" => "localhost", "HTTP_ACCEPT" => "application/json, text/event-stream",
       "CONTENT_TYPE" => "application/json", "HTTP_MCP_PROTOCOL_VERSION" => "2025-11-25", "HTTP_AUTHORIZATION" => "Bearer #{@raw}",
       input: JSON.generate(jsonrpc: "2.0", id: 1, method: method, params: params))

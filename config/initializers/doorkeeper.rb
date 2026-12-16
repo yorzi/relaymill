@@ -9,7 +9,7 @@ Doorkeeper.configure do
   optional_scopes :"mcp:write"
   enforce_configured_scopes
   force_ssl_in_redirect_uri { |uri| uri.host != "127.0.0.1" }
-  custom_access_token_attributes %i[workspace_id membership_id resource]
+  custom_access_token_attributes %i[workspace_id membership_id resource broadcast_submission broadcast_scheduling]
   hash_token_secrets
   access_token_expires_in 900
 end

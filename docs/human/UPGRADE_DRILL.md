@@ -79,6 +79,16 @@ Run `bundle exec bin/test-mcp-host` with the locked development dependencies. Th
 
 This check covers a same-version synthetic primary copy and one explicit reconciliation. It does not replay revocations automatically, test a customer restore, or replace the four-store upgrade and rollback checks above.
 
+## Verify older access decisions during upgrade
+
+Run `bin/test-mcp-upgrade` with the locked Ruby dependencies and Core history including `f0c0d2c814de6e2a7fbda614cdc7ba73e5ac810d`. The command uses test databases, synthetic model records and no listener. It does not require any real access values.
+
+1. The old checkout creates an editor, a session row, a personal token, a pending OAuth code and a linked native token. With writers stopped, the drill captures all four SQLite stores separately.
+2. The current checkout runs migrations and checks database integrity and foreign keys. Existing rows must have both broadcast permissions off. The fixture records revocation of the pending code and both credentials and removes the session. Restart must preserve all four decisions.
+3. The old checkout opens independent pre-upgrade stores. The fixture confirms the later decisions are absent there, applies them explicitly and checks for no active records. No job, delivery or HTTP request is expected. This checks model state only. It does not resume a browser session or transfer client credentials.
+
+The migration refuses to remove the new columns once any recorded choice would be lost, even after revocation. Keep the original stores and keys. Preserve decisions made after capture independently, hold all writes and dispatch, and use a separate matching copy for any rollback. The synthetic reconciliation is specific to a single test member. Production reconciliation and cutover remain separate work.
+
 ## Limits for a real cutover
 
 The test deliberately assumes the later unsubscribe can be obtained independently and the original keys remain available. A snapshot alone cannot establish who unsubscribed or received a message after it was taken. The pipe is temporary test evidence. A production recovery needs a durable independent source of these events.

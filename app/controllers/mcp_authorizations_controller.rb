@@ -24,12 +24,15 @@ class McpAuthorizationsController < ApplicationController
     return callback(error: "access_denied") if params[:decision] == "deny"
     return invalid unless params[:decision] == "allow" && params[:membership_id].to_s.match?(/\A[1-9]\d*\z/)
 
+    choices = McpToken.broadcast_choices(request.request_parameters, read: @read, write: @write)
+    return invalid unless choices
+
     member = current_user.memberships.find_by(id: params[:membership_id])
     return head :forbidden unless member
 
     grant = member.with_lock do
       next if @write && !%w[admin editor].include?(member.role)
-      next unless prepare(fields.merge(membership_id: member.id, workspace_id: member.workspace_id))
+      next unless prepare(fields.merge(choices, membership_id: member.id, workspace_id: member.workspace_id))
 
       Doorkeeper::OAuth::Authorization::Code.new(@authorization, current_user).issue_token!
     end

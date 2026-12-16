@@ -19,7 +19,7 @@ Run `bin/rails test test/segment_suggestion_test.rb test/segment_test.rb test/po
 ## Start with an agent
 
 1. Update the locked bundle and run `bin/rails db:prepare`. Sign in, select the intended workspace, then open **MCP access**. Note the displayed workspace ID.
-2. Choose **Read counts** for reporting or **Read counts and suggest drafts** for writing. Only editors and administrators can request writing access. Save the token once in your client's secret store. Each token expires after 30 days.
+2. Choose **Read counts** for reporting or **Read counts and suggest drafts** for writing. Only editors and administrators can request writing access. For suggestions alone leave both optional email permissions unchecked. Save the token once in your client's secret store. Each token expires after 30 days.
 3. Use your instance's `/mcp` endpoint with Streamable HTTP and a bearer authorization header. Use HTTPS outside local tests. For a non-loopback installation, set `RELAYMILL_MCP_HOST` to the host name the application receives. Keep origin checks enabled.
 4. Call `workspace_summary` with your own numeric `workspace_id`. It returns only the counts of contacts, segments and broadcasts. The total contact count includes people without marketing permission.
 5. To suggest copy, call `suggest_email_draft`. Replace the example workspace number with yours. Supply a unique request ID for each new suggestion. This is the argument object from the loopback browser flow, using the first workspace in the fixture.
@@ -48,7 +48,7 @@ Only the originating member sees their pending suggestions. Review dates, names,
 
 ### Review access in the workspace language
 
-Open **MCP access** or **MCP 访问**. The list shows the effective permissions and UTC expiry for each active token. Changing an editor to a viewer limits existing suggestion tokens to counts. The list explains that suggestion access can return if the role allows it again. A revoked token disappears from the list. The confirmation names its number. New tokens default to counts only.
+Open **MCP access** or **MCP 访问**. The list shows the effective permissions and UTC expiry for each active token. Changing an editor to a viewer suspends all write access, including broadcast operations. A write-only grant then has no effective permissions. The list retains the original choices and explains that they can resume if the role allows it again. A revoked token disappears from the list. The confirmation names its number. New tokens default to counts only.
 
 Run `bin/rails test test/draft_proposals_test.rb` with disposable test databases, followed by `bundle exec bin/test-browser-s0 --assistant` with compiled assets and Playwright Chromium. The browser checks both languages at 320, 768 and 1280 pixels, follows the Chinese keyboard flow and verifies the empty list after revocation. Optional `RELAYMILL_SCREENSHOT_DIR` captures only the synthetic lists. The same trial makes loopback MCP calls, checks the broadcast count before and after confirmation and confirms a Chinese suggestion using an intercepted model response. No customer records, paid inference or sends are needed.
 
@@ -66,7 +66,7 @@ Run `bin/rails test test/mcp_registration_test.rb test/public_request_limit_test
 
 ### Review a native app request
 
-With native registration enabled, open the client's authorization request on the exact issuer. Sign in to RelayMill. Check the app name and local callback origin. The name comes from the app itself. Deny requests you did not start. The page lists the requested permissions. No workspace is selected for you. Select one membership explicitly or deny without selecting anything. A viewer may grant counts only. Suggestions require an editor or admin. Changing a role or removing a member before submission takes effect immediately. These permissions exclude approval and delivery.
+With native registration enabled, open the client's authorization request on the exact issuer. Sign in to RelayMill. Check the app name and local callback origin. The name comes from the app itself. Deny requests you did not start. The page lists the requested permissions. No workspace is selected for you. Select one membership explicitly or deny without selecting anything. A viewer may grant counts only. Suggestions require an editor or admin. Changing a role or removing a member before submission takes effect immediately. Only a person with approval rights can decide. Review both [optional broadcast choices](#choose-email-operations) before allowing access.
 
 For the local protocol check, use `GET /oauth/authorize` with the public client ID, exact registered callback, response type `code`, resource equal to the issuer plus `/mcp`, requested registered scopes, a fresh state and an S256 challenge. Keep the verifier in the client. The server retains one pending consent per browser session for five minutes. The same signed-in session must submit the form. The callback includes the issuer, the original state and either an authorization code or `access_denied`. A code alone gives no access. A successful exchange creates a 15-minute token with no refresh token. Restored review instances disable the native OAuth flow.
 
@@ -78,13 +78,30 @@ The protected resource is the exact issuer plus `/mcp`. Its bearer challenge lin
 
 After approval, the client checks the returned issuer and state. It posts the authorization code, S256 verifier, client ID, exact redirect URI, grant type `authorization_code` and the same resource as a URL-encoded form to `/oauth/token`. Keep the result in protected client storage. Never paste these values into a URL, a command argument or the application log. Exchange and revocation accept form bodies up to 8 KiB. Authorization, exchange and revocation each have a separate limit of 60 requests per minute per IP.
 
-- `mcp:read` permits counts. `mcp:write` permits personal draft suggestions. A write-only grant cannot read counts. Neither grants approval or delivery. Membership and role restrictions still apply. Save any intended suggestion before its credential expires or is revoked.
+- `mcp:read` permits counts. `mcp:write` permits personal draft suggestions. A write-only grant cannot read counts. Neither scope by itself allows a submission or a schedule. Membership and role restrictions still apply. Save any intended suggestion before its credential expires or is revoked.
 - Revoke from **MCP access** in the selected workspace. The list shows the app's self-reported name, effective permissions and expiration. A native client can also submit its own client ID and token to `/oauth/revoke`. Deleting and rejoining the workspace cannot restore an earlier grant.
 - Before upgrading, retain a verified backup and the original application and keys. A down migration will refuse to discard linked token history. For rollback use a separate instance with matching pre-upgrade data. Keep native OAuth disabled on restore copies. [Reconcile decisions made after the snapshot](UPGRADE_DRILL.md#check-oauth-decisions-after-a-snapshot) before restoring access.
 
-Run `bin/rails test test/mcp_oauth_test.rb test/mcp_consent_test.rb` with disposable storage. Then run `bundle exec bin/test-mcp-host`, `bundle exec bin/test-browser-s0 --mcp-consent` and `bundle exec bin/test-browser-s0 --assistant`. The first command after the Rails tests starts the real host on ephemeral loopback and uses the locked Ruby SDK. It exercises the two actual tools, different memberships for personal and OAuth credentials, discovery, registration, S256, repeat submissions and workspace isolation. Consent uses an in-process browser in that check. Chromium separately verifies the local return, exchange, proposal and member revocation. No live model or delivery service is involved.
+Run `bin/rails test test/mcp_oauth_test.rb test/mcp_consent_test.rb` with disposable storage. Then run `bundle exec bin/test-mcp-host`, `bundle exec bin/test-browser-s0 --mcp-consent` and `bundle exec bin/test-browser-s0 --assistant`. The first command after the Rails tests starts the real host on ephemeral loopback and uses the locked Ruby SDK. It exercises the two default tools, different memberships for personal and OAuth credentials, discovery, registration, S256, repeat submissions and workspace isolation. Consent uses an in-process browser in that check. Chromium separately verifies the local return, exchange, proposal and member revocation. No live model or delivery service is involved.
+
+### Choose email operations
+
+Use **MCP access** for a new personal token or the app consent page for a new OAuth authorization. Older grants, outstanding authorization codes and unselected boxes keep the original permissions. To change access, revoke the earlier credential and create a new one. Client registration, callback parameters, code exchange and tool arguments cannot select either option.
+
+| Selection | Additional tools | Required access |
+|---|---|---|
+| Neither | None | Counts and suggestions still follow the base access |
+| Submit for review | `preview_broadcast_approval`, `request_broadcast_approval` | Read and write |
+| Schedule | `schedule_broadcast` | Write |
+| Both | All three | Read and write |
+
+Both boxes start unchecked. Personal tokens require **Read counts and suggest drafts** to enable the boxes. A read-only OAuth request offers neither choice. A write-only request offers scheduling alone. The SDK lists and resolves tools for the current credential. Granting either choice requires an editor or administrator in the selected workspace. There is no tool for approval.
+
+**Scheduling can start delivery.** The worker can pick up an approved broadcast as soon as its saved time arrives. Revoking access prevents future calls. It does not cancel a recorded schedule. Review that broadcast separately in the application. Keep dispatch paused for all rehearsals.
 
 ### Check scheduling in the isolated MCP candidate
+
+For the historical test-only registry see [the earlier host check](https://github.com/yorzi/relaymill/blob/f0c0d2c814de6e2a7fbda614cdc7ba73e5ac810d/docs/human/ASSISTED_DRAFTS.md#check-scheduling-in-the-isolated-mcp-candidate). The current checks use the application endpoint in a disposable instance.
 
 Run these commands from the Core checkout with the locked dependencies. Use a fresh private `RELAYMILL_STORAGE_DIR` and unset database URL overrides for the Rails tests. The SDK commands create their own disposable stores and ephemeral loopback listener. They start no workers.
 
@@ -95,7 +112,7 @@ bundle exec bin/test-mcp-host
 bundle exec bin/test-mcp-host --schedules
 ```
 
-The first SDK run must list exactly the two existing tools. The second uses a separate registry in the disposable test process. It exercises preview, submission and registration with the official client, personal and native credentials, and two workspaces. The fixture grants each synthetic token permission to submit for review, verifies that this does not allow scheduling, then separately grants registration. No request argument can grant it. Existing installations and the native consent screen still permit only counts and personal suggestions. Exposing additional operations requires a separate authorization decision.
+The first SDK run must list exactly the two existing tools. The second uses two fresh credentials with both choices, the official client and two workspaces. It exercises preview, submission, human review, scheduling and revocation under pause. The Rails suite separately checks all four combinations on both types of credential, including scope and role changes. With compiled assets run both browser checks above. Select scheduling alone on the English token form and submission alone on the Chinese consent screen. Verify each resulting permission in the active list and revoke it.
 
 1. Run `preview_broadcast_approval` with the matching `workspace_id` and `broadcast_id`. This uses the saved draft and the same validation and audience selection as the web form. The response contains a count, whether explicit confirmation is required and a review digest. It cannot supply an address, subject, body, sender or contact list. Missing consent, incomplete settings or an empty selection produce `review_unavailable`.
 2. Use the same credential and draft with `request_broadcast_approval`. Include the returned `review_digest` and explicitly confirm an unsegmented list. The operation creates one pending request for a person to decide. An active decision or request blocks replacement with `review_active`. A changed draft, sender, audience or intervening review can invalidate the digest with `review_changed`. Preview again. A review digest carries no independent authority.
@@ -103,10 +120,10 @@ The first SDK run must list exactly the two existing tools. The second uses a se
 
 The preview checks read scope, current editing rights and the separate submission permission. Both mutations require write scope and their specific operation permission.
 
-- A read-only credential attempting a write receives HTTP 403. A writable credential without the separate decision receives `action_not_granted`. A different workspace or a restored review copy returns `unavailable`.
+- Without the corresponding grant the SDK omits that tool and treats a direct call as unknown. Restore review also hides these operations. If permissions change after discovery, the handler checks scope, grant and membership again. Expect HTTP 403 for lost scope, `action_not_granted` for a missing operation decision or `unavailable` for a different workspace or restore review.
 - Without a segment, supply the JSON boolean `confirm_all_contacts: true`. Omission or false returns `confirmation_required` before examining the approval. The SDK rejects malformed argument types. Confirmation cannot add anyone to a saved list. An empty selection never expands to the workspace.
 - A missing, pending, rejected, revoked, mismatched or superseded decision returns `approval_required`. A saved time is required. The tool never accepts a replacement time or makes an approval decision. It calls the same scheduling service as the web application, which checks the frozen scope, content and sender under lock. A stale approval can become superseded. A repeated registration preserves its actor and time.
-- For business refusals, compare `structuredContent.code` with the JSON text and check `isError`. Responses must omit recipients and message content. Check for no dispatch attempts or jobs. Both synthetic approvals are revoked before the test finishes. Registration in the test records a schedule while dispatch is paused. Live submission, client interoperability and a public scheduling grant are outside this check.
+- For business refusals, compare `structuredContent.code` with the JSON text and check `isError`. Responses must omit recipients and message content. Check for no dispatch attempts or jobs. Both synthetic approvals are revoked before the test finishes. Registration in the test records a schedule while dispatch is paused. This does not verify third-party clients, production deployment or delivery.
 
 ## Record the separate approval workflow
 
