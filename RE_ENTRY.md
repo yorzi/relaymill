@@ -291,6 +291,12 @@ bin/test-upgrade
 bundle exec bin/test-browser-s0
 ```
 
+On a relocated Ruby installation, verify the loaded JSON implementation before running approval tests. A standard library directory placed first in `RUBYLIB` can load JSON 2.18.3 even when Bundler selected 3.2.0. Correct the runtime load path if this check fails. Build Vite assets before running the browser-facing Rails tests. The test host does not build a missing manifest automatically.
+
+```sh
+bundle exec ruby -rjson -e 'abort unless JSON::VERSION == Gem.loaded_specs.fetch("json").version.to_s && JSON.generate({y: 2, x: 1}, rfc8785: true) == %q({"x":1,"y":2})'
+```
+
 The storage check creates disposable SQLite files and runs the Solid Queue worker. The [upgrade drill](docs/human/UPGRADE_DRILL.md) runs against committed HEAD and requires the historical Core revision in Git. The browser check starts Puma on a loopback port, signs in a temporary test operator and exercises the precompiled assets on desktop and touch viewports. The commands clean up their own resources. The browser fixture claims its operator using the same service as the web form.
 
 Use `bin/test-storage-s0 --concurrent` for the 50-worker storage check. The test worker starts 50 threads and uses a 56-connection pool limit per store in its own test process. It waits for all 50 jobs to read their rows. One writer then holds a transaction while other writers compete and the foreground reads 50 uncached segment counts. The foreground must see all 50 deliveries in their original state. The worker must finish all jobs with no open transaction at the synthetic sender, failed job or unhandled worker error. Run this separately from other heavy checks. Production concurrency and actual provider capacity require their own measurements.

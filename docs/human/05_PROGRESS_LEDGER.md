@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-19 — Verify native amd64 packaging and a retained Core installation
+
+Recorded [archive and image digests, three local starts and the Chromium reinstall check](LOCAL_PREVIEW.md#native-amd64-preview--2026-12-16). A missing Vite manifest initially broke page rendering. The relocated interpreter also loaded the earlier standard JSON implementation ahead of the lock, failing canonical hashing. After building assets and correcting the [Ruby search path](../../RE_ENTRY.md#run-the-host-checks), 346 tests passed with 7,143 assertions, zero failures, errors or skips. The log check covered 35 synthetic values. The separate MCP prototype passed 15 tests and 126 assertions. No public endpoint or delivery.
+
 ### WORK-20261216-18 — Verify each main update before starting the next iteration
 
 Added a [single-commit push and recovery procedure](../../RE_ENTRY.md#confirm-each-main-update) for `yorzi/relaymill`. Checked both HTTPS targets, upstream tracking, a clean checkout, zero divergence and an up-to-date dry run on Cloud. A fresh remote read and containment check are required to confirm delivery.

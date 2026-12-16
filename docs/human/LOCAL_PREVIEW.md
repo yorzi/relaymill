@@ -231,6 +231,22 @@ In a fresh checkout with no local instance, install the locked npm packages and 
 
 On 2026-12-13 the local run used Docker Engine 29.5.3, Compose 5.1.4, Ruby 4.0.10 on Linux ARM64 and Caddy 2.11.9. With base images and dependency layers cached, the script reached its first verified HTTPS 200 in 5 seconds with empty application storage and 4 seconds on repeat. Timing ends before operator creation. The initial build needed an explicit npx executable. The separate proxy network and Unix socket allowed the loopback port to work while keeping Rails on an internal network. A cold VPS install, a public certificate, external mail and hosted AI remain unmeasured.
 
+## Native amd64 preview · 2026-12-16
+
+Used Core `53dfe1d2ae0ef4248daf47c9c37819944befb154` on Debian 13 with Ruby 4.0.10, Node 24.22.3, rootless Docker 29.9.2 (vfs) and Compose 2.40.3. The test checkout at `7512cc2` added workflow notes only. Used the tracked Dockerfile and the [packaging procedure](#on-the-build-machine). The build verified 140 Linux gem archives and inspected the three npm lockfiles. The image reported age 1.1.1 as its application user.
+
+| Component | SHA-256 |
+|---|---|
+| Core archive | `23428100fa573887d9e77787c66d15caa026e93dc16c40ba7bcb0fdec9bdbd68` |
+| Application image | `ac8752eb575f1a0f393ffc309b98fbf0a054a470c550474772cc5280403b3c1b` |
+| Local proxy image | `5813f7eb9b94fac4970f9f576695fe1ed1d53d41586fd3eaa350caf7c4627d9c` |
+
+Ran `RELAYMILL_LOCAL_PORT=19440 test/packaged-preview.sh "$ARCHIVE" "$EXPECTED_SHA256"` with this retained archive on a disposable local project. Use the independently saved digest for the exact build under test. New builds can produce different image and archive digests.
+
+- The first start, reinstall and restart after restoring the original primary reached verified loopback HTTPS 200 in 150, 108 and 228 seconds respectively. The shared builder was also running tests. Times exclude packaging and image import. This does not qualify a clean public VPS or a public certificate.
+- Missing and mismatched keys stopped startup. Two wrong-port checks and a simulated mount failure retained the running containers, keys and HTTPS response. The installer rejected a missing primary and a cache database in its place before preparing stores.
+- Chromium completed first setup and signed in again after restart. The workspace and encrypted contact persisted and bootstrap was closed. Image IDs matched, Web and Worker remained paused for dispatch, the worker and scheduler were present, and delivery count was zero. The script stopped the services.
+
 ## Linux cloud rehearsal · 2026-12-14
 
 On Debian 13 x86-64 with rootless Docker 29.9.2, Compose 2.40.3 and Chromium 156, the first clean build fetched the base images and Debian packages. The RubyGems request during Bundler installation returned HTTP 403. There is no successful uncached time for the unmodified online install on this host.
