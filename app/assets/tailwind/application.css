@@ -2,6 +2,8 @@
 @source "../../views";
 .restore-review { padding: .7rem 1rem; background: #fff3d5; color: #633803; border-bottom: 1px solid #e4bd76; text-align: center; overflow-wrap: anywhere; }
 .restore-review strong { margin-inline-end: .5rem; }
+.restore-review small { display: block; margin-top: .15rem; font-size: .875rem; text-wrap: balance; }
+.restore-review time { display: inline-block; font-variant-numeric: tabular-nums; }
 
 @layer base {
   body { font: 1rem/1.5 system-ui, sans-serif; color: #162332; }

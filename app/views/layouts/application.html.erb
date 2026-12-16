@@ -12,7 +12,14 @@
 <body>
   <% if ENV["RELAYMILL_RESTORE_REVIEW"] == "1" && Broadcasts.dispatch_paused? %>
     <% review_locale = content_for(:page_language).presence || I18n.locale %>
-    <aside class="restore-review"><strong><%= t("entry.restore_review", locale: review_locale) %></strong> <%= t("entry.restore_note", locale: review_locale) %></aside>
+    <aside class="restore-review">
+      <strong><%= t("entry.restore_review", locale: review_locale) %></strong> <%= t("entry.restore_note", locale: review_locale) %>
+      <% if (checkpoint = Rails.application.config.x.restore_review.checkpoint_at&.getutc) %>
+        <small><%= t("entry.restore_replayed", locale: review_locale) %> <time datetime="<%= checkpoint.iso8601(6) %>"><%= checkpoint.strftime("%F %T UTC") %></time></small>
+      <% else %>
+        <small><%= t("entry.restore_base", locale: review_locale) %></small>
+      <% end %>
+    </aside>
   <% end %>
   <% if flash[:alert] %><p role="alert"><%= flash[:alert] %></p><% end %>
   <%= yield %>

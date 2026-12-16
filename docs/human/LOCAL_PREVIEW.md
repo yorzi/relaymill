@@ -62,6 +62,12 @@ After the matching host verifies the snapshot, original keys and engine, it can 
 
 Run `bin/rails test test/preview_stores_test.rb test/workspace_guide_test.rb` with isolated test storage. Check retained contact and operator rows, new sign-in, existing destination refusal and failed copy cleanup. The paired review host sets `RELAYMILL_RESTORE_REVIEW=1` with dispatch paused to identify the copy on the application layout in English and Chinese. The banner does not control dispatch. A normal preview has no banner. The standalone installer does not create a review or perform a cutover.
 
+### Distinguish a snapshot from a replay
+
+The paused review notice defaults to **Snapshot only**. A paired host that has replayed the supported changes and compared the retained databases with the selected signed checkpoint may set `Rails.application.config.x.restore_review.checkpoint_at` to its source finish time during boot. The notice then shows **Changes replayed** with that UTC time. The timestamp records the source checkpoint. It cannot establish whether newer provider events or backups exist.
+
+Run `bin/rails test test/workspace_guide_test.rb`. Verify both states in Chinese and English, including a page declaring its own locale, conversion from an offset to UTC and no notice outside review mode. The browser check and the replay itself require a matching private package.
+
 ## Keep the running port on reinstall
 
 After opening a new shell, run `./install.sh --status` and check the proxy binding. If the preview already runs on 18443, restore that setting before retrying.

@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-08 — Distinguish a snapshot from replayed changes in the review notice
+
+The [review notice](LOCAL_PREVIEW.md#distinguish-a-snapshot-from-a-replay) defaults to a snapshot and shows the source checkpoint in UTC only when supplied by the paired host. Thirteen focused cases and 251 assertions passed. The full suite passed 336 tests and 7,029 assertions without skips. Zeitwerk, focused RuboCop and preview shell checks passed. Synthetic view checks only. No provider or cutover evidence.
+
 ### WORK-20261216-07 — Use the page language for a restored copy notice
 
 A Chinese draft page and the paired setup page declared Chinese but rendered an English [review notice](LOCAL_PREVIEW.md#keep-a-review-copy-on-a-dedicated-volume) with Core 5ca466f. The layout now uses the declared page language when present. The added draft regression failed before the fix and passed after. The focused suite passed 13 tests and 236 assertions. All 336 Core tests and 7,014 assertions, Zeitwerk, focused RuboCop and preview shell checks passed without skips. Rebuild the paired image before repeating browser acceptance.

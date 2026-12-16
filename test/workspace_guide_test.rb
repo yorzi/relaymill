@@ -27,20 +27,37 @@ class WorkspaceGuideTest < ActionDispatch::IntegrationTest
 
   test "a paused restore identifies itself on the workspace and login pages in both languages" do
     previous = ENV.delete("RELAYMILL_RESTORE_REVIEW")
+    review = Rails.application.config.x.restore_review
+    original = review.checkpoint_at
+    review.checkpoint_at = nil
     get root_path
     assert_select ".restore-review", count: 0
     ENV["RELAYMILL_RESTORE_REVIEW"] = "1"
     get root_path
     assert_select ".restore-review", text: /Restored copy.*Dispatch paused/
+    assert_select ".restore-review small", text: /Snapshot only/
+    assert_select ".restore-review time", count: 0
     @user.update!(locale: "zh-CN")
     get root_path
     assert_select ".restore-review", text: /恢复副本.*投递已暂停/
     get workspace_draft_proposals_path(@workspace)
     assert_response :success
     assert_select 'html[lang="zh-CN"] .restore-review', text: /恢复副本.*投递已暂停/
+    assert_select ".restore-review small", text: /仅含快照/
+    review.checkpoint_at = Time.iso8601("2026-12-16T14:30:12.345678+08:00")
     get new_session_path(locale: "zh-CN")
     assert_select ".restore-review", text: /恢复副本/
+    assert_select ".restore-review small", text: /已重放变更.*检查点/
+    assert_select '.restore-review time[datetime="2026-12-16T06:30:12.345678Z"]', text: "2026-12-16 06:30:12 UTC"
+    get new_session_path(locale: "en")
+    assert_select ".restore-review small", text: /Changes replayed.*checkpoint/
+    assert_select ".restore-review time", text: "2026-12-16 06:30:12 UTC"
+    assert_select ".restore-review small", text: /Snapshot only/, count: 0
+    ENV["RELAYMILL_RESTORE_REVIEW"] = "0"
+    get root_path
+    assert_select ".restore-review", count: 0
   ensure
+    review.checkpoint_at = original
     ENV["RELAYMILL_RESTORE_REVIEW"] = previous
   end
 
