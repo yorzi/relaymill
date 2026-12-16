@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-13 — Preserve the receipt order used by retained recovery engines
+
+The original private recovery comparison failed on Core `6ba6231` because the shared receipt extraction removed `Ses::Receipt::PRIORITY`. Restored the original name as an alias to the single frozen order. [Regression and paired checks](../../RE_ENTRY.md#verify-a-mounted-broadcast-sender) passed with the retained private `22ed01c` source and the new engine. Both replayed the same synthetic changes twice. Core passed 341 tests, 7,084 assertions, eager loading and eight-file formatting. No production restore.
+
 ### WORK-20261216-12 — Bind approved broadcast extensions to a scoped feedback route
 
 [The broadcast extension checks](../../RE_ENTRY.md#verify-a-mounted-broadcast-sender) passed 125 focused tests and 2,039 assertions. Hosted extensions default to tests only. Broadcast qualification binds feedback and channel revision to the submitted intent. SES and extensions share receipt ordering and suppression. Existing sequence restrictions remain. Full suite passed 340 tests with 7,082 assertions. Eager loading and formatting passed. No live service evidence.

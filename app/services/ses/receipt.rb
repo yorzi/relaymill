@@ -1,5 +1,8 @@
 module Ses
   class Receipt
+    # Retained Pro and Omni engines use this name when replaying a backup.
+    PRIORITY = Broadcasts::ProviderReceipt::PRIORITY
+
     def self.valid_message_id?(value)
       value.is_a?(String) && value.bytesize.between?(1, 256) && value.match?(/\A[!-~]+\z/)
     end

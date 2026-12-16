@@ -36,6 +36,11 @@ class DiagnosticSenderTest < ActiveSupport::TestCase
       credentials: { "binding" => "fixture" })
   end
 
+  test "retained engines can replay receipt changes through the original SES order" do
+    assert_equal %w[unknown provider_accepted delivered bounced complained], Ses::Receipt::PRIORITY
+    assert_same Broadcasts::ProviderReceipt::PRIORITY, Ses::Receipt::PRIORITY
+  end
+
   test "only installed senders with matching bindings can be saved" do
     assert_predicate @account, :valid?
     @account.credentials = { "binding" => "another workspace" }
