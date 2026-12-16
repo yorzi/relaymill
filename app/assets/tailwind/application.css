@@ -130,6 +130,15 @@
 .mcp-access li > div { flex: 1 1 18rem; }
 .mcp-access li form { margin: 0; }
 .mcp-access li button { color: #87341e; min-height: 2.75rem; }
+.mcp-issued { margin-block: 1rem; border-block: 1px solid #cedbd5; padding-block: 1rem; overflow-wrap: anywhere; }
+.mcp-issued > p:first-child { margin-bottom: .5rem; }
+.mcp-operations { margin-top: .5rem; font-size: .95rem; }
+.mcp-operations > div { display: flex; flex-wrap: wrap; gap: .15rem .75rem; padding-block: .2rem; }
+.mcp-operations dt { flex: 0 0 9rem; font-weight: 600; }
+.mcp-operations dd { flex: 1 1 12rem; }
+.mcp-operations .granted { color: #155843; }
+.mcp-operations .unavailable { color: #78371b; }
+.mcp-operations .not-granted { color: #4b615a; }
 .mcp-access code { display: block; margin-block: 1rem; padding: 1rem; border-radius: .4rem; background: #eff5f1; user-select: all; }
 .contact-detail .profile-heading, .contact-directory li, .contact-detail .profile-actions { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem 1rem; }
 .contact-detail .profile-heading { margin: .75rem 0; }

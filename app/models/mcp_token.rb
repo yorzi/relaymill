@@ -82,9 +82,10 @@ class McpToken < ApplicationRecord
         raise ActiveRecord::RecordNotFound unless writable && ENV["RELAYMILL_RESTORE_REVIEW"] != "1"
       end
       raw = "rm_" + SecureRandom.urlsafe_base64(32)
-      create!(membership: membership, workspace: membership.workspace, user: membership.user, token_digest: Digest::SHA256.hexdigest(raw),
+      issued = create!(membership: membership, workspace: membership.workspace, user: membership.user, token_digest: Digest::SHA256.hexdigest(raw),
         writable: writable, broadcast_submission: broadcast_submission.equal?(true),
         broadcast_scheduling: broadcast_scheduling.equal?(true), expires_at: 30.days.from_now)
+      yield issued if block_given?
       raw
     end
   end

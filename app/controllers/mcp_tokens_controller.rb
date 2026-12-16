@@ -13,7 +13,7 @@ class McpTokensController < ApplicationController
       return redirect_to workspace_mcp_tokens_path(@workspace), status: :see_other, notice: t("mcp_access.invalid")
     end
 
-    @raw = McpToken.issue!(current_membership, writable: writable, **choices)
+    @raw = McpToken.issue!(current_membership, writable: writable, **choices) { |token| @token = token }
     response.set_header("Cache-Control", "no-store")
     render :created, status: :created
   end

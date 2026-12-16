@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261217-02 — Show selected and available MCP operations separately
+
+The one-time personal token page now confirms its workspace, access and expiry. [The shared summary](ASSISTED_DRAFTS.md#check-the-issued-token-and-its-current-permissions) distinguishes a suspended operation from one never granted. Corrected the label for draft suggestions alongside scheduling. Checked role changes, OAuth choices, four browser widths, the full suite and log privacy. Existing credentials and approval rules are unchanged.
+
 ### WORK-20261217-01 — Exercise native registration and default tools from the Python SDK
 
 Added [an optional second SDK check](ASSISTED_DRAFTS.md#check-a-second-sdk-with-native-oauth). Fixed the fixture to wait for the consent callback on the inherited socket. Three runs passed with separate workspaces, one suggestion per credential and the restore check. The Ruby SDK and concurrent checks passed. After correcting the isolated test environment, 51 Rails tests passed with 1,228 assertions. No runtime dependency or consent changes.

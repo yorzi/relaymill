@@ -11,6 +11,20 @@ try {
   page.setDefaultTimeout(6000)
   await page.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort())
   const click = name => page.getByRole("button", { name }).click()
+  const issued = async scheduling => {
+    // Never capture a screenshot while the one-time value is visible.
+    const details = page.locator(".mcp-issued")
+    await details.locator("time[datetime]").waitFor()
+    assert.equal(await details.locator("bdi").innerText(), "Workspace")
+    assert.equal(await details.locator(".not-granted").count(), scheduling ? 1 : 2)
+    assert.equal(await details.locator(".granted").count(), scheduling ? 1 : 0)
+    if (scheduling) await details.locator(".granted").filter({ hasText: /Granted · Schedule an approved/ }).waitFor()
+    for (const width of [320, 390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 844 })
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    }
+    await page.setViewportSize({ width: 390, height: 844 })
+  }
   const accessList = async (locale, title, label) => {
     await page.getByRole("heading", { name: title, exact: true }).waitFor()
     assert.equal(await page.locator("html").getAttribute("lang"), locale)
@@ -54,6 +68,7 @@ try {
   assert(!await submit.isChecked() && await schedule.isChecked())
   const workspace_id = Number(new URL(page.url()).pathname.split("/")[2])
   await click("Create token")
+  await issued(true)
   const bearer = await page.locator("code").innerText()
   const call = async (name, args) => {
     const response = await fetch(origin + "/mcp", {
@@ -90,6 +105,7 @@ try {
   assert.equal(await page.getByRole("button", { name: "创建令牌" }).evaluate(el => el === document.activeElement), true)
   await page.keyboard.press("Enter")
   await page.getByRole("heading", { name: "请立即保存令牌" }).waitFor()
+  await issued(false)
   assert.equal(await page.locator("html").getAttribute("lang"), "zh-CN")
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await page.getByRole("link", { name: "返回 MCP 访问" }).press("Enter")
@@ -99,6 +115,7 @@ try {
   await page.getByRole("status").filter({ hasText: /已撤销/ }).waitFor()
   await page.getByText("你在此工作区暂无有效令牌。").waitFor()
   console.log("PASS bilingual access list at three widths and Chinese keyboard return to an empty list")
+  console.log("PASS English schedule-only and Chinese read-only token summaries at four widths")
   await page.goto(origin)
   await page.getByRole("button", { name: "English" }).press("Enter")
   await page.getByRole("link", { name: "Draft suggestions" }).waitFor()

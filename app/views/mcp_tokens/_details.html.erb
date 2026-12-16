@@ -1,0 +1,26 @@
+<% base = if token.read_allowed?
+     token.write_allowed? ? :write : :read_only
+   elsif token.write_allowed?
+     token.broadcast_allowed?(:schedule) ? :suggest : :suggest_only
+   else
+     :inactive
+   end %>
+<strong>#<%= token.id %> · <%= t("mcp_access.#{base}") %></strong>
+<dl class="mcp-operations">
+  <% { submit: token.broadcast_submission?, schedule: token.broadcast_scheduling? }.each do |action, selected| %>
+    <div>
+      <dt><%= t("mcp_access.#{action}_label") %></dt>
+      <% if token.broadcast_allowed?(action) %>
+        <dd class="granted"><%= t("mcp_access.granted", action: t("mcp_access.#{action}")) %></dd>
+      <% elsif selected %>
+        <dd class="unavailable"><%= t("mcp_access.unavailable") %></dd>
+      <% else %>
+        <dd class="not-granted"><%= t("mcp_access.not_granted") %></dd>
+      <% end %>
+    </div>
+  <% end %>
+</dl>
+<% if token.writable? && !token.write_allowed? %>
+  <p class="profile-context"><%= t("mcp_access.limited") %></p>
+<% end %>
+<p class="profile-context"><%= t("mcp_access.expires") %> <time datetime="<%= token.expires_at.utc.iso8601 %>"><%= token.expires_at.utc %></time></p>

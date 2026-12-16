@@ -54,6 +54,14 @@ Run `bin/rails test test/draft_proposals_test.rb` with disposable test databases
 
 Third-party desktop clients, live model quality, streaming and provider-specific model compatibility require separate checks.
 
+### Check the issued token and its current permissions
+
+On the one-time save page, check the workspace name and ID, token number, base access and UTC expiry. **Submit for review** and **Schedule** are independent. **Granted** lists the action currently available. **Not granted** means it was never selected. **Granted, currently unavailable** preserves the selection while the current role, linked OAuth decision or recovery mode prevents the operation. An eligible editor can regain a role-dependent permission if the role is restored. Revoke the token to end that grant. An existing schedule needs separate action.
+
+Use isolated test storage and compiled assets. Run `bin/rails test test/draft_proposals_test.rb test/mcp_oauth_test.rb`, then `bundle exec bin/test-browser-s0 --assistant` and `bundle exec bin/test-browser-s0 --mcp-consent`. Check all four combinations, then demote and restore the member. Confirm that a linked OAuth decision can withhold submission without affecting scheduling. A write-only grant with scheduling must show both suggestions and scheduling. A revoked token must disappear. Never take screenshots of the one-time value.
+
+On 2026-12-17, three regression checks reproduced the unclear status or base label before the fix. Chromium checked the English personal token with scheduling as its only optional operation and the Chinese counts-only token at 320, 390, 768 and 1280 pixels. Both fit without horizontal scrolling. Keyboard navigation, the separate native consent test and the bilingual token list passed. The [five focused files](#check-simultaneous-submission-and-scheduling-requests) passed with 51 tests and 1,296 assertions. The full suite passed with 397 tests and 8,403 assertions. Its log check covered 189 synthetic values across 26 categories. This is source-host evidence. Installed releases retain their own screens.
+
 ### Check native client registration in the application
 
 The main Rails host can now register a public MCP client in a disposable instance. Registration stores the issuer, display name, supported scopes and exact callback list. A client ID gives no user, workspace, token or tool access. Existing workspace tokens continue to work. The host advertises the native authorization-code flow only at its configured issuer. The separate S0 fixture still uses probe tools.

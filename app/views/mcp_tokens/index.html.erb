@@ -31,21 +31,7 @@
             <% if token.oauth_access_token %>
               <p class="profile-context">OAuth · <bdi><%= token.oauth_access_token.application.name %></bdi></p>
             <% end %>
-            <% if token.read_allowed? %>
-              <strong>#<%= token.id %> · <%= t(token.write_allowed? ? "mcp_access.write" : "mcp_access.read_only") %></strong>
-            <% else %>
-              <strong>#<%= token.id %> · <%= t(token.write_allowed? ? "mcp_access.suggest_only" : "mcp_access.inactive") %></strong>
-            <% end %>
-            <% if token.broadcast_submission? %>
-              <p><%= t("mcp_access.submit") %></p>
-            <% end %>
-            <% if token.broadcast_scheduling? %>
-              <p><%= t("mcp_access.schedule") %></p>
-            <% end %>
-            <p class="profile-context"><%= t("mcp_access.expires") %> <time datetime="<%= token.expires_at.utc.iso8601 %>"><%= token.expires_at.utc %></time></p>
-            <% if token.writable? && !token.write_allowed? %>
-              <p class="profile-context"><%= t("mcp_access.limited") %></p>
-            <% end %>
+            <%= render "mcp_tokens/details", token: token %>
           </div>
           <%= button_to t("mcp_access.revoke", id: token.id), workspace_mcp_token_path(@workspace, token), method: :delete %>
         </li>

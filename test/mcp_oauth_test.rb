@@ -112,6 +112,10 @@ class McpOauthTest < ActionDispatch::IntegrationTest
     access = Doorkeeper::AccessToken.sole
     access.update!(broadcast_submission: false)
     assert_equal %w[schedule_broadcast suggest_email_draft workspace_summary], result(rpc("tools/list"))["tools"].pluck("name").sort
+    get workspace_mcp_tokens_path(@editor.workspace)
+    assert_select "li .mcp-operations .unavailable", "Granted, currently unavailable"
+    assert_select "li .mcp-operations .granted", text: /Schedule an approved/
+    assert_select "li .mcp-operations dd", text: /eligible count/, count: 0
     assert_equal 200, revoke(@fields[:client_id]).status
     assert_raises(ActiveRecord::IrreversibleMigration) { AddBroadcastChoicesToMcp.new.down }
   end
@@ -128,6 +132,10 @@ class McpOauthTest < ActionDispatch::IntegrationTest
     grant(scope: "mcp:write", broadcast_scheduling: "1")
     obtain
     assert_equal %w[schedule_broadcast suggest_email_draft workspace_summary], result(rpc("tools/list"))["tools"].pluck("name").sort
+    get workspace_mcp_tokens_path(@editor.workspace)
+    assert_select "li strong", text: /Suggest drafts$/
+    assert_select "li strong", text: /only/, count: 0
+    assert_select "li .mcp-operations .granted", text: /Schedule an approved/
   end
 
   test "read scope only, specific resource, exact issuer, and a short expiry" do

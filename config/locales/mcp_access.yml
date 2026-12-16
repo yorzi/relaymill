@@ -6,6 +6,12 @@ en:
     read: Read counts
     read_only: Read counts only
     suggest_only: Suggest drafts only
+    suggest: Suggest drafts
+    submit_label: Submit for review
+    schedule_label: Schedule
+    granted: "Granted · %{action}"
+    unavailable: Granted, currently unavailable
+    not_granted: Not granted
     inactive: No permissions in your current role
     write: Read counts and suggest drafts
     optional: Optional email permissions
@@ -32,6 +38,12 @@ zh-CN:
     read: 查看数量
     read_only: 仅查看数量
     suggest_only: 仅提出草稿建议
+    suggest: 提出草稿建议
+    submit_label: 提交审核
+    schedule_label: 排期
+    granted: "已授权 · %{action}"
+    unavailable: 已授权，当前不可用
+    not_granted: 未授权
     inactive: 当前角色下无可用权限
     write: 查看数量并提出草稿建议
     optional: 可选邮件权限

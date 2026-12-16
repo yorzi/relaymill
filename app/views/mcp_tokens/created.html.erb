@@ -4,6 +4,13 @@
 <main class="contact-detail mcp-access" lang="<%= I18n.locale %>" data-turbo-temporary>
   <h1><%= t("mcp_access.save") %></h1>
   <p><%= t("mcp_access.private") %></p>
-  <code><%= @raw %></code>
+  <code dir="ltr"><%= @raw %></code>
+  <div class="mcp-issued">
+    <p><bdi><%= @workspace.name %></bdi> · ID <%= @workspace.id %></p>
+    <%= render "mcp_tokens/details", token: @token %>
+    <% if @token.broadcast_allowed?(:schedule) %>
+      <p class="profile-impact"><%= t("mcp_access.impact") %></p>
+    <% end %>
+  </div>
   <p><%= link_to t("mcp_access.back"), workspace_mcp_tokens_path(@workspace), data: { turbo: false } %></p>
 </main>
