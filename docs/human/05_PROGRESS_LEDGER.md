@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-35 — Exercise concurrent MCP operations with independently granted permissions
+
+A [loopback HTTP client](ASSISTED_DRAFTS.md#check-simultaneous-submission-and-scheduling-requests) completed discovery, registration and native authorization. Paired server requests kept the tool lists distinct and produced one human review request and one committed schedule. Repeated the check in three fresh stores and verified both official SDK profiles. No delivery or queue work was created.
+
 ### WORK-20261216-34 — Verify the corrected migration in a fresh native preview
 
 The [five-boot replay](UPGRADE_DRILL.md#recheck-access-with-two-native-images) with the corrected image kept old choices intact and verified the reconciled snapshot after restart. Checked the [amd64 archive and two image IDs](LOCAL_PREVIEW.md#native-migration-correction--2026-12-16) against the clean revision. The four-store upgrade and separate fallback preserved both encrypted contacts and the later unsubscribe. Chromium reopened the paused loopback installation. No delivery or live OAuth integration.

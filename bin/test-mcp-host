@@ -1,12 +1,13 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Use the locked SDK against the real Rails tools and only disposable storage.
+# Use the locked SDK or an independent HTTP client against disposable Rails storage.
 require "tmpdir"
 require "securerandom"
 
-abort "Usage: bin/test-mcp-host [--schedules]" unless ARGV.empty? || ARGV == [ "--schedules" ]
-schedules = ARGV.shift == "--schedules"
+abort "Usage: bin/test-mcp-host [--schedules | --concurrent]" unless [ [], [ "--schedules" ], [ "--concurrent" ] ].include?(ARGV)
+schedules = ARGV.first == "--schedules"
+concurrent = ARGV.shift == "--concurrent"
 Dir.chdir(File.expand_path("..", __dir__))
 ENV["RAILS_ENV"] = "test"
 ENV["RELAYMILL_PAUSE_DISPATCH"] = "1"
@@ -21,14 +22,20 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
   require "rack/test"
   require_relative "../test/support/test_log_audit"
 
-  if schedules
+  if schedules || concurrent
     require_relative "../test/support/mcp_broadcast_fixture"
-    candidate = McpBroadcastFixture.new
+    candidate = McpBroadcastFixture.new if schedules
+  end
+
+  if concurrent
+    require_relative "../test/support/mcp_concurrent_fixture"
+    pairs = McpConcurrentFixture.new
   end
 
   phase = "start"
   observed = []
   server = Puma::Server.new(lambda do |env|
+    pairs&.arrive(env["HTTP_X_TEST_PAIR"])
     result = Rails.application.call(env)
     observed << [ env.fetch("REQUEST_METHOD"), env.fetch("PATH_INFO"), result.first ]
     result
@@ -44,7 +51,8 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
     TestLogAudit.watch(:password, password)
     actor = User.create!(email_address: "studio@example.test", password: password)
     first, second = %w[Studio Gallery].map { |name| Workspace.create!(name: name).memberships.create!(user: actor, role: "editor") }
-    personal = McpToken.issue!(first, writable: true, broadcast_submission: schedules, broadcast_scheduling: schedules)
+    author = concurrent ? pairs.author_for(second.workspace) : first
+    personal = McpToken.issue!(author, writable: true, broadcast_submission: schedules || concurrent, broadcast_scheduling: schedules)
     TestLogAudit.watch(:personal, personal)
 
     exercise = lambda do |transport, member, other|
@@ -73,7 +81,7 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
 
     phase = "personal bearer"
     resource = "#{origin}/mcp"
-    exercise.call(MCP::Client::HTTP.new(url: resource, headers: { "Authorization" => "Bearer #{personal}" }), first, second)
+    exercise.call(MCP::Client::HTTP.new(url: resource, headers: { "Authorization" => "Bearer #{personal}" }), first, second) unless concurrent
     phase = "member login"
     browser = Rack::Test::Session.new(Rack::MockSession.new(Rails.application, URI(origin).authority))
     browser.get("#{origin}/session/new")
@@ -92,13 +100,13 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
 
       form = Nokogiri::HTML(browser.last_response.body)
       fields = form.css("input[type=hidden]").to_h { |input| [ input["name"], input["value"] ] }
-      if schedules
+      if schedules || concurrent
         boxes = form.css(".mcp-choices input[type=checkbox]")
         raise unless boxes.map { |box| box["name"] } == %w[broadcast_submission broadcast_scheduling]
         boxes.each do |box|
           raise if box["checked"]
 
-          fields[box["name"]] = box["value"]
+          fields[box["name"]] = box["value"] if schedules || box["name"] == "broadcast_scheduling"
         end
       end
       browser.post("#{origin}/oauth/authorize", fields.merge("membership_id" => second.id, "decision" => "allow"))
@@ -114,11 +122,20 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
       TestLogAudit.watch(:callback, *result)
       phase = "SDK exchange and tools"
     end
-    provider = MCP::Client::OAuth::Provider.new(redirect_uri: callback,
-      client_metadata: { client_name: "Local SDK", redirect_uris: [ callback ], grant_types: [ "authorization_code" ],
-        response_types: [ "code" ], token_endpoint_auth_method: "none", scope: McpOauth::SCOPES.join(" ") },
-      redirect_handler: consent, callback_handler: -> { result })
-    exercise.call(MCP::Client::HTTP.new(url: resource, oauth: provider), second, first)
+    if concurrent
+      phase = "independent client"
+      pairs.exercise!(origin, personal, author, second, first, callback) do |url|
+        consent.call(url)
+        phase = "concurrent operations"
+        result
+      end
+    else
+      provider = MCP::Client::OAuth::Provider.new(redirect_uri: callback,
+        client_metadata: { client_name: "Local SDK", redirect_uris: [ callback ], grant_types: [ "authorization_code" ],
+          response_types: [ "code" ], token_endpoint_auth_method: "none", scope: McpOauth::SCOPES.join(" ") },
+        redirect_handler: consent, callback_handler: -> { result })
+      exercise.call(MCP::Client::HTTP.new(url: resource, oauth: provider), second, first)
+    end
 
     phase = "protocol and side effects"
     expected = [ [ "POST", "/mcp", 401 ], [ "GET", "/.well-known/oauth-protected-resource/mcp", 200 ],
@@ -129,7 +146,11 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
 
     server.stop(true)
     server = nil
-    if schedules
+    if concurrent
+      pairs.verify!
+      TestLogAudit.verify!
+      puts "PASS independent client, concurrent lists, one request and one schedule, separate actors, zero jobs or sends"
+    elsif schedules
       raise unless DraftProposal.none? && Broadcast.count == 2 && BroadcastApproval.count == 2 && SolidQueue::Job.none?
       raise unless BroadcastApproval.where(status: "revoked", schedule_state: "scheduled").count == 2
       TestLogAudit.verify!
@@ -144,7 +165,7 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
     end
   rescue StandardError => error
     # Never print HTTP exceptions, callback contents or member credentials.
-    abort "Host SDK check failed during #{phase} (#{error.class.name})"
+    abort "Host MCP check failed during #{phase} (#{error.class.name})"
   ensure
     server&.stop(true)
     ActiveRecord::Base.connection_handler.clear_all_connections!

@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S0/S1 · FR-06-AC-01 and FR-06-AC-02 partial · independent client | [Pair the requests](../human/ASSISTED_DRAFTS.md#check-simultaneous-submission-and-scheduling-requests) for separate grants, duplicate submissions and duplicate schedules. | PASS · CLOUD · WORK-20261216-35 · Three isolated runs, distinct actors and one committed schedule per run. Desktop clients and real delivery remain untested. |
 | S4 · FR-08-AC-01 and NFR-03 partial · migration correction | [Reproduce the source and packaged upgrade](../human/LOCAL_PREVIEW.md#native-migration-correction--2026-12-16), check both image IDs, then reopen the local encrypted sample. | PASS · CLOUD · WORK-20261216-34 · Local HTTPS only. No public VPS or live credentials. |
 | S1/S4 · FR-06 and FR-08 partial · earlier migration history | [Check both schema states](../human/UPGRADE_DRILL.md#check-the-optional-permission-migration), existing choices, refusal and fallback | PASS · CLOUD · WORK-20261216-33 · IMPLEMENTATION_BUG corrected in source. New package and live upgrade not covered |
 | S1/S4 · FR-06 and FR-08 partial · access reconciliation | [Repeat all five boots](../human/UPGRADE_DRILL.md#recheck-access-with-two-native-images) in source and on two pinned application images | PASS · CLOUD · WORK-20261216-32 · Synthetic credentials and separate SQLite captures. Live cutover and client behavior remain unverified |

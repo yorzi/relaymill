@@ -125,6 +125,16 @@ The preview checks read scope, current editing rights and the separate submissio
 - A missing, pending, rejected, revoked, mismatched or superseded decision returns `approval_required`. A saved time is required. The tool never accepts a replacement time or makes an approval decision. It calls the same scheduling service as the web application, which checks the frozen scope, content and sender under lock. A stale approval can become superseded. A repeated registration preserves its actor and time.
 - For business refusals, compare `structuredContent.code` with the JSON text and check `isError`. Responses must omit recipients and message content. Check for no dispatch attempts or jobs. Both synthetic approvals are revoked before the test finishes. Registration in the test records a schedule while dispatch is paused. This does not verify third-party clients, production deployment or delivery.
 
+### Check simultaneous submission and scheduling requests
+
+Run `bundle exec bin/test-mcp-host --concurrent` with the same dependencies. The test creates fresh stores under dispatch pause. It uses a separate Ruby HTTP client on loopback, with no proxy or redirects. It checks discovery, dynamic registration, S256 exchange, protocol negotiation and the host tool lists. The test harness handles the consent form and callback in memory. Desktop integration still needs its own check.
+
+1. Give a synthetic author submission only through a new workspace token. Give a different editor scheduling only through a new native grant. Pair the two list requests at the server. Each list must contain just the base tools and its own operations. Neither credential may operate on the other workspace.
+2. Preview one unsegmented draft. Release two confirmed submissions together. Expect one pending request and one `review_active` result. Scheduling before review must return `approval_required`.
+3. Have a separate reviewer approve the frozen version in the test fixture. Release two scheduling requests together. Check both responses against the same approval, one committed transition to `scheduled`, three distinct actors, no queue jobs, no deliveries and no attempts.
+
+On 2026-12-16 all three fresh runs passed. Each log check covered eight synthetic values in five categories. Both official SDK runs above also passed. In a separate test store, run `bin/rails test test/mcp_broadcast_test.rb test/mcp_consent_test.rb test/mcp_oauth_test.rb test/mcp_registration_test.rb test/draft_proposals_test.rb`. The result was 51 tests and 1,228 assertions with no failures, errors or skips. The log check covered 147 values in seven categories.
+
 ## Record the separate approval workflow
 
 After preparing the development browser checks, run the following from Core. Playwright starts recording in a fresh signed-in context. It leaves the login screen and the recipient's private opt-out tab out of the video. Use only the synthetic fixture.
