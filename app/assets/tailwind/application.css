@@ -115,6 +115,8 @@
 .contact-detail { max-width: 44rem; color: #19322c; overflow-wrap: anywhere; }
 .mcp-access h1 { margin-block: .75rem; line-height: 1.25; }
 .mcp-access h2 { font-size: 1.2rem; font-weight: 650; margin-block: 1.75rem .6rem; }
+.mcp-access #schedule-reminder { display: block; margin-block: .35rem 1rem; }
+.mcp-access #schedule-reminder a { display: block; width: fit-content; margin-top: .25rem; }
 .mcp-access > form, .mcp-access li { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; }
 .mcp-access > form label { flex-basis: 100%; }
 .mcp-access select { min-width: 0; max-width: 100%; flex: 1 1 18rem; border: 1px solid #91ada2; border-radius: .4rem; padding: .55rem; }

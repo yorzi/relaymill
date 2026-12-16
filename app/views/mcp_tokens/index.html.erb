@@ -4,8 +4,12 @@
 <main class="contact-detail mcp-access" lang="<%= I18n.locale %>">
   <%= link_to @workspace.name, root_path %>
   <h1><%= t("workspace_home.mcp") %></h1>
+  <% schedule_revoked = flash[:notice].present? && flash[:mcp_schedule_workspace] == @workspace.id %>
   <% if flash[:notice] %>
-    <p role="status" tabindex="-1" autofocus data-turbo-temporary><%= flash[:notice] %></p>
+    <p role="status" tabindex="-1" autofocus data-turbo-temporary>
+      <%= flash[:notice] %>
+      <%= render "schedule_reminder" if schedule_revoked %>
+    </p>
   <% end %>
   <p><%= t("mcp_access.connection", endpoint: "/mcp", id: @workspace.id) %></p>
   <p id="access-limits" class="profile-impact"><%= t("mcp_access.limits") %></p>
@@ -21,6 +25,9 @@
     <%= f.submit t("mcp_access.create") %>
   <% end %>
   <h2><%= t("mcp_access.active") %></h2>
+  <% if !schedule_revoked && @tokens.any?(&:broadcast_scheduling?) %>
+    <p><%= render "schedule_reminder" %></p>
+  <% end %>
   <% if @tokens.empty? %>
     <p class="profile-context"><%= t("mcp_access.empty") %></p>
   <% else %>
@@ -33,7 +40,8 @@
             <% end %>
             <%= render "mcp_tokens/details", token: token %>
           </div>
-          <%= button_to t("mcp_access.revoke", id: token.id), workspace_mcp_token_path(@workspace, token), method: :delete %>
+          <%= button_to t("mcp_access.revoke", id: token.id), workspace_mcp_token_path(@workspace, token),
+                        method: :delete, aria: { describedby: ("schedule-reminder" if token.broadcast_scheduling?) } %>
         </li>
       <% end %>
     </ul>

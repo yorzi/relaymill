@@ -156,6 +156,21 @@ class McpOauthTest < ActionDispatch::IntegrationTest
     assert_empty McpToken.active
   end
 
+  test "revoking scheduling access from the app list keeps the workspace schedule reminder" do
+    grant(scope: "mcp:write", broadcast_scheduling: "1")
+    obtain
+    get workspace_mcp_tokens_path(@editor.workspace)
+    assert_select "button[aria-describedby=schedule-reminder]", count: 1
+    delete workspace_mcp_token_path(@editor.workspace, McpToken.sole), params: { authenticity_token: csrf }
+    assert_response :see_other
+    follow_redirect!
+    assert_select "[role=status] #schedule-reminder", text: /does not cancel existing schedules/
+    assert_select "#schedule-reminder a[href=?]", workspace_guide_path(@editor.workspace, anchor: "scheduled-broadcasts")
+    assert Doorkeeper::AccessToken.sole.revoked?
+    assert_equal 401, rpc("tools/list").status
+    assert_empty Broadcast.all
+  end
+
   test "the member can revoke a suggestion-only app from the workspace before saving" do
     grant(scope: "mcp:write")
     obtain
@@ -164,10 +179,13 @@ class McpOauthTest < ActionDispatch::IntegrationTest
     get workspace_mcp_tokens_path(@editor.workspace)
     assert_response :ok
     assert_select "li", text: /Suggest drafts only/
+    assert_select "#schedule-reminder", count: 0
     assert_select "bdi", "Example <script>"
     assert_not_includes response.body, @raw
     delete workspace_mcp_token_path(@editor.workspace, McpToken.sole), params: { authenticity_token: csrf }
     assert_response :see_other
+    follow_redirect!
+    assert_select "#schedule-reminder", count: 0
     assert Doorkeeper::AccessToken.sole.revoked?
     assert_equal 401, rpc("tools/list").status
     assert_raises(DraftProposal::Unavailable) { DraftProposal.sole.resolve!(@editor, confirm: true) }

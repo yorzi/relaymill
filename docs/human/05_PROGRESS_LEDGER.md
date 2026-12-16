@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261217-03 — Link revocation of scheduling access to waiting broadcasts
+
+The token list and revocation confirmation explain why an existing schedule can still start. [Checked both types of grant](ASSISTED_DRAFTS.md#check-saved-schedules-after-revoking-access) and followed the link to the current workspace in English and Simplified Chinese. The guide now shows an empty list message even when dispatch is active. No approval, permission or scheduling behavior changed.
+
 ### WORK-20261217-02 — Show selected and available MCP operations separately
 
 The one-time personal token page now confirms its workspace, access and expiry. [The shared summary](ASSISTED_DRAFTS.md#check-the-issued-token-and-its-current-permissions) distinguishes a suspended operation from one never granted. Corrected the label for draft suggestions alongside scheduling. Checked role changes, OAuth choices, four browser widths, the full suite and log privacy. Existing credentials and approval rules are unchanged.

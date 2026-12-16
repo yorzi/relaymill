@@ -62,6 +62,16 @@ Use isolated test storage and compiled assets. Run `bin/rails test test/draft_pr
 
 On 2026-12-17, three regression checks reproduced the unclear status or base label before the fix. Chromium checked the English personal token with scheduling as its only optional operation and the Chinese counts-only token at 320, 390, 768 and 1280 pixels. Both fit without horizontal scrolling. Keyboard navigation, the separate native consent test and the bilingual token list passed. The [five focused files](#check-simultaneous-submission-and-scheduling-requests) passed with 51 tests and 1,296 assertions. The full suite passed with 397 tests and 8,403 assertions. Its log check covered 189 synthetic values across 26 categories. This is source-host evidence. Installed releases retain their own screens.
 
+### Check saved schedules after revoking access
+
+When you revoke a personal token or an app from **MCP access**, any broadcast already scheduled can still start at its saved time. If the token included scheduling, use **Review broadcasts waiting to start** above the list or in the revocation message. The link opens the broadcast guide for the same workspace. You can still check this list after a role change. The message does not say whether any broadcast was scheduled.
+
+The guide lists approved broadcasts that are still waiting, including schedules saved by other members. Check the UTC times and open the approval records. An empty list does not account for work already in progress or completed. For a rehearsal keep dispatch paused. If you need to stop a delivery, check its current state with the operator.
+
+In an isolated instance, run `bin/rails test test/workspace_guide_test.rb test/mcp_oauth_test.rb` and the compiled browser checks `bundle exec bin/test-browser-s0 --assistant` and `bundle exec bin/test-browser-s0 --workspace-guide`. Check both a personal token after a role change and a scheduling app revoked from the workspace. Check a counts-only token and a suggestion-only app separately. The scheduling reminder should disappear after the confirmation if no scheduling grants remain.
+
+On 2026-12-17 two regression checks first reproduced the missing guidance. After the change, the original schedule and another workspace's schedule survived revocation. Only the current workspace's request appeared in its guide. The tests recorded no new delivery or attempt. Chromium followed both language links by keyboard at 320 pixels, including the empty state. The full suite passed 399 tests and 8,455 assertions. The log check covered 195 synthetic values. The checks used synthetic data and local services.
+
 ### Check native client registration in the application
 
 The main Rails host can now register a public MCP client in a disposable instance. Registration stores the issuer, display name, supported scopes and exact callback list. A client ID gives no user, workspace, token or tool access. Existing workspace tokens continue to work. The host advertises the native authorization-code flow only at its configured issuer. The separate S0 fixture still uses probe tools.
@@ -119,7 +129,7 @@ Use **MCP access** for a new personal token or the app consent page for a new OA
 
 Both boxes start unchecked. Personal tokens require **Read counts and suggest drafts** to enable the boxes. A read-only OAuth request offers neither choice. A write-only request offers scheduling alone. The SDK lists and resolves tools for the current credential. Granting either choice requires an editor or administrator in the selected workspace. There is no tool for approval.
 
-**Scheduling can start delivery.** The worker can pick up an approved broadcast as soon as its saved time arrives. Revoking access prevents future calls. It does not cancel a recorded schedule. Review that broadcast separately in the application. Keep dispatch paused for all rehearsals.
+**Scheduling can start delivery.** The worker can pick up an approved broadcast as soon as its saved time arrives. Revoking access prevents future calls. It does not cancel a recorded schedule. [Review saved schedules](#check-saved-schedules-after-revoking-access) in the application. Keep dispatch paused for all rehearsals.
 
 ### Check scheduling in the isolated MCP candidate
 

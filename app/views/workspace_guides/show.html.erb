@@ -15,7 +15,7 @@
   </header>
   <h1><%= t("guide.title") %></h1>
   <p class="guide-role"><%= role %> · <%= review %></p>
-  <section class="<%= @paused ? "guide-warning" : "guide-status" %>">
+  <section id="scheduled-broadcasts" tabindex="-1" class="<%= @paused ? "guide-warning" : "guide-status" %>">
     <h2><%= state %></h2>
     <p><%= t(@paused ? "guide.hold" : "guide.live") %></p>
     <% if @scheduled.any? || params.key?(:before) %>
@@ -32,7 +32,7 @@
       <% if params.key?(:before) %>
         <%= link_to t("guide.latest"), workspace_guide_path(@workspace, locale: I18n.locale) %>
       <% end %>
-    <% elsif @paused %>
+    <% else %>
       <p><strong><%= t("guide.empty") %></strong></p>
     <% end %>
   </section>

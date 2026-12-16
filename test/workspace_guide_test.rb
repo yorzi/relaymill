@@ -189,6 +189,35 @@ class WorkspaceGuideTest < ActionDispatch::IntegrationTest
     assert_select "textarea", text: /未暂停投递/
   end
 
+  test "revoking scheduling access points to existing schedules even after a role change" do
+    waiting = scheduled(@workspace)
+    other = scheduled(@other)
+    McpToken.issue!(@member, writable: true, broadcast_scheduling: true)
+    token = McpToken.find_by!(membership: @member)
+    @member.update!(role: "viewer")
+    @user.update!(locale: "zh-CN")
+    tokens = workspace_mcp_tokens_path(@workspace)
+    get tokens
+    assert_select "button[aria-describedby=schedule-reminder]", count: 1
+    assert_select "#schedule-reminder a[href=?]", "#{@guide}#scheduled-broadcasts"
+    assert_no_difference [ "Delivery.count", "DeliveryAttempt.count", "BroadcastApproval.count" ] do
+      delete workspace_mcp_token_path(@workspace, token),
+        params: { authenticity_token: css_select('meta[name="csrf-token"]').first["content"] }
+      assert_redirected_to tokens
+      follow_redirect!
+      assert_select "[role=status] #schedule-reminder", text: /不会取消已有排期/
+      assert_select "#schedule-reminder a[href=?]", "#{@guide}#scheduled-broadcasts", text: "查看等待执行的广播"
+      assert_select "li time", count: 0
+      get @guide
+      assert_select "#scheduled-broadcasts a[href=?]", path(waiting)
+      assert_select "#scheduled-broadcasts ul li a", count: 1
+      assert_equal "scheduled", waiting.reload.schedule_state
+      assert_equal "scheduled", other.reload.schedule_state
+      get tokens
+      assert_select "#schedule-reminder", count: 0
+    end
+  end
+
   test "the review list pages only current scheduled approvals without changing delivery state" do
     approvals = Array.new(11) { scheduled(@workspace) }
     scheduled(@other)
