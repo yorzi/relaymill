@@ -81,21 +81,30 @@ class McpEndpoint
     MCP::Tool::Response.new([ { type: "text", text: "Workspace or suggestion unavailable" } ], error: true)
   end
 
-  SERVER = MCP::Server.new(name: "relaymill", tools: [ Summary, Suggest ])
-  def self.transport(verifier)
-    MCP::Server::Transports::StreamableHTTPTransport.new(SERVER, stateless: true,
+  def initialize(server)
+    @personal = self.class.transport(server, Credential)
+    @native = self.class.transport(server, NativeCredential)
+    server.transport = @personal
+  end
+
+  def self.transport(server, verifier)
+    MCP::Server::Transports::StreamableHTTPTransport.new(server, stateless: true,
       enable_json_response: true, serve_subscriptions_listen: false, token_verifier: verifier,
       allowed_hosts: [ ENV["RELAYMILL_MCP_HOST"].presence ].compact)
   end
 
-  TRANSPORT = transport(Credential)
-  NATIVE_TRANSPORT = transport(NativeCredential)
-  SERVER.transport = TRANSPORT
+  # Existing grants cover counts and personal suggestions only. Additional
+  # tool checks run with a separate registry and never change this endpoint.
+  HOST = new(MCP::Server.new(name: "relaymill", tools: [ Summary, Suggest ]))
 
   def self.call(env)
+    HOST.call(env)
+  end
+
+  def call(env)
     issuer = McpOauth.issuer(Rack::Request.new(env))
     metadata = "#{issuer}/.well-known/oauth-protected-resource/mcp" if issuer
-    response = (issuer ? NATIVE_TRANSPORT : TRANSPORT).call(env)
+    response = (issuer ? @native : @personal).call(env)
     if issuer && response.first == 401
       response.last.close if response.last.respond_to?(:close)
       challenge = MCP::Server::OAuth::Challenge

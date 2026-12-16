@@ -5,6 +5,8 @@
 require "tmpdir"
 require "securerandom"
 
+abort "Usage: bin/test-mcp-host [--schedules]" unless ARGV.empty? || ARGV == [ "--schedules" ]
+schedules = ARGV.shift == "--schedules"
 Dir.chdir(File.expand_path("..", __dir__))
 ENV["RAILS_ENV"] = "test"
 ENV["RELAYMILL_PAUSE_DISPATCH"] = "1"
@@ -18,6 +20,16 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
   require "mcp"
   require "rack/test"
   require_relative "../test/support/test_log_audit"
+
+  if schedules
+    require_relative "../test/support/mcp_broadcast_fixture"
+    candidate = McpBroadcastFixture.new
+    endpoint = candidate.endpoint
+    Rails.application.routes.prepend do
+      match "/mcp", to: endpoint, via: %i[get post delete], format: false
+    end
+    Rails.application.reload_routes!
+  end
 
   phase = "start"
   observed = []
@@ -44,6 +56,10 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
       transport.connect(protocol_version: "2025-11-25")
       raise unless transport.server_info.fetch("protocolVersion") == "2025-11-25"
       client = MCP::Client.new(transport: transport)
+      if schedules
+        candidate.exercise!(client, member, other)
+        next
+      end
       raise unless client.tools.map(&:name).sort == %w[suggest_email_draft workspace_summary]
 
       read = ->(id) { client.call_tool(name: "workspace_summary", arguments: { workspace_id: id }).fetch("result") }
@@ -104,16 +120,24 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
     expected = [ [ "POST", "/mcp", 401 ], [ "GET", "/.well-known/oauth-protected-resource/mcp", 200 ],
       [ "GET", "/.well-known/oauth-authorization-server", 200 ], [ "POST", "/oauth/register", 201 ],
       [ "POST", "/oauth/token", 200 ], [ "POST", "/mcp", 200 ] ]
-    raise unless (expected - observed).empty? && DraftProposal.count == 2 && Broadcast.none? && Delivery.none? && BroadcastApproval.none?
+    raise unless (expected - observed).empty? && Delivery.none? && DeliveryAttempt.none?
     raise unless Doorkeeper::AccessGrant.sole.revoked? && Doorkeeper::AccessToken.sole.membership_id == second.id
 
-    phase = "isolated restoration review"
     server.stop(true)
     server = nil
-    require_relative "../test/support/mcp_restore_probe"
-    McpRestoreProbe.verify!(dir, second.id)
-    TestLogAudit.verify!
-    puts "PASS official SDK, two memberships, bearer and OAuth, exact tools, isolated suggestions and no approvals or sends"
+    if schedules
+      raise unless DraftProposal.none? && Broadcast.count == 2 && BroadcastApproval.count == 2 && SolidQueue::Job.none?
+      raise unless BroadcastApproval.where(status: "revoked", schedule_state: "scheduled").count == 2
+      TestLogAudit.verify!
+      puts "PASS isolated schedule candidate, bearer and OAuth, confirmation and approval required, no jobs or sends"
+    else
+      raise unless DraftProposal.count == 2 && Broadcast.none? && BroadcastApproval.none?
+      phase = "isolated restoration review"
+      require_relative "../test/support/mcp_restore_probe"
+      McpRestoreProbe.verify!(dir, second.id)
+      TestLogAudit.verify!
+      puts "PASS official SDK, two memberships, bearer and OAuth, exact tools, isolated suggestions and no approvals or sends"
+    end
   rescue StandardError => error
     # Never print HTTP exceptions, callback contents or member credentials.
     abort "Host SDK check failed during #{phase} (#{error.class.name})"

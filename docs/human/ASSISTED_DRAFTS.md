@@ -84,6 +84,24 @@ After approval, the client checks the returned issuer and state. It posts the au
 
 Run `bin/rails test test/mcp_oauth_test.rb test/mcp_consent_test.rb` with disposable storage. Then run `bundle exec bin/test-mcp-host`, `bundle exec bin/test-browser-s0 --mcp-consent` and `bundle exec bin/test-browser-s0 --assistant`. The first command after the Rails tests starts the real host on ephemeral loopback and uses the locked Ruby SDK. It exercises the two actual tools, different memberships for personal and OAuth credentials, discovery, registration, S256, repeat submissions and workspace isolation. Consent uses an in-process browser in that check. Chromium separately verifies the local return, exchange, proposal and member revocation. No live model or delivery service is involved.
 
+### Check scheduling in the isolated MCP candidate
+
+Run these commands from the Core checkout with the locked dependencies. Use a fresh private `RELAYMILL_STORAGE_DIR` and unset database URL overrides for the Rails tests. The SDK commands create their own disposable stores and ephemeral loopback listener. They start no workers.
+
+```sh
+RAILS_ENV=test bin/rails db:prepare
+bin/rails test test/mcp_broadcast_test.rb test/mcp_oauth_test.rb test/draft_proposals_test.rb test/broadcast_approval_test.rb
+bundle exec bin/test-mcp-host
+bundle exec bin/test-mcp-host --schedules
+```
+
+The first SDK run must list exactly the two existing tools. The second uses a separate registry in the disposable test process. It exercises the candidate `schedule_broadcast` tool with the official client, personal and native credentials, and two workspaces. The test fixture separately grants the scheduling operation to one synthetic token at a time. No request argument can grant it. Existing installations and the native consent screen still permit only counts and personal suggestions. Exposing additional operations requires a separate authorization decision.
+
+- Supply the matching `workspace_id`, `broadcast_id` and `approval_id`. The scheduling operation has a destructive hint. A read-only credential receives HTTP 403. A writable credential without the separate decision receives `action_not_granted`. A different workspace or a restored review copy returns `unavailable`.
+- Without a segment, supply the JSON boolean `confirm_all_contacts: true`. Omission or false returns `confirmation_required` before examining the approval. The SDK rejects malformed argument types. Confirmation cannot add anyone to a saved list. An empty selection never expands to the workspace.
+- A missing, pending, rejected, revoked, mismatched or superseded decision returns `approval_required`. A saved time is required. The tool never accepts a replacement time or makes an approval decision. It calls the same scheduling service as the web application, which checks the frozen scope, content and sender under lock. A stale approval can become superseded. A repeated registration preserves its actor and time.
+- For business refusals, compare `structuredContent.code` with the JSON text and check `isError`. Responses must omit recipients and message content. Check for no dispatch attempts or jobs. Both synthetic approvals are revoked before the test finishes. Registration in the test records a schedule while dispatch is paused. Live submission, client interoperability and a public scheduling grant are outside this check.
+
 ## Record the separate approval workflow
 
 After preparing the development browser checks, run the following from Core. Playwright starts recording in a fresh signed-in context. It leaves the login screen and the recipient's private opt-out tab out of the video. Use only the synthetic fixture.

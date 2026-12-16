@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-26 — Check explicit confirmation and approved schedules on an isolated MCP host
+
+The [scheduling candidate](ASSISTED_DRAFTS.md#check-scheduling-in-the-isolated-mcp-candidate) requires a separate synthetic operation grant and the existing scheduler. The normal host still lists only counts and suggestions. Omission or false yields a structured confirmation error for unsegmented broadcasts. Malformed booleans are SDK tool errors, as corrected in the fixture alongside a missing synthetic identity. Tested rejected, revoked and stale decisions, changed membership, duplicate registration and paused recovery. Both official SDK runs and two browser checks passed. Focused tests passed 44 runs and 766 assertions. All 376 tests passed with 7,825 assertions and a clean 118-value log audit. No dispatch or public scheduling access.
+
 ### WORK-20261216-25 — Rehearse an OAuth revocation recorded after a snapshot
 
 Extended the [official SDK check](UPGRADE_DRILL.md#check-oauth-decisions-after-a-snapshot) with a separate test-only primary database copy. The source revocation happened after capture. Restore review withheld the old native credential and blocked confirmation of its outstanding suggestion. Explicitly applying the matching synthetic decision kept the credential revoked after review. The local SDK, two memberships, log audit and changed-file lint passed. This drill leaves production reconciliation and eventual reactivation to a separately authorized cutover.
