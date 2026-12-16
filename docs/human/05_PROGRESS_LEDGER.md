@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-34 — Verify the corrected migration in a fresh native preview
+
+The [five-boot replay](UPGRADE_DRILL.md#recheck-access-with-two-native-images) with the corrected image kept old choices intact and verified the reconciled snapshot after restart. Checked the [amd64 archive and two image IDs](LOCAL_PREVIEW.md#native-migration-correction--2026-12-16) against the clean revision. The four-store upgrade and separate fallback preserved both encrypted contacts and the later unsubscribe. Chromium reopened the paused loopback installation. No delivery or live OAuth integration.
+
 ### WORK-20261216-33 — Separate the optional permissions migration from earlier version records
 
 An existing migration number could suppress the six choices. The [new migration](UPGRADE_DRILL.md#check-the-optional-permission-migration) preserves earlier history and valid opt-ins, adds absent columns and stops on partial or permissive definitions. Fixed the initial fixture to use the Rails connection lease. The focused 19 tests passed with 465 assertions. All 397 tests passed with 8,335 assertions and a clean log audit across 189 synthetic values. The five source boots and changed Ruby lint passed. New image checks remain separate.

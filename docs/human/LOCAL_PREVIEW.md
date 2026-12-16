@@ -231,6 +231,20 @@ In a fresh checkout with no local instance, install the locked npm packages and 
 
 On 2026-12-13 the local run used Docker Engine 29.5.3, Compose 5.1.4, Ruby 4.0.10 on Linux ARM64 and Caddy 2.11.9. With base images and dependency layers cached, the script reached its first verified HTTPS 200 in 5 seconds with empty application storage and 4 seconds on repeat. Timing ends before operator creation. The initial build needed an explicit npx executable. The separate proxy network and Unix socket allowed the loopback port to work while keeping Rails on an internal network. A cold VPS install, a public certificate, external mail and hosted AI remain unmeasured.
 
+## Native migration correction · 2026-12-16
+
+Run `bin/package-preview --platform linux/amd64 "$ARCHIVE"` from clean Core `ac7d05a044c0ea030e430667e83ab2bbe43d0e9f`. This build checked 141 locked gem archives and 55, 199 and 39 locked npm entries. The following digests identify this run with Docker 29.9.2 and Compose 2.40.3. Check a fresh build separately.
+
+| Component | SHA-256 |
+|---|---|
+| Core archive | `0c6e6feaa76c505e5b199b7d804d26b1f0d42afcfc208a963c59181f0b42c8fb` |
+| Application image | `9975ffb660e6a073f031471395ae315a7159be66462376e93a849780ffb36efb` |
+| Local proxy image | `5813f7eb9b94fac4970f9f576695fe1ed1d53d41586fd3eaa350caf7c4627d9c` |
+
+1. Repeat the [four-store upgrade](#native-host-upgrade--2026-12-16) from source and with the application image above. The two encrypted contacts and later unsubscribe survived restart and fallback to a separate copy. One job remained queued under pause on the candidate. The restored queue was empty.
+2. Run `RELAYMILL_LOCAL_PORT=19440 test/packaged-preview.sh "$ARCHIVE" "$EXPECTED_SHA256"`. Loopback HTTPS returned 200 after 86, 153 and 98 seconds, excluding build time and host provisioning. The rehearsal rejected missing or mismatched keys, an inconsistent port, a simulated mount failure and missing or substituted primary files.
+3. Check the recorded image IDs, pause on web and worker, worker and scheduler presence and zero deliveries. Chromium confirmed the closed first setup and reopened the encrypted sample after reinstall. The stack was stopped. OAuth stayed off. A separate [five-boot check](UPGRADE_DRILL.md#recheck-access-with-two-native-images) used the original confirmation image and this candidate. Both credentials kept their prior access. No broadcast rights were added. Explicit sign-out and revocation reconciliation survived the old image restarting. This step checks model state. This exercise used no live client or public VPS.
+
 ## Native optional permissions build · 2026-12-16
 
 Historical standalone rehearsal. See the [migration version correction](UPGRADE_DRILL.md#check-the-optional-permission-migration) before choosing an upgrade candidate.
