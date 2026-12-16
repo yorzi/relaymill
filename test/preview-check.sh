@@ -126,6 +126,12 @@ cat > docker <<'DOCKER'
 #!/bin/sh
 root=storage/local-preview
 case "$*" in
+  'run --rm --pull=never --network=none --read-only --cap-drop=ALL --entrypoint=test --mount '*)
+    case "$*" in
+      *'type=bind,'*'/.installing/mount-'*'target=/tmp/relaymill-mount,readonly '*)
+        test "$PHASE" != invisible ;;
+      *) touch unexpected; exit 1 ;;
+    esac ;;
   *' down') echo down >>actions ;;
   *' web bin/rails db:prepare')
     echo prepare >>actions
@@ -146,6 +152,12 @@ esac
 DOCKER
 chmod +x docker
 root=storage/local-preview
+( PHASE=invisible refuses 'Docker access to this preview directory' --local )
+test ! -e "$root/instance.keys"
+test ! -e "$root/.preparing"
+test ! -e "$root/data"
+test ! -e "$root/.installing"
+test ! -e actions
 ( PHASE=interrupted refuses interrupted --local )
 [ -f "$root/.preparing" ] && [ -s "$root/data/production_primary.sqlite3" ]
 cp "$root/instance.keys" saved
@@ -153,6 +165,11 @@ cp "$root/instance.keys" saved
 [ ! -e "$root/.preparing" ] && cmp saved "$root/instance.keys"
 test "$(tr '\n' ' ' <actions)" = 'down prepare down prepare verify up '
 : >actions
+( PHASE=invisible refuses 'Docker access to this preview directory' --local )
+test ! -s actions
+test ! -e "$root/.installing"
+cmp saved "$root/instance.keys"
+echo 'PASS an unavailable directory stopped before key creation or changing a running preview'
 ( PHASE=damaged refuses 'Preview store check failed' --local )
 test "$(cat actions)" = verify
 : >actions

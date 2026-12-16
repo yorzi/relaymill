@@ -141,9 +141,24 @@ if [ "$mode" = --check ]; then
 fi
 mkdir -p "$root"
 mkdir "$root/.installing" || fail 'Another local install is in progress.'
-trap 'rmdir "$root/.installing"' EXIT
+probe=
+trap 'if [ -n "$probe" ]; then unlink "$probe"; fi; rmdir "$root/.installing"' EXIT
 trap 'exit 1' HUP INT TERM
 check_existing_state
+if [ "$prebuilt" = false ]; then
+  compose build web
+  compose pull --policy missing proxy
+fi
+# The local engine can lose sight of a reused host path. Check one fresh
+# empty file before generating keys or stopping a working instance.
+probe=$(mktemp "$root/.installing/mount-XXXXXXXX")
+source_path=$(printf '%s' "$PWD/$probe" | sed 's/"/""/g')
+docker run --rm --pull=never --network=none --read-only --cap-drop=ALL --entrypoint=test \
+  --mount "type=bind,\"source=$source_path\",target=/tmp/relaymill-mount,readonly" \
+  "$RELAYMILL_LOCAL_WEB_IMAGE" -f /tmp/relaymill-mount >/dev/null 2>&1 ||
+  fail 'Cannot verify Docker access to this preview directory. Check the local engine and file sharing. Keep existing keys and volumes.'
+unlink "$probe"
+probe=
 if [ ! -f "$keys" ]; then
   mkdir -p "$root/data"
   # Only a first installation can enter this state. Clear it before any
@@ -157,10 +172,6 @@ chmod 600 "$keys"
 if [ ! -f "$stamp" ]; then
   printf '%s\n' "$fingerprint" > "$root/stamp.tmp"
   mv "$root/stamp.tmp" "$stamp"
-fi
-if [ "$prebuilt" = false ]; then
-  compose build web
-  compose pull --policy missing proxy
 fi
 [ -f "$preparing" ] || verify_stores
 check_running_port

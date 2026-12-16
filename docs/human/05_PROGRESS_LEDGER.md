@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-02 — Test directory sharing before starting the local installer
+
+Docker could not see a file in a reused trial directory even though the host could. In the same directory, the [empty file check](LOCAL_PREVIEW.md#check-directory-sharing-before-a-start) now stopped the prebuilt installer before keys, databases or services were created. A fresh directory passed the mount check. `test/preview-check.sh` and `test/preview-host.sh` passed, including simulated refusal on reinstall before shutdown. The live reinstall exercise is in `test/local-preview.sh` and still needs a package from this revision. Configuration checks remain read-only. No public listener or target host was used.
+
 ### WORK-20261216-01 — Show effective MCP access in the member's language
 
 The list previously showed the original permission after a role change. It now uses the endpoint's existing permission check and explains when suggestion access can return. The [English and Chinese checks](ASSISTED_DRAFTS.md#review-access-in-the-workspace-language) covered a viewer, a restored editor, revocation feedback, keyboard access and both lists at three widths. The focused suite passed 10 tests with 180 assertions. The full suite passed 332 tests with 6,938 assertions and no skips. Only loopback clients and intercepted model responses were used. Issuance, lifetime and authorization are unchanged.

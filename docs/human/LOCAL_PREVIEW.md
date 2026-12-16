@@ -36,6 +36,14 @@ Only Caddy publishes a host port, on 127.0.0.1. The Rails host listens on a shar
 4. Open **Contacts**, add a synthetic email contact, then rerun the installer and sign in. The first workspace and encrypted address should still be readable. The installer restarts the local services, so finish edits before rerunning it.
 5. Stop the services with `./install.sh --stop`. This retains the local data and keys. Store a protected copy of `storage/local-preview/instance.keys` separately from backups. Missing keys or a changed key fingerprint with existing data stop the installer. Restore the matching material before retrying. The fingerprint detects accidental mismatches and is not a signed backup manifest.
 
+## Check directory sharing before a start
+
+`./install.sh --check` checks configuration only. On `--local`, after the web image is available, the installer asks Docker to mount one new empty file read-only in a disposable container with no network. It removes the file on exit. A failed check stops the start before creating instance keys, preparing stores or taking down a running preview. A successful check covers that directory at that point in time. It cannot guarantee that every later mount will succeed.
+
+If Docker cannot verify access, check the local engine, the original directory and its file sharing settings. Keep any existing installation, volumes, keys and matching backup together. Do not regenerate keys or move a running installation. For a first trial with no data, use a fresh shared directory instead of reusing a path just moved elsewhere.
+
+Run `test/preview-check.sh` for first start and reinstall with a simulated failure. The [disposable acceptance check](#repeat-the-acceptance-check) also simulates failure of the empty file check on a live stack and verifies the same containers, key digest and HTTPS 200 before a normal reinstall.
+
 ## Keep the running port on reinstall
 
 After opening a new shell, run `./install.sh --status` and check the proxy binding. If the preview already runs on 18443, restore that setting before retrying.

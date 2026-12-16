@@ -33,18 +33,45 @@ test "$(printf '%s\n' "$running" | wc -l)" -eq 3
 active_port=${RELAYMILL_LOCAL_PORT-8443}
 other_port=8443
 if [ "$active_port" = 8443 ]; then other_port=18443; fi
+verify_running_preview() {
+  test "$running" = "$(docker ps -q --filter label=com.docker.compose.project=relaymill-local | sort)"
+  test "$key_digest" = "$(openssl dgst -sha256 "$root/instance.keys")"
+  curl -q --silent --noproxy '*' --cacert "$root/root.crt" --max-time 5 \
+    --resolve "localhost:$active_port:127.0.0.1" "https://localhost:$active_port/up" -o /dev/null -w '%{http_code}' | grep -qx 200
+}
 for mode in --check --local; do
   if RELAYMILL_LOCAL_PORT=$other_port ./install.sh "$mode" > "$root/check" 2>&1 ||
     ! grep -Fq "RELAYMILL_LOCAL_PORT=$active_port " "$root/check"; then
     echo 'A change to the running port was not rejected.' >&2; exit 1
   fi
-  test "$running" = "$(docker ps -q --filter label=com.docker.compose.project=relaymill-local | sort)"
-  test "$key_digest" = "$(openssl dgst -sha256 "$root/instance.keys")"
-  curl -q --silent --noproxy '*' --cacert "$root/root.crt" --max-time 5 \
-    --resolve "localhost:$active_port:127.0.0.1" "https://localhost:$active_port/up" -o /dev/null -w '%{http_code}' | grep -qx 200
+  verify_running_preview
 done
 unlink "$root/check"
 echo 'PASS mismatched port rejected twice, original containers, keys and HTTPS 200 retained.'
+# Simulate an unavailable bind only for the empty marker. All services,
+# ownership checks and HTTPS requests still use the live disposable stack.
+if grep -Fq /tmp/relaymill-mount ./install.sh; then
+  mkdir "$root/test-bin"
+  cat > "$root/test-bin/docker" <<'DOCKER'
+#!/bin/sh
+case "$*" in
+  'run '*target=/tmp/relaymill-mount,readonly*) exit 1 ;;
+  *) exec "$REAL_DOCKER" "$@" ;;
+esac
+DOCKER
+  chmod +x "$root/test-bin/docker"
+  real_docker=$(command -v docker)
+  if REAL_DOCKER="$real_docker" PATH="$PWD/$root/test-bin:$PATH" ./install.sh --local > "$root/check" 2>&1 ||
+    ! grep -Fq 'Docker access to this preview directory' "$root/check"; then
+    echo 'A failed directory check was not rejected.' >&2; exit 1
+  fi
+  unlink "$root/test-bin/docker"
+  rmdir "$root/test-bin"
+  unlink "$root/check"
+  test ! -e "$root/.installing"
+  verify_running_preview
+  echo 'PASS simulated directory failure retained containers, keys and HTTPS 200.'
+fi
 ./install.sh --local
 ./install.sh --stop
 primary="$root/data/production_primary.sqlite3"
