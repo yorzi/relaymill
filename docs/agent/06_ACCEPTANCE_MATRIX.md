@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S4 · FR-08-AC-02 partial · scheduled backup hook | Run the [backup registry tests](../../RE_ENTRY.md#check-the-scheduled-backup-hook) against initialized, paused and empty hosts. | PASS · LOCAL · WORK-20261216-17 · Empty host inert. No registry callback under pause or before bootstrap. Actual retention is extension-owned. |
 | S3 · FR-07-AC-02 partial · complaint reconciliation | Run the [reference-only complaint test](../../RE_ENTRY.md#reconcile-reference-only-complaints). | PASS · LOCAL · WORK-20261216-16 · Duplicate complaint suppressed once, late ID retained. No provider traffic. |
 | S3 · FR-07-AC-01 partial · fixed tests | Run the [setup-only fixture](../../RE_ENTRY.md#separate-channel-tests-from-draft-copies) beside existing draft senders. | PASS · LOCAL · WORK-20261216-15 · Setup binding accepted, retained draft held. No provider call. |
 | S5 · FR-07-AC-01 and NFR-05 partial · installed senders | Run the [channel navigation checks](../../RE_ENTRY.md#navigate-installed-senders) in Core and both mounted editions. | PASS · LOCAL · WORK-20261216-14 · Two standalone links and four mounted links with keyboard focus. |

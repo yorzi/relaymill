@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-17 — Check for scheduled instance backups only through registered extensions
+
+The [recurring check](../../RE_ENTRY.md#check-the-scheduled-backup-hook) passes only the current operator to registered backup extensions and skips recovery. Added a lazy S3 SDK dependency and an age binary to the Linux runtime. Passed 3 focused tests with 31 assertions, the autoloader check and 346 tests with 7,143 assertions overall, plus the log check. The isolated encryption stage reported age 1.1.1 as an unprivileged user without networking. No live bucket or configured schedule.
+
 ### WORK-20261216-16 — Reconcile an authenticated complaint before the provider ID arrives
 
 Added a [complaint-only path](../../RE_ENTRY.md#reconcile-reference-only-complaints) for extensions returning the original reference. Tested missing or wrong identifiers, route, addresses, duplicate reports and later delivery with a realigned provider ID. The synthetic fixture initially failed on the missing method. Passed 129 focused tests with 2,089 assertions, 344 full tests with 7,132 assertions, eager loading and formatting. Signature verification stays with each adapter.

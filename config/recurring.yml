@@ -1,4 +1,7 @@
 production:
+  check_scheduled_backups:
+    class: CheckScheduledBackupsJob
+    schedule: every 15 minutes
   scan_order_events:
     class: ScanOrderEventsJob
     schedule: every minute

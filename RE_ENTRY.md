@@ -2,6 +2,12 @@
 
 Core owns the Rails host, account sessions, workspace memberships and first-operator setup. Read the [baseline receipt](SPEC_BASELINE.md), [runtime decision](docs/agent/05_SPEC_DELTA_PROTOCOL.md#runtime-decision--2026-12-06) and [acceptance matrix](docs/agent/06_ACCEPTANCE_MATRIX.md). The application supports bearer-based draft suggestions. Host OAuth remains pending.
 
+### Check the scheduled backup hook
+
+In isolated test storage run `bin/rails test test/check_scheduled_backups_job_test.rb test/registry_test.rb`. The production Solid Queue schedule checks the backup registry every 15 minutes. An empty registry is inert. An extension can enqueue work for the current instance operator only after bootstrap and outside the dispatch pause. The extension must recheck authorization and settings in its own worker. No bucket, retention policy or upload is enabled by the host.
+
+The Linux image provides the age encryption binary and the locked S3 SDK without loading the SDK at boot. On a local Docker engine check `docker run --rm --pull never --network none --read-only --entrypoint /usr/bin/age "$IMAGE_ID" --version` after packaging. A version check does not establish an off-site backup.
+
 ### Reconcile reference-only complaints
 
 Run `bin/rails test test/diagnostic_sender_test.rb test/marketing_delivery_test.rb test/sequence_dispatch_test.rb test/sequence_test.rb test/smtp_channel_test.rb test/broadcast_approval_test.rb` with isolated storage. After authenticating an extension's complaint and checking the original Message-ID, an adapter can call `Broadcasts::ProviderReceipt.record_reference_complaint` with the UUID from that ID, its signed route, account, event identity, frozen sender and recipient. The host verifies those against the original attempt. Expect no invented provider ID, one suppression and no downgrade when a late delivery supplies the provider ID. Other receipt types still require a provider ID. The host fixture does not verify provider signatures.
