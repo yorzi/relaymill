@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-32 — Recheck access after native migration and fallback restart
+
+Ran [five isolated boots](UPGRADE_DRILL.md#recheck-access-with-two-native-images) on both source and the recorded Linux amd64 images. Previous read and draft choices survived migration without adding either broadcast permission. A clean old snapshot still needed explicit revocation and sign-out reconciliation. A second boot verified the corrected copy. The existing packaged upgrade and four-file lint passed. No live accounts, network clients, jobs or deliveries.
+
 ### WORK-20261216-31 — Rehearse native upgrade and reinstall with optional permissions
 
 Verified the [amd64 archive and two image IDs](LOCAL_PREVIEW.md#native-optional-permissions-build--2026-12-16) against the clean revision. The four-store upgrade and separate fallback preserved both encrypted contacts and the later unsubscribe. Chromium reopened the paused loopback installation. No delivery or live OAuth integration.

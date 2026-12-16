@@ -84,10 +84,32 @@ This check covers a same-version synthetic primary copy and one explicit reconci
 Run `bin/test-mcp-upgrade` with the locked Ruby dependencies and Core history including `f0c0d2c814de6e2a7fbda614cdc7ba73e5ac810d`. The command uses test databases, synthetic model records and no listener. It does not require any real access values.
 
 1. The old checkout creates an editor, a session row, a personal token, a pending OAuth code and a linked native token. With writers stopped, the drill captures all four SQLite stores separately.
-2. The current checkout runs migrations and checks database integrity and foreign keys. Existing rows must have both broadcast permissions off. The fixture records revocation of the pending code and both credentials and removes the session. Restart must preserve all four decisions.
-3. The old checkout opens independent pre-upgrade stores. The fixture confirms the later decisions are absent there, applies them explicitly and checks for no active records. No job, delivery or HTTP request is expected. This checks model state only. It does not resume a browser session or transfer client credentials.
+2. The current checkout runs migrations and checks database integrity and foreign keys. Both existing credentials must retain read and draft access. Both broadcast permissions must remain off for every existing row, including the pending code. The fixture records revocation of the pending code and both credentials and removes the session. Restart must preserve all four decisions.
+3. The old checkout opens independent pre-upgrade stores. The fixture confirms the later decisions are absent there, applies them explicitly and checks for no active records. A separate boot of the old checkout checks that the decisions persist. No job, delivery or HTTP request is expected. This checks model state only. It does not resume a browser session or transfer client credentials.
 
 The migration refuses to remove the new columns once any recorded choice would be lost, even after revocation. Keep the original stores and keys. Preserve decisions made after capture independently, hold all writes and dispatch, and use a separate matching copy for any rollback. The synthetic reconciliation is specific to a single test member. Production reconciliation and cutover remain separate work.
+
+## Recheck access with two native images
+
+Use the [confirmation build](LOCAL_PREVIEW.md#native-confirmation-build--2026-12-16) and the [optional permissions build](LOCAL_PREVIEW.md#native-optional-permissions-build--2026-12-16) in that order. Compare each trusted archive, its revision, platform and both image IDs before loading the images. Use the application IDs below with a local Docker Unix socket. Never supply installation keys, an existing volume or a live account.
+
+```sh
+previous=sha256:aed2b99797d5e665b3992e3d5bc43e36da94ab3a5ff4cb4383648448b805150e
+candidate=sha256:cb48519fd9f1877df11d2b402c30d26e1ccabad80795bece66877beffc7aac9d
+bin/test-mcp-upgrade --images "$previous" "$candidate"
+```
+
+Each phase uses a fresh read-only application image, temporary storage, no network and paused dispatch. The rehearsal generates its own keys. Four SQLite copies travel in memory between containers. The command prints only the phase outcome. It does not mount any host directories or start a worker, listener or client.
+
+| Phase | Expected result |
+|---|---|
+| `seed` | Old schema with an active personal credential, linked native credential, pending code and one session |
+| `upgrade` | New columns default to false, existing read and draft access still works at the model level, then the synthetic operator revokes both credentials and the code and signs out |
+| `restart` | Candidate reloads the updated copies with all four decisions intact |
+| `fallback` | Original image opens the untouched pre-upgrade snapshot. The later revocations and sign-out are missing until explicitly reapplied |
+| `reconciled` | Original image reloads the reconciled copy. No active credential, pending code or session remains |
+
+On 2026-12-16 both the checkout and Linux amd64 image paths passed all five phases. Each boot checked the four databases, foreign keys, no pending primary migrations and empty broadcasts, deliveries and queue jobs. Equal image IDs and invalid arguments were rejected. The existing `bin/test-upgrade --image "$candidate"` exercise also passed after sharing the isolated Docker runner. The access drill verifies synthetic model state. It cannot automatically identify post-snapshot decisions for a real instance.
 
 ## Limits for a real cutover
 

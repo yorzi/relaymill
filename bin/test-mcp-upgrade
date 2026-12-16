@@ -6,11 +6,16 @@ require "open3"
 require "fileutils"
 require "sqlite3"
 
-abort "Usage: bin/test-mcp-upgrade" unless ARGV.empty?
 File.umask(0o077)
 Dir.chdir(File.expand_path("..", __dir__))
 previous = "f0c0d2c814de6e2a7fbda614cdc7ba73e5ac810d"
 probe = File.expand_path("test/upgrade/mcp_access.rb")
+if ARGV.size == 3 && ARGV.shift == "--images"
+  require_relative "../test/upgrade/packaged_mcp_access"
+  PackagedMcpAccess.run(*ARGV, probe)
+  exit
+end
+abort "Usage: bin/test-mcp-upgrade [--images PREVIOUS_IMAGE_ID CANDIDATE_IMAGE_ID]" unless ARGV.empty?
 
 Dir.mktmpdir("relaymill-access-") do |root|
   old, live, fallback = %w[previous live fallback].map { |name| File.join(root, name).tap { |dir| Dir.mkdir(dir) } }
@@ -44,5 +49,6 @@ Dir.mktmpdir("relaymill-access-") do |root|
   run.call(Dir.pwd, live, "upgrade")
   run.call(Dir.pwd, live, "restart")
   run.call(old, fallback, "fallback")
-  puts "PASS four stores, prior choices default off, revocations and sign-out reconciled, no delivery"
+  run.call(old, fallback, "reconciled")
+  puts "PASS four stores, prior choices default off, revocations and sign-out persisted after fallback, no delivery"
 end
