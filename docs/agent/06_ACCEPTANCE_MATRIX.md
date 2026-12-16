@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S2/S4 · FR-04 and FR-10 partial · unsegmented scheduling | [Check explicit confirmation](../../RE_ENTRY.md#schedule-an-approved-contact-broadcast) and same-count eligibility changes. | PASS · CLOUD · WORK-20261216-27 · Bilingual web flow, fresh eligibility and cancellation. Explicit selections only. |
 | S1 · FR-06-AC-02 partial · schedule candidate | [Run both SDK profiles](../human/ASSISTED_DRAFTS.md#check-scheduling-in-the-isolated-mcp-candidate) and check refusal codes, real approval state and no attempts or jobs. | PASS · CLOUD · WORK-20261216-26 · Test registry only. Additional operation grants require an owner decision. |
 | S4 · FR-06 and FR-08 partial · later native revocation | [Review a pre-revocation primary snapshot](../human/UPGRADE_DRILL.md#check-oauth-decisions-after-a-snapshot) with the listener stopped. | PASS · CLOUD · WORK-20261216-25 · Older credential held, confirmation refused, one explicit revocation retained. No automatic replay or production switch. |
 | S4 · FR-08-AC-01 and NFR-03 partial · packaged host upgrade | [Verify both archive and application digests and repeat the upgrade and HTTPS checks](../human/LOCAL_PREVIEW.md#native-host-upgrade--2026-12-16). | PASS · CLOUD · WORK-20261216-24 · Four stores from source and image, two opt-outs on rollback and three local HTTPS starts. No public host. |

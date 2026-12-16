@@ -1,0 +1,28 @@
+<% turbo_exempts_page_from_cache %>
+<% content_for :page_language, I18n.locale.to_s %>
+<% content_for :page_title, "#{t("approval.confirm_scope")} · RelayMill" %>
+<main class="approval-review schedule-review" lang="<%= I18n.locale %>">
+  <dialog open aria-labelledby="schedule-title" aria-describedby="schedule-scope schedule-counts">
+    <p class="schedule-source"><%= @workspace.name %> · <%= t("reviews.request", number: @approval.id) %></p>
+    <h1 id="schedule-title"><%= t("approval.confirm_scope") %></h1>
+    <% if @changed_review %><p role="alert"><%= t("approval.review_again") %></p><% end %>
+    <p id="schedule-scope"><%= t("approval.no_segment") %></p>
+    <section id="schedule-counts">
+      <h2><%= t("approval.approved_list", count: @approval.snapshot.size) %></h2>
+      <p><%= t("approval.counts", eligible: @eligible, blocked: @approval.snapshot.size - @eligible) %></p>
+    </section>
+    <p><strong><%= @broadcast.name %></strong> · <%= @approval.intent.fetch("topic") %></p>
+    <p><%= t("approval.time") %><time datetime="<%= @approval.intent.fetch("scheduled_at_iso8601") %>"><%= @broadcast.scheduled_at.utc.strftime("%F %T UTC") %></time></p>
+    <% unless @approval.intent["marketing"] %><p><%= t("approval.local_hint") %></p><% end %>
+    <% if Broadcasts.dispatch_paused? %>
+      <p class="guide-warning"><%= t("guide.hold") %></p>
+    <% elsif @approval.intent["marketing"] %>
+      <p class="guide-warning"><%= t("approval.final_check") %></p>
+    <% end %>
+    <%= form_with url: schedule_workspace_broadcast_approval_path(@workspace, @broadcast, @approval), data: { turbo: false } do |form| %>
+      <%= hidden_field_tag :review_digest, @review_digest %>
+      <%= link_to t("approval.cancel_schedule"), workspace_broadcast_approval_path(@workspace, @broadcast, @approval), autofocus: true %>
+      <%= form.button t("approval.confirm_schedule"), name: :confirm_all_contacts, value: "1" %>
+    <% end %>
+  </dialog>
+</main>

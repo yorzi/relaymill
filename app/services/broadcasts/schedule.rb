@@ -14,6 +14,10 @@ module Broadcasts
         checks = @approval.check_frozen_recipients!
         return :conflict unless checks
         return :ok if @approval.schedule_state
+        # Web confirmation must cover the same eligibility decisions used by
+        # this registration. Releasing the lock to check the form would let
+        # a later opt-out or renewed permission change the approved count.
+        return :review if block_given? && !yield(checks)
 
         write_deliveries(checks.reject { |row| row[:status] == :permission_recorded })
         @approval.update!(schedule_state: "scheduled", scheduled_by_id: user.id)

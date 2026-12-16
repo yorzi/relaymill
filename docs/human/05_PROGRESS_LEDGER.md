@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-27 — Confirm the current approved audience before scheduling without a segment
+
+The [unsegmented scheduling check](../../RE_ENTRY.md#schedule-an-approved-contact-broadcast) shows the frozen total and current eligible and blocked counts in both languages. Recheck each identity under lock and require another confirmation for changed outcomes even at the same totals. The 320 px preview exposed awkward wrapping in the count and time. Shorter labels and a separate UTC line passed at double text size. Chromium checked Chinese cancellation with no work, keyboard confirmation and an intercepted submission. The segment and isolated SDK runs passed. All 381 tests passed with 7,934 assertions, a clean 125-value log check and no skips. No external delivery or grant changes.
+
 ### WORK-20261216-26 — Check explicit confirmation and approved schedules on an isolated MCP host
 
 The [scheduling candidate](ASSISTED_DRAFTS.md#check-scheduling-in-the-isolated-mcp-candidate) requires a separate synthetic operation grant and the existing scheduler. The normal host still lists only counts and suggestions. Omission or false yields a structured confirmation error for unsegmented broadcasts. Malformed booleans are SDK tool errors, as corrected in the fixture alongside a missing synthetic identity. Tested rejected, revoked and stale decisions, changed membership, duplicate registration and paused recovery. Both official SDK runs and two browser checks passed. Focused tests passed 44 runs and 766 assertions. All 376 tests passed with 7,825 assertions and a clean 118-value log audit. No dispatch or public scheduling access.

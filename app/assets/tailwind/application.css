@@ -443,3 +443,15 @@
 .mcp-consent button { min-height: 2.75rem; padding: .5rem 1rem; border: 1px solid #155843; color: #155843; border-radius: .4rem; }
 .mcp-consent button[value=allow] { color: white; background: #155843; }
 .mcp-consent :is(select, button):focus-visible { outline: 3px solid #075985; outline-offset: 3px; }
+
+.schedule-review { max-width: 37rem; padding: clamp(.75rem, 4vw, 2rem); color: #19322c; }
+.schedule-review dialog { position: static; width: 100%; max-width: none; margin: 0; color: inherit; padding: clamp(1rem, 4vw, 1.65rem); border: 1px solid #cbdad4; border-radius: .85rem; }
+.schedule-review .schedule-source { font-size: .9rem; color: #466156; }
+.schedule-review #schedule-counts { padding: .8rem 1rem; background: #eff7f3; color: #174934; border-radius: .5rem; font-variant-numeric: tabular-nums; }
+.schedule-review h2 { font-size: 1.1rem; font-weight: 650; }
+.schedule-review time { display: block; font-variant-numeric: tabular-nums; }
+.schedule-review .guide-warning, .schedule-review [role=alert] { margin-block: .8rem; }
+.schedule-review form { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; justify-content: space-between; margin: 1.15rem 0 0; }
+.schedule-review a, .schedule-review button { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.schedule-review button { background: #155843; color: white; border: 0; padding-inline: 1rem; font-weight: 600; }
+.schedule-review :focus-visible { outline: 3px solid #167357; outline-offset: 3px; }

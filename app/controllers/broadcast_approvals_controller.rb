@@ -35,8 +35,13 @@ class BroadcastApprovalsController < ApplicationController
   end
 
   def schedule
-    result = Broadcasts::Schedule.new(@approval).register!(current_user)
-    if result == :ok
+    no_store
+    result = Broadcasts::Schedule.new(@approval).register!(current_user) do |checks|
+      @approval.intent["segment_id"].present? || confirmed_recipients?(checks)
+    end
+    if result == :review
+      render :confirm_schedule, status: @changed_review ? :conflict : :ok
+    elsif result == :ok
       redirect_to workspace_broadcast_approval_path(@workspace, @broadcast, @approval), status: :see_other
     else
       flash.now[:alert] = t("broadcast_error.schedule")
@@ -70,6 +75,22 @@ class BroadcastApprovalsController < ApplicationController
   end
 
   private
+
+  def confirmed_recipients?(checks)
+    # The approval digest binds identities and their order. Include each
+    # current outcome so even a swap with identical totals requires review.
+    @review_digest = Broadcasts::Intent.digest([ current_membership.id.to_s, @approval.id.to_s,
+      @approval.intent_digest, checks.map { |row| row.fetch(:status).to_s } ])
+    previous = session.delete(:broadcast_review)
+    if params[:confirm_all_contacts] == "1" && previous == @review_digest && params[:review_digest] == @review_digest
+      return true
+    end
+
+    @changed_review = params.key?(:confirm_all_contacts) || params.key?(:review_digest)
+    @eligible = checks.count { |row| row[:status] == :permission_recorded }
+    session[:broadcast_review] = @review_digest
+    false
+  end
 
   def load_broadcast
     @broadcast = @workspace.broadcasts.find(params[:broadcast_id])

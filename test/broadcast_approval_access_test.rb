@@ -1,5 +1,6 @@
 require_relative "../config/environment"
 require "rails/test_help"
+require_relative "support/test_log_audit"
 
 class BroadcastApprovalAccessTest < ActionDispatch::IntegrationTest
   setup do
@@ -118,7 +119,16 @@ class BroadcastApprovalAccessTest < ActionDispatch::IntegrationTest
     get path
     assert_select "p.guide-warning", text: /Due broadcasts may start/
     assert_select "button", text: "Schedule broadcast"
-    post schedule_workspace_broadcast_approval_path(@workspace, @draft, approval), params: { authenticity_token: @token }
+    schedule = schedule_workspace_broadcast_approval_path(@workspace, @draft, approval)
+    post schedule, params: { authenticity_token: @token }
+    assert_response :ok
+    assert_select "dialog[open] h1", text: "Confirm recipients"
+    assert_select "dialog .guide-warning", text: /Due broadcasts may start/
+    assert_select "dialog #schedule-counts p", text: "1 eligible · 0 blocked"
+    assert_select "a[autofocus][href=?]", path, text: "Cancel"
+    assert_select "button[name=confirm_all_contacts][value='1']", text: "Confirm schedule"
+    assert_nil approval.reload.schedule_state
+    post schedule, params: confirmation
     assert_redirected_to path
     follow_redirect!
     assert_select "p.guide-warning", text: /Due broadcasts may start/
@@ -129,6 +139,98 @@ class BroadcastApprovalAccessTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", path, count: 0
   ensure
     ENV["RELAYMILL_PAUSE_DISPATCH"] = previous
+  end
+
+  test "a direct post without a current review cannot schedule even if it claims confirmation" do
+    approval, schedule = ready_to_schedule
+    assert_no_difference %w[Delivery.count DeliveryAttempt.count SolidQueue::Job.count] do
+      post schedule, params: { authenticity_token: @token, confirm_all_contacts: "1", review_digest: "incorrect" }
+      assert_response :conflict
+      assert_includes response.headers["Cache-Control"], "no-store"
+      assert_select "dialog [role=alert]", text: /Review the current numbers/
+      post schedule, params: confirmation.except(:confirm_all_contacts)
+      assert_response :conflict
+      post schedule, params: confirmation.merge(confirm_all_contacts: "true")
+      assert_response :conflict
+      refute_includes response.body, "reader@example.test"
+      assert_nil approval.reload.schedule_state
+    end
+  end
+
+  test "a swap in permission with equal totals needs another decision before writing suppressions" do
+    @member.user.update!(locale: "zh-CN")
+    first = @workspace.contacts.sole.channel_identities.sole
+    second = @workspace.contacts.create!(email: "other@example.test").channel_identities.sole
+    second.update!(subscribed: true)
+    second.marketing_permissions.create!(topic: "updates", address_version: 1, granted_at: 1.day.ago,
+      source: "Synthetic form", recorded_by: @member.user)
+    @draft.add_recipient!(contact_id: second.contact_id, identity_id: second.id)
+    approval, schedule = ready_to_schedule
+    first.update!(subscribed: false)
+    post schedule, params: { authenticity_token: @token }
+    assert_response :ok
+    assert_select "dialog h1", text: "确认收件范围"
+    assert_select "#schedule-counts h2", text: "已审批名单 · 2 人"
+    assert_select "#schedule-counts p", text: "符合条件 1 人 · 已拦截 1 人"
+    assert_select "dialog button", text: "确认排期"
+    previous = confirmation
+    assert_empty Delivery.all
+    first.update!(subscribed: true)
+    second.update!(subscribed: false)
+    post schedule, params: previous
+    assert_response :conflict
+    assert_select "dialog [role=alert]", text: /请重新核对当前人数/
+    assert_select "#schedule-counts p", text: "符合条件 1 人 · 已拦截 1 人"
+    refute_equal previous[:review_digest], confirmation[:review_digest]
+    assert_nil approval.reload.schedule_state
+    assert_empty Delivery.all
+    current = confirmation
+    2.times do
+      post schedule, params: current
+      assert_redirected_to workspace_broadcast_approval_path(@workspace, @draft, approval)
+    end
+    assert_equal "scheduled", approval.reload.schedule_state
+    assert_equal second.id, Delivery.sole.channel_identity_id
+    assert_equal "suppressed", Delivery.sole.status
+    assert_empty DeliveryAttempt.all
+  end
+
+  test "a later opt-out refreshes the count and a revoked decision cannot be confirmed" do
+    approval, schedule = ready_to_schedule
+    post schedule, params: { authenticity_token: @token }
+    original = confirmation
+    identity = @workspace.contacts.sole.channel_identities.sole
+    TopicUnsubscribe.record!(TopicUnsubscribe.resolve(TopicUnsubscribe.issue(identity, topic: @draft.topic)))
+    post schedule, params: original
+    assert_response :conflict
+    assert_select "#schedule-counts p", text: "0 eligible · 1 blocked"
+    current = confirmation
+    assert_equal :ok, approval.revoke!(@member.user)
+    post schedule, params: current
+    assert_response :conflict
+    assert_select "dialog", count: 0
+    assert_nil approval.reload.schedule_state
+    assert_empty Delivery.all
+  end
+
+  test "a reviewer who becomes a viewer cannot register after the count check" do
+    approval, schedule = ready_to_schedule
+    post schedule, params: { authenticity_token: @token }
+    original = confirmation
+    @member.update!(role: "viewer")
+    post schedule, params: original
+    assert_response :forbidden
+    assert_nil approval.reload.schedule_state
+    assert_empty Delivery.all
+  end
+
+  test "an approved segment still registers directly against the frozen list" do
+    @draft.update!(segment: @workspace.segments.create!(name: "Readers",
+      predicate: { op: "AND", rules: [ { field: "contacts.locale", operator: "eq", value: "en" } ] }))
+    approval, schedule = ready_to_schedule
+    post schedule, params: { authenticity_token: @token }
+    assert_redirected_to workspace_broadcast_approval_path(@workspace, @draft, approval)
+    assert_equal "scheduled", approval.reload.schedule_state
   end
 
   test "preview renders the specific workspace identity as escaped text without changing delivery or audience" do
@@ -311,5 +413,21 @@ class BroadcastApprovalAccessTest < ActionDispatch::IntegrationTest
     assert_select ".message-preview summary", text: "Submitted source"
     refute_includes response.body, identity.address
     assert_equal "pending", approval.reload.status
+  end
+
+  private
+
+  def ready_to_schedule
+    @member.update!(approver: true)
+    @draft.update!(scheduled_at: 2.hours.from_now)
+    approval = BroadcastApproval.submit!(@draft, @member.user)
+    assert_equal :ok, approval.decide!(@member.user, "approved")
+    [ approval, schedule_workspace_broadcast_approval_path(@workspace, @draft, approval) ]
+  end
+
+  def confirmation
+    digest = css_select('input[name="review_digest"]').sole["value"]
+    TestLogAudit.watch(:schedule_review, digest)
+    { authenticity_token: @token, confirm_all_contacts: "1", review_digest: digest }
   end
 end

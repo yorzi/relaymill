@@ -388,7 +388,13 @@ Run `bin/rails test test/broadcast_approval_test.rb test/broadcast_approval_acce
 
 ### Schedule an approved contact broadcast
 
-Save a UTC time before submitting the draft. After approval, a workspace editor or administrator can choose **Schedule broadcast** on the request. Registration persists in the primary database with the scheduling user. It also records a suppressed delivery for each blocked frozen address. Changing the approved time requires a fresh approval and an explicit schedule action.
+Save a UTC time before submitting the draft. After approval, a workspace editor or administrator can choose **Schedule broadcast** on the request. For a saved segment the scheduler rechecks the approved list directly. Without a segment, the first click opens **Confirm recipients**. Compare the workspace, request number, broadcast name, topic, UTC time, list size and current eligible and blocked counts. Only explicitly selected identities are included. Confirming cannot add later contacts.
+
+**Cancel** returns to the approval without scheduling. **Confirm schedule** checks the approval and each frozen identity again under the registration lock. If the eligible identities change, even at the same totals, review the new counts and confirm again. A stale or revoked approval cannot be scheduled. A paused installation can still save schedules. Due work can begin when dispatch resumes.
+
+Registration persists in the primary database with the scheduling user. It also records a suppressed delivery for each blocked frozen address. Changing the approved time requires a fresh approval and an explicit schedule action.
+
+Run `bin/rails test test/broadcast_approval_access_test.rb test/broadcast_approval_test.rb test/mcp_broadcast_test.rb` with fresh private test storage. After compiling the assets run `bundle exec bin/test-browser-s0 --first-broadcast` for Chinese cancellation and English keyboard confirmation. Check that no work started at cancellation and that the only later request was intercepted. Use `--marketing` to check the saved-segment path after an opt-out. Run `bundle exec bin/test-mcp-host --schedules` separately for the [isolated agent checks](docs/human/ASSISTED_DRAFTS.md#check-scheduling-in-the-isolated-mcp-candidate). These exercises use synthetic data.
 
 The Solid Queue production schedule checks for due broadcasts every minute. In a disposable local instance, run `bin/rails runner 'DispatchScheduledBroadcastsJob.perform_now'` to process due schedules. The job validates the approval again and records the original contact, identity and address version. The approval page shows counts under **Delivery preparation**. Each eligible recipient gets a single local claim. Each blocked recipient retains a suppression reason. After processing begins, create a new draft for message or audience changes.
 

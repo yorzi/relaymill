@@ -36,6 +36,11 @@ class FirstBroadcast
       pipe.puts JSON.generate(token: @bootstrap, invitation: ENV.fetch("INVITE_CODES"))
       checkpoint(pipe, "channel") { configure_channel }
       checkpoint(pipe, "reviewer") { assign_reviewer }
+      checkpoint(pipe, "cancel") do
+        approval = BroadcastApproval.sole
+        raise unless approval.status == "approved" && approval.schedule_state.nil? && Delivery.none? && DeliveryAttempt.none?
+        WebMock.assert_not_requested(@send)
+      end
       checkpoint(pipe, "schedule") do
         approval = BroadcastApproval.sole
         raise unless approval.scheduled_by_id == @operator.id && approval.submitted_by_id == @operator.id &&
@@ -61,6 +66,7 @@ class FirstBroadcast
     raise unless Contact.count == 1 && MarketingPermission.count == 1 && Delivery.count == 1 &&
       DeliveryAttempt.sole.unsubscribed_at && ContactTopicOptOut.count == 1 && EngagementEvent.none?
 
+    puts "PASS bilingual recipient review, cancel before scheduling and keyboard confirmation"
     puts "PASS fresh bootstrap, invited reviewer, explicit membership and approval, one intercepted SES request, one deduplicated receipt and one attributed opt-out"
     true
   end
