@@ -1,6 +1,6 @@
 # Re-entry
 
-Core owns the Rails host, account sessions, workspace memberships and first-operator setup. Read the [baseline receipt](SPEC_BASELINE.md), [runtime decision](docs/agent/05_SPEC_DELTA_PROTOCOL.md#runtime-decision--2026-12-06) and [acceptance matrix](docs/agent/06_ACCEPTANCE_MATRIX.md). The application supports bearer-based draft suggestions. The opt-in native OAuth path supports registration, explicit workspace consent, S256 exchange and revocation. The locked Ruby client has been exercised locally. Independent desktop clients remain pending.
+Core owns the Rails host, account sessions, workspace memberships and first-operator setup. Read the [baseline receipt](SPEC_BASELINE.md), [runtime decision](docs/agent/05_SPEC_DELTA_PROTOCOL.md#runtime-decision--2026-12-06) and [acceptance matrix](docs/agent/06_ACCEPTANCE_MATRIX.md). The application supports bearer-based draft suggestions. The opt-in native OAuth path supports registration, explicit workspace consent, S256 exchange and revocation. The locked Ruby client and an [optional Python client](docs/human/ASSISTED_DRAFTS.md#check-a-second-sdk-with-native-oauth) have been exercised locally. Independent desktop clients remain pending.
 
 ### Confirm each main update
 

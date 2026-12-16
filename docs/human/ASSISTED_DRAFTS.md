@@ -84,6 +84,20 @@ After approval, the client checks the returned issuer and state. It posts the au
 
 Run `bin/rails test test/mcp_oauth_test.rb test/mcp_consent_test.rb` with disposable storage. Then run `bundle exec bin/test-mcp-host`, `bundle exec bin/test-browser-s0 --mcp-consent` and `bundle exec bin/test-browser-s0 --assistant`. The first command after the Rails tests starts the real host on ephemeral loopback and uses the locked Ruby SDK. It exercises the two default tools, different memberships for personal and OAuth credentials, discovery, registration, S256, repeat submissions and workspace isolation. Consent uses an in-process browser in that check. Chromium separately verifies the local return, exchange, proposal and member revocation. No live model or delivery service is involved.
 
+### Check a second SDK with native OAuth
+
+Use an isolated local test checkout with the locked Ruby bundle, prepared assets and a Unix socket pair. For this optional check, put a Python environment containing `mcp==1.29.0` on `PATH`. Verify it with `python3 -I -B -c 'import importlib.metadata as m; print(m.version("mcp"))'`. The application does not require Python. Run the following from the repository root.
+
+```sh
+bundle exec bin/test-mcp-host --python
+```
+
+1. The test host binds an ephemeral IPv4 loopback port and pauses dispatch. The Ruby client checks a personal credential in the first workspace. The official Python client starts at the protected resource, completes discovery, registers a public native app and requests both base scopes. The Ruby harness handles sign-in, consent for the second workspace and the callback in process. It leaves both optional operations unchecked. The callback travels over a private socket. The Python client keeps registration and tokens in memory.
+2. Require a successful S256 exchange without a refresh token and protocol `2025-11-25`. Expect only `workspace_summary` and `suggest_email_draft`. Check empty counts, denial of both tools in the other workspace and one proposal after two matching requests. Verify no broadcast, approval or delivery. Stop the listener before the separate snapshot and revocation check.
+3. On 2026-12-17 three fresh runs passed on Linux amd64 with Python 3.12.14 and HTTPX 0.28.1. Each log check covered four synthetic values across three categories. The initial test bridge read the callback too early on a nonblocking socket. A bounded wait fixed the fixture. The default Ruby SDK run, `--schedules` and `--concurrent` also passed. This covers the SDK and an in-process consent form. Desktop integration and a deployed issuer still need independent verification.
+
+For the [focused Rails tests](#check-simultaneous-submission-and-scheduling-requests), use a fresh test database and let the tests set the dispatch state. An inherited pause initially hid the two external-material forms expected by the draft tests. With the same seed (42734) and the normal test environment, all 51 tests and 1,228 assertions passed. The log check covered 147 synthetic values across seven categories. Leave deployed instances and the SDK harness paused during rehearsals.
+
 ### Choose email operations
 
 Use **MCP access** for a new personal token or the app consent page for a new OAuth authorization. Older grants, outstanding authorization codes and unselected boxes keep the original permissions. To change access, revoke the earlier credential and create a new one. Client registration, callback parameters, code exchange and tool arguments cannot select either option.

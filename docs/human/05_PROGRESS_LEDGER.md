@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261217-01 — Exercise native registration and default tools from the Python SDK
+
+Added [an optional second SDK check](ASSISTED_DRAFTS.md#check-a-second-sdk-with-native-oauth). Fixed the fixture to wait for the consent callback on the inherited socket. Three runs passed with separate workspaces, one suggestion per credential and the restore check. The Ruby SDK and concurrent checks passed. After correcting the isolated test environment, 51 Rails tests passed with 1,228 assertions. No runtime dependency or consent changes.
+
 ### WORK-20261216-35 — Exercise concurrent MCP operations with independently granted permissions
 
 A [loopback HTTP client](ASSISTED_DRAFTS.md#check-simultaneous-submission-and-scheduling-requests) completed discovery, registration and native authorization. Paired server requests kept the tool lists distinct and produced one human review request and one committed schedule. Repeated the check in three fresh stores and verified both official SDK profiles. No delivery or queue work was created.

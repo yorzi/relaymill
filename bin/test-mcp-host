@@ -5,8 +5,10 @@
 require "tmpdir"
 require "securerandom"
 
-abort "Usage: bin/test-mcp-host [--schedules | --concurrent]" unless [ [], [ "--schedules" ], [ "--concurrent" ] ].include?(ARGV)
+abort "Usage: bin/test-mcp-host [--schedules | --concurrent | --python]" unless ARGV.empty? ||
+  (ARGV.one? && %w[--schedules --concurrent --python].include?(ARGV.first))
 schedules = ARGV.first == "--schedules"
+python = ARGV.first == "--python"
 concurrent = ARGV.shift == "--concurrent"
 Dir.chdir(File.expand_path("..", __dir__))
 ENV["RAILS_ENV"] = "test"
@@ -122,7 +124,14 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
       TestLogAudit.watch(:callback, *result)
       phase = "SDK exchange and tools"
     end
-    if concurrent
+    if python
+      phase = "Python SDK"
+      require_relative "../test/support/mcp_python_fixture"
+      McpPythonFixture.exercise!(origin, callback, second, first) do |url|
+        consent.call(url)
+        result
+      end
+    elsif concurrent
       phase = "independent client"
       pairs.exercise!(origin, personal, author, second, first, callback) do |url|
         consent.call(url)
