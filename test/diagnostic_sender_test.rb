@@ -15,6 +15,20 @@ class DiagnosticSenderTest < ActiveSupport::TestCase
     end
   end
 
+  class FixedTemplate
+    def self.display_name
+      "Fixture API"
+    end
+
+    def self.valid_binding?(account)
+      Fixture.valid_binding?(account)
+    end
+
+    def self.setup_test(account:, user:)
+      raise "Only the channel settings form can request the fixed template"
+    end
+  end
+
   class Qualified < Fixture
     def self.marketing_settings(account)
       { enabled: true, channel_revision: account.updated_at.utc.iso8601(6), postal_address: "45 River Lane, Bay City",
@@ -64,6 +78,23 @@ class DiagnosticSenderTest < ActiveSupport::TestCase
     refute_includes @workspace.channel_accounts.campaign_senders, @account
     assert_raises(BroadcastApproval::InvalidSubmission) { BroadcastApproval.submit!(draft, @user) }
     assert_empty draft.broadcast_approvals
+    assert_empty draft.deliveries
+  end
+
+  test "a fixed setup template is never a preview of the draft" do
+    RelayMill::Senders::Registry.register(:fixed_test, FixedTemplate)
+    @account.update!(provider: "fixed_test")
+    assert_predicate @account, :test_sender_available?
+    refute_predicate @account, :draft_sender?
+    assert_equal "Fixture API", ChannelAccount.provider_name("fixed_test")
+    assert_equal "Unloaded", ChannelAccount.provider_name("unloaded")
+    draft = build_draft
+    copy = Broadcasts::TestCopy.new(draft, @user)
+    refute_predicate copy, :ready?
+    assert_nil copy.revision
+    assert_equal :configuration, copy.deliver(revision: nil)
+    assert_nil Broadcasts::MarketingProfile.for(@account)
+    assert_raises(BroadcastApproval::InvalidSubmission) { BroadcastApproval.submit!(draft, @user) }
     assert_empty draft.deliveries
   end
 

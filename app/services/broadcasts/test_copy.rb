@@ -16,7 +16,7 @@ module Broadcasts
     end
 
     def ready?
-      @account && @account.workspace_id == @broadcast.workspace_id && @account.test_sender_available? &&
+      @account && @account.workspace_id == @broadcast.workspace_id && @account.draft_sender? && @account.test_sender_available? &&
         @broadcast.subject.present? && @broadcast.body_markdown.present?
     end
 
@@ -33,7 +33,7 @@ module Broadcasts
 
     def deliver(revision:)
       return :paused if Broadcasts.dispatch_paused?
-      return :configuration if @account && !@account.test_sender_available?
+      return :configuration if @account && (!@account.draft_sender? || !@account.test_sender_available?)
       return :incomplete unless ready?
       return :changed unless revision == self.revision
 

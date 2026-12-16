@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-15 — Distinguish fixed channel tests from draft copies
+
+The first [fixed-template fixture](../../RE_ENTRY.md#separate-channel-tests-from-draft-copies) could not activate. The host now accepts a setup-only binding and checks draft support in the picker, update, preview, send and marketing qualification paths. The fixture cannot issue a preview revision or submit a campaign. Passed 74 focused tests with 1,177 assertions, 343 full tests with 7,108 assertions, eager loading and four-file formatting. Synthetic adapters only.
+
 ### WORK-20261216-14 — Navigate directly to the installed email senders
 
 The [navigation check](../../RE_ENTRY.md#navigate-installed-senders) first found no labelled shortcuts. After rendering the extension slot once, standalone pages exposed SES and SMTP in both languages. With both private editions, the browser reached four visible targets at four widths in each language. The isolated stylesheet check used current assets. Core passed 73 focused tests and 342 total tests with 7,094 assertions. No sender or permission was activated by navigation.

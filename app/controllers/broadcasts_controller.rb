@@ -50,7 +50,11 @@ class BroadcastsController < ApplicationController
       attrs = input.slice(:subject, :body_markdown, :email_format)
       attrs[:segment] = @workspace.segments.find(input[:segment_id]) if input[:segment_id].present?
       attrs[:segment] = nil if input.key?(:segment_id) && input[:segment_id].blank?
-      attrs[:channel_account] = @workspace.channel_accounts.find(input[:channel_account_id]) if input[:channel_account_id].present?
+      if input[:channel_account_id].present?
+        sender = @workspace.channel_accounts.find(input[:channel_account_id])
+        raise ActiveRecord::RecordNotFound unless sender.draft_sender?
+        attrs[:channel_account] = sender
+      end
       attrs[:channel_account] = nil if input.key?(:channel_account_id) && input[:channel_account_id].blank?
       if input.key?(:scheduled_at)
         attrs[:scheduled_at] = input[:scheduled_at].present? ? Time.find_zone!("UTC").iso8601(input[:scheduled_at]) : nil

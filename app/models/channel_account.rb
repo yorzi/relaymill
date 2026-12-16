@@ -35,13 +35,21 @@ class ChannelAccount < ApplicationRecord
     return true unless extension_sender?
 
     sender = RelayMill::Senders::Registry.fetch(provider)
-    sender.respond_to?(:test_message) && sender.respond_to?(:valid_binding?) && sender.valid_binding?(self)
+    (sender.respond_to?(:setup_test) || sender.respond_to?(:test_message)) &&
+      sender.respond_to?(:valid_binding?) && sender.valid_binding?(self)
   rescue KeyError, ActiveRecord::Encryption::Errors::Base
     false
   end
 
+  # A provider may only be able to send an approved setup template.
+  def draft_sender?
+    !extension_sender? || RelayMill::Senders::Registry.fetch(provider).respond_to?(:test_message)
+  rescue KeyError
+    false
+  end
+
   def extension_marketing_settings
-    return unless persisted? && extension_sender? && test_sender_available?
+    return unless persisted? && extension_sender? && draft_sender? && test_sender_available?
 
     sender = RelayMill::Senders::Registry.fetch(provider)
     return unless sender.respond_to?(:marketing_settings) && sender.respond_to?(:submit_marketing)
@@ -58,13 +66,17 @@ class ChannelAccount < ApplicationRecord
     case provider
     when "aws_ses" then full ? "Amazon SES" : "SES"
     when "smtp" then "SMTP"
-    else provider.to_s.humanize
+    else
+      sender = RelayMill::Senders::Registry.fetch(provider)
+      sender.respond_to?(:display_name) ? sender.display_name : provider.to_s.humanize
     end
+  rescue KeyError
+    provider.to_s.humanize
   end
 
   def sender_label
-    return I18n.t("channel_tests.diagnostic", address: from_address, provider: provider.to_s.humanize) if diagnostic_only?
-    return "#{from_address} · #{provider.humanize}" if extension_sender?
+    return I18n.t("channel_tests.diagnostic", address: from_address, provider: self.class.provider_name(provider)) if diagnostic_only?
+    return "#{from_address} · #{self.class.provider_name(provider)}" if extension_sender?
 
     smtp? ? "#{from_address} · SMTP" : from_address
   end

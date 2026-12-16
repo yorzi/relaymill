@@ -1,6 +1,7 @@
 en:
   channel_tests:
     diagnostic: "%{address} · %{provider} · test only"
+    no_draft: "This sender cannot send draft copies. Choose another sender and save the draft."
     select_campaign_sender: "This sender is for test copies only. Choose a campaign sender and save the draft before requesting approval."
     api_accepted: "The email provider accepted the test. Inbox delivery is unconfirmed."
     api_rejected: "The provider refused the test. Check the sender, permissions and sending limits."
@@ -16,6 +17,7 @@ en:
 zh-CN:
   channel_tests:
     diagnostic: "%{address} · %{provider} · 仅试发"
+    no_draft: "此通道无法试发草稿。请选择其他发件通道并保存草稿。"
     select_campaign_sender: "此通道仅用于试发。请先选择可发送广播的通道，保存草稿后再提审。"
     api_accepted: "邮件服务商已受理测试邮件，尚未确认收件。"
     api_rejected: "邮件服务商拒绝了试发，请核对发件地址、权限和发送额度。"

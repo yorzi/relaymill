@@ -6,7 +6,7 @@
     <%= f.label :body_markdown, t("broadcast.body") %><%= f.text_area :body_markdown, rows: 4, maxlength: 100000 %>
     <p class="field-help"><%= t("broadcast.personalize_html", name: tag.code("{{ contact.name }}"),
       email: tag.code("{{ contact.email }}"), language: tag.code("{{ contact.locale }}")) %></p>
-    <%= f.label :channel_account_id, t("broadcast.sender") %><%= f.collection_select :channel_account_id, @workspace.channel_accounts.order(:id), :id, :sender_label, include_blank: t("broadcast.choose_sender") %>
+    <%= f.label :channel_account_id, t("broadcast.sender") %><%= f.collection_select :channel_account_id, @workspace.channel_accounts.order(:id).select(&:draft_sender?), :id, :sender_label, include_blank: t("broadcast.choose_sender") %>
     <%= f.label :segment_id, t("broadcast.audience") %><%= f.collection_select :segment_id, @workspace.segments.order(:name), :id, :name, include_blank: t("broadcast.manual") %>
     <%= f.label :scheduled_at, t("broadcast.time") %><%= f.datetime_local_field :scheduled_at, step: :any %>
     <%= f.submit t("broadcast.save") %>
