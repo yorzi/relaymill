@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-31 — Rehearse native upgrade and reinstall with optional permissions
+
+Verified the [amd64 archive and two image IDs](LOCAL_PREVIEW.md#native-optional-permissions-build--2026-12-16) against the clean revision. The four-store upgrade and separate fallback preserved both encrypted contacts and the later unsubscribe. Chromium reopened the paused loopback installation. No delivery or live OAuth integration.
+
 ### WORK-20261216-30 — Offer separate opt-in submission and scheduling for new MCP credentials
 
 Implemented the [owner-selected choices](ASSISTED_DRAFTS.md#choose-email-operations) for new personal and native grants. Discovery and execution follow the two choices independently. Existing choices stay off. Only a human can approve. Tested all four combinations, consent, revocation, demotion and restore review. Recompiled the production stylesheet after the first 320 px screenshot showed stale inline checkboxes. Both browser flows and both official SDK profiles passed. The [four-store upgrade](UPGRADE_DRILL.md#verify-older-access-decisions-during-upgrade) preserved old rights, restarted after revocation and sign-out, then reconciled the separate previous-version copy. All 393 tests passed with 8,300 assertions, no skips and a clean 189-value log check. Eager loading and 14 changed Ruby files passed. No live credentials or external delivery.
