@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-18 — Verify each main update before starting the next iteration
+
+Added a [single-commit push and recovery procedure](../../RE_ENTRY.md#confirm-each-main-update) for `yorzi/relaymill`. Checked both HTTPS targets, upstream tracking, a clean checkout, zero divergence and an up-to-date dry run on Cloud. A fresh remote read and containment check are required to confirm delivery.
+
 ### WORK-20261216-17 — Check for scheduled instance backups only through registered extensions
 
 The [recurring check](../../RE_ENTRY.md#check-the-scheduled-backup-hook) passes only the current operator to registered backup extensions and skips recovery. Added a lazy S3 SDK dependency and an age binary to the Linux runtime. Passed 3 focused tests with 31 assertions, the autoloader check and 346 tests with 7,143 assertions overall, plus the log check. The isolated encryption stage reported age 1.1.1 as an unprivileged user without networking. No live bucket or configured schedule.

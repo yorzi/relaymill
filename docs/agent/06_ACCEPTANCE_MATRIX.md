@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| Repository workflow · main synchronization | [Check the branch, remote, ledger and readback](../../RE_ENTRY.md#confirm-each-main-update) before continuing. | WORK-20261216-18 · Cloud HTTPS preflight passed against matching tips. Verify each actual push separately by SHA and ancestry. |
 | S4 · FR-08-AC-02 partial · scheduled backup hook | Run the [backup registry tests](../../RE_ENTRY.md#check-the-scheduled-backup-hook) against initialized, paused and empty hosts. | PASS · LOCAL · WORK-20261216-17 · Empty host inert. No registry callback under pause or before bootstrap. Actual retention is extension-owned. |
 | S3 · FR-07-AC-02 partial · complaint reconciliation | Run the [reference-only complaint test](../../RE_ENTRY.md#reconcile-reference-only-complaints). | PASS · LOCAL · WORK-20261216-16 · Duplicate complaint suppressed once, late ID retained. No provider traffic. |
 | S3 · FR-07-AC-01 partial · fixed tests | Run the [setup-only fixture](../../RE_ENTRY.md#separate-channel-tests-from-draft-copies) beside existing draft senders. | PASS · LOCAL · WORK-20261216-15 · Setup binding accepted, retained draft held. No provider call. |

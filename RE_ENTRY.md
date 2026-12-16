@@ -2,6 +2,45 @@
 
 Core owns the Rails host, account sessions, workspace memberships and first-operator setup. Read the [baseline receipt](SPEC_BASELINE.md), [runtime decision](docs/agent/05_SPEC_DELTA_PROTOCOL.md#runtime-decision--2026-12-06) and [acceptance matrix](docs/agent/06_ACCEPTANCE_MATRIX.md). The application supports bearer-based draft suggestions. Host OAuth remains pending.
 
+### Confirm each main update
+
+Run these checks in this checkout at the start of each iteration. Stop on any failed command. Preserve unrelated edits. If only behind and clean, use `git merge --ff-only origin/main` and check again. Resolve any unpublished work before creating another commit.
+
+```sh
+(
+  set -eu
+  test "$(git branch --show-current)" = main
+  test "$(git rev-parse --abbrev-ref '@{upstream}')" = origin/main
+  for mode in --push ''; do
+    test "$(git remote get-url $mode --all origin)" = https://github.com/yorzi/relaymill.git
+  done
+  git fetch --no-tags origin main
+  git status -sb
+  git rev-list --left-right --count HEAD...origin/main
+  test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+)
+```
+
+Verify the change, record its scope in the acceptance matrix and add one new progress ledger entry. Stage only those paths. Review `git diff --cached`, run `git diff --cached --check` and `node scripts/check-progress-ledger.mjs --staged`, then commit with the matching `Work-ID:` trailer. For an authorized main update, immediately run the following from the same checkout.
+
+```sh
+(
+  set -eu
+  git fetch --no-tags origin main
+  test "$(git rev-parse HEAD^)" = "$(git rev-parse origin/main)"
+  node scripts/check-progress-ledger.mjs --range origin/main..HEAD
+  git -c push.followTags=false push --porcelain origin HEAD:refs/heads/main
+  git rev-parse HEAD
+  git ls-remote --exit-code origin refs/heads/main
+  git fetch --no-tags origin main
+  git merge-base --is-ancestor HEAD origin/main
+  git rev-list --left-right --count HEAD...origin/main
+  git status -sb
+)
+```
+
+Compare the full local and remote IDs. Expect equal tips and zero ahead and behind. A dry run cannot confirm a write. On rejection or an interrupted push, preserve the commit and report the error without credentials. Repeat the remote read, fetch and ancestry check first. If remote main already contains the commit, reconcile any newer work. Otherwise retry only after access is confirmed and the parent still matches. On divergence, review both sides and rerun the checks after reconciliation. Never force push. Git synchronization does not authorize a release.
+
 ### Check the scheduled backup hook
 
 In isolated test storage run `bin/rails test test/check_scheduled_backups_job_test.rb test/registry_test.rb`. The production Solid Queue schedule checks the backup registry every 15 minutes. An empty registry is inert. An extension can enqueue work for the current instance operator only after bootstrap and outside the dispatch pause. The extension must recheck authorization and settings in its own worker. No bucket, retention policy or upload is enabled by the host.
