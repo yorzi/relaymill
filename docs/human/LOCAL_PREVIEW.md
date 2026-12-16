@@ -56,6 +56,12 @@ Run `bin/rails test test/preview_stores_test.rb` and `test/preview-check.sh`. On
 
 The fixture covers five invalid bootstrap states and rows in jobs, processes, scheduled executions, cache and cable. Reinstall still uses `verify!` and preserves pending work. Never empty a running installation to satisfy a restore check. Archive provenance, original keys, application data comparison, external files and cutover require separate evidence.
 
+### Keep a review copy on a dedicated volume
+
+After the matching host verifies the snapshot, original keys and engine, it can call `RelayMill::PreviewStores.retain_review!(directory, volume)` with the stopped verified directory and an empty, dedicated review volume. SQLite copies committed rows including those in the write-ahead log. The helper removes prior sign-ins from the new primary, rechecks all four stores and only then renames the private directory to `review`. It leaves the input databases alone. An occupied destination or failed copy must never become a new installation.
+
+Run `bin/rails test test/preview_stores_test.rb test/workspace_guide_test.rb` with isolated test storage. Check retained contact and operator rows, new sign-in, existing destination refusal and failed copy cleanup. The paired review host sets `RELAYMILL_RESTORE_REVIEW=1` with dispatch paused to identify the copy on the application layout in English and Chinese. The banner does not control dispatch. A normal preview has no banner. The standalone installer does not create a review or perform a cutover.
+
 ## Keep the running port on reinstall
 
 After opening a new shell, run `./install.sh --status` and check the proxy binding. If the preview already runs on 18443, restore that setting before retrying.

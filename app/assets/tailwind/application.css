@@ -1,5 +1,8 @@
 @import "tailwindcss" source(none);
 @source "../../views";
+.restore-review { padding: .7rem 1rem; background: #fff3d5; color: #633803; border-bottom: 1px solid #e4bd76; text-align: center; overflow-wrap: anywhere; }
+.restore-review strong { margin-inline-end: .5rem; }
+
 @layer base {
   body { font: 1rem/1.5 system-ui, sans-serif; color: #162332; }
   main { max-width: 48rem; margin-inline: auto; padding: 2rem 1.25rem; }

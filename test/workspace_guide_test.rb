@@ -25,6 +25,22 @@ class WorkspaceGuideTest < ActionDispatch::IntegrationTest
     ENV["RELAYMILL_PAUSE_DISPATCH"] = @pause
   end
 
+  test "a paused restore identifies itself on the workspace and login pages in both languages" do
+    previous = ENV.delete("RELAYMILL_RESTORE_REVIEW")
+    get root_path
+    assert_select ".restore-review", count: 0
+    ENV["RELAYMILL_RESTORE_REVIEW"] = "1"
+    get root_path
+    assert_select ".restore-review", text: /Restored copy.*Dispatch paused/
+    @user.update!(locale: "zh-CN")
+    get root_path
+    assert_select ".restore-review", text: /恢复副本.*投递已暂停/
+    get new_session_path(locale: "zh-CN")
+    assert_select ".restore-review", text: /恢复副本/
+  ensure
+    ENV["RELAYMILL_RESTORE_REVIEW"] = previous
+  end
+
   test "instance navigation requires an operator and an installed view, independently of workspace roles" do
     original = WorkspacesController.view_paths
     Dir.mktmpdir do |dir|

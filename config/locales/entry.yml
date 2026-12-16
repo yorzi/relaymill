@@ -1,5 +1,7 @@
 en:
   entry:
+    restore_review: Restored copy
+    restore_note: Dispatch paused. Changes stay in this copy.
     sign_in: Sign in
     sign_in_help: Use your account for this RelayMill instance.
     email: Email
@@ -38,6 +40,8 @@ en:
     invalid_code: This code is invalid or has expired. Request a new code.
 zh-CN:
   entry:
+    restore_review: 恢复副本
+    restore_note: 投递已暂停。更改仅保存在此副本中。
     sign_in: 登录
     sign_in_help: 请使用此 RelayMill 实例的账号登录。
     email: 邮箱

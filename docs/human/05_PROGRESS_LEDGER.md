@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-06 — Keep a verified restore separate and identify it in the workspace
+
+The [review copy](LOCAL_PREVIEW.md#keep-a-review-copy-on-a-dedicated-volume) preserves committed rows and the original operator, discards copied sign-ins and refuses occupied storage. It appears only after verification. The paused review banner is localized. Focused tests passed 13 cases and 233 assertions. All 336 tests and 7,011 assertions, Zeitwerk, focused RuboCop and the preview shell checks passed. Local fixtures only. Starting a paired web review requires the matching installer.
+
 ### WORK-20261216-05 — Distinguish a restored host from a normal reinstall
 
 The [isolated restore check](LOCAL_PREVIEW.md#check-an-isolated-restore) requires a claimed operator and clean auxiliary stores. The focused suite passed 4 tests and 56 assertions including retained rows under normal reinstall. The preview shell checks, Zeitwerk and 334 Core tests with 6,984 assertions passed without skips. Synthetic SQLite only. Packaged restore and file recovery remain separate checks.

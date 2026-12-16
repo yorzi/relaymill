@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "sqlite3"
+require "tmpdir"
 
 module RelayMill
   # Run before Rails opens a connection. db:prepare may otherwise create a
@@ -29,6 +30,32 @@ module RelayMill
       rescue SQLite3::Exception, SystemCallError
         raise Invalid, role.to_s
       end
+    end
+
+    # Publish only into an empty, dedicated volume. SQLite includes committed
+    # WAL rows in the snapshot. Never carry a signed-in session into a review.
+    def self.retain_review!(directory, volume)
+      raise Invalid, "destination" if File.symlink?(volume) || !File.directory?(volume) || !Dir.empty?(volume)
+
+      verify_recovery!(directory)
+      Dir.mktmpdir(".review-", volume) do |parent|
+        staged = File.join(parent, "review")
+        Dir.mkdir(staged, 0o700)
+        verify!(directory) do |role, db|
+          copy = File.join(staged, "production_#{role}.sqlite3")
+          db.execute("VACUUM INTO ?", [ copy ])
+          File.chmod(0o600, copy)
+          next unless role == :primary
+
+          SQLite3::Database.open(copy) { |target| target.execute("DELETE FROM sessions") }
+        end
+        verify_recovery!(staged)
+        raise Invalid, "destination" unless Dir.children(volume) == [ File.basename(parent) ]
+
+        File.rename(staged, File.join(volume, "review"))
+      end
+    rescue SystemCallError
+      raise Invalid, "destination"
     end
 
     # Only for a stopped, disposable restore. A normal reinstall may have

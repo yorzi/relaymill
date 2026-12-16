@@ -66,6 +66,43 @@ class PreviewStoresTest < ActiveSupport::TestCase
     end
   end
 
+  test "a retained review keeps the four verified stores but requires a new sign in" do
+    with_stores do
+      volume = File.join(@directory, "volume")
+      Dir.mkdir(volume)
+      retain = -> { RelayMill::PreviewStores.retain_review!(@directory, volume) }
+      assert_raises(RelayMill::PreviewStores::Invalid, &retain)
+      assert_empty Dir.children(volume)
+      SQLite3::Database.open(path(:primary)) do |db|
+        db.execute("PRAGMA journal_mode=WAL")
+        db.execute("ALTER TABLE instance_bootstraps ADD COLUMN operator_id INTEGER")
+        db.execute("ALTER TABLE instance_bootstraps ADD COLUMN token_digest TEXT")
+        db.execute("INSERT INTO users VALUES (5)")
+        db.execute("INSERT INTO instance_bootstraps VALUES (1,5,NULL)")
+        assert_raises(RelayMill::PreviewStores::Invalid, &retain)
+        assert_empty Dir.children(volume)
+        db.execute("CREATE TABLE sessions (id integer)")
+        db.execute("INSERT INTO sessions VALUES (17)")
+        db.execute("INSERT INTO contacts VALUES (11)")
+        File.write(File.join(volume, "prior"), "untouched")
+        assert_raises(RelayMill::PreviewStores::Invalid, &retain)
+        assert_equal "untouched", File.read(File.join(volume, "prior"))
+        File.unlink(File.join(volume, "prior"))
+        retain.call
+        assert_equal 17, db.get_first_value("SELECT id FROM sessions")
+      end
+      review = File.join(volume, "review")
+      RelayMill::PreviewStores.verify_recovery!(review)
+      assert_equal 0o700, File.stat(review).mode & 0o777
+      assert_raises(RelayMill::PreviewStores::Invalid, &retain)
+      SQLite3::Database.open(File.join(review, "production_primary.sqlite3")) do |db|
+        assert_equal 0, db.get_first_value("SELECT COUNT(*) FROM sessions")
+        assert_equal 11, db.get_first_value("SELECT id FROM contacts")
+        assert_equal 5, db.get_first_value("SELECT operator_id FROM instance_bootstraps")
+      end
+    end
+  end
+
   test "each missing or empty file holds reinstall and is never initialized by the check" do
     with_stores do
       %i[primary queue cache cable].each do |role|

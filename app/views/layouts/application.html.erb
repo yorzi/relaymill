@@ -10,6 +10,9 @@
   <%= vite_javascript_tag "application", "data-turbo-track": "reload" %>
 </head>
 <body>
+  <% if ENV["RELAYMILL_RESTORE_REVIEW"] == "1" && Broadcasts.dispatch_paused? %>
+    <aside class="restore-review"><strong><%= t("entry.restore_review") %></strong> <%= t("entry.restore_note") %></aside>
+  <% end %>
   <% if flash[:alert] %><p role="alert"><%= flash[:alert] %></p><% end %>
   <%= yield %>
 </body>
