@@ -1,5 +1,9 @@
 en:
   channel_tests:
+    diagnostic: "%{address} · %{provider} · test only"
+    select_campaign_sender: "This sender is for test copies only. Choose a campaign sender and save the draft before requesting approval."
+    api_accepted: "The email provider accepted the test. Inbox delivery is unconfirmed."
+    api_rejected: "The provider refused the test. Check the sender, permissions and sending limits."
     paused: "Email sending is paused. No test email was sent."
     paused_hint: "Test emails are unavailable while sending is paused."
     accepted: "Amazon SES accepted the test email. Inbox delivery is unconfirmed."
@@ -11,6 +15,10 @@ en:
     configuration: "Check the saved channel credentials and instance encryption settings."
 zh-CN:
   channel_tests:
+    diagnostic: "%{address} · %{provider} · 仅试发"
+    select_campaign_sender: "此通道仅用于试发。请先选择可发送广播的通道，保存草稿后再提审。"
+    api_accepted: "邮件服务商已受理测试邮件，尚未确认收件。"
+    api_rejected: "邮件服务商拒绝了试发，请核对发件地址、权限和发送额度。"
     paused: "当前已停发，未发送测试邮件。"
     paused_hint: "停发期间无法发送测试邮件。"
     accepted: "Amazon SES 已受理测试邮件，收件箱送达情况待确认。"

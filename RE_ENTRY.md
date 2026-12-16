@@ -2,6 +2,12 @@
 
 Core owns the Rails host, account sessions, workspace memberships and first-operator setup. Read the [baseline receipt](SPEC_BASELINE.md), [runtime decision](docs/agent/05_SPEC_DELTA_PROTOCOL.md#runtime-decision--2026-12-06) and [acceptance matrix](docs/agent/06_ACCEPTANCE_MATRIX.md). The application supports bearer-based draft suggestions. Host OAuth remains pending.
 
+### Check a test-only sender extension
+
+Run `bin/rails test test/diagnostic_sender_test.rb test/smtp_channel_test.rb test/ses_channel_test.rb test/broadcast_approval_test.rb test/registry_test.rb` with isolated test storage. Core continues to provide SES and SMTP. A mounted engine may register an additional adapter with `RelayMill::Senders::Registry` and supply `ses_channels/_additional_senders.html.erb` for the workspace administrator. The extension owns its protected configuration and must hide the controls when unmounted.
+
+An adapter must implement `valid_binding?(account)` and `test_message(account:, user:, subject:, text:, html:)`. The host stores an encrypted binding, an empty region and a sender address. Keep keys outside the record. The rendered draft test uses the signed-in member's mailbox and an exact copy revision. A missing adapter or changed binding prevents testing. Labels indicate test-only scope in both languages. Verify the server refuses campaign approval and excludes these accounts from sequence choices even when a draft still references one. Production dispatch, receipt handling and campaign eligibility require separate qualification.
+
 ### Return to instance tools from the workspace
 
 Run `bin/rails test test/workspace_guide_test.rb test/identity_test.rb` in isolated test storage, then run `bundle exec bin/test-browser-s0 --workspace-guide` with compiled assets. The standalone home has no instance shortcuts. An installed extension can supply `workspaces/_instance_navigation.html.erb`. Render it only for the instance operator, even if that user has no current membership. The extension must verify its routes are mounted before offering any links.

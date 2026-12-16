@@ -4,6 +4,8 @@ module Broadcasts
     PLACEHOLDER = /\b(?:placeholder|your (?:postal )?address|tbd|todo|n\/?a|example|sample|lorem ipsum|test address|123 main st(?:reet)?)\b|占位|示例|待填|请填写|[{}<>\[\]]|[[:cntrl:]]/i
 
     def self.settings(account)
+      return if account.diagnostic_only?
+
       if account.smtp?
         settings = RelayMill::Senders::SmtpSettings.for_account(account)
         raise BroadcastApproval::InvalidSubmission, I18n.t("broadcast_error.smtp") unless settings

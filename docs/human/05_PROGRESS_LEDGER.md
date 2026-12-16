@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-10 — Allow registered diagnostic senders for signed-in draft tests
+
+The [sender extension checks](../../RE_ENTRY.md#check-a-test-only-sender-extension) covered the rendered test copy, invalid bindings, missing engine, approval refusal and sequence exclusion. Focused checks passed 29 tests and 299 assertions. The complete suite passed 339 tests and 7,054 assertions without skips. Zeitwerk and focused RuboCop passed. A mounted engine exercised the flow in Chromium with intercepted HTTP. No real delivery or expanded marketing eligibility.
+
 ### WORK-20261216-09 — Keep the checkpoint label together on small screens
 
 The [review notice](LOCAL_PREVIEW.md#distinguish-a-snapshot-from-a-replay) split the Chinese label before its last character at 360 px. Five of ten measurements split a label in Chromium. After wrapping the label and UTC time independently, all ten passed with the Rails test view and rebuilt Tailwind CSS. The focused suite passed 13 tests with 251 assertions, the full suite passed 336 with 7,029 assertions, and Zeitwerk and local preview checks passed. Paired package verification follows separately.

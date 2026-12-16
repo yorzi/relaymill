@@ -25,4 +25,7 @@
     <% end %>
   <% end %>
   <%= render "smtp_channels/settings", chinese: current_user.locale == "zh-CN" %>
+  <% if lookup_context.exists?("ses_channels/additional_senders", [], true) %>
+    <%= render "ses_channels/additional_senders", workspace: @workspace %>
+  <% end %>
 </main>

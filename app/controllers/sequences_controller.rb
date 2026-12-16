@@ -105,7 +105,7 @@ class SequencesController < ApplicationController
   end
 
   def compose(status: :ok)
-    @senders = @workspace.channel_accounts.order(:id)
+    @senders = @workspace.channel_accounts.campaign_senders.order(:id)
     @sources = @senders.where(provider: "aws_ses")
     @order_sources = RelayMill::Connectors::Orders.sources(@workspace.id)
     @segments = @workspace.segments.order(:name)

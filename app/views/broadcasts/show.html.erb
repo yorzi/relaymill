@@ -37,7 +37,11 @@
     <% @broadcast.broadcast_approvals.select(:id, :status).order(id: :desc).each do |approval| %>
       <p><%= link_to "#{t("reviews.request", number: approval.id)} · #{t("flow.#{approval.status}")}", workspace_broadcast_approval_path(@workspace, @broadcast, approval) %></p>
     <% end %>
-    <%= button_to t("flow.submit"), workspace_broadcast_approvals_path(@workspace, @broadcast), disabled: @audience && !@audience.ready? if editable %>
+    <% if editable && @broadcast.channel_account&.diagnostic_only? %>
+      <p><%= t("channel_tests.select_campaign_sender") %></p>
+    <% elsif editable %>
+      <%= button_to t("flow.submit"), workspace_broadcast_approvals_path(@workspace, @broadcast), disabled: @audience && !@audience.ready? %>
+    <% end %>
   </section>
   <% if editable %>
     <p><%= t("broadcast.add") %></p>

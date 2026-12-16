@@ -24,6 +24,7 @@ class BroadcastApproval < ApplicationRecord
         raise InvalidSubmission, I18n.t("broadcast_error.required")
       end
 
+      raise InvalidSubmission, I18n.t("channel_tests.select_campaign_sender") if broadcast.channel_account.diagnostic_only?
       raise InvalidSubmission, I18n.t("broadcast_error.started") if broadcast.started?
 
       snapshot = Broadcasts::Audience.new(broadcast).snapshot

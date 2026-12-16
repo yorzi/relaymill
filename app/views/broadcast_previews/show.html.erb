@@ -71,6 +71,8 @@
           <section class="test-copy">
             <% if Broadcasts.dispatch_paused? %>
               <p><%= t("channel_tests.paused_hint") %></p>
+            <% elsif @broadcast.channel_account && !@broadcast.channel_account.test_sender_available? %>
+              <p><%= t("channel_tests.configuration") %></p>
             <% elsif !@test_copy.ready? %>
               <p><%= t("mail_preview.incomplete") %></p>
             <% else %>

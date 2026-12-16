@@ -1,36 +1,62 @@
 class ChannelAccount < ApplicationRecord
+  CAMPAIGN_SENDERS = %w[aws_ses smtp].freeze
+  scope :campaign_senders, -> { where(provider: CAMPAIGN_SENDERS) }
   SES_REGIONS = %w[us-east-1 us-west-2 eu-west-1 eu-central-1 ap-southeast-1 ap-northeast-1].freeze
   belongs_to :workspace
   serialize :credentials, coder: JSON, type: Hash
   encrypts :credentials
   normalizes :from_address, with: ->(address) { address.strip }
-  validates :provider, inclusion: { in: %w[aws_ses smtp] }
-  validates :region, inclusion: { in: SES_REGIONS }, unless: :smtp?
-  validates :region, inclusion: { in: [ "" ] }, if: :smtp?
+  validates :region, inclusion: { in: SES_REGIONS }, if: :ses?
+  validates :region, inclusion: { in: [ "" ] }, unless: :ses?
   validates :reply_to, absence: true, unless: :smtp?
   validates :reply_to, format: { with: URI::MailTo::EMAIL_REGEXP }, length: { maximum: 254 }, allow_nil: true
   validates :from_address, format: { with: URI::MailTo::EMAIL_REGEXP }, length: { maximum: 254 }
   after_update :invalidate_sequence_approvals, if: :saved_change_to_updated_at?
   after_update :invalidate_sender_approvals, if: :sender_changed?
-  validate :require_ses_credentials, unless: :smtp?
+  validate :require_ses_credentials, if: :ses?
   validate :require_smtp_binding, if: :smtp?
+  validate :require_test_binding, if: :diagnostic_only?
+
+  def ses?
+    provider == "aws_ses"
+  end
+
+  # Saving an extension sender does not grant campaign or sequence delivery.
+  def diagnostic_only?
+    !CAMPAIGN_SENDERS.include?(provider)
+  end
+
+  def test_sender_available?
+    return true unless diagnostic_only?
+
+    sender = RelayMill::Senders::Registry.fetch(provider)
+    sender.respond_to?(:test_message) && sender.respond_to?(:valid_binding?) && sender.valid_binding?(self)
+  rescue KeyError, ActiveRecord::Encryption::Errors::Base
+    false
+  end
 
   def smtp?
     provider == "smtp"
   end
 
   def sender_label
+    return I18n.t("channel_tests.diagnostic", address: from_address, provider: provider.to_s.humanize) if diagnostic_only?
+
     smtp? ? "#{from_address} · SMTP" : from_address
   end
 
   def sender_snapshot
-    smtp? ? slice(:provider, :from_address, :reply_to).merge("channel_revision" => updated_at.utc.iso8601(6)) : slice(:provider, :region, :from_address)
+    ses? ? slice(:provider, :region, :from_address) : slice(:provider, :from_address, :reply_to).merge("channel_revision" => updated_at.utc.iso8601(6))
   end
 
   private
 
   def sender_changed?
-    (saved_changes.keys & %w[from_address provider region reply_to]).any? || (smtp? && saved_change_to_credentials?)
+    (saved_changes.keys & %w[from_address provider region reply_to]).any? || (!ses? && saved_change_to_credentials?)
+  end
+
+  def require_test_binding
+    errors.add(:provider, :invalid) unless test_sender_available?
   end
 
   def require_smtp_binding
