@@ -2,6 +2,12 @@
 
 Core owns the Rails host, account sessions, workspace memberships and first-operator setup. Read the [baseline receipt](SPEC_BASELINE.md), [runtime decision](docs/agent/05_SPEC_DELTA_PROTOCOL.md#runtime-decision--2026-12-06) and [acceptance matrix](docs/agent/06_ACCEPTANCE_MATRIX.md). The application supports bearer-based draft suggestions. Host OAuth remains pending.
 
+### Verify a mounted broadcast sender
+
+In isolated storage, run `bin/rails test test/diagnostic_sender_test.rb test/marketing_delivery_test.rb test/sequence_dispatch_test.rb test/sequence_test.rb test/smtp_channel_test.rb test/broadcast_approval_test.rb`. The same binding used for a test copy must also supply `marketing_settings(account)` and `submit_marketing(account:, payload:)`. A matching channel revision, explicit enablement, verified postal address, HTTPS origin, DKIM attestation and verified feedback route are required. The adapter returns a non-secret 64-character hexadecimal fingerprint for the receipt scope. No extension becomes eligible for sequence steps or triggers through this contract.
+
+An approval freezes only the public profile and qualified receipt route. The attempt uses the existing receipt namespace column, `topic_arn`. SES keeps its original ARN, SMTP keeps the empty value and the extension route includes provider, workspace, channel and fingerprint. Before calling `Broadcasts::ProviderReceipt.record`, the adapter must verify the original provider notification for that route and normalize the address, sender, attempt reference, message ID and event. Repeat with the private engine to check its signed events, exact payload and suppression. Never count a local receipt fixture as provider verification.
+
 ### Check a test-only sender extension
 
 Run `bin/rails test test/diagnostic_sender_test.rb test/smtp_channel_test.rb test/ses_channel_test.rb test/broadcast_approval_test.rb test/registry_test.rb` with isolated test storage. Core continues to provide SES and SMTP. A mounted engine may register an additional adapter with `RelayMill::Senders::Registry` and supply `ses_channels/_additional_senders.html.erb` for the workspace administrator. The extension owns its protected configuration and must hide the controls when unmounted.

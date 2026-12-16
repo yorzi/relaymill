@@ -23,14 +23,19 @@ module Broadcasts
       # after this point must never turn the same attempt back into a claim.
       payload = { from_email_address: account.from_address, destination: { to_addresses: [ identity.address ] },
         content: { simple: message } }
-      unless account.smtp?
+      if account.ses?
         payload[:configuration_set_name] = profile.fetch("configuration_set")
         payload[:email_tags] = [ { name: "relaymill_attempt", value: reference } ]
+      elsif account.extension_sender?
+        payload[:reference] = reference
+        payload[:receipt_route] = profile.fetch("receipt_route")
       end
+      # topic_arn is the persisted receipt namespace. SMTP has none.
+      route = account.ses? ? profile.fetch("topic_arn") : payload.fetch(:receipt_route, "")
       delivery.update!(status: "unknown")
       attempt = delivery.delivery_attempts.create!(reference: reference, outcome: "unknown", started_at: Time.current,
         unsubscribe_digest: TopicUnsubscribe.digest(token), retry_of_id: previous&.id, authorized_by_id: operator&.id,
-        address_digest: identity.address_digest, topic_arn: account.smtp? ? "" : profile.fetch("topic_arn"))
+        address_digest: identity.address_digest, topic_arn: route)
       [ attempt, account, payload ]
     end
   end

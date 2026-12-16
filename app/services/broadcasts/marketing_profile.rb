@@ -4,7 +4,7 @@ module Broadcasts
     PLACEHOLDER = /\b(?:placeholder|your (?:postal )?address|tbd|todo|n\/?a|example|sample|lorem ipsum|test address|123 main st(?:reet)?)\b|占位|示例|待填|请填写|[{}<>\[\]]|[[:cntrl:]]/i
 
     def self.settings(account)
-      return if account.diagnostic_only?
+      return account.extension_marketing_settings if account.extension_sender?
 
       if account.smtp?
         settings = RelayMill::Senders::SmtpSettings.for_account(account)
@@ -31,6 +31,10 @@ module Broadcasts
       profile = { "postal_address" => config[:postal_address].strip, "public_origin" => config[:public_origin],
         "channel_revision" => config[:channel_revision] }
       profile["track_engagement"] = true if config[:tracking_enabled] == true
+      if account.extension_sender?
+        # The public fingerprint scopes receipts without putting secrets in an approval.
+        return profile.merge("receipt_route" => receipt_route(account, config.fetch(:receipt_scope)))
+      end
       return profile.merge("reply_to" => account.reply_to) if account.smtp?
 
       profile.merge("topic_arn" => config[:topic_arn], "configuration_set" => config[:configuration_set])
@@ -42,12 +46,16 @@ module Broadcasts
       return [ :disabled ] unless config && config[:enabled] == true
 
       findings = issues(account, config)
-      return findings if account.smtp?
+      return findings unless account.ses?
 
       # Certificate provisioning is checked independently on the receipt path.
       certificates = config[:signing_certificates]
       findings << :receipts unless certificates.is_a?(Hash) && certificates.values.any? { |pem| pem.is_a?(String) && pem.present? }
       findings
+    end
+
+    def self.receipt_route(account, scope)
+      [ account.provider, account.workspace_id, account.id, scope ].join(":")
     end
 
     # Check the saved receipt route before enabling marketing. Never take a
@@ -62,7 +70,11 @@ module Broadcasts
 
     def self.issues(account, config)
       findings = []
-      if account.smtp?
+      if account.extension_sender?
+        findings << :sender unless config[:channel_revision] == account.updated_at.utc.iso8601(6)
+        scope = config[:receipt_scope]
+        findings << :receipts unless config[:feedback_verified] == true && scope.is_a?(String) && scope.match?(/\A[a-f0-9]{64}\z/)
+      elsif account.smtp?
         findings << :smtp_sender unless config[:channel_revision] == account.updated_at.utc.iso8601(6)
       elsif !(account.provider == "aws_ses" && config[:workspace_id] == account.workspace_id &&
           config[:from_address] == account.from_address && config[:region] == account.region &&
@@ -76,7 +88,7 @@ module Broadcasts
       end
       findings << :dkim unless config[:dkim_headers_verified] == true
       findings << :origin unless config[:public_origin].is_a?(String) && ORIGIN.match?(config[:public_origin])
-      return findings if account.smtp?
+      return findings unless account.ses?
 
       set = config[:configuration_set]
       findings << :configuration_set unless set.is_a?(String) && set.match?(/\A[a-zA-Z0-9_-]{1,64}\z/)

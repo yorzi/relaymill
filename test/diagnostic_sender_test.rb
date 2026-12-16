@@ -15,6 +15,18 @@ class DiagnosticSenderTest < ActiveSupport::TestCase
     end
   end
 
+  class Qualified < Fixture
+    def self.marketing_settings(account)
+      { enabled: true, channel_revision: account.updated_at.utc.iso8601(6), postal_address: "45 River Lane, Bay City",
+        postal_address_verified: true, public_origin: "https://studio.example.test", dkim_headers_verified: true,
+        feedback_verified: true, receipt_scope: "a" * 64 }
+    end
+
+    def self.submit_marketing(account:, payload:)
+      raise "No provider connection expected"
+    end
+  end
+
   setup do
     RelayMill::Senders::Registry.register(:trial, Fixture)
     @workspace = Workspace.create!(name: "Synthetic")
@@ -59,6 +71,28 @@ class DiagnosticSenderTest < ActiveSupport::TestCase
     refute_predicate copy, :ready?
     assert_equal :configuration, copy.deliver(revision: revision)
     assert_raises(BroadcastApproval::InvalidSubmission) { BroadcastApproval.submit!(draft, @user) }
+  end
+
+  test "a broadcast extension needs a matching binding and verified sender, headers and feedback" do
+    RelayMill::Senders::Registry.register(:qualified, Qualified)
+    @account.update!(provider: "qualified")
+    refute_predicate @account, :diagnostic_only?
+    assert_equal "sender@example.test · Qualified", @account.sender_label
+    profile = Broadcasts::MarketingProfile.for(@account)
+    assert_equal "qualified:#{@workspace.id}:#{@account.id}:#{"a" * 64}", profile["receipt_route"]
+    refute profile.key?("topic_arn")
+    refute_includes @workspace.channel_accounts.campaign_senders, @account
+    settings = Qualified.marketing_settings(@account)
+    { feedback_verified: false, dkim_headers_verified: false, channel_revision: "old", receipt_scope: "",
+      postal_address_verified: false, public_origin: "http://invalid" }.each do |key, value|
+      copy = ChannelAccount.find(@account.id)
+      copy.define_singleton_method(:extension_marketing_settings) { settings.merge(key => value) }
+      assert_predicate copy, :diagnostic_only?
+      assert_raises(BroadcastApproval::InvalidSubmission) { Broadcasts::MarketingProfile.for(copy) }
+    end
+    @account.credentials = { "binding" => "changed" }
+    assert_predicate @account, :diagnostic_only?
+    assert_nil Broadcasts::MarketingProfile.for(@account)
   end
 
   private

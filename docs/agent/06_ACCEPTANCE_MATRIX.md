@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S3 · FR-07-AC-01/02 partial · approved broadcast extension | Run [the host, receipt and sequence checks](../../RE_ENTRY.md#verify-a-mounted-broadcast-sender). | PASS · LOCAL · WORK-20261216-12 · Verified profile gates, existing SES receipt behavior, SMTP and sequence boundaries. Each adapter still needs independent checks. |
 | S3 · FR-07-AC-01 and FR-04-AC-01 partial · test-only sender | Repeat [the sender checks](../../RE_ENTRY.md#check-a-test-only-sender-extension). | PASS · LOCAL · WORK-20261216-10 · Signed-in copy only. No campaign approval, sequence selection or delivery after extension removal. |
 | S5 · NFR-05 partial · narrow review notice | Measure the [replayed checkpoint](../human/LOCAL_PREVIEW.md#distinguish-a-snapshot-from-a-replay) in both languages across five widths. | PASS · LOCAL · WORK-20261216-09 · Ten Chromium checks with the rendered notice. Physical devices and assistive technology remain open. |
 | S5 · FR-08 and NFR-03/05 partial · review scope | Repeat [the bilingual snapshot and replay checks](../human/LOCAL_PREVIEW.md#distinguish-a-snapshot-from-a-replay). | PASS · LOCAL · WORK-20261216-08 · Checkpoint converted to UTC, no notice outside a paused review. |

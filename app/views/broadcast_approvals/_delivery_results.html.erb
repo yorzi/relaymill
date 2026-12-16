@@ -12,7 +12,7 @@
   <p role="status"><%= t("delivery.hold", total: report.current["unknown"], provider: report.provider_name) %></p>
 <% end %>
 <% if !report.smtp? && report.current["provider_accepted"] %>
-  <p><%= t("delivery.feedback", total: report.current["provider_accepted"]) %></p>
+  <p><%= t("delivery.feedback", provider: report.provider_name, total: report.current["provider_accepted"]) %></p>
 <% end %>
 <% if report.current["failed"] %>
   <p class="field-help"><%= t("delivery.failure_hint") %></p>
@@ -24,7 +24,7 @@
       <%= link_to t("delivery.all"), workspace_broadcast_approval_path(@workspace, @broadcast, @approval, anchor: "delivery-report") %>
     <% end %>
     <% if report.filter %>
-      <p><%= t("delivery.explanations.#{report.filter}") %></p>
+      <p><%= t("delivery.explanations.#{report.filter}", provider: report.provider_name) %></p>
     <% end %>
     <% report.available_filters.each do |filter, _| %>
       <%= link_to t("delivery.actions.#{filter}"), workspace_broadcast_approval_path(@workspace, @broadcast, @approval, results: filter, anchor: "delivery-report") %>
@@ -53,7 +53,7 @@
                 <p><%= t("delivery.opted_out") %> · <%= delivery_time(attempt.unsubscribed_at) %></p>
               <% end %>
               <% report.first_receipts(attempt).each do |event, time| %>
-                <p><%= t("delivery.notification") %> · <%= delivery_result(event, report.provider_name) %> · <%= delivery_time(time) %></p>
+                <p><%= t("delivery.notification", provider: report.provider_name) %> · <%= delivery_result(event, report.provider_name) %> · <%= delivery_time(time) %></p>
               <% end %>
             </div>
           <% end %>

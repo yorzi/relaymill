@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-12 — Bind approved broadcast extensions to a scoped feedback route
+
+[The broadcast extension checks](../../RE_ENTRY.md#verify-a-mounted-broadcast-sender) passed 125 focused tests and 2,039 assertions. Hosted extensions default to tests only. Broadcast qualification binds feedback and channel revision to the submitted intent. SES and extensions share receipt ordering and suppression. Existing sequence restrictions remain. Full suite passed 340 tests with 7,082 assertions. Eager loading and formatting passed. No live service evidence.
+
 ### WORK-20261216-10 — Allow registered diagnostic senders for signed-in draft tests
 
 The [sender extension checks](../../RE_ENTRY.md#check-a-test-only-sender-extension) covered the rendered test copy, invalid bindings, missing engine, approval refusal and sequence exclusion. Focused checks passed 29 tests and 299 assertions. The complete suite passed 339 tests and 7,054 assertions without skips. Zeitwerk and focused RuboCop passed. A mounted engine exercised the flow in Chromium with intercepted HTTP. No real delivery or expanded marketing eligibility.

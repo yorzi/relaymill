@@ -48,7 +48,7 @@
         <div class="identity-row"><dt><%= t("approval.reply") %></dt><dd><%= @approval.sender["reply_to"] %></dd></div>
       <% end %>
       <% if profile %>
-        <div class="identity-row"><dt><%= t("approval.delivery") %></dt><dd><%= t("approval.via", provider: @approval.sender["provider"] == "smtp" ? "SMTP" : "Amazon SES") %></dd></div>
+        <div class="identity-row"><dt><%= t("approval.delivery") %></dt><dd><%= t("approval.via", provider: ChannelAccount.provider_name(@approval.sender["provider"], full: true)) %></dd></div>
         <% if @approval.intent["template_id"] == "studio_letter" %>
           <div class="identity-row"><dt><%= t("approval.tracking") %></dt><dd><%= profile["track_engagement"] ? t("approval.consent") : t("approval.disabled") %></dd></div>
         <% end %>

@@ -13,7 +13,7 @@ class SequenceStep < ApplicationRecord
 
   def snapshot
     account = channel_account
-    raise SequenceVersion::Invalid unless account&.workspace_id == workspace_id
+    raise SequenceVersion::Invalid unless account&.workspace_id == workspace_id && !account.extension_sender?
     profile = Broadcasts::MarketingProfile.for(account)
     raise SequenceVersion::Invalid unless profile
 

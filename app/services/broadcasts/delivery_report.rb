@@ -7,7 +7,7 @@ module Broadcasts
     attr_reader :attempted, :first_attempt_at, :engagement, :current, :accepted, :unsubscribed, :receipts, :rows, :more, :filter, :after, :read_at
 
     def initialize(approval, filter: nil, after: nil, details: true, links: true, at: nil)
-      @smtp = approval.sender["provider"] == "smtp"
+      @provider = approval.sender.fetch("provider")
       @filter = filter if filters.key?(filter) || filter == "unsubscribed" || (!smtp? && RECEIPT_EVENTS.include?(filter))
       @after = after.to_s.to_i.clamp(0, 2**63 - 1)
       scope = approval.delivery_rows
@@ -38,11 +38,11 @@ module Broadcasts
     end
 
     def smtp?
-      @smtp
+      @provider == "smtp"
     end
 
     def provider_name
-      smtp? ? "SMTP" : "SES"
+      ChannelAccount.provider_name(@provider)
     end
 
     def available_filters

@@ -15,19 +15,24 @@ class ChannelAccount < ApplicationRecord
   after_update :invalidate_sender_approvals, if: :sender_changed?
   validate :require_ses_credentials, if: :ses?
   validate :require_smtp_binding, if: :smtp?
-  validate :require_test_binding, if: :diagnostic_only?
+  validate :require_test_binding, if: :extension_sender?
 
   def ses?
     provider == "aws_ses"
   end
 
-  # Saving an extension sender does not grant campaign or sequence delivery.
-  def diagnostic_only?
+  def extension_sender?
     !CAMPAIGN_SENDERS.include?(provider)
   end
 
+  def diagnostic_only?
+    extension_sender? && !Broadcasts::MarketingProfile.for(self)
+  rescue BroadcastApproval::InvalidSubmission
+    true
+  end
+
   def test_sender_available?
-    return true unless diagnostic_only?
+    return true unless extension_sender?
 
     sender = RelayMill::Senders::Registry.fetch(provider)
     sender.respond_to?(:test_message) && sender.respond_to?(:valid_binding?) && sender.valid_binding?(self)
@@ -35,12 +40,31 @@ class ChannelAccount < ApplicationRecord
     false
   end
 
+  def extension_marketing_settings
+    return unless persisted? && extension_sender? && test_sender_available?
+
+    sender = RelayMill::Senders::Registry.fetch(provider)
+    return unless sender.respond_to?(:marketing_settings) && sender.respond_to?(:submit_marketing)
+
+    settings = sender.marketing_settings(self)
+    settings if settings.is_a?(Hash)
+  end
+
   def smtp?
     provider == "smtp"
   end
 
+  def self.provider_name(provider, full: false)
+    case provider
+    when "aws_ses" then full ? "Amazon SES" : "SES"
+    when "smtp" then "SMTP"
+    else provider.to_s.humanize
+    end
+  end
+
   def sender_label
     return I18n.t("channel_tests.diagnostic", address: from_address, provider: provider.to_s.humanize) if diagnostic_only?
+    return "#{from_address} · #{provider.humanize}" if extension_sender?
 
     smtp? ? "#{from_address} · SMTP" : from_address
   end
