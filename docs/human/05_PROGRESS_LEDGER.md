@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-22 — Request explicit workspace consent for a registered native client
+
+Added [a bilingual consent page](ASSISTED_DRAFTS.md#review-a-native-app-request) with a bounded sign-in return, explicit workspace choice, role recheck, denial and hashed S256-bound authorization codes. The first browser trial found that suppressing the same-origin referrer also blocked genuine form submissions. Preserved the origin for same-site forms, retained Rails forgery protection and checked a real loopback callback. Chromium passed keyboard denial and approval at four widths. The focused set passed 22 tests and 335 assertions. A full run already in progress retained the older header expectation. Its clean rerun with seed 25945 passed all 359 tests and 7,355 assertions with zero skips and a clean synthetic log audit. Changed-file lint, production assets and Zeitwerk passed. Token exchange, MCP resource discovery and use of these grants remain pending.
+
 ### WORK-20261216-21 — Keep simulated model requests independent of environment proxy discovery
 
 The ordinary assistant check in WORK-20261216-20 stalled before WebMock. Faraday asked URI for a proxy and waited for DNS before the test resolver ran. Disabled automatic proxy discovery only in the test helper with WebMock network access blocked. No application settings changed. The five model-related files passed 32 tests and 611 assertions. All 354 tests passed with 7,248 assertions, no skips and a clean log audit. Chromium 159 passed the assistant, Chinese model settings, segment suggestion and post-send review checks with the original deadlines and simulated responses.

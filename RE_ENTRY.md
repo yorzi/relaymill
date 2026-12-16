@@ -1,6 +1,6 @@
 # Re-entry
 
-Core owns the Rails host, account sessions, workspace memberships and first-operator setup. Read the [baseline receipt](SPEC_BASELINE.md), [runtime decision](docs/agent/05_SPEC_DELTA_PROTOCOL.md#runtime-decision--2026-12-06) and [acceptance matrix](docs/agent/06_ACCEPTANCE_MATRIX.md). The application supports bearer-based draft suggestions. The host supports isolated public client registration. OAuth grants and client interoperability remain pending.
+Core owns the Rails host, account sessions, workspace memberships and first-operator setup. Read the [baseline receipt](SPEC_BASELINE.md), [runtime decision](docs/agent/05_SPEC_DELTA_PROTOCOL.md#runtime-decision--2026-12-06) and [acceptance matrix](docs/agent/06_ACCEPTANCE_MATRIX.md). The application supports bearer-based draft suggestions. The host supports isolated native registration and explicit workspace consent. OAuth exchange and client interoperability remain pending.
 
 ### Confirm each main update
 
@@ -305,7 +305,7 @@ To exercise Apple's mobile browser on macOS, use a booted iOS Simulator with Saf
 
 ### Run the MCP check
 
-Check [native client registration](docs/human/ASSISTED_DRAFTS.md#check-native-client-registration-in-the-application) in a disposable test store. See [assisted drafts](docs/human/ASSISTED_DRAFTS.md) for the application endpoint. The host test is `bundle exec bin/test-browser-s0 --assistant`.
+Check [native client registration](docs/human/ASSISTED_DRAFTS.md#check-native-client-registration-in-the-application) and [member consent](docs/human/ASSISTED_DRAFTS.md#review-a-native-app-request) in a disposable test store. See [assisted drafts](docs/human/ASSISTED_DRAFTS.md) for the application endpoint. The host test is `bundle exec bin/test-browser-s0 --assistant`.
 
 The S0 MCP qualification runs in a test-only Rails host with a temporary SQLite database. From the repository root, install the locked dependencies and run the checks:
 

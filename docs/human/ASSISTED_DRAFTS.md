@@ -56,13 +56,21 @@ Third-party desktop clients, live model quality, streaming and provider-specific
 
 ### Check native client registration in the application
 
-The main Rails host can now register a public MCP client in a disposable instance. Registration stores the issuer, display name, supported scopes and exact callback list. A client ID gives no user, workspace, token or tool access. Existing workspace tokens continue to work. The host does not advertise a complete OAuth service. Discovery, member consent, S256 code exchange and OAuth use of the two application tools still need end-to-end verification. The separate S0 fixture uses probe tools.
+The main Rails host can now register a public MCP client in a disposable instance. Registration stores the issuer, display name, supported scopes and exact callback list. A client ID gives no user, workspace, token or tool access. Existing workspace tokens continue to work. The host does not advertise a complete OAuth service. Discovery, S256 code exchange and OAuth use of the two application tools still need end-to-end verification. The separate S0 fixture uses probe tools.
 
 Keep `RELAYMILL_MCP_ORIGIN` unset on existing instances. For an isolated test use the exact origin with no trailing slash, for example `http://127.0.0.1:43211`. The request origin must match. Only HTTPS and the IPv4 loopback HTTP exception qualify. This setting is separate from `RELAYMILL_MCP_HOST`, which controls the MCP transport. Use a separate issuer per installation. Register only against a disposable test database.
 
 Send a JSON object to `POST /oauth/register`. The current native profile accepts one to eight distinct HTTP callback URLs on 127.0.0.1, a public authorization-code client and the `code` response type. No credentials are required or returned. The default requested scope is `mcp:read`. The only additional supported scope is `mcp:write`. The app limits the body to 16 KiB and registration to 12 requests per minute per IP. Do not use a personal email address, token or other private value in a client name or URL.
 
 Run `bin/rails test test/mcp_registration_test.rb test/public_request_limit_test.rb test/draft_proposals_test.rb` with built assets and isolated test storage. Check creation, no account or grant side effects, exact issuer handling, callback validation, malformed metadata, rate limits and existing workspace access. Rehearse migration down and up in a fresh disposable store with no registrations. With registered clients the down migration refuses to discard them. Retain the database and use the matching pre-upgrade backup for an independent rollback.
+
+### Review a native app request
+
+With native registration enabled, open the client's authorization request on the exact issuer. Sign in to RelayMill. Check the app name and local callback origin. The name comes from the app itself. Deny requests you did not start. The page lists the requested permissions. No workspace is selected for you. Select one membership explicitly or deny without selecting anything. A viewer may grant counts only. Suggestions require an editor or admin. Changing a role or removing a member before submission takes effect immediately. These permissions exclude approval and delivery.
+
+For the local protocol check, use `GET /oauth/authorize` with the public client ID, exact registered callback, response type `code`, resource equal to the issuer plus `/mcp`, requested registered scopes, a fresh state and an S256 challenge. Keep the verifier in the client. The server retains one pending consent per browser session for five minutes. The same signed-in session must submit the form. The callback includes the issuer, the original state and either an authorization code or `access_denied`. A code alone gives no access. The exchange endpoint is still pending. Restored review instances disable registration and consent.
+
+Run `bin/rails test test/mcp_consent_test.rb test/mcp_registration_test.rb test/log_privacy_test.rb test/identity_test.rb` with private test storage, then `bundle exec bin/test-browser-s0 --mcp-consent` with compiled assets and Chromium. The browser starts a second loopback listener on a temporary port, signs in, denies in English, grants in Chinese and checks four widths. Optional `RELAYMILL_SCREENSHOT_DIR` records only the synthetic consent screens. Never copy callback URLs or browser state into logs or support messages.
 
 ## Record the separate approval workflow
 

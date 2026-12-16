@@ -2,6 +2,8 @@ Rails.application.routes.draw do
   get "/up", to: "rails/health#show", as: :rails_health_check
   root "workspaces#show"
   patch "/account/language", to: "workspaces#language", as: :account_language
+  get "/oauth/authorize", to: "mcp_authorizations#new", as: :mcp_authorization, format: false
+  post "/oauth/authorize", to: "mcp_authorizations#create", format: false
   post "/oauth/register", to: ->(env) { McpOauth::Registration.call(env) }, format: false
   match "/mcp", to: ->(env) { McpEndpoint.call(env) }, via: %i[get post delete], format: false
   post "/ses/notifications/:account_id", to: "ses_notifications#create", constraints: { account_id: /[1-9]\d*/ }, format: false

@@ -4,6 +4,8 @@ module McpOauth
   # Pin the issuer in instance configuration, independently of Host headers.
   # Keep existing installations on their current workspace-token path.
   def self.issuer(request)
+    return if ENV["RELAYMILL_RESTORE_REVIEW"] == "1"
+
     value = ENV["RELAYMILL_MCP_ORIGIN"]
     return unless value.present? && value == request.base_url
 

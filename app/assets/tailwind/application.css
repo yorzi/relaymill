@@ -437,3 +437,9 @@
 .contact-report li a { display: flex; justify-content: space-between; gap: .45rem 1rem; flex-wrap: wrap; font-size: .93rem; }
 .contact-report time, .contact-report .report-total { font-variant-numeric: tabular-nums; }
 .contact-report .report-total { margin-top: 1rem; color: #19322c; font-weight: 650; }
+
+.mcp-consent { overflow-wrap: anywhere; }
+.mcp-consent > form > div { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: .75rem; }
+.mcp-consent button { min-height: 2.75rem; padding: .5rem 1rem; border: 1px solid #155843; color: #155843; border-radius: .4rem; }
+.mcp-consent button[value=allow] { color: white; background: #155843; }
+.mcp-consent :is(select, button):focus-visible { outline: 3px solid #075985; outline-offset: 3px; }

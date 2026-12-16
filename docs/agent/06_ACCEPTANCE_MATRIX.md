@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S0/S1 · FR-06-AC-01 and NFR-05 partial · host consent | [Run consent, login, registration, log and browser checks](../human/ASSISTED_DRAFTS.md#review-a-native-app-request). | PASS · CLOUD · WORK-20261216-22 · English denial and Chinese approval. Anonymous return, membership selection and role changes verified. No access token issued. |
 | S1 · FR-05 and FR-06 partial · simulated requests | Run `bin/rails test test/model_transport_test.rb` and `bundle exec bin/test-browser-s0` separately with `--assistant`, `--model-settings-zh`, `--segment-ai-zh` and `--post-send-review-zh`. | PASS · CLOUD · WORK-20261216-21 · Four browser checks. Mocked Faraday requests skip environment proxy discovery. No provider traffic. |
 | S0 · FR-06-AC-01 partial · native client registration | [Exercise the host and existing tools](../human/ASSISTED_DRAFTS.md#check-native-client-registration-in-the-application) in disposable storage. | PASS · CLOUD · WORK-20261216-20 · Registration only. Issuer and callback checks, default read scope, migration retention and separate request limit. No OAuth grant or tool access. |
 | S4 · FR-08-AC-01 and NFR-03 partial · native amd64 | [Repeat the packaged preview](../human/LOCAL_PREVIEW.md#native-amd64-preview--2026-12-16) and verify the original encrypted contact and stopped dispatch. | PASS · CLOUD · WORK-20261216-19 · Three loopback HTTPS starts, refusal checks and zero deliveries. Public VPS pending. |

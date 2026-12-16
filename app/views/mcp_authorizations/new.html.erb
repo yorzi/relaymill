@@ -1,0 +1,31 @@
+<% turbo_exempts_page_from_cache %>
+<% content_for :page_language, I18n.locale.to_s %>
+<% content_for :page_title, "#{t("mcp_consent.title")} · RelayMill" %>
+<main class="contact-detail mcp-access mcp-consent" lang="<%= I18n.locale %>">
+  <h1><%= t("mcp_consent.title") %></h1>
+  <p><strong><bdi><%= @client.name %></bdi></strong></p>
+  <p class="profile-context"><%= t("mcp_consent.verify") %></p>
+  <code dir="ltr"><%= @callback.origin %></code>
+  <h2><%= t("mcp_consent.access") %></h2>
+  <ul>
+    <% if @read %><li><%= t("mcp_consent.read") %></li><% end %>
+    <% if @write %><li><%= t("mcp_consent.write") %></li><% end %>
+  </ul>
+  <p id="access-limits" class="profile-impact"><%= t("mcp_consent.limits") %></p>
+  <%= form_with url: mcp_authorization_path, data: { turbo: false } do |f| %>
+    <%= f.hidden_field :consent_id, value: @consent_id %>
+    <% if @memberships.any? %>
+      <%= f.label :membership_id, t("mcp_consent.workspace") %>
+      <%= f.select :membership_id, @memberships.map { |m| ["#{m.workspace.name} (ID #{m.workspace_id})", m.id] },
+                   { include_blank: t("mcp_consent.choose") }, required: true, aria: { describedby: "access-limits" } %>
+    <% else %>
+      <p role="status"><%= t("mcp_consent.unavailable") %></p>
+    <% end %>
+    <div>
+      <%= f.button t("mcp_consent.deny"), name: "decision", value: "deny", formnovalidate: true %>
+      <% if @memberships.any? %>
+        <%= f.button t("mcp_consent.allow"), name: "decision", value: "allow" %>
+      <% end %>
+    </div>
+  <% end %>
+</main>
