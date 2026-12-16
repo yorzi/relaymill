@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S5 · FR-15 and FR-16 partial · isolated restore | Repeat the [restore store checks](../human/LOCAL_PREVIEW.md#check-an-isolated-restore). | PASS · LOCAL · WORK-20261216-05 · Invalid ownership and auxiliary rows refused. Reinstall retained rows. No cutover. |
 | S1/S5 · FR-02, FR-09 and NFR-05 partial · separate contact and order lookup | Repeat the [directory and profile checks](../../RE_ENTRY.md#look-up-an-order-separately). | PASS · LOCAL · WORK-20261216-04 · Standalone English and Chinese and two paired admin flows. Editors and viewers had no shortcut. |
 | S5 · NFR-03-AC-01 partial · reinstall after a directory check | Repeat the [live check](../human/LOCAL_PREVIEW.md#reinstall-check-on-2026-12-16). | PASS · LOCAL · WORK-20261216-03 · Simulated refusal preserved HTTPS 200. Corrected installer restarted the original instance twice. Supersedes the temporary lock directory probe. |
 | S5 · NFR-03-AC-01 partial · directory visibility | Repeat the [directory sharing check](../human/LOCAL_PREVIEW.md#check-directory-sharing-before-a-start). | PASS · LOCAL · WORK-20261216-02 · Unavailable directory held before first keys. Simulated reinstall preserved state. Live package rerun pending. |

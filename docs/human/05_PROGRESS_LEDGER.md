@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-05 — Distinguish a restored host from a normal reinstall
+
+The [isolated restore check](LOCAL_PREVIEW.md#check-an-isolated-restore) requires a claimed operator and clean auxiliary stores. The focused suite passed 4 tests and 56 assertions including retained rows under normal reinstall. The preview shell checks, Zeitwerk and 334 Core tests with 6,984 assertions passed without skips. Synthetic SQLite only. Packaged restore and file recovery remain separate checks.
+
 ### WORK-20261216-04 — Return from a contact to an independent order search
 
 Administrators can [look up a provider ID separately](../../RE_ENTRY.md#look-up-an-order-separately) from the directory and profile when an installed adapter offers a local path. The link supplies only the workspace and omits the referrer. The focused suite passed 21 tests and 349 assertions. Both standalone browser languages kept the original contact flow. Both paired editions opened an empty order search from the matched contact without carrying buyer details. The full Core suite passed 333 tests and 6,959 assertions with no skips. No customer data, external requests or authorization changes.

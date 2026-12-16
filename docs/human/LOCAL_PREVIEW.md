@@ -50,6 +50,12 @@ Skip the intermediate installer at `e53e211` for new trials. It checked a tempor
 
 With the marker next to the keys, the same stopped ARM64 instance restarted successfully twice (3 and 4 seconds to local health). A browser verified the original workspace, encrypted synthetic contact and closed bootstrap. The original inaccessible trial path was still refused before creating keys. These timings exclude the image build and import.
 
+## Check an isolated restore
+
+Run `bin/rails test test/preview_stores_test.rb` and `test/preview-check.sh`. On a disposable target with dispatch paused, after restoring only the primary database and preparing three new auxiliary stores, call `RelayMill::PreviewStores.verify_recovery!(directory)` from the packaged host before starting any services. The directory must contain the four production-named SQLite files. This read-only check requires each store to pass SQLite integrity and foreign key checks, the single claimed bootstrap to reference a user with no pending first-login token, and all Solid Queue, Cache and Cable tables to be empty. It reports only a failing store role.
+
+The fixture covers five invalid bootstrap states and rows in jobs, processes, scheduled executions, cache and cable. Reinstall still uses `verify!` and preserves pending work. Never empty a running installation to satisfy a restore check. Archive provenance, original keys, application data comparison, external files and cutover require separate evidence.
+
 ## Keep the running port on reinstall
 
 After opening a new shell, run `./install.sh --status` and check the proxy binding. If the preview already runs on 18443, restore that setting before retrying.

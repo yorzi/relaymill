@@ -24,9 +24,31 @@ module RelayMill
           db.busy_timeout(2_000)
           raise Invalid, role.to_s unless db.get_first_value("SELECT version FROM schema_migrations LIMIT 1")
           tables.each { |table| db.get_first_value("SELECT 1 FROM #{table} LIMIT 1") }
+          yield role, db if block_given?
         end
       rescue SQLite3::Exception, SystemCallError
         raise Invalid, role.to_s
+      end
+    end
+
+    # Only for a stopped, disposable restore. A normal reinstall may have
+    # queued jobs and an unclaimed bootstrap and must leave both intact.
+    def self.verify_recovery!(directory)
+      verify!(directory) do |role, db|
+        raise Invalid, role.to_s unless db.execute("PRAGMA quick_check") == [ [ "ok" ] ] && !db.get_first_row("PRAGMA foreign_key_check")
+
+        if role == :primary
+          operator = db.get_first_value(<<~SQL)
+            SELECT 1 FROM instance_bootstraps b JOIN users u ON u.id = b.operator_id
+            WHERE b.id = 1 AND b.token_digest IS NULL AND (SELECT COUNT(*) FROM instance_bootstraps) = 1
+          SQL
+          raise Invalid, "primary" unless operator
+        else
+          db.execute("SELECT name FROM sqlite_schema WHERE type = 'table' AND name GLOB 'solid_*'").each do |(table)|
+            raise Invalid, role.to_s unless table.match?(/\Asolid_[a-z_]+\z/)
+            raise Invalid, role.to_s if db.get_first_value("SELECT 1 FROM #{table} LIMIT 1")
+          end
+        end
       end
     end
   end
