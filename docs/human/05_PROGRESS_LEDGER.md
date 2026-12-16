@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-21 — Keep simulated model requests independent of environment proxy discovery
+
+The ordinary assistant check in WORK-20261216-20 stalled before WebMock. Faraday asked URI for a proxy and waited for DNS before the test resolver ran. Disabled automatic proxy discovery only in the test helper with WebMock network access blocked. No application settings changed. The five model-related files passed 32 tests and 611 assertions. All 354 tests passed with 7,248 assertions, no skips and a clean log audit. Chromium 159 passed the assistant, Chinese model settings, segment suggestion and post-send review checks with the original deadlines and simulated responses.
+
 ### WORK-20261216-20 — Register native MCP clients on an explicitly configured host
 
 Added [public client registration](ASSISTED_DRAFTS.md#check-native-client-registration-in-the-application) with an exact instance origin, limited callback profile, independent request budget and no workspace access. Pinned Doorkeeper 5.9.10. Rehearsed migration down and up on empty test storage and checked refusal after registration. A loopback Puma check returned 404 before configuration and 201 afterwards, with no grants or tokens and an unauthenticated MCP response of 401. Focused tests passed 20 runs and 1,747 assertions. The full suite passed 353 runs and 7,246 assertions with no skips. Zeitwerk and changed-file lint passed. Chromium completed the existing bearer and Chinese suggestion flow with Faraday proxy discovery disabled for the mocked run. The ordinary browser run timed out in proxy DNS lookup. Host discovery, consent, code exchange, revocation and client interoperability remain open.

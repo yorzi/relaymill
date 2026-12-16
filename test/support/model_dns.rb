@@ -2,8 +2,13 @@
 # only provider DNS, including on the test browser server's request threads.
 raise "Test environment required" unless Rails.env.test?
 require "webmock"
+require "faraday"
 WebMock.enable!
 WebMock.disable_net_connect!
+
+# Faraday asks URI to discover the proxy before it constructs the adapter.
+# That can trigger DNS outside the resolver below, even with WebMock active.
+Faraday.ignore_env_proxy = true
 
 module ModelDns
   def self.with(resolver)

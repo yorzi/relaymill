@@ -15,6 +15,15 @@ class ModelTransportTest < ActiveSupport::TestCase
     @setting = LlmSetting.new(provider: "openai", model: "synthetic", api_key: SecureRandom.hex(24))
   end
 
+  test "mocked requests do not consult the environment before the adapter runs" do
+    previous = ENV["http_proxy"]
+    ENV["http_proxy"] = "http://127.0.0.1:12345"
+    assert_nil Faraday.new.proxy
+    assert_not_requested :any, /.*/
+  ensure
+    ENV["http_proxy"] = previous
+  end
+
   test "a direct socket pins one checked answer per call and keeps the provider TLS identity" do
     lookups = []
     answers = [ [ V6, V4 ], [ V4 ], [ "127.0.0.1" ] ]
