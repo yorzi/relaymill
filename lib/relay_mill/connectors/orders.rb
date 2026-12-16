@@ -57,13 +57,22 @@ module RelayMill
       end
 
       def self.settings_links(workspace_id)
-        adapters.filter_map do |adapter|
-          next unless adapter.respond_to?(:order_settings_path)
+        paths_for(:order_settings_path, workspace_id)
+      end
 
-          path = adapter.order_settings_path(workspace_id)
+      def self.lookup_links(workspace_id)
+        paths_for(:order_lookup_path, workspace_id)
+      end
+
+      def self.paths_for(route, workspace_id)
+        adapters.filter_map do |adapter|
+          next unless adapter.respond_to?(route)
+
+          path = adapter.public_send(route, workspace_id)
           path if path.is_a?(String) && path.match?(%r{\A(?:/[a-zA-Z0-9_-]+)+\z})
         end
       end
+      private_class_method :paths_for
     end
   end
 end

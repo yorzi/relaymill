@@ -2,6 +2,8 @@ en:
   contacts:
     title: Contacts
     find: Find contact
+    find_order: Find order by ID
+    order_hint: Use the ID from your payment provider. A matching email alone cannot link an order.
     find_on: Search in
     exact_address: Full address or account ID
     no_match: No exact match in this workspace. Check the channel and the full address or ID.
@@ -40,6 +42,8 @@ zh-CN:
   contacts:
     title: 联系人
     find: 查找联系人
+    find_order: 按编号查找订单
+    order_hint: 请另行输入支付服务商提供的编号。仅凭邮箱相同无法关联订单。
     find_on: 查找通道
     exact_address: 完整地址或账号 ID
     no_match: 当前工作区未找到匹配的联系人。请核对通道和完整地址或账号 ID。

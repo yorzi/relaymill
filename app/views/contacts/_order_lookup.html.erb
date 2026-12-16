@@ -1,0 +1,6 @@
+<% RelayMill::Connectors::Orders.lookup_links(@workspace.id).each do |path| %>
+  <p class="order-lookup profile-context">
+    <%= link_to t("contacts.find_order"), path, rel: "noreferrer", data: { turbo: false } %>
+    <span><%= t("contacts.order_hint") %></span>
+  </p>
+<% end %>

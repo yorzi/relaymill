@@ -25,6 +25,7 @@
       <p id="lookup-result" role="status"><%= t("contacts.no_match") %></p>
     <% end %>
   <% end %>
+  <%= render "order_lookup" if current_membership.role == "admin" %>
   <% if current_membership.role != "viewer" %>
     <section aria-labelledby="create-contact">
       <h2 id="create-contact"><%= t("contacts.new") %></h2>

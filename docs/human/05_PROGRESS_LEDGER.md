@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-04 — Return from a contact to an independent order search
+
+Administrators can [look up a provider ID separately](../../RE_ENTRY.md#look-up-an-order-separately) from the directory and profile when an installed adapter offers a local path. The link supplies only the workspace and omits the referrer. The focused suite passed 21 tests and 349 assertions. Both standalone browser languages kept the original contact flow. Both paired editions opened an empty order search from the matched contact without carrying buyer details. The full Core suite passed 333 tests and 6,959 assertions with no skips. No customer data, external requests or authorization changes.
+
 ### WORK-20261216-03 — Probe the persistent preview directory across repeated installs
 
 The live trial exposed a false refusal in `e53e211`. Docker could see a file alongside the original keys but not one in a recreated lock directory. The [repeat check](LOCAL_PREVIEW.md#reinstall-check-on-2026-12-16) used the corrected installer twice with the same instance, retained keys and browser state, and still refused a separate inaccessible directory. `test/preview-check.sh` failed with the old location and passed with the persistent parent, including empty file cleanup. Use this correction or a later installer for new trials.

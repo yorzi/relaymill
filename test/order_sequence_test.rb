@@ -27,6 +27,43 @@ class OrderSequenceTest < ActionDispatch::IntegrationTest
     def enqueue_pending_orders = self.scans += 1
   end
 
+  test "contact pages offer a separate blank order search only to admins with a local lookup" do
+    with_orders do
+      get new_session_path
+      post session_path, params: { email_address: @user.email_address, password: @password,
+        authenticity_token: css_select('meta[name="csrf-token"]').sole["content"] }
+      directory = workspace_contacts_path(@workspace)
+      profile = workspace_contact_path(@workspace, @readers.first.contact)
+      get directory
+      assert_response :success
+      assert_select ".order-lookup", count: 0
+      @adapter.define_singleton_method(:order_lookup_path) { |id| "/example/#{id}/lookup" }
+      [ directory, profile ].each do |path|
+        get path
+        assert_response :success
+        assert_select ".order-lookup a[href='/example/#{@workspace.id}/lookup'][rel='noreferrer'][data-turbo='false']",
+          text: "Find order by ID", count: 1
+      end
+      @user.update!(locale: "zh-CN")
+      get profile
+      assert_select ".order-lookup a", text: "按编号查找订单"
+      %w[editor viewer].each do |role|
+        @membership.update!(role:)
+        [ directory, profile ].each do |path|
+          get path
+          assert_response :success
+          assert_select ".order-lookup", count: 0
+        end
+      end
+      @membership.update!(role: "admin")
+      [ nil, "https://example.test", "//example.test", "/lookup?contact=1", "/lookup#address" ].each do |invalid|
+        @adapter.define_singleton_method(:order_lookup_path) { |_| invalid }
+        get directory
+        assert_select ".order-lookup", count: 0
+      end
+    end
+  end
+
   test "the installed connection is bound to workspace and revision in the approval" do
     with_orders do
       @user.update!(locale: "zh-CN")

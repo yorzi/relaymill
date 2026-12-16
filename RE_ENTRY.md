@@ -130,6 +130,12 @@ Open **Contacts**, select a channel and enter the full address or account ID. Lo
 
 Run `bin/rails test test/contacts_flow_test.rb test/log_privacy_test.rb` in isolated storage. Check the secondary address outside the first 50 rows, changed addresses, read-only access, a revoked membership and another workspace. Run `bundle exec bin/test-browser-s0 --contacts` and `bundle exec bin/test-browser-s0 --contacts-zh` with compiled assets. Submit a wrong-case account ID and verify the channel stays selected, the field is empty and focus returns to it. Submit the exact ID and verify only the correct row is highlighted. The form sends a POST body. Neither the search nor its redirect puts the address in the URL.
 
+### Look up an order separately
+
+An installed order adapter may provide `order_lookup_path(workspace_id)`. Only an administrator sees **Find order by ID** on the contact directory and profile. The link opens an empty search. It passes no address, contact ID, order number or referring page. Use an independently verified provider ID. A matching email address cannot establish an order link. The mounted controller checks the workspace and role again.
+
+Run `bin/rails test test/order_sequence_test.rb test/contacts_flow_test.rb` and both [contact browser checks](#find-a-contact-by-address). Expect no link with a standalone host, an older adapter that only offers settings, a viewer or an editor. With a compatible adapter, verify a local path without query or fragment in both languages. In a paired trial, navigate from order search to a contact and back. Verify a blank form, no results and an empty browser referrer.
+
 ### Edit a contact profile
 
 Open **Contacts**, choose a contact in the active workspace and select **Edit contact**. An administrator or editor can change the display name, the contact's language and tags. The interface follows the signed-in user's language. Enter one tag per line. The form removes surrounding spaces and duplicate lines, preserves commas and case, and accepts an empty field to remove all tags. To discard changes, choose **Cancel**.

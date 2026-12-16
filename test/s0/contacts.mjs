@@ -29,11 +29,13 @@ try {
   if (chinese) await page.getByRole("button", { name: "简体中文", exact: true }).press("Enter")
   await page.getByRole("link", { name: text("Contacts", "联系人"), exact: true }).click()
   await page.getByLabel(text("Contact name (optional)", "联系人姓名（选填）")).fill("Synthetic contact")
+  assert.equal(await page.locator(".order-lookup").count(), 0)
   await page.getByLabel(text("Channel", "通道"), { exact: true }).selectOption("feishu")
   await page.getByLabel(text("Channel address or ID", "通道地址或账号 ID")).fill("member-42")
   await page.getByRole("button", { name: text("Create contact", "创建联系人") }).click()
   await page.getByRole("heading", { name: "Synthetic contact" }).waitFor()
   const detail = page.url()
+  assert.equal(await page.locator(".order-lookup").count(), 0)
 
   for (const [channel, address, expected] of [
     ["email", "First@Example.TEST", "first@example.test"],

@@ -41,6 +41,7 @@
       <% end %>
     </dl>
   </section>
+  <%= render "order_lookup" if current_membership.role == "admin" %>
   <% if current_membership.role != "viewer" %>
     <section aria-labelledby="add-identity-heading">
       <h2 id="add-identity-heading"><%= t("contacts.add_heading") %></h2>

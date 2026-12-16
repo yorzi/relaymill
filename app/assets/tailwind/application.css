@@ -125,6 +125,13 @@
 .contact-directory li { padding-block: .8rem; border-top: 1px solid #d2ddd7; }
 .contact-directory span, .contact-detail .profile-context, .contact-detail #tags-hint { font-size: .9rem; color: #4b615a; }
 .contact-detail .profile-context { margin-top: .4rem; }
+.contact-detail .order-lookup { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .75rem; margin-block: .75rem 1.25rem; }
+.order-lookup a { display: inline-block; padding-block: .65rem; font-weight: 600; }
+.order-lookup span { flex: 1 1 18rem; }
+.contact-detail .receipt-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .65rem; margin-block: .9rem; }
+.receipt-counts div { border-top: 1px solid #c4d4cb; padding-top: .5rem; }
+.receipt-counts dt { font-size: .875rem; }
+.receipt-counts dd { font-size: 1.35rem; font-weight: 650; font-variant-numeric: tabular-nums; }
 .contact-tags { display: flex; gap: .4rem; flex-wrap: wrap; margin-block: .8rem; }
 .contact-tags li { padding: .15rem .65rem; background: #eaf3ec; border-radius: 1rem; font-size: .9rem; }
 .contact-detail [role=status] { margin-block: 1rem; padding: .75rem 1rem; background: #eaf3ec; border-inline-start: 3px solid #165843; }
