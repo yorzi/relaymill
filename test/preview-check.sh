@@ -128,8 +128,9 @@ root=storage/local-preview
 case "$*" in
   'run --rm --pull=never --network=none --read-only --cap-drop=ALL --entrypoint=test --mount '*)
     case "$*" in
-      *'type=bind,'*'/.installing/mount-'*'target=/tmp/relaymill-mount,readonly '*)
-        test "$PHASE" != invisible ;;
+      *'type=bind,'*'/storage/local-preview/.mount-'*'target=/tmp/relaymill-mount,readonly '*)
+        set -- "$root"/.mount-*
+        test "$#" -eq 1 && test -f "$1" && test ! -s "$1" && test "$PHASE" != invisible ;;
       *) touch unexpected; exit 1 ;;
     esac ;;
   *' down') echo down >>actions ;;
@@ -157,6 +158,7 @@ test ! -e "$root/instance.keys"
 test ! -e "$root/.preparing"
 test ! -e "$root/data"
 test ! -e "$root/.installing"
+test -z "$(find "$root" -name '.mount-*')"
 test ! -e actions
 ( PHASE=interrupted refuses interrupted --local )
 [ -f "$root/.preparing" ] && [ -s "$root/data/production_primary.sqlite3" ]
@@ -168,6 +170,7 @@ test "$(tr '\n' ' ' <actions)" = 'down prepare down prepare verify up '
 ( PHASE=invisible refuses 'Docker access to this preview directory' --local )
 test ! -s actions
 test ! -e "$root/.installing"
+test -z "$(find "$root" -name '.mount-*')"
 cmp saved "$root/instance.keys"
 echo 'PASS an unavailable directory stopped before key creation or changing a running preview'
 ( PHASE=damaged refuses 'Preview store check failed' --local )

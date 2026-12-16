@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-03 — Probe the persistent preview directory across repeated installs
+
+The live trial exposed a false refusal in `e53e211`. Docker could see a file alongside the original keys but not one in a recreated lock directory. The [repeat check](LOCAL_PREVIEW.md#reinstall-check-on-2026-12-16) used the corrected installer twice with the same instance, retained keys and browser state, and still refused a separate inaccessible directory. `test/preview-check.sh` failed with the old location and passed with the persistent parent, including empty file cleanup. Use this correction or a later installer for new trials.
+
 ### WORK-20261216-02 — Test directory sharing before starting the local installer
 
 Docker could not see a file in a reused trial directory even though the host could. In the same directory, the [empty file check](LOCAL_PREVIEW.md#check-directory-sharing-before-a-start) now stopped the prebuilt installer before keys, databases or services were created. A fresh directory passed the mount check. `test/preview-check.sh` and `test/preview-host.sh` passed, including simulated refusal on reinstall before shutdown. The live reinstall exercise is in `test/local-preview.sh` and still needs a package from this revision. Configuration checks remain read-only. No public listener or target host was used.

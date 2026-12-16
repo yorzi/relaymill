@@ -44,6 +44,12 @@ If Docker cannot verify access, check the local engine, the original directory a
 
 Run `test/preview-check.sh` for first start and reinstall with a simulated failure. The [disposable acceptance check](#repeat-the-acceptance-check) also simulates failure of the empty file check on a live stack and verifies the same containers, key digest and HTTPS 200 before a normal reinstall.
 
+### Reinstall check on 2026-12-16
+
+Skip the intermediate installer at `e53e211` for new trials. It checked a temporary lock directory. After the first start Docker could no longer see a new marker there, even though it could see one next to the original keys. A simulated failure preserved all three running containers, the key digest and HTTPS 200, but the next normal reinstall was also refused.
+
+With the marker next to the keys, the same stopped ARM64 instance restarted successfully twice (3 and 4 seconds to local health). A browser verified the original workspace, encrypted synthetic contact and closed bootstrap. The original inaccessible trial path was still refused before creating keys. These timings exclude the image build and import.
+
 ## Keep the running port on reinstall
 
 After opening a new shell, run `./install.sh --status` and check the proxy binding. If the preview already runs on 18443, restore that setting before retrying.

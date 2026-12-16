@@ -151,7 +151,9 @@ if [ "$prebuilt" = false ]; then
 fi
 # The local engine can lose sight of a reused host path. Check one fresh
 # empty file before generating keys or stopping a working instance.
-probe=$(mktemp "$root/.installing/mount-XXXXXXXX")
+# Use the persistent parent of instance.keys. The lock directory itself
+# is removed and recreated each time and can have a stale Docker mapping.
+probe=$(mktemp "$root/.mount-XXXXXXXX")
 source_path=$(printf '%s' "$PWD/$probe" | sed 's/"/""/g')
 docker run --rm --pull=never --network=none --read-only --cap-drop=ALL --entrypoint=test \
   --mount "type=bind,\"source=$source_path\",target=/tmp/relaymill-mount,readonly" \

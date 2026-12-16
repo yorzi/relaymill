@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S5 · NFR-03-AC-01 partial · reinstall after a directory check | Repeat the [live check](../human/LOCAL_PREVIEW.md#reinstall-check-on-2026-12-16). | PASS · LOCAL · WORK-20261216-03 · Simulated refusal preserved HTTPS 200. Corrected installer restarted the original instance twice. Supersedes the temporary lock directory probe. |
 | S5 · NFR-03-AC-01 partial · directory visibility | Repeat the [directory sharing check](../human/LOCAL_PREVIEW.md#check-directory-sharing-before-a-start). | PASS · LOCAL · WORK-20261216-02 · Unavailable directory held before first keys. Simulated reinstall preserved state. Live package rerun pending. |
 | S1 · FR-06-AC-01 and NFR-05 partial · effective access and language | Repeat [the role and browser checks](../human/ASSISTED_DRAFTS.md#review-access-in-the-workspace-language). | PASS · LOCAL · WORK-20261216-01 · Both languages and three widths. Viewer status matched the endpoint and updated again on return to editor. No third-party client. |
 | S1/S5 · FR-01 and FR-08 partial · instance navigation | Repeat the [workspace and operator checks](../../RE_ENTRY.md#return-to-instance-tools-from-the-workspace). | PASS · LOCAL · WORK-20261215-68 · Only the operator saw mounted shortcuts. Normal workspace permissions were unchanged. |
