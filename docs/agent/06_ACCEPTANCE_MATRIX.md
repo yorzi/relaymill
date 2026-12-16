@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S5 · NFR-03-AC-01 partial · retained dependency build | [Rebuild twice](../human/LOCAL_PREVIEW.md#rebuild-with-retained-linux-dependencies) and verify the source, layers and installation. | PASS · CLOUD · WORK-20261217-05 · [Linux amd64](../human/LOCAL_PREVIEW.md#retained-dependency-build--2026-12-17) with one pinned dependency archive and cached tools. |
 | S1 · FR-06-AC-02 and FR-10 partial · scheduled app revocation | [Use the scheduler's workspace after concurrent calls](../human/ASSISTED_DRAFTS.md#check-simultaneous-submission-and-scheduling-requests). Check the original waiting request after revoking the app. | PASS · CLOUD · WORK-20261217-04 · Three independent runs, one approval and schedule each, unchanged author access, no dispatch. |
 | S1 · FR-06-AC-02, FR-10 and NFR-05 partial · schedule review | [Revoke scheduling access in the workspace](../human/ASSISTED_DRAFTS.md#check-saved-schedules-after-revoking-access) and check waiting broadcasts without changing them. | PASS · CLOUD · WORK-20261217-03 · Personal and OAuth grants, a role change, workspace isolation and two languages. |
 | S1 · FR-06-AC-02 and FR-10 partial · visible permissions | [Check the one-time summary and the list](../human/ASSISTED_DRAFTS.md#check-the-issued-token-and-its-current-permissions) against actual submission and scheduling choices, a role change and linked OAuth decisions. | PASS · CLOUD · WORK-20261217-02 · Bilingual Chromium checks and all 397 tests passed. No grant changes. |

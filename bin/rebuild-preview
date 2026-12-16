@@ -1,0 +1,232 @@
+#!/usr/bin/env python3
+"""Rebuild a private amd64 preview with the verified dependency layers of a previous build."""
+
+import argparse
+import gzip
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import subprocess
+import tarfile
+import tempfile
+from datetime import datetime, timezone
+
+# One specific Docker export, recorded in docs/human/LOCAL_PREVIEW.md.
+BASE = "ac7d05a044c0ea030e430667e83ab2bbe43d0e9f"
+ARCHIVE = "0c6e6feaa76c505e5b199b7d804d26b1f0d42afcfc208a963c59181f0b42c8fb"
+APP = "sha256:9975ffb660e6a073f031471395ae315a7159be66462376e93a849780ffb36efb"
+PROXY = "sha256:5813f7eb9b94fac4970f9f576695fe1ed1d53d41586fd3eaa350caf7c4627d9c"
+LOCKED = [".ruby-version", "Gemfile", "Gemfile.lock", "package.json", "package-lock.json"]
+RUNTIME = LOCKED + ["LICENSE", "Rakefile", "config.ru", "vite.config.js", "bin/rails", "bin/vite",
+                    "bin/jobs", "app", "config", "db", "lib", "public"]
+KIT = ["install.sh", "compose.yaml", "deploy/local/Caddyfile", "LICENSE"]
+OCI = "application/vnd.oci.image."
+
+
+def check(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args]).decode().strip()
+
+
+def digest(data):
+    return "sha256:" + hashlib.sha256(data).hexdigest()
+
+
+def encode(value):
+    return json.dumps(value, separators=(",", ":"), ensure_ascii=False).encode()
+
+
+def add(tar, name, data, mode=0o644):
+    member = tarfile.TarInfo(name)
+    member.mode, member.size = mode, len(data)
+    tar.addfile(member, io.BytesIO(data))
+
+
+def folder(tar, name, owner=0):
+    member = tarfile.TarInfo(name)
+    member.type, member.mode = tarfile.DIRTYPE, 0o755
+    member.uid = member.gid = owner
+    tar.addfile(member)
+
+
+def source_files(revision):
+    changed = git("diff", "--name-only", BASE, revision, "--", *LOCKED, ".dockerignore", "Dockerfile")
+    check(not changed, "Dependency inputs changed. Use bin/package-preview.")
+    files = {}
+    for entry in git("ls-tree", "-r", revision, "--", *RUNTIME).splitlines():
+        meta, name = entry.split("\t", 1)
+        mode = meta.split()[0]
+        if name == "app/assets/builds/.keep":
+            continue
+        check(mode in ("100644", "100755") and not name.startswith(('"', "app/assets/builds/", "public/assets/", "public/vite"))
+              and not any(p.startswith((".env", "credentials")) for p in Path(name).parts)
+              and not name.endswith((".key", ".pem", ".log")) and ".sqlite3" not in name,
+              "Unexpected runtime path. Use bin/package-preview.")
+        files[name] = int(mode[-3:], 8)
+    return files
+
+
+def application_layer(source, files):
+    # Capture the committed files before any build step. Include only the
+    # public outputs afterwards, never the build tree or local databases.
+    output = io.BytesIO()
+    with tarfile.open(fileobj=output, mode="w", format=tarfile.GNU_FORMAT) as layer:
+        directories = set()
+
+        def copy(path, mode):
+            relative = path.relative_to(source)
+            check(path.is_file() and not path.is_symlink(), "Expected a regular runtime file.")
+            for parent in reversed(relative.parents):
+                name = str("rails" / parent)
+                if name not in directories:
+                    folder(layer, name)
+                    directories.add(name)
+            add(layer, "rails/" + str(relative), path.read_bytes(), mode)
+
+        for name, mode in sorted(files.items()):
+            copy(source / name, mode)
+        (source / "app/assets/builds").mkdir(exist_ok=True)
+        allowed = ("PATH", "LANG", "LC_ALL", "HOME", "TMPDIR", "LD_LIBRARY_PATH", "GEM_PATH", "GEM_HOME",
+                   "RUBYLIB", "BUNDLE_PATH", "BUNDLE_PATH__SYSTEM", "npm_config_cache", "XDG_CACHE_HOME")
+        env = {name: os.environ[name] for name in allowed if name in os.environ}
+        env.update(RAILS_ENV="production", BUNDLE_FROZEN="true", BUNDLE_GEMFILE=str(source / "Gemfile"),
+                   SECRET_KEY_BASE_DUMMY="1", VITE_RUBY_SKIP_ASSETS_PRECOMPILE_INSTALL="true",
+                   RELAYMILL_STORAGE_DIR=str(source / "tmp/preview"))
+        for args in (["npm", "ci", "--offline", "--ignore-scripts", "--include=dev", "--no-audit", "--no-fund"],
+                     ["bundle", "exec", "bin/rails", "assets:precompile"]):
+            subprocess.run(args, cwd=source, env=env, check=True)
+        for manifest in ("assets/.manifest.json", "vite/.vite/manifest.json"):
+            check((source / "public" / manifest).is_file(), "Missing compiled asset manifest.")
+        for path in sorted((source / "public").rglob("*")):
+            check(not path.is_symlink(), "Unexpected link in compiled output.")
+            if path.is_file() and str(path.relative_to(source)) not in files:
+                check(path.relative_to(source).parts[1] in ("assets", "vite"), "Unexpected public output.")
+                copy(path, 0o644)
+        for name in ("log", "storage", "tmp", "tmp/pids"):
+            folder(layer, "rails/" + name, 1000)
+    return output.getvalue()
+
+
+def blob(key):
+    return "blobs/" + key.replace(":", "/")
+
+
+def descriptor(kind, key, size):
+    return {"mediaType": OCI + kind, "digest": key, "size": size}
+
+
+def images(previous, destination, code, revision):
+    # The input digest pins both the history boundary and the uncompressed
+    # layers. Discard the old application, compiled assets and all later steps.
+    with tarfile.open(previous, "r:") as old, tarfile.open(destination, "w") as new:
+        index, docker, copied = [], [], {}
+
+        def write(kind, data):
+            key = digest(data)
+            add(new, blob(key), data)
+            return descriptor(kind, key, len(data))
+
+        for image in (APP, PROXY):
+            raw = old.extractfile(blob(image)).read()
+            check(digest(raw) == image, "Unexpected image configuration.")
+            config = json.loads(raw)
+            ids = config["rootfs"]["diff_ids"]
+            if image == APP:
+                history = config["history"][:17]
+                check(history[-1]["created_by"].startswith("COPY /usr/local/bundle ") and
+                      sum(not h.get("empty_layer") for h in history) == 8, "Unexpected dependency boundary.")
+                ids = ids[:8]
+            layers = []
+            for key in ids:
+                if key not in copied:
+                    entry = old.getmember(blob(key))
+                    with old.extractfile(entry) as stream:
+                        member = tarfile.TarInfo(blob(key))
+                        member.size = entry.size
+                        new.addfile(member, stream)
+                    copied[key] = descriptor("layer.v1.tar", key, entry.size)
+                layers.append(copied[key])
+            if image == APP:
+                layer = write("layer.v1.tar", code)
+                layers.append(layer)
+                ids.append(layer["digest"])
+                config["rootfs"]["diff_ids"] = ids
+                stamp = datetime.fromtimestamp(int(git("show", "-s", "--format=%ct", revision)), timezone.utc).isoformat()
+                config["created"] = stamp
+                config["history"] = history + [{"created": stamp, "created_by": "Build RelayMill from " + revision}]
+                raw = encode(config)
+            info = write("config.v1+json", raw)
+            docker.append({"Config": blob(info["digest"]), "RepoTags": None, "Layers": [blob(key) for key in ids]})
+            index.append(write("manifest.v1+json", encode({"schemaVersion": 2, "mediaType": OCI + "manifest.v1+json",
+                                                         "config": info, "layers": layers})))
+        add(new, "oci-layout", encode({"imageLayoutVersion": "1.0.0"}))
+        add(new, "index.json", encode({"schemaVersion": 2, "mediaType": OCI + "index.v1+json", "manifests": index}))
+        add(new, "manifest.json", encode(docker))
+    return "sha256:" + Path(docker[0]["Config"]).name
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("previous", type=Path)
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    os.umask(0o077)
+    previous, output = args.previous.absolute(), args.output.absolute()
+    os.chdir(Path(__file__).resolve().parents[1])
+    check(os.uname().sysname == "Linux" and os.uname().machine == "x86_64", "Use a native Linux amd64 build host.")
+    check(output.name.endswith(".tar.gz") and not os.path.lexists(output), "Choose a new .tar.gz output path.")
+    revision = git("rev-parse", "--verify", "HEAD")
+    files = source_files(revision)
+    with tempfile.TemporaryDirectory(dir=output.parent) as work, tempfile.TemporaryDirectory() as src:
+        staging, source = Path(work), Path(src)
+        original = staging / "original.tar"
+        # Read the pin and the layer bytes from the same private snapshot.
+        retained = staging / "base.tar.gz"
+        with previous.open("rb") as source_file, retained.open("xb") as target:
+            sha = hashlib.sha256()
+            while block := source_file.read(1024 * 1024):
+                sha.update(block)
+                target.write(block)
+        check(sha.hexdigest() == ARCHIVE, "Wrong dependency archive.")
+        with tarfile.open(retained, "r:gz") as archive, original.open("xb") as target:
+            stream = archive.extractfile("./images.tar")
+            while block := stream.read(1024 * 1024):
+                target.write(block)
+        snapshot = staging / "source.tar"
+        subprocess.run(["git", "archive", "--output", snapshot, revision], check=True)
+        subprocess.run(["tar", "-xf", snapshot, "-C", source], check=True)
+        code = application_layer(source, files)
+        saved = staging / "images.tar"
+        web = images(original, saved, code, revision)
+        kit = staging / "preview.tar.gz"
+        with kit.open("xb") as file, gzip.GzipFile(filename="", fileobj=file, mode="wb", mtime=0, compresslevel=6) as compressed, \
+                tarfile.open(fileobj=compressed, mode="w|", format=tarfile.USTAR_FORMAT) as tar:
+            for name in KIT:
+                add(tar, "./" + name, (source / name).read_bytes(), 0o755 if name == "install.sh" else 0o644)
+            add(tar, "./REVISION", (revision + "\nlinux/amd64\n").encode())
+            add(tar, "./deploy/local/images", (web + "\n" + PROXY + "\n").encode())
+            tar.add(saved, arcname="./images.tar", filter=normalize)
+        os.link(kit, output)
+    print("Core", revision, "linux/amd64", web)
+    with output.open("rb") as stream:
+        print(hashlib.file_digest(stream, "sha256").hexdigest(), " ", output)
+
+
+def normalize(member):
+    member.uid = member.gid = member.mtime = 0
+    member.uname = member.gname = ""
+    member.mode = 0o644
+    return member
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, OSError, KeyError, tarfile.TarError, subprocess.CalledProcessError) as error:
+        raise SystemExit(str(error) if isinstance(error, ValueError) else "Rebuild stopped. Check the build inputs and available storage.") from None

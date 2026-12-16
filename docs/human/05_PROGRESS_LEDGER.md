@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261217-05 — Rebuild the private preview from a verified dependency archive
+
+Added an [offline build path](LOCAL_PREVIEW.md#rebuild-with-retained-linux-dependencies) for an unchanged Linux amd64 dependency set. [Two builds matched](LOCAL_PREVIEW.md#retained-dependency-build--2026-12-17), and the fresh installation passed the browser and store checks after a disk space failure on the first attempt. The full build remains available for dependency changes.
+
 ### WORK-20261217-04 — Follow a concurrent schedule through workspace revocation
 
 Extended the [independent client check](ASSISTED_DRAFTS.md#check-simultaneous-submission-and-scheduling-requests) to switch workspaces, revoke the scheduling app and verify the same waiting approval and UTC time. Three new runs preserved the author's separate access and created no delivery jobs. The original consent and dispatch behavior is unchanged.

@@ -121,6 +121,26 @@ If npm exits successfully but omits a target-specific Rolldown or Lightning CSS 
 
 Run `test/preview-npm.sh` for six simulated cache outcomes without network access. On 2026-12-14 an amd64 build of Core `ed68384` failed during Vite compilation after a 24-package prefetch omitted the GNU x64 Rolldown binding. The next build with explicit optional dependencies and the preflight installed 25 packages and compiled the assets. A transient retry was exercised with the test double only.
 
+### Rebuild with retained Linux dependencies
+
+For a private preview on Linux amd64 with limited Docker storage, keep the original [native archive](#native-migration-correction--2026-12-16) and its independent digest. Use a clean Core checkout with that revision in its history. The helper accepts only this one archived build. A change to the runtime pin, dependency manifests, locks, Dockerfile or Docker context rules requires the full `bin/package-preview` path. This check does not qualify a fresh dependency install.
+
+Use Python 3.11 or later, Git, tar, Ruby 4.0.10 with the locked bundle installed, and Node 24 with the locked Linux npm downloads already cached. Use a private temporary directory and a private output directory owned by the operator. Keep space for the extracted inputs and uncompressed Docker export. A memory-backed output directory is suitable for intermediate builds. Retain verified copies separately before ending the session. Loading and running the image still need free space on the Docker engine.
+
+```sh
+(
+  set -eu
+  umask 077
+  bin/rebuild-preview "$BASE_ARCHIVE" "$OUT/first.tar.gz"
+  bin/rebuild-preview "$BASE_ARCHIVE" "$OUT/second.tar.gz"
+  python3 test/rebuild-preview.py "$OUT/first.tar.gz" "$OUT/second.tar.gz"
+)
+```
+
+The helper verifies a private snapshot of the input. It retains the eight system and dependency layers through the bundle installation, plus the proxy. It replaces the previous app and all subsequent layers with a new application layer from the committed tree. The local build uses offline npm installation and a fresh Rails asset compilation. No registry, instance data, image tags or running service are needed for packaging. The output files must be new.
+
+Check the independent archive digest before loading. Use the [disposable installation check](#test-the-archive-on-a-disposable-docker-engine) with the corresponding source version. Test the upgrade separately. The new image does not modify the old tag or migrate a running instance.
+
 ### Check npm inputs before packaging
 
 Run `test/preview-npm.sh`. In addition to the six cache scenarios, seven simulated lockfile failures must stop before npm runs. The final lines count entries for the application, the email template compiler and the message verifier. The packaging command reads all three pairs of manifests and version 3 lockfiles from the committed archive before fetching dependencies. It checks direct declarations, installation paths, versioned public npm archive URLs and the format of each SHA-512 digest. Optional packages for other platforms are included. A new registry or package layout needs a corresponding review of the helper.
@@ -230,6 +250,20 @@ Run `test/preview-check.sh` to exercise the read-only checks, conflicting Docker
 In a fresh checkout with no local instance, install the locked npm packages and Playwright Chromium, then run `test/local-preview.sh`. The script consumes the one-time setup credential and creates a synthetic operator. It checks missing and wrong keys, first setup, the workspace, a Stimulus control, the encrypted contact, fresh login after a rebuild, a closed bootstrap page, a running worker and scheduler, and zero deliveries. It stops the containers and retains the disposable test files under the ignored preview directory. The Node HTTPS check verifies the local CA. The isolated Chromium test context allows the local certificate without installing it system-wide.
 
 On 2026-12-13 the local run used Docker Engine 29.5.3, Compose 5.1.4, Ruby 4.0.10 on Linux ARM64 and Caddy 2.11.9. With base images and dependency layers cached, the script reached its first verified HTTPS 200 in 5 seconds with empty application storage and 4 seconds on repeat. Timing ends before operator creation. The initial build needed an explicit npx executable. The separate proxy network and Unix socket allowed the loopback port to work while keeping Rails on an internal network. A cold VPS install, a public certificate, external mail and hosted AI remain unmeasured.
+
+## Retained dependency build · 2026-12-17
+
+Cloud Linux amd64, Ruby 4.0.10, Node 24.22.3, Python 3.12.14, Docker 29.9.2. The [retained dependency rebuild](#rebuild-with-retained-linux-dependencies) used the source and installer from `64d3d59346c0054ca7be81ba1553026c137f3e87`. The helper and this record were committed after exercising that source version. To reproduce the exact digest use the helper from this change with the source checkout at the recorded commit. A later HEAD records its own revision and time.
+
+| Component | SHA-256 |
+|---|---|
+| Core archive | `a20f2e4226776ed748c7e837437d615f89a0198ea6941ab3a1797374e602f892` |
+| Application image | `fe7da6e474ab617df1ee23524a301cf66394f184cf70246f6fdd86fca8383456` |
+| Local proxy image | `5813f7eb9b94fac4970f9f576695fe1ed1d53d41586fd3eaa350caf7c4627d9c` |
+
+1. Two isolated builds matched byte for byte. The verifier checked 316 Git files and modes, 23 generated files, both asset manifests, installer files, every Docker and OCI layer digest, application user and writable directories. Incorrect archive, changed build inputs and existing output were refused. `test/preview-check.sh` passed.
+2. Docker loaded the two untagged images. The first start exhausted space on the VFS engine. The failed fixture was stopped and left separate. After freeing test space, a fresh trial used the same verified images. Extract the installer files from the checked archive and run `test/local-preview.sh` with the matching browser script and installed dependencies, as in `test/packaged-preview.sh`. This run kept the large Docker export in separate temporary storage.
+3. The proxy published only on IPv4 loopback. Wrong ports and a simulated directory failure retained the running instance and HTTPS 200. Missing and substituted primary databases blocked preparation. After putting the original primary back, the browser reopened the encrypted contact with the same keys and setup closed. Web and worker stayed paused. Worker and scheduler were present, deliveries remained empty, and the temporary services stopped. This is a same-host synthetic check. A clean VPS install, public HTTPS and production delivery remain separate.
 
 ## Native migration correction · 2026-12-16
 
