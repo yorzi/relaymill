@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S5 · NFR-05 partial · narrow review notice | Measure the [replayed checkpoint](../human/LOCAL_PREVIEW.md#distinguish-a-snapshot-from-a-replay) in both languages across five widths. | PASS · LOCAL · WORK-20261216-09 · Ten Chromium checks with the rendered notice. Physical devices and assistive technology remain open. |
 | S5 · FR-08 and NFR-03/05 partial · review scope | Repeat [the bilingual snapshot and replay checks](../human/LOCAL_PREVIEW.md#distinguish-a-snapshot-from-a-replay). | PASS · LOCAL · WORK-20261216-08 · Checkpoint converted to UTC, no notice outside a paused review. |
 | S5 · NFR-05 partial · restored notice language | Run `bin/rails test test/workspace_guide_test.rb` and check the Chinese draft page, workspace and login. | PASS · LOCAL · WORK-20261216-07 · Declared page language honored. Supersedes the earlier localized notice on pages using their own language. |
 | S5 · FR-08, FR-15 and FR-16 partial · independent review storage | Repeat the [isolated copy checks](../human/LOCAL_PREVIEW.md#keep-a-review-copy-on-a-dedicated-volume). | PASS · LOCAL · WORK-20261216-06 · Committed rows copied, original sign-ins left on source, failed copy unpublished. Two languages. |

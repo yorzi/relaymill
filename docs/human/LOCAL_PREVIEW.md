@@ -68,6 +68,8 @@ The paused review notice defaults to **Snapshot only**. A paired host that has r
 
 Run `bin/rails test test/workspace_guide_test.rb`. Verify both states in Chinese and English, including a page declaring its own locale, conversion from an offset to UTC and no notice outside review mode. The browser check and the replay itself require a matching private package.
 
+For a replayed review check the English sign-in page and the Chinese workspace at 320, 360, 390, 768 and 1280 CSS pixels. At the default text size, keep the checkpoint label together and the complete UTC time together. The time should move to the next line when the pair is too wide. Check that the page has no horizontal overflow and that the timestamp's `datetime` still matches the selected receipt. Check again after stopping and reopening the copy.
+
 ## Keep the running port on reinstall
 
 After opening a new shell, run `./install.sh --status` and check the proxy binding. If the preview already runs on 18443, restore that setting before retrying.

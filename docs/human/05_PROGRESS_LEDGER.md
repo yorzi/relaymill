@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261216-09 — Keep the checkpoint label together on small screens
+
+The [review notice](LOCAL_PREVIEW.md#distinguish-a-snapshot-from-a-replay) split the Chinese label before its last character at 360 px. Five of ten measurements split a label in Chromium. After wrapping the label and UTC time independently, all ten passed with the Rails test view and rebuilt Tailwind CSS. The focused suite passed 13 tests with 251 assertions, the full suite passed 336 with 7,029 assertions, and Zeitwerk and local preview checks passed. Paired package verification follows separately.
+
 ### WORK-20261216-08 — Distinguish a snapshot from replayed changes in the review notice
 
 The [review notice](LOCAL_PREVIEW.md#distinguish-a-snapshot-from-a-replay) defaults to a snapshot and shows the source checkpoint in UTC only when supplied by the paired host. Thirteen focused cases and 251 assertions passed. The full suite passed 336 tests and 7,029 assertions without skips. Zeitwerk, focused RuboCop and preview shell checks passed. Synthetic view checks only. No provider or cutover evidence.
