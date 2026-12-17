@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261218-05 — Separate recipients awaiting submission from unconfirmed attempts
+
+[Follow the count from a broadcast summary or filter its approval report](SES_QUALIFICATION.md#find-recipients-awaiting-submission). The pending list excludes attempts already in progress or awaiting confirmation. A refresh preserves the page as its rows change.
+
 ### WORK-20261218-04 — Check overlapping submission workers across interruption and pause
 
 [Read one backlog with two Rails processes](SES_QUALIFICATION.md#interrupt-one-of-two-workers-on-the-same-page). Both saw the first page before either claimed a delivery. An interrupted attempt stayed unknown and a withdrawal on the next page suppressed the pending submission.

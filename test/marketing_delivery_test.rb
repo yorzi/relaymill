@@ -1449,7 +1449,13 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     DispatchScheduledBroadcastsJob.perform_now
     @workspace.memberships.find_by!(user: @user).update!(role: "viewer", approver: false)
     get path
-    assert_select ".delivery-summary p", text: "1 claimed locally"
+    pending = css_select(".delivery-summary a").find { |link| link.text == "1 awaiting submission" }
+    assert pending, "Missing pending submission link"
+    get pending["href"]
+    assert_select "#delivery-report details[open] article", count: 1
+    assert_select "#delivery-report h3", text: /Claimed locally/
+    assert_select "#delivery-report form, #delivery-report .attempt-history", count: 0
+    get path
     assert_equal "no-store", response.headers["Cache-Control"]
     assert_select 'meta[name="turbo-cache-control"][content="no-cache"]'
     refresh = css_select(".delivery-summary .report-refresh a").sole["href"]
@@ -1694,6 +1700,50 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     submit
     assert_equal "superseded", approval.reload.status
     assert_equal [ "approval_invalid" ], @broadcast.deliveries.distinct.pluck(:suppression_reason)
+    assert_not_requested :post, ENDPOINT
+  end
+
+  test "awaiting submission excludes unknown attempts and follows a shrinking second page" do
+    use_smtp
+    26.times { |index| add_sample(index) }
+    @approval = schedule_broadcast
+    DispatchScheduledBroadcastsJob.perform_now
+    deliveries = @broadcast.deliveries.order(:id).to_a
+    assert_equal 27, deliveries.size
+    assert Broadcasts::SubmitDelivery.new(deliveries.first).claim
+    @workspace.memberships.sole.update!(role: "viewer", approver: false)
+    @user.update!(locale: "zh-CN")
+    sign_in_for_report
+    refresh = with_dispatch_pause do
+      get workspace_broadcast_path(@workspace, @broadcast)
+      pending = css_select(".delivery-summary a").find { |link| link.text == "待提交 26 人" }
+      assert pending, "Missing pending submission link"
+      get pending["href"]
+      assert_response :success
+      assert_equal "no-store", response.headers["Cache-Control"]
+      assert_select "#delivery-report details[open] article", count: 25
+      assert_select "#delivery-report .attempt-history, #delivery-report form", count: 0
+      assert_select "#delivery-report h3", text: /已在本地领取/, count: 25
+      assert_select "#delivery-report a", text: "只看待确认"
+      assert_select "#delivery-report a", text: "只看已受理无反馈", count: 0
+      more = css_select("#delivery-report a").find { |link| link.text == "查看更多结果" }
+      get more["href"]
+      assert_select "#delivery-report article", count: 1
+      assert_select "#delivery-report h3", text: "联系人 ##{deliveries.last.contact_id} · 已在本地领取"
+      href = css_select("#delivery-report .report-refresh a").sole["href"]
+      assert_equal more["href"].delete_suffix("#delivery-report"), href
+      href
+    end
+
+    assert Broadcasts::SubmitDelivery.new(deliveries.last).claim
+    get refresh, headers: { "X-RelayMill-Report" => "refresh" }
+    assert_response :success
+    assert_select "#delivery-report details[open] article", count: 0
+    assert_select "#delivery-report p", text: "本页没有符合条件的结果。"
+    get css_select("#delivery-report a").find { |link| link.text == "只看待确认" }["href"]
+    assert_select "#delivery-report .attempt-history", count: 2
+    assert_select "#delivery-report form", count: 0
+    assert_equal 2, DeliveryAttempt.where(delivery: deliveries).count
     assert_not_requested :post, ENDPOINT
   end
 

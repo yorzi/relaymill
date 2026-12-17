@@ -144,7 +144,6 @@ en:
     smtp_hint: "SMTP reports acceptance only. Delivery and inbox placement remain unconfirmed."
     receipt_hint: "Delivered means the receiving server accepted the message. Inbox placement is unknown. One contact can appear in several counts."
     opt_out_hint: "Unsubscribed counts new opt-outs through this broadcast’s links. Suppressed counts recipients skipped before sending."
-    claimed: "%{total} claimed locally"
     uncertain: "Submission uncertain. Check %{provider} before sending again."
     missing: "Do not resend based on a missing delivery report."
     counts: "%{blocked} suppressed · %{claimed} claimed locally"
@@ -180,6 +179,7 @@ en:
     empty: "No matching results on this page."
     more: "More results"
     filters:
+      awaiting_submission: "%{total} awaiting submission"
       unconfirmed: "%{total} unconfirmed"
       awaiting_feedback: "%{total} accepted without feedback"
       delivered: "%{total} delivered"
@@ -189,6 +189,7 @@ en:
       suppressed: "%{total} suppressed"
       unsubscribed: "%{total} unsubscribed"
     actions:
+      awaiting_submission: "Show only recipients awaiting submission"
       unconfirmed: "Show only unconfirmed"
       awaiting_feedback: "Show only accepted without feedback"
       delivered: "Show only recipients with a delivery receipt"
@@ -198,6 +199,7 @@ en:
       suppressed: "Show only suppressed"
       unsubscribed: "Show only unsubscribed"
     explanations:
+      awaiting_submission: "These recipients have no submission attempt yet. Attempts awaiting confirmation are listed separately."
       unconfirmed: "Showing submissions with unconfirmed acceptance."
       awaiting_feedback: "Showing accepted submissions without delivery feedback."
       delivered: "Showing recipients whose mail server accepted the message. A later complaint may be the current result."
@@ -386,7 +388,6 @@ zh-CN:
     smtp_hint: "SMTP 只报告中继是否受理，无法确认送达或进入收件箱。"
     receipt_hint: "已送达表示收件服务器已接收邮件，无法确认是否进入收件箱。同一联系人可能计入多项统计。"
     opt_out_hint: "退订数只统计通过本次广播链接新增的退订。抑制数统计发送前跳过的收件人。"
-    claimed: "本地已领取 %{total} 人"
     uncertain: "提交结果不明确。请先向 %{provider} 核实，切勿直接重发。"
     missing: "请勿因缺少投递回执而重发。"
     counts: "已抑制 %{blocked} 人 · 本地已领取 %{claimed} 人"
@@ -422,6 +423,7 @@ zh-CN:
     empty: "本页没有符合条件的结果。"
     more: "查看更多结果"
     filters:
+      awaiting_submission: "待提交 %{total} 人"
       unconfirmed: "待确认 %{total} 人"
       awaiting_feedback: "已受理无反馈 %{total} 人"
       delivered: "已送达 %{total} 人"
@@ -431,6 +433,7 @@ zh-CN:
       suppressed: "已抑制 %{total} 人"
       unsubscribed: "已退订 %{total} 人"
     actions:
+      awaiting_submission: "只看待提交"
       unconfirmed: "只看待确认"
       awaiting_feedback: "只看已受理无反馈"
       delivered: "只看有送达回执的收件人"
@@ -440,6 +443,7 @@ zh-CN:
       suppressed: "只看已抑制"
       unsubscribed: "只看已退订"
     explanations:
+      awaiting_submission: "这些收件人尚无提交尝试。已尝试但结果未知的收件人列在「待确认」中。"
       unconfirmed: "当前显示尚未确认是否受理的提交。"
       awaiting_feedback: "当前显示已受理但没有投递反馈的提交。"
       delivered: "当前显示收件服务器已接收邮件的收件人。之后的投诉可能已成为当前结果。"

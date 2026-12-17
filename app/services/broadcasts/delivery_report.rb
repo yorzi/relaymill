@@ -1,7 +1,8 @@
 module Broadcasts
   class DeliveryReport
     PAGE_SIZE = 25
-    FILTERS = { "unconfirmed" => "unknown", "awaiting_feedback" => "provider_accepted",
+    FILTERS = { "awaiting_submission" => "claiming", "unconfirmed" => "unknown",
+      "awaiting_feedback" => "provider_accepted",
       "failed" => "failed", "suppressed" => "suppressed" }.freeze
     RECEIPT_EVENTS = %w[delivered bounced complained].freeze
     attr_reader :attempted, :first_attempt_at, :engagement, :current, :accepted, :unsubscribed, :receipts, :rows, :more, :filter, :after, :read_at

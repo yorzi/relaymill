@@ -81,6 +81,25 @@ On Linux amd64 with Ruby 4.0.10 and Rails 8.1.4.1, running the same marketing te
 
 This fixture measures query volume. Every claim may still read and hash the personalized inputs for the full audience. Measure elapsed time, contention, memory use and sending quotas separately before promising a campaign size or throughput.
 
+## Find recipients awaiting submission
+
+In the broadcast summary, select the **awaiting submission** count. From an approval, expand **Recipient results** and choose **Show only recipients awaiting submission**. This view lists local claims before an attempt. Eligibility can still change. A withdrawal may suppress a pending submission.
+
+**Show only unconfirmed** is for attempts already started without confirmed acceptance. Do not resend based on that status. With SES, an accepted submission awaiting delivery feedback is a third, separate state.
+
+Refresh keeps the selected filter and page. If a page empties as work progresses, return to **All results** to start again. Counts above the list still cover the whole approval. Viewing or refreshing results never starts a send.
+
+WORK-20261218-05 · FR-07-AC-02 and NFR-05 partial. On Cloud Linux amd64 with disposable test storage, built assets and intercepted provider requests, repeat these checks.
+
+```sh
+bin/rails test test/marketing_delivery_test.rb -n '/awaiting_submission_excludes|broadcast_summary_links/'
+bundle exec bin/test-browser-s0 --first-broadcast
+```
+
+Both summary links were missing before the change. The two checks now pass 63 assertions. The SMTP fixture starts with 26 pending and one unknown. Only one pending row appears on page two. After it moves to unknown, the refreshed page is empty and the unconfirmed filter finds both attempts. The first-broadcast browser check opens the English and Chinese filters by keyboard and checks the layout at 360, 768 and 1440 pixels. The single intercepted SES submission clears the pending row. Receipt and opt-out checks still pass.
+
+The marketing file passed 73 tests and 1,164 assertions. The full suite passed 414 tests and 8,715 assertions without failures, errors or skips. Both Ruby files passed RuboCop and Node checked the browser script.
+
 ## Pause a submission scan with a backlog
 
 Use the [same disposable test setup](#check-withdrawals-between-submission-batches). Keep all SDK requests intercepted. Run `bin/rails test test/marketing_delivery_test.rb -n /pause_during_submission/`.
