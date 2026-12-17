@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261217-14 — Explain storage errors before stopping a local preview
+
+[Check disk capacity and the preview directory](LOCAL_PREVIEW.md#distinguish-a-full-disk-from-a-directory-error) without exposing daemon diagnostics. [The isolated reinstall](LOCAL_PREVIEW.md#reinstall-check-on-2026-12-17) preserved the running stack through both simulated failures and reopened the original workspace after restart.
+
 ### WORK-20261217-13 — Preview tools before personal issuance and native consent
 
 [Check the selection before granting access](ASSISTED_DRAFTS.md#preview-the-tools-before-granting-access). The list uses the same method names as issued grants and adds no form fields. The focused tests passed 68 cases with 1,661 assertions. All 402 Rails tests passed with 8,554 assertions. Chromium checked both languages, keyboard navigation, four consent widths and five restored widths after asset compilation. The Ruby client, Python SDK with Chromium, scheduling and concurrent host checks passed under pause. No external delivery or change to scopes.

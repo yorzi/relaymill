@@ -44,6 +44,20 @@ If Docker cannot verify access, check the local engine, the original directory a
 
 Run `test/preview-check.sh` for first start and reinstall with a simulated failure. The [disposable acceptance check](#repeat-the-acceptance-check) also simulates failure of the empty file check on a live stack and verifies the same containers, key digest and HTTPS 200 before a normal reinstall.
 
+### Distinguish a full disk from a directory error
+
+If the installer reports `Insufficient disk space or quota`, check both the host directory and the Docker engine's storage. On Linux, use `df -h .` for space and `df -i .` for inodes. Check any applicable quota and the engine's storage limit separately. During a reinstall, a temporary verification container must fit alongside the running services. If a lock or marker cannot be created, check write permissions too.
+
+Keep the original keys, stores and backups. Check `./install.sh --status` before retrying from the same directory on the original port. A failure at the empty marker check leaves the running services alone. Older installers can report a directory access error even when the engine has run out of space.
+
+### Reinstall check on 2026-12-17
+
+Run `test/preview-check.sh` for the lock, marker and Docker failure cases. Use a fresh disposable checkout for [the live check](#repeat-the-acceptance-check). The test simulates the two errors on the empty marker only. Do not fill the disk to reproduce them.
+
+On an isolated Linux amd64 Docker project with the images built from Core `bdb082ca`, the updated installer retained all three container IDs, the key digest and trusted loopback HTTPS 200 after a simulated storage error and a separate mount refusal. Both failures suppressed the raw diagnostic. A missing or substituted primary store stopped preparation. After the correct store was restored, Chromium reopened the workspace with the same encrypted contact. The worker and scheduler were running with dispatch paused and zero deliveries. The disposable project and its two volumes were removed. This checks the source installer with existing images. A new archive and a fresh reference host still need separate checks.
+
+For a fresh source checkout, run `bin/vite build` before the Rails suite. With the assets built, `bin/rails test test/preview_stores_test.rb` passed 5 tests and 70 assertions. The full suite passed 402 tests and 8,554 assertions.
+
 ### Reinstall check on 2026-12-16
 
 Skip the intermediate installer at `e53e211` for new trials. It checked a temporary lock directory. After the first start Docker could no longer see a new marker there, even though it could see one next to the original keys. A simulated failure preserved all three running containers, the key digest and HTTPS 200, but the next normal reinstall was also refused.

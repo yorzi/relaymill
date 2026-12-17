@@ -55,21 +55,31 @@ if grep -Fq /tmp/relaymill-mount ./install.sh; then
   cat > "$root/test-bin/docker" <<'DOCKER'
 #!/bin/sh
 case "$*" in
-  'run '*target=/tmp/relaymill-mount,readonly*) exit 1 ;;
+  'run '*target=/tmp/relaymill-mount,readonly*)
+    echo "private-diagnostic: $PROBE_FAILURE" >&2
+    exit 1 ;;
   *) exec "$REAL_DOCKER" "$@" ;;
 esac
 DOCKER
   chmod +x "$root/test-bin/docker"
   real_docker=$(command -v docker)
-  if REAL_DOCKER="$real_docker" PATH="$PWD/$root/test-bin:$PATH" ./install.sh --local > "$root/check" 2>&1 ||
-    ! grep -Fq 'Docker access to this preview directory' "$root/check"; then
-    echo 'A failed directory check was not rejected.' >&2; exit 1
+  check_failed_probe() {
+    if REAL_DOCKER="$real_docker" PROBE_FAILURE="$1" PATH="$PWD/$root/test-bin:$PATH" ./install.sh --local > "$root/check" 2>&1 ||
+      ! grep -Fq "$2" "$root/check" || grep -Fq 'private-diagnostic' "$root/check"; then
+      echo 'Unexpected directory failure diagnostic.' >&2; exit 1
+    fi
+    test ! -e "$root/.installing"
+    test -z "$(find "$root" -name '.mount-*')"
+    verify_running_preview
+  }
+  check_failed_probe 'mounts denied' 'Docker access to this preview directory'
+  if grep -Fq 'Insufficient disk space or quota' ./install.sh; then
+    check_failed_probe 'no space left on device' 'Insufficient disk space or quota'
+    echo 'PASS simulated storage failure retained containers, keys and HTTPS 200.'
   fi
   unlink "$root/test-bin/docker"
   rmdir "$root/test-bin"
   unlink "$root/check"
-  test ! -e "$root/.installing"
-  verify_running_preview
   echo 'PASS simulated directory failure retained containers, keys and HTTPS 200.'
 fi
 ./install.sh --local

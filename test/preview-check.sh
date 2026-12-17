@@ -130,7 +130,11 @@ case "$*" in
     case "$*" in
       *'type=bind,'*'/storage/local-preview/.mount-'*'target=/tmp/relaymill-mount,readonly '*)
         set -- "$root"/.mount-*
-        test "$#" -eq 1 && test -f "$1" && test ! -s "$1" && test "$PHASE" != invisible ;;
+        test "$#" -eq 1 && test -f "$1" && test ! -s "$1" || exit 1
+        case "$PHASE" in
+          invisible) echo 'ENOSPC' ; echo 'private-diagnostic: mounts denied' >&2; exit 1 ;;
+          storage) echo 'private-output'; echo "private-diagnostic: $TEST_FAILURE" >&2; exit 125 ;;
+        esac ;;
       *) touch unexpected; exit 1 ;;
     esac ;;
   *' down') echo down >>actions ;;
@@ -153,6 +157,16 @@ esac
 DOCKER
 chmod +x docker
 root=storage/local-preview
+storage_refusals() {
+  for reason in 'No space left on device' 'disk quota exceeded' ENOSPC EDQUOT; do
+    ( PHASE=storage TEST_FAILURE="$reason" refuses 'Insufficient disk space or quota' --local )
+    grep -Fq 'Keep existing keys, data and backups' result
+    if grep -Eq 'private-output|private-diagnostic|file sharing' result; then exit 1; fi
+    test ! -s actions && test ! -e "$root/.installing" || exit 1
+    test -z "$(find "$root" -name '.mount-*')"
+  done
+}
+storage_refusals
 ( PHASE=invisible refuses 'Docker access to this preview directory' --local )
 test ! -e "$root/instance.keys"
 test ! -e "$root/.preparing"
@@ -160,6 +174,22 @@ test ! -e "$root/data"
 test ! -e "$root/.installing"
 test -z "$(find "$root" -name '.mount-*')"
 test ! -e actions
+mkdir "$root/.installing"
+refuses 'Another local install' --local
+rmdir "$root/.installing"
+touch "$root/.installing"
+refuses 'Cannot create the install lock' --local
+unlink "$root/.installing"
+cat > mktemp <<'MARKER'
+#!/bin/sh
+echo private-diagnostic >&2
+exit 1
+MARKER
+chmod +x mktemp
+refuses 'Cannot create a preview marker' --local
+unlink mktemp
+if grep -Fq 'private-diagnostic' result; then exit 1; fi
+test ! -e actions && test ! -e "$root/.installing" && test ! -e "$root/instance.keys" || exit 1
 ( PHASE=interrupted refuses interrupted --local )
 [ -f "$root/.preparing" ] && [ -s "$root/data/production_primary.sqlite3" ]
 cp "$root/instance.keys" saved
@@ -167,6 +197,9 @@ cp "$root/instance.keys" saved
 [ ! -e "$root/.preparing" ] && cmp saved "$root/instance.keys"
 test "$(tr '\n' ' ' <actions)" = 'down prepare down prepare verify up '
 : >actions
+storage_refusals
+cmp saved "$root/instance.keys"
+echo 'PASS storage and quota failures stopped before first setup or service changes without printing daemon output'
 ( PHASE=invisible refuses 'Docker access to this preview directory' --local )
 test ! -s actions
 test ! -e "$root/.installing"

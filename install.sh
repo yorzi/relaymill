@@ -139,8 +139,11 @@ if [ "$mode" = --check ]; then
   printf 'Build, registry access, port %s, data and HTTPS have not been tested.\n' "$port"
   exit 0
 fi
-mkdir -p "$root"
-mkdir "$root/.installing" || fail 'Another local install is in progress.'
+mkdir -p "$root" 2>/dev/null || fail 'Cannot create the preview directory. Check permissions, disk space and quota.'
+if ! mkdir "$root/.installing" 2>/dev/null; then
+  [ ! -d "$root/.installing" ] || fail 'Another local install is in progress.'
+  fail 'Cannot create the install lock. Check permissions, disk space and quota.'
+fi
 probe=
 trap 'if [ -n "$probe" ]; then unlink "$probe"; fi; rmdir "$root/.installing"' EXIT
 trap 'exit 1' HUP INT TERM
@@ -153,12 +156,19 @@ fi
 # empty file before generating keys or stopping a working instance.
 # Use the persistent parent of instance.keys. The lock directory itself
 # is removed and recreated each time and can have a stale Docker mapping.
-probe=$(mktemp "$root/.mount-XXXXXXXX")
+probe=$(mktemp "$root/.mount-XXXXXXXX" 2>/dev/null) ||
+  fail 'Cannot create a preview marker. Check permissions, disk space and quota. Keep existing keys and data.'
 source_path=$(printf '%s' "$PWD/$probe" | sed 's/"/""/g')
-docker run --rm --pull=never --network=none --read-only --cap-drop=ALL --entrypoint=test \
+# Read only the diagnostic stream. Never echo paths or daemon output.
+if ! mount_error=$(docker run --rm --pull=never --network=none --read-only --cap-drop=ALL --entrypoint=test \
   --mount "type=bind,\"source=$source_path\",target=/tmp/relaymill-mount,readonly" \
-  "$RELAYMILL_LOCAL_WEB_IMAGE" -f /tmp/relaymill-mount >/dev/null 2>&1 ||
+  "$RELAYMILL_LOCAL_WEB_IMAGE" -f /tmp/relaymill-mount 2>&1 >/dev/null); then
+  if printf '%s\n' "$mount_error" | LC_ALL=C grep -Eiq 'no space left on device|disk quota exceeded|(^|[^[:alnum:]_])(ENOSPC|EDQUOT)([^[:alnum:]_]|$)'; then
+    fail 'Insufficient disk space or quota. Check free space and inodes on the host and Docker storage. Keep existing keys, data and backups.'
+  fi
   fail 'Cannot verify Docker access to this preview directory. Check the local engine and file sharing. Keep existing keys and volumes.'
+fi
+unset mount_error
 unlink "$probe"
 probe=
 if [ ! -f "$keys" ]; then
