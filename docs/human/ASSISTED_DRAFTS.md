@@ -153,6 +153,19 @@ Use the [Python client environment](#check-a-second-sdk-with-native-oauth) with 
 
 On 2026-12-17 three fresh Linux amd64 runs passed using Python 3.12.14 and MCP 1.29.0. The Rails log check covered four generated values in three categories each time. The in-process Python check, Ruby SDK, scheduling and concurrent checks also passed. This verifies a native SDK using Chromium. Third-party desktop applications and a deployed issuer still need separate checks.
 
+### Follow a role change in the same SDK session
+
+Run [the Chromium callback check](#follow-an-sdk-redirect-through-chromium) with `bundle exec bin/test-mcp-host --python-browser`. Use an isolated source checkout with the updated [token list](#check-callable-tools-for-one-token). After the first suggestion the fixture keeps the SDK session open. It changes a synthetic Gallery member from editor to viewer and back. Each time, a fresh Chromium session opens **MCP access** in Studio, switches to Gallery and expands the app's tool list.
+
+| Gallery role | SDK discovery | Available tools in Gallery | Personal token in Studio |
+|---|---|---|---|
+| Viewer | Two default names | Counts only, submission temporarily unavailable | Counts and suggestions |
+| Editor again | Four names | Counts, suggestions, preview and submission | Counts and suggestions |
+
+Require successful count calls in both roles. Keep the original grant, one registration, one exchange and no scheduling permission. Discovery still advertises the two default names for compatibility. The viewer's list excludes suggestions. The fixture does not ask the SDK to write as a viewer.
+
+On 2026-12-17 three independent Linux amd64 runs passed with Python 3.12.14 and MCP 1.29.0. Each included the later isolated revocation check and a log check covering four generated values in three categories. Separate runs with `--python`, no flag, `--schedules` and `--concurrent` passed. No jobs or deliveries were created. These are test-host results. External desktop applications remain unverified.
+
 ### Choose email operations
 
 Use **MCP access** for a new personal token or the app consent page for a new OAuth authorization. Older grants, outstanding authorization codes and unselected boxes keep the original permissions. To change access, revoke the earlier credential and create a new one. Client registration, callback parameters, code exchange and tool arguments cannot select either option.

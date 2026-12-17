@@ -110,7 +110,8 @@ async def connect(pipe, origin, callback, selected, other, returned=None):
                 assert server.protocolVersion == "2025-11-25"
                 assert store.client and store.tokens and not store.tokens.refresh_token
                 tools = await session.list_tools()
-                expected = ["suggest_email_draft", "workspace_summary"]
+                defaults = ["suggest_email_draft", "workspace_summary"]
+                expected = defaults.copy()
                 if returned is not None:
                     expected.extend(["preview_broadcast_approval", "request_broadcast_approval"])
                 assert sorted(tool.name for tool in tools.tools) == sorted(expected)
@@ -125,7 +126,24 @@ async def connect(pipe, origin, callback, selected, other, returned=None):
                 for workspace in (other, selected, selected):
                     result = await session.call_tool("suggest_email_draft", dict(draft, workspace_id=workspace))
                     assert result.isError == (workspace == other)
+
+                if returned is not None:
+                    await check_roles(pipe, session, selected, defaults, expected, counts)
     print("ok", file=pipe, flush=True)
+
+
+async def check_roles(pipe, session, workspace, defaults, expected, counts):
+    # The host changes a synthetic member while this SDK session stays open.
+    print("ready", file=pipe, flush=True)
+    for role in ("viewer", "editor"):
+        command = pipe.readline()
+        assert command == role + "\n"
+        # Discovery keeps both legacy names even for a counts-only member.
+        tools = await session.list_tools()
+        assert sorted(tool.name for tool in tools.tools) == (defaults if role == "viewer" else sorted(expected))
+        summary = await session.call_tool("workspace_summary", {"workspace_id": workspace})
+        assert not summary.isError and json.loads(summary.content[0].text) == json.loads(counts.content[0].text)
+        print(role, file=pipe, flush=True)
 
 
 if __name__ == "__main__":

@@ -134,10 +134,10 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
     if python
       phase = "Python SDK"
       require_relative "../test/support/mcp_python_fixture"
-      McpPythonFixture.exercise!(origin, callback, second, first) do |url|
+      McpPythonFixture.exercise!(origin, callback, second, first, password:) do |url|
         if python_browser
           phase = "Chromium consent and Python callback"
-          McpPythonFixture.consent!(origin, url, second, password)
+          McpPythonFixture.browser!(origin, second, password, url:)
         else
           consent.call(url)
           result
@@ -168,6 +168,8 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
     if python_browser
       requests = observed.filter_map { |method, path, status| [ method, status ] if path == "/oauth/authorize" }
       raise unless requests == [ [ "GET", 302 ], [ "GET", 200 ], [ "POST", 303 ] ]
+      raise unless observed.count([ "POST", "/oauth/register", 201 ]) == 1 &&
+        observed.count([ "POST", "/oauth/token", 200 ]) == 1
       issued = McpToken.active.find_by!(membership: second)
       raise unless issued.oauth_access_token.expires_in == 900
       raise unless issued.broadcast_allowed?(:submit) && !issued.broadcast_allowed?(:schedule) && SolidQueue::Job.none?

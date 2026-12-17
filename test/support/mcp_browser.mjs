@@ -2,12 +2,31 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { chromium } from "playwright"
 
-// Read only the synthetic test inputs from the private parent pipe. No traces,
-// screenshots or request diagnostics may include a consent URL or callback.
-let browser
-try {
-  const [origin, url, workspace, email, password] = JSON.parse(readFileSync(0, "utf8"))
-  assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/)
+async function reviewAccess(page, origin, role) {
+  assert(["viewer", "editor"].includes(role))
+  const open = async (name, methods) => {
+    await page.getByRole("link", { name: "MCP access", exact: true }).press("Enter")
+    await page.getByRole("link", { name, exact: true }).waitFor()
+    assert.equal(await page.locator("main code").count(), 0)
+    await page.locator("li .mcp-tools summary").press("Enter")
+    assert.deepEqual(await page.locator("li .mcp-tools dt").allInnerTexts(), methods)
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  }
+  await open("Studio", ["workspace_summary", "suggest_email_draft"])
+  assert.equal(await page.locator("li bdi").count(), 0)
+  await page.goto(origin)
+  await page.getByRole("button", { name: "Gallery", exact: true }).press("Enter")
+  await page.getByRole("heading", { name: "Gallery", exact: true }).waitFor()
+  const methods = ["workspace_summary"]
+  if (role === "editor") methods.push("suggest_email_draft", "preview_broadcast_approval", "request_broadcast_approval")
+  await open("Gallery", methods)
+  assert.equal(await page.locator("li bdi").innerText(), "Local Python SDK")
+  assert.equal(await page.locator("li .unavailable").count(), role === "viewer" ? 1 : 0)
+  assert.equal(await page.locator("li .granted").count(), role === "viewer" ? 0 : 1)
+  assert.equal(await page.locator("li .not-granted").count(), 1)
+}
+
+function checkCallback(origin, url) {
   const consent = new URL(url)
   assert.equal(consent.origin + consent.pathname, origin + "/oauth/authorize")
   assert.equal(consent.searchParams.get("resource"), origin + "/mcp")
@@ -15,7 +34,17 @@ try {
   const receiver = consent.searchParams.get("redirect_uri")
   assert.match(receiver, /^http:\/\/127\.0\.0\.1:\d+\/return$/)
   assert.notEqual(new URL(receiver).origin, origin)
+  return receiver
+}
 
+// Read only the synthetic test inputs from the private parent pipe. No traces,
+// screenshots or request diagnostics may include a consent URL or callback.
+let browser
+try {
+  const [origin, url, workspace, email, password, role] = JSON.parse(readFileSync(0, "utf8"))
+  assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/)
+  assert(role ? url === null : typeof url === "string")
+  const receiver = role ? null : checkCallback(origin, url)
   browser = await chromium.launch({ timeout: 10000 })
   const page = await browser.newPage({ serviceWorkers: "block", viewport: { width: 390, height: 840 } })
   page.setDefaultTimeout(8000)
@@ -24,23 +53,27 @@ try {
     if (target.origin === origin || target.origin + target.pathname === receiver) return route.continue()
     return route.abort()
   })
-  await page.goto(url)
+  await page.goto(role ? origin : url)
   await page.getByLabel("Email", { exact: true }).fill(email)
   await page.getByLabel("Password").fill(password)
   await page.getByRole("button", { name: "Sign in" }).press("Enter")
-  await page.getByRole("heading", { name: "Review MCP access" }).waitFor()
-  assert.equal(await page.locator("main code").innerText(), new URL(receiver).origin)
-  await page.getByText("Local Python SDK", { exact: true }).waitFor()
-  const select = page.getByLabel("Workspace", { exact: true })
-  assert.equal(await select.inputValue(), "")
-  await select.selectOption({ label: "Gallery (ID " + workspace + ")" })
-  assert.equal(await page.getByRole("checkbox").count(), 2)
-  assert.equal(await page.locator("input:checked").count(), 0)
-  await page.locator("input[name=broadcast_submission]").press("Space")
-  assert(await page.locator("input[name=broadcast_submission]").isChecked())
-  assert(!await page.locator("input[name=broadcast_scheduling]").isChecked())
-  await page.getByRole("button", { name: "Allow for 15 minutes" }).press("Enter")
-  await page.getByText("Returned", { exact: true }).waitFor()
+  if (role) {
+    await reviewAccess(page, origin, role)
+  } else {
+    await page.getByRole("heading", { name: "Review MCP access" }).waitFor()
+    assert.equal(await page.locator("main code").innerText(), new URL(receiver).origin)
+    await page.getByText("Local Python SDK", { exact: true }).waitFor()
+    const select = page.getByLabel("Workspace", { exact: true })
+    assert.equal(await select.inputValue(), "")
+    await select.selectOption({ label: "Gallery (ID " + workspace + ")" })
+    assert.equal(await page.getByRole("checkbox").count(), 2)
+    assert.equal(await page.locator("input:checked").count(), 0)
+    await page.locator("input[name=broadcast_submission]").press("Space")
+    assert(await page.locator("input[name=broadcast_submission]").isChecked())
+    assert(!await page.locator("input[name=broadcast_scheduling]").isChecked())
+    await page.getByRole("button", { name: "Allow for 15 minutes" }).press("Enter")
+    await page.getByText("Returned", { exact: true }).waitFor()
+  }
   console.log("ok")
 } catch {
   process.exitCode = 1

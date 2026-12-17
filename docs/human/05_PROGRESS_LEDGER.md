@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261217-10 — Check role changes during a running SDK session
+
+[Compare discovery with callable tools](ASSISTED_DRAFTS.md#follow-a-role-change-in-the-same-sdk-session) after reducing and restoring the member’s role. Three loopback runs confirmed the original grant, separate personal access and a single exchange per run.
+
 ### WORK-20261217-09 — List the tools each token can call
 
 [Check effective access](ASSISTED_DRAFTS.md#check-callable-tools-for-one-token) on the one-time page and active list. Personal and OAuth checks cover independent options, changes in role and restored copies. Discovery and grant rules are unchanged.
