@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { checkToolPreview } from "../support/mcp_tool_preview.mjs"
 import { chromium } from "playwright"
 import { createHash, randomBytes } from "node:crypto"
 import { mkdir } from "node:fs/promises"
@@ -47,6 +48,26 @@ try {
   await page.getByLabel("Email", { exact: true }).fill("operator@example.test")
   await page.getByLabel("Password").fill(process.env.RELAYMILL_BROWSER_PASSWORD)
   await page.getByRole("button", { name: "Sign in" }).press("Enter")
+  const base = ["workspace_summary", "suggest_email_draft"]
+  const submission = ["preview_broadcast_approval", "request_broadcast_approval"]
+  const schedule = "schedule_broadcast"
+  await page.getByRole("heading", { name: "Review MCP access" }).waitFor()
+  step = "limited scope previews"
+  for (const [requested, name] of [["mcp:read", base[0]], ["mcp:write", base[1]]]) {
+    const limited = new URL(authorize)
+    limited.searchParams.set("scope", requested)
+    await page.goto(limited.href)
+    await checkToolPreview(page, "en", [name])
+    const boxes = page.getByRole("checkbox")
+    assert.equal(await boxes.count(), requested === "mcp:read" ? 0 : 1)
+    if (requested === "mcp:write") {
+      await boxes.press("Space")
+      await checkToolPreview(page, "en", [name, schedule])
+    }
+  }
+  await page.goto(authorize)
+  assert.equal(received, undefined)
+  console.log("PASS read and write previews stay within scope before consent")
   for (const [locale, title, label, decision] of [
     ["en", "Review MCP access", "Workspace", "Deny"],
     ["zh-CN", "确认 MCP 访问权限", "工作区", "允许访问 15 分钟"]
@@ -60,6 +81,11 @@ try {
     const choices = page.getByRole("checkbox")
     assert.equal(await choices.count(), 2)
     assert.equal(await page.locator("input:checked").count(), 0)
+    await checkToolPreview(page, locale, base)
+    await choices.first().press("Space")
+    await checkToolPreview(page, locale, [...base, ...submission])
+    await choices.last().press("Space")
+    await checkToolPreview(page, locale, [...base, ...submission, schedule])
     for (const width of [320, 390, 768, 1280]) {
       await page.setViewportSize({ width, height: 800 })
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
@@ -69,6 +95,10 @@ try {
         await page.screenshot({ path: join(folder, "consent-" + locale + "-" + width + ".png"), fullPage: true })
       }
     }
+    await choices.first().press("Space")
+    await checkToolPreview(page, locale, [...base, schedule])
+    await choices.last().press("Space")
+    await checkToolPreview(page, locale, base)
     await select.focus()
     if (locale === "zh-CN") {
       await select.press("ArrowDown")
@@ -82,6 +112,9 @@ try {
       if (locale === language) await page.keyboard.press("Space")
       assert.equal(await box.isChecked(), locale === language)
     }
+    await page.keyboard.press("Tab")
+    assert(await page.locator(".mcp-tool-preview summary").evaluate(el => el === document.activeElement))
+    await checkToolPreview(page, locale, locale === "zh-CN" ? [...base, ...submission] : [...base, schedule])
     await page.keyboard.press("Tab")
     if (locale === "zh-CN") await page.keyboard.press("Tab")
     assert(await page.getByRole("button", { name: decision }).evaluate(el => el === document.activeElement))
@@ -151,6 +184,7 @@ try {
   await page.getByRole("button", { name: /撤销令牌/ }).press("Enter")
   await page.getByText("你在此工作区暂无有效令牌。").waitFor()
   console.log("PASS S256 exchange, counts, personal suggestion with no broadcast, and Chinese revocation")
+  console.log("PASS all four consent previews in English and Chinese, no approval tool")
   console.log("PASS bilingual consent, login return, four widths and keyboard denial and approval")
 } catch (error) {
   // A failed navigation may include the sensitive callback URL.

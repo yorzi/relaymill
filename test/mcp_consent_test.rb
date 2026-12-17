@@ -44,6 +44,29 @@ class McpConsentTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the preview only offers tools within the requested scopes and cannot issue a grant" do
+    sign_in
+    summary = %w[workspace_summary]
+    drafts = %w[suggest_email_draft]
+    review = %w[preview_broadcast_approval request_broadcast_approval]
+    schedule = %w[schedule_broadcast]
+    assert_no_difference [ "McpToken.count", "Doorkeeper::AccessGrant.count", "Doorkeeper::AccessToken.count" ] do
+      { "mcp:read" => summary, "mcp:write" => drafts + schedule,
+        "mcp:read mcp:write" => summary + drafts + review + schedule }.each do |scope, expected|
+        get mcp_authorization_path, params: @fields.merge(scope:)
+        assert_response :ok
+        assert_select "form details.mcp-tool-preview[hidden] summary", text: /Tools for this selection/
+        assert_equal expected, css_select(".mcp-tool-preview dt").map(&:text)
+        assert_select ".mcp-tool-preview [name]", count: 0
+        assert_select ".mcp-tool-preview dd", count: expected.size
+        assert_select ".mcp-choices input[checked]", count: 0
+      end
+      @editor.update!(role: "viewer")
+      get mcp_authorization_path, params: @fields
+      assert_select ".mcp-tool-preview", count: 0
+    end
+  end
+
   test "Chinese denial can be completed with no workspace selected" do
     @user.update!(locale: "zh-CN")
     sign_in

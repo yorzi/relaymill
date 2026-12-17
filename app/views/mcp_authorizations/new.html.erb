@@ -12,7 +12,8 @@
     <% if @write %><li><%= t("mcp_consent.write") %></li><% end %>
   </ul>
   <p id="access-limits" class="profile-impact"><%= t("mcp_consent.limits") %></p>
-  <%= form_with url: mcp_authorization_path, data: { turbo: false } do |f| %>
+  <%= form_with url: mcp_authorization_path, data: { turbo: false, controller: "mcp-access",
+        action: "change->mcp-access#sync pageshow@window->mcp-access#sync" } do |f| %>
     <%= f.hidden_field :consent_id, value: @consent_id %>
     <% if @memberships.any? %>
       <%= f.label :membership_id, t("mcp_consent.workspace") %>
@@ -21,6 +22,7 @@
       <% if @write %>
         <%= render "mcp_tokens/broadcast_choices", form: f, submission: @read, personal: false %>
       <% end %>
+      <%= render "mcp_tokens/tool_preview", read: @read, write: @write, operations: true %>
     <% else %>
       <p role="status"><%= t("mcp_consent.unavailable") %></p>
     <% end %>

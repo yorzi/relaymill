@@ -34,6 +34,18 @@ class DraftProposalsTest < ActionDispatch::IntegrationTest
     @client = Rack::MockRequest.new(Rails.application)
   end
 
+  test "the tool preview offers only eligible personal choices before issuing a token" do
+    assert_no_difference "McpToken.count" do
+      preview = -> { css_select(".mcp-tool-preview dt").map(&:text) }
+      assert_equal %w[workspace_summary suggest_email_draft preview_broadcast_approval
+        request_broadcast_approval schedule_broadcast], preview.call
+      assert_select ".mcp-tool-preview [name]", count: 0
+      @member.update!(role: "viewer")
+      get @tokens
+      assert_equal %w[workspace_summary], preview.call
+    end
+  end
+
   test "personal access requires fresh independent choices and a writable role" do
     assert_select ".mcp-choices input[type=checkbox]", count: 2
     assert_select ".mcp-choices input[checked]", count: 0
@@ -145,6 +157,7 @@ class DraftProposalsTest < ActionDispatch::IntegrationTest
       get @tokens
       assert_response :ok
       assert_select ".restore-review", count: 1
+      assert_equal %w[workspace_summary suggest_email_draft], css_select(".mcp-tool-preview dt").map(&:text)
       messages.each { |text| assert_select "#access-limits", text: }
       assert_select "select[name=access][aria-describedby=access-limits] option[value=read]", count: 1
       assert_select ".mcp-choices", count: 0

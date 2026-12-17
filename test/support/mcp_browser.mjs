@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { chromium } from "playwright"
+import { checkToolPreview } from "./mcp_tool_preview.mjs"
 
 async function reviewAccess(page, origin, role) {
   assert(["viewer", "editor"].includes(role))
@@ -20,6 +21,14 @@ async function reviewAccess(page, origin, role) {
   const methods = ["workspace_summary"]
   if (role === "editor") methods.push("suggest_email_draft", "preview_broadcast_approval", "request_broadcast_approval")
   await open("Gallery", methods)
+  await checkToolPreview(page, "en", ["workspace_summary"])
+  const choices = page.getByRole("checkbox")
+  assert.equal(await choices.count(), role === "viewer" ? 0 : 2)
+  if (role === "editor") {
+    await page.getByLabel("Token access").selectOption("write")
+    await choices.first().press("Space")
+    await checkToolPreview(page, "en", methods)
+  }
   assert.equal(await page.locator("li bdi").innerText(), "Local Python SDK")
   assert.equal(await page.locator("li .unavailable").count(), role === "viewer" ? 1 : 0)
   assert.equal(await page.locator("li .granted").count(), role === "viewer" ? 0 : 1)
@@ -68,7 +77,10 @@ try {
     await select.selectOption({ label: "Gallery (ID " + workspace + ")" })
     assert.equal(await page.getByRole("checkbox").count(), 2)
     assert.equal(await page.locator("input:checked").count(), 0)
+    const defaults = ["workspace_summary", "suggest_email_draft"]
+    await checkToolPreview(page, "en", defaults)
     await page.locator("input[name=broadcast_submission]").press("Space")
+    await checkToolPreview(page, "en", [...defaults, "preview_broadcast_approval", "request_broadcast_approval"])
     assert(await page.locator("input[name=broadcast_submission]").isChecked())
     assert(!await page.locator("input[name=broadcast_scheduling]").isChecked())
     await page.getByRole("button", { name: "Allow for 15 minutes" }).press("Enter")

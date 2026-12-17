@@ -72,6 +72,36 @@ Run `bundle exec bin/test-mcp-host --team-browser` after preparing test assets a
 
 On 2026-12-17 three fresh loopback runs passed. Each log check covered eight synthetic values in five categories. Regression runs with `--concurrent`, `--schedules` and `--python-browser` passed. The fixture creates distinct members locally. It does not test onboarding, require different people on every workspace or give agents approval rights.
 
+### Preview the tools before granting access
+
+In **MCP access** or on the native app consent page, expand **Tools for this selection** before creating a token or allowing access. This preview requires JavaScript. Review the workspace and app separately. Expanding the list or changing a checkbox does not issue a token.
+
+With both counts and suggestions selected, use the [method names below](#check-callable-tools-for-one-token) to check the list.
+
+| Optional email permissions | Tools in the preview |
+|---|---|
+| Neither | 2 for counts and suggestions |
+| Submission only | 4 including recipient count and review request |
+| Scheduling only | 3 including scheduling at the approved time |
+| Both | 5 including all three additional methods |
+
+A native app requesting only counts gets one method. A request for writing alone shows suggestions and can add scheduling. It cannot include the count or submission methods. On a personal grant, switching back to **Read counts** clears both choices. A restored copy offers neither operation. No choice gives an agent approval authority.
+
+After a role change, refresh the page and check **Available tools** on the issued token. The server checks the current membership on every call. Without JavaScript, use the requested permissions and checkbox labels and check the issued token separately.
+
+For a local check, [build the frontend](../../RE_ENTRY.md) and run the following with isolated test storage.
+
+```sh
+bin/rails test test/mcp_registration_test.rb test/draft_proposals_test.rb test/mcp_oauth_test.rb \
+  test/mcp_broadcast_test.rb test/workspace_guide_test.rb test/mcp_consent_test.rb test/mcp_choice_migration_test.rb
+bundle exec bin/test-browser-s0 --mcp-consent
+bundle exec bin/test-browser-s0 --assistant
+bundle exec bin/test-browser-s0 --restored-access
+bundle exec bin/test-mcp-host --python-browser
+```
+
+The last command uses the [optional Python SDK](#check-a-second-sdk-with-native-oauth). Require both language checks, keyboard denial and approval, all four combinations, and no horizontal scrolling at 320, 390, 768 and 1280 pixels. Match the submission preview to the issued grant and recheck personal choices as a viewer and an editor.
+
 ### Check callable tools for one token
 
 On the save page or under **MCP access → My active tokens**, expand **Available tools**. Match the method names to the client you connected. Refresh the page after a role change. The client may discover both default methods even when the token can use only one. Each request still needs the right workspace, permissions and inputs.

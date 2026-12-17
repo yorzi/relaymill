@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { checkToolPreview } from "../support/mcp_tool_preview.mjs"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { chromium } from "playwright"
@@ -84,15 +85,26 @@ try {
   const schedule = page.getByRole("checkbox", { name: /Schedule an approved/ })
   await page.locator(".mcp-choices:disabled").waitFor()
   assert(await submit.isDisabled() && await schedule.isDisabled())
+  const read = ["workspace_summary"]
+  const write = [...read, "suggest_email_draft"]
+  const review = ["preview_broadcast_approval", "request_broadcast_approval"]
+  await checkToolPreview(page, "en", read)
   await choice.selectOption("write")
   assert(!await submit.isChecked() && !await schedule.isChecked())
+  await checkToolPreview(page, "en", write)
   await submit.check()
+  await checkToolPreview(page, "en", [...write, ...review])
+  await schedule.check()
+  await checkToolPreview(page, "en", [...write, ...review, "schedule_broadcast"])
   await choice.selectOption("read")
   assert(await submit.isDisabled() && !await submit.isChecked())
+  assert(await schedule.isDisabled() && !await schedule.isChecked())
+  await checkToolPreview(page, "en", read)
   await choice.selectOption("write")
   await schedule.focus()
   await page.keyboard.press("Space")
   assert(!await submit.isChecked() && await schedule.isChecked())
+  await checkToolPreview(page, "en", [...write, "schedule_broadcast"])
   const workspace_id = Number(new URL(page.url()).pathname.split("/")[2])
   await click("Create token")
   await issued("en", true)
@@ -131,6 +143,9 @@ try {
   assert.equal(await access.inputValue(), "read")
   await access.focus()
   await page.keyboard.press("Tab")
+  assert(await page.locator(".mcp-tool-preview summary").evaluate(el => el === document.activeElement))
+  await checkToolPreview(page, "zh-CN", read)
+  await page.keyboard.press("Tab")
   assert.equal(await page.getByRole("button", { name: "创建令牌" }).evaluate(el => el === document.activeElement), true)
   await page.keyboard.press("Enter")
   await page.getByRole("heading", { name: "请立即保存令牌" }).waitFor()
@@ -154,6 +169,7 @@ try {
   await checkSchedules("查看等待执行的广播", "本工作区暂无已审批且等待执行的广播。")
   console.log("PASS both schedule revocations linked to the workspace queue at 320 px, no link for read-only access")
   console.log("PASS bilingual access list at three widths and Chinese keyboard return to an empty list")
+  console.log("PASS personal preview clears both operations on read-only and matches issued tools")
   console.log("PASS English schedule-only and Chinese read-only token summaries at four widths")
   console.log("PASS keyboard tool lists on issuance and return, with only effective methods in each language")
   await page.goto(origin)

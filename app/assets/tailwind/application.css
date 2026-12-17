@@ -134,12 +134,13 @@
 .mcp-access li button { color: #87341e; min-height: 2.75rem; }
 .mcp-issued { margin-block: 1rem; border-block: 1px solid #cedbd5; padding-block: 1rem; overflow-wrap: anywhere; }
 .mcp-issued > p:first-child { margin-bottom: .5rem; }
-.mcp-tools { overflow-wrap: anywhere; font-size: .95rem; }
-.mcp-tools summary { width: fit-content; padding-block: .7rem; min-height: 2.75rem; font-weight: 600; color: #155843; cursor: pointer; }
-.mcp-tools summary:focus-visible { outline: 3px solid #075985; outline-offset: 2px; }
-.mcp-tools dl { margin-block: .5rem 1rem; border-left: 3px solid #cedbd5; padding-inline-start: .8rem; }
-.mcp-tools dl > div + div { margin-top: .6rem; }
-.mcp-tools dt { font-family: ui-monospace, monospace; font-weight: 600; }
+.mcp-tool-preview { flex: 1 0 100%; min-width: 0; }
+:is(.mcp-tools, .mcp-tool-preview) { overflow-wrap: anywhere; font-size: .95rem; }
+:is(.mcp-tools, .mcp-tool-preview) summary { width: fit-content; padding-block: .7rem; min-height: 2.75rem; font-weight: 600; color: #155843; cursor: pointer; }
+:is(.mcp-tools, .mcp-tool-preview) summary:focus-visible { outline: 3px solid #075985; outline-offset: 2px; }
+:is(.mcp-tools, .mcp-tool-preview) dl { margin-block: .5rem 1rem; border-left: 3px solid #cedbd5; padding-inline-start: .8rem; }
+:is(.mcp-tools, .mcp-tool-preview) dl > div + div { margin-top: .6rem; }
+:is(.mcp-tools, .mcp-tool-preview) dt { font-family: ui-monospace, monospace; font-weight: 600; }
 .mcp-operations { margin-top: .5rem; font-size: .95rem; }
 .mcp-operations > div { display: flex; flex-wrap: wrap; gap: .15rem .75rem; padding-block: .2rem; }
 .mcp-operations dt { flex: 0 0 9rem; font-weight: 600; }

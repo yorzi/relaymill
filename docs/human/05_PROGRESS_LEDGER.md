@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261217-13 — Preview tools before personal issuance and native consent
+
+[Check the selection before granting access](ASSISTED_DRAFTS.md#preview-the-tools-before-granting-access). The list uses the same method names as issued grants and adds no form fields. The focused tests passed 68 cases with 1,661 assertions. All 402 Rails tests passed with 8,554 assertions. Chromium checked both languages, keyboard navigation, four consent widths and five restored widths after asset compilation. The Ruby client, Python SDK with Chromium, scheduling and concurrent host checks passed under pause. No external delivery or change to scopes.
+
 ### WORK-20261217-12 — Rebuild the tool list and check it across fallback
 
 [Rebuild the same archive twice](LOCAL_PREVIEW.md#callable-tools-build--2026-12-17) and [compare the two token displays](UPGRADE_DRILL.md#check-the-token-list-across-an-upgrade). Source and packaged runs each retained submission and applied the later scheduling revocation and sign-out to the older copy.

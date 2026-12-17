@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { checkToolPreview } from "../support/mcp_tool_preview.mjs"
 import { chromium } from "playwright"
 
 const origin = process.env.RELAYMILL_BROWSER_ORIGIN
@@ -32,7 +33,10 @@ try {
     assert((await page.locator("#access-limits").innerText()).includes(note))
     assert.equal(await page.locator(".mcp-operations").getByText(grant, { exact: true }).count(), 2)
     assert.equal(await access.inputValue(), "read")
+    const locale = title === "MCP access" ? "en" : "zh-CN"
+    await checkToolPreview(page, locale, ["workspace_summary"])
     await access.selectOption("write")
+    await checkToolPreview(page, locale, ["workspace_summary", "suggest_email_draft"])
     assert.equal(await page.locator("main input[type=checkbox], .mcp-choices, .mcp-operations .granted").count(), 0)
     await access.selectOption("read")
     await page.locator(".mcp-tools summary").press("Enter")

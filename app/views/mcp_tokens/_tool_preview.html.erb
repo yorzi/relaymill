@@ -1,0 +1,17 @@
+<% groups = mcp_tool_groups(read: read, write: write, submit: operations && read && write, schedule: operations && write) %>
+<details class="mcp-tool-preview" data-mcp-access-target="preview" hidden>
+  <summary>
+    <span aria-live="polite" aria-atomic="true"><%= t("mcp_access.preview") %> · <span data-mcp-access-target="count"></span></span>
+  </summary>
+  <p class="profile-context"><%= t("mcp_access.preview_scope") %></p>
+  <dl>
+    <% groups.each do |permission, names| %>
+      <% names.each do |name| %>
+        <div data-mcp-access-target="tool" data-permission="<%= permission %>">
+          <dt dir="ltr"><%= name %></dt>
+          <dd><%= t("mcp_access.tools.#{name}") %></dd>
+        </div>
+      <% end %>
+    <% end %>
+  </dl>
+</details>

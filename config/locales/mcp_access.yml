@@ -25,6 +25,8 @@ en:
     create: Create token
     active: My active tokens
     empty: You have no active tokens in this workspace.
+    preview: "Tools for this selection"
+    preview_scope: "Your client may list more tools. Each call also depends on your current role."
     tool_count: "Available tools (%{count})"
     tool_scope: Your client may show extra tools. Each call is checked against this token’s permissions and your role.
     tools:
@@ -68,6 +70,8 @@ zh-CN:
     create: 创建令牌
     active: 我的有效令牌
     empty: 你在此工作区暂无有效令牌。
+    preview: "按当前选择可调用的工具"
+    preview_scope: "客户端可能列出更多工具。每次调用还需符合你当时的工作区角色权限。"
     tool_count: "可调用的工具（%{count}）"
     tool_scope: 客户端可能还会列出其他工具。每次调用都会重新核对令牌权限和你的角色。
     tools:

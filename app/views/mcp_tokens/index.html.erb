@@ -14,15 +14,17 @@
   <p><%= t("mcp_access.connection", endpoint: "/mcp", id: @workspace.id) %></p>
   <% reviewing = ENV["RELAYMILL_RESTORE_REVIEW"] == "1" %>
   <p id="access-limits" class="profile-impact"><%= t(reviewing ? "mcp_access.restore_limits" : "mcp_access.limits") %></p>
-  <%= form_with url: workspace_mcp_tokens_path(@workspace), data: { turbo: false, controller: "mcp-access" } do |f| %>
+  <%= form_with url: workspace_mcp_tokens_path(@workspace), data: { turbo: false, controller: "mcp-access", action: "change->mcp-access#sync pageshow@window->mcp-access#sync" } do |f| %>
     <% options = [[t("mcp_access.read"), "read"]] %>
-    <% options << [t("mcp_access.write"), "write"] unless current_membership.role == "viewer" %>
+    <% writable = current_membership.role != "viewer" %>
+    <% options << [t("mcp_access.write"), "write"] if writable %>
     <%= f.label :access, t("mcp_access.access") %>
     <%= f.select :access, options, {}, aria: { describedby: "access-limits" },
-                 data: { mcp_access_target: "access", action: "change->mcp-access#sync" } %>
-    <% if current_membership.role != "viewer" && !reviewing %>
+                 data: { mcp_access_target: "access" } %>
+    <% if writable && !reviewing %>
       <%= render "mcp_tokens/broadcast_choices", form: f, submission: true, personal: true %>
     <% end %>
+    <%= render "mcp_tokens/tool_preview", read: true, write: writable, operations: !reviewing %>
     <%= f.submit t("mcp_access.create") %>
   <% end %>
   <h2><%= t("mcp_access.active") %></h2>
