@@ -81,6 +81,17 @@ On Linux amd64 with Ruby 4.0.10 and Rails 8.1.4.1, running the same marketing te
 
 This fixture measures query volume. Every claim may still read and hash the personalized inputs for the full audience. Measure elapsed time, contention, memory use and sending quotas separately before promising a campaign size or throughput.
 
+## Pause a submission scan with a backlog
+
+Use the [same disposable test setup](#check-withdrawals-between-submission-batches). Keep all SDK requests intercepted. Run `bin/rails test test/marketing_delivery_test.rb -n /pause_during_submission/`.
+
+1. Queue 52 synthetic deliveries. At the first intercepted request, set the pause in the test worker and return HTTP 503. The outcome is unknown. A second invocation while paused should leave 51 unclaimed submissions ready and the total number of queue page reads at one.
+2. Withdraw the reader at position 51 while paused. Resume the test worker and invoke the job twice. Expect 50 accepted responses, one suppression for the withdrawal and the original unknown delivery with exactly one attempt. The queue should contain no more ready submissions. Expect 51 distinct intercepted addresses across 51 requests.
+
+The job checks the pause after each submission so the batch reader can stop before fetching more work. The existing check before each claim still applies. A pause does not cancel a request already underway. This test changes the flag inside one process. It does not measure how quickly a configuration change reaches other workers.
+
+WORK-20261218-03 · FR-07-AC-02 and NFR-05 partial. On Cloud Linux amd64 with Ruby 4.0.10, the previous job loaded two pages under this pause. The new job loaded one. The focused case passed 17 assertions. The marketing file passed 71 tests and 1,114 assertions. The full suite passed 412 tests and 8,665 assertions, with no failures, errors or skips. Both changed Ruby files passed RuboCop. No live provider was contacted.
+
 ## Before a live trial
 
 1. Record the approved workspace, sender identity and domain, region, configuration set, isolated test recipients, message count, budget and trial window. Any external submission needs explicit authorization. Confirm control of the recipient mailboxes and exclude customer audiences.

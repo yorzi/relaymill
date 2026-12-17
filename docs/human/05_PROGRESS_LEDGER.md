@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261218-03 — Stop reading the submission backlog when dispatch pauses
+
+[Pause the first of 52 intercepted submissions](SES_QUALIFICATION.md#pause-a-submission-scan-with-a-backlog) and check the queue before and after resuming. The worker stopped after one page, respected a later withdrawal and left the uncertain attempt untouched.
+
 ### WORK-20261218-02 — Explain why retries are unavailable during a dispatch pause
 
 [Check the recipient report](SMTP_QUALIFICATION.md#review-refusals-while-dispatch-is-paused). A temporary refusal now shows the pause in either language. Permanent refusals and uncertain outcomes keep their specific guidance. The original attempt remains unchanged after a stale form submission.

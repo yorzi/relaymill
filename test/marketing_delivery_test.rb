@@ -1547,6 +1547,52 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_not_requested :post, ENDPOINT
   end
 
+  test "a pause during submission stops the backlog scan and leaves uncertainty alone on resume" do
+    51.times { |index| add_sample(index) }
+    schedule_broadcast
+    DispatchScheduledBroadcastsJob.perform_now
+    deliveries = @broadcast.deliveries.order(:id).to_a
+    assert_equal 52, deliveries.size
+    withdrawn = ChannelIdentity.find(deliveries.fetch(50).channel_identity_id)
+    addresses = []
+    stub_request(:post, ENDPOINT).to_return do |request|
+      addresses << JSON.parse(request.body).dig("Destination", "ToAddresses").sole
+      if addresses.one?
+        ENV["RELAYMILL_PAUSE_DISPATCH"] = "1"
+        { status: 503 }
+      else
+        { body: { MessageId: "msg-#{addresses.size}" }.to_json }
+      end
+    end
+
+    scans = 0
+    watch = lambda do |*, event|
+      sql = event[:sql]
+      scans += 1 if event[:name] == "Delivery Load" && sql.include?('"deliveries"."status"') && sql.include?("LIMIT")
+    end
+    previous = ENV["RELAYMILL_PAUSE_DISPATCH"]
+    begin
+      ActiveSupport::Notifications.subscribed(watch, "sql.active_record") { 2.times { submit } }
+      assert_equal 1, scans
+      assert_equal 1, addresses.size
+      assert_equal "unknown", deliveries.first.reload.status
+      assert_equal 51, @broadcast.deliveries.ready_for_submission.count
+      TopicUnsubscribe.record!(TopicUnsubscribe.resolve(TopicUnsubscribe.issue(withdrawn, topic: "notes")))
+    ensure
+      ENV["RELAYMILL_PAUSE_DISPATCH"] = previous
+    end
+
+    2.times { submit }
+    assert_equal "unknown", deliveries.first.reload.status
+    assert_equal 1, deliveries.first.delivery_attempts.count
+    assert_equal "unsubscribed", deliveries.fetch(50).reload.suppression_reason
+    refute_includes addresses, withdrawn.address
+    assert_equal 50, @broadcast.deliveries.where(status: "provider_accepted").count
+    assert_equal 51, addresses.uniq.size
+    assert_requested :post, ENDPOINT, times: 51
+    assert_empty @broadcast.deliveries.ready_for_submission
+  end
+
   test "a second submission batch respects a late withdrawal and revocation without polling every permission per claim" do
     52.times { |index| add_sample(index) }
     approval = schedule_broadcast
