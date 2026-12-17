@@ -127,6 +127,31 @@ class StorageQualificationTest < Minitest::Test
     assert_equal before + 1, SolidCable::Message.count
   end
 
+  def test_index_for_unfinished_jobs_with_concurrency_keys
+    SolidQueue::Job.connection_pool.with_connection do |db|
+      index = db.indexes(:solid_queue_jobs).find { |item| item.name == "index_solid_queue_jobs_on_open_keys" }
+      refute_nil index
+      assert_equal %w[class_name finished_at concurrency_key], index.columns
+      assert_equal "finished_at IS NULL AND concurrency_key IS NOT NULL", index.where
+
+      SolidQueue::Job.transaction do
+        rows = [ [ "first", nil ], [ "second", nil ], [ nil, nil ], [ "finished", Time.current ] ].map do |key, finished|
+          { queue_name: "index_test", class_name: "StorageProbe", concurrency_key: key, finished_at: finished,
+            created_at: Time.current, updated_at: Time.current }
+        end
+        SolidQueue::Job.insert_all!(rows)
+        sql = <<~SQL
+          SELECT DISTINCT concurrency_key FROM solid_queue_jobs
+          WHERE class_name = 'StorageProbe' AND finished_at IS NULL AND concurrency_key IN ('first', 'second', 'finished')
+        SQL
+        assert_equal %w[first second], db.select_values(sql).sort
+        plan = db.select_rows("EXPLAIN QUERY PLAN #{sql}").map(&:last)
+        assert plan.any? { |step| step.include?(index.name) }, plan.inspect
+        raise ActiveRecord::Rollback
+      end
+    end
+  end
+
   def test_sender_and_model_transports_outside_transactions
     TCPServer.open("127.0.0.1", 0) do |receiver|
       adapter = LoopbackAdapter.new(receiver.local_address.ip_port)

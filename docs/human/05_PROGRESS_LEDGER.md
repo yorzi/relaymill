@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261217-15 — Index open jobs by class and concurrency key
+
+[Exercise a fresh queue, upgrade twice, reverse and reapply](UPGRADE_DRILL.md#check-the-open-job-index). The query used the new partial index. All five job records and their ready and claimed rows remained unchanged. Three concurrent storage checks passed. Only disposable test stores were used.
+
 ### WORK-20261217-14 — Explain storage errors before stopping a local preview
 
 [Check disk capacity and the preview directory](LOCAL_PREVIEW.md#distinguish-a-full-disk-from-a-directory-error) without exposing daemon diagnostics. [The isolated reinstall](LOCAL_PREVIEW.md#reinstall-check-on-2026-12-17) preserved the running stack through both simulated failures and reopened the original workspace after restart.

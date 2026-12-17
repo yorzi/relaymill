@@ -15,6 +15,17 @@ All four probes validate the database paths, SQLite integrity, foreign keys, mig
 
 The candidate also creates and destroys one extra synthetic contact after the seed snapshot. Both candidate boots must see the deletion evidence and only the two original contacts. The historical code lacks the deletion table. That additional contact never existed in its snapshot, so this test does not demonstrate replay of an earlier contact deletion on an old build.
 
+## Check the open job index
+
+Queue migration `20261217010000` adds a non-unique index for unfinished jobs with a concurrency key. It supports looking up several keys for the same job class. It does not grant a lock or decide whether to retry. Building it takes disk space and can delay writers. Check capacity and stop workers and schedulers before preparing a disposable copy.
+
+1. Run `bin/test-storage-s0` and repeat with `--concurrent`. On a fresh test queue, the lookup must use the open job index and return both matching keys. Exclude a completed job and an unkeyed job.
+2. For an upgrade, use a separate checkout of `6150750e` and a new private test storage directory. Set `RAILS_ENV=test` and `RELAYMILL_STORAGE_DIR`, unset database URL and schema overrides and run `bin/rails db:prepare`. Use synthetic jobs only. Record three ready rows, one claimed row and one completed job, including a repeated key and a missing key. Save the full job, ready and claimed rows ordered by ID outside the database.
+3. In a disposable checkout of the new version, keep the same storage path and run `bin/rails db:prepare` twice. Compare the rows after each boot. Check SQLite integrity and foreign keys. Confirm the class and key lookup uses `index_solid_queue_jobs_on_open_keys`.
+4. Only in this disposable checkout, run `bin/rails db:migrate:down:queue VERSION=20261217010000`. Repeat the comparisons with the index absent. Run `bin/rails db:prepare` again and confirm the index returns. Discard the test checkout and stores. This rollback check covers the queue index alone. Keep restored queues empty in the separate recovery drill.
+
+On 2026-12-17, all five snapshots matched on Linux amd64 with Ruby 4.0.10 and SQLite. Fresh storage passed four tests with 107 assertions. Three consecutive concurrent runs passed four tests with 109 assertions each. The application suite passed 402 tests with 8,554 assertions. These results do not establish production throughput or the space required for a live upgrade.
+
 ## Check attachment scope
 
 Expect `no attachment store` during seed, upgrade, restart and rollback. Run both `bin/test-upgrade` and `bin/test-upgrade --image CORE_IMAGE_ID`. Each phase checks for the Active Storage engine and model API, looks for Active Storage tables in all four SQLite databases and inspects only the disposable storage directory. The four databases, their SQLite sidecars and a local test log are the only allowed regular files. An unexpected file, directory or symlink stops the drill.
