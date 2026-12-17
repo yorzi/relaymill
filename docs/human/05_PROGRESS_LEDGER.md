@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261217-08 — Keep submission separate from scheduling across fallback
+
+[Rehearsed a selective revocation](UPGRADE_DRILL.md#keep-one-permission-during-fallback) on checkouts and in offline images. Both versions preserved the personal submission choice when the operator retired the app access, pending code and session. The [repeated Core build](LOCAL_PREVIEW.md#access-review-build--2026-12-17) also passed the earlier migration rehearsal.
+
 ### WORK-20261217-07 — Return from Chromium to the Python SDK listener
 
 [Followed the SDK request through sign-in and workspace consent](ASSISTED_DRAFTS.md#follow-an-sdk-redirect-through-chromium) on two local ports. Checked submission alone, the exact tool list, isolated proposals and recovery after revocation in three fresh runs. Existing Python, Ruby, scheduling and concurrency checks also passed.

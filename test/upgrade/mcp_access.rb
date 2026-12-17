@@ -2,6 +2,9 @@
 
 # Synthetic model records only. Never open an existing installation or start a listener.
 phase = ARGV.fetch(0)
+mode = ARGV.fetch(1)
+raise unless %w[legacy choices].include?(mode)
+choices = mode == "choices"
 store = File.realpath(ENV.fetch("RELAYMILL_STORAGE_DIR"))
 raise unless %w[seed upgrade restart fallback reconciled].include?(phase) && ENV["RELAYMILL_PAUSE_DISPATCH"] == "1"
 packaged = ENV["RAILS_ENV"] == "production"
@@ -36,47 +39,63 @@ if phase == "seed"
   user = User.create!(email_address: "member@example.test", password: SecureRandom.hex(24))
   user.sessions.create!
   member = Workspace.create!(name: "Access review").memberships.create!(user: user, role: "editor")
-  McpToken.issue!(member, writable: true)
+  # On a host with separate choices, keep a submission-only personal grant
+  # while retiring the native scheduling grant. Never retain the raw values.
+  personal_options = choices ? { broadcast_submission: true } : {}
+  native_options = choices ? { broadcast_scheduling: true } : {}
+  McpToken.issue!(member, writable: true, **personal_options)
   client = Doorkeeper::Application.create!(issuer: issuer, confidential: false, name: "Rehearsal",
     redirect_uri: callback, scopes: "mcp:read mcp:write")
   fields = { application_id: client.id, resource_owner_id: user.id, workspace_id: member.workspace_id,
     membership_id: member.id, scopes: client.scopes.to_s, resource: "#{issuer}/mcp", expires_in: 900 }
-  Doorkeeper::AccessGrant.create!(**fields, redirect_uri: callback, code_challenge_method: "S256",
+  Doorkeeper::AccessGrant.create!(**fields, **native_options, redirect_uri: callback, code_challenge_method: "S256",
     code_challenge: Doorkeeper::AccessGrant.generate_code_challenge(SecureRandom.urlsafe_base64(36)))
-  McpToken.attach!(member, Doorkeeper::AccessToken.create!(**fields))
+  McpToken.attach!(member, Doorkeeper::AccessToken.create!(**fields, **native_options))
 end
 
 native = Doorkeeper::AccessToken.sole
 grant = Doorkeeper::AccessGrant.sole
 member = Membership.sole
 raise unless member.role == "editor" && native.application == grant.application && member.user_id == User.sole.id
-raise unless McpToken.count == 2 && McpToken.where(oauth_access_token: native).one? && McpToken.where(oauth_access_token: nil).one?
-changed = %w[upgrade restart].include?(phase)
-[ native, grant, *McpToken.all ].each do |item|
+personal = McpToken.where(oauth_access_token: nil).sole
+linked = McpToken.where(oauth_access_token: native).sole
+raise unless McpToken.count == 2
+has_columns = choices || %w[upgrade restart].include?(phase)
+[ native, grant, personal, linked ].each do |item|
   raise unless item.membership_id == member.id && item.workspace_id == member.workspace_id
-  %w[broadcast_submission broadcast_scheduling].each do |column|
-    raise unless item.has_attribute?(column) == changed
-    raise unless !changed || item[column] == false
+  columns = %w[broadcast_submission broadcast_scheduling]
+  raise unless columns.all? { |column| item.has_attribute?(column) == has_columns }
+  next unless has_columns
+
+  expected = [ choices && item == personal, choices && item != personal ]
+  raise unless columns.map { |column| item[column] } == expected
+  if item.is_a?(McpToken) && !item.revoked_at
+    raise unless [ item.broadcast_allowed?(:submit), item.broadcast_allowed?(:schedule) ] == expected
   end
 end
-if changed
-  raise if McpToken.all.any? { |token| token.broadcast_allowed?(:submit) || token.broadcast_allowed?(:schedule) }
-end
 
-# After capture the synthetic operator revokes both grants and signs out.
+# After capture the operator revokes the app access and code and signs out.
+# Only the legacy rehearsal also retires the personal token.
 # The older fallback still requires that explicit reconciliation before use.
 unless %w[restart reconciled].include?(phase)
   raise unless McpToken.active.count == 2 && native.accessible? && grant.accessible? && Session.sole.user == member.user
   raise unless McpToken.active.all? { |token| token.read_allowed? && token.write_allowed? }
   unless phase == "seed"
-    McpToken.all.each(&:revoke!)
+    linked.revoke!
+    personal.revoke! unless choices
     grant.revoke
     Session.sole.destroy!
   end
 end
 unless phase == "seed"
-  raise unless McpToken.active.none? && McpToken.where(revoked_at: nil).none? && Session.none? &&
-    native.reload.revoked? && grant.reload.revoked?
+  survivors = choices ? [ personal.id ] : []
+  raise unless McpToken.active.ids == survivors && McpToken.where(revoked_at: nil).ids == survivors
+  raise unless Session.none? && native.reload.revoked? && grant.reload.revoked?
+  if choices
+    retained = McpToken.active.sole
+    raise unless retained.read_allowed? && retained.write_allowed? &&
+      retained.broadcast_allowed?(:submit) && !retained.broadcast_allowed?(:schedule)
+  end
 end
 raise unless Broadcast.none? && Delivery.none? && SolidQueue::Job.none?
 raise unless packaged || WebMock::RequestRegistry.instance.requested_signatures.hash.empty?

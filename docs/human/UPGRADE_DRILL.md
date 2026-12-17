@@ -121,6 +121,29 @@ Each phase uses a fresh read-only application image, temporary storage, no netwo
 
 On 2026-12-16 both the checkout and Linux amd64 image paths passed all five phases. Each boot checked the four databases, foreign keys, no pending primary migrations and empty broadcasts, deliveries and queue jobs. Equal image IDs and invalid arguments were rejected. The existing `bin/test-upgrade --image "$candidate"` exercise also passed after sharing the isolated Docker runner. The access drill verifies synthetic model state. It cannot automatically identify post-snapshot decisions for a real instance.
 
+## Keep one permission during fallback
+
+Use `bin/test-mcp-upgrade --choices` with the locked Ruby dependencies and local history including `64d3d59346c0054ca7be81ba1553026c137f3e87`. This is a synthetic model check on four temporary SQLite stores. Both checkouts must already support separate permissions. The original command without `--choices` still checks the migration from the older schema with both permissions initially off.
+
+For the packaged check, verify the [previous archive](LOCAL_PREVIEW.md#retained-dependency-build--2026-12-17) and the [candidate](LOCAL_PREVIEW.md#access-review-build--2026-12-17). Load both sets of images on a local Linux amd64 engine. Supply the two distinct application IDs from the records, each with the `sha256:` prefix.
+
+```sh
+bin/test-mcp-upgrade --choices
+bin/test-mcp-upgrade --choices --images "$previous" "$candidate"
+```
+
+| Phase | Expected decision |
+|---|---|
+| `seed` | One editor has a personal token for submission and a linked app token for scheduling. A pending app code has the scheduling choice. Each record lacks the other permission. |
+| `upgrade` | Check the exact choices before changing anything. Revoke the app token and pending code, then sign out. Keep the personal token active for submission only. |
+| `restart` | The candidate still has only the personal token active. The app access and pending code are revoked and the session is gone. |
+| `fallback` | Open the original pre-change snapshot in separate stores. The app access, code and session are still present. Apply the same explicit decisions to this copy. |
+| `reconciled` | The original application sees the same surviving personal permission and no active app access, pending code or session. |
+
+On 2026-12-17 both paths passed all five phases with separate choices. The legacy paths also passed against the [confirmation build](LOCAL_PREVIEW.md#native-confirmation-build--2026-12-16), where neither broadcast permission existed. The offline containers used read-only application images, temporary storage, no network and paused dispatch. Each phase checked database integrity, foreign keys and empty broadcasts, deliveries and jobs. Nine invalid argument sets were refused. The Rails suite passed 400 tests and 8,483 assertions without failures, errors or skips.
+
+The drill knows which decisions the synthetic operator made. It does not discover or replay later changes automatically. Keep a restored instance isolated until an operator has reconciled the independent record of later decisions. A passing database comparison alone cannot authorize reopening access.
+
 ## Limits for a real cutover
 
 The test deliberately assumes the later unsubscribe can be obtained independently and the original keys remain available. A snapshot alone cannot establish who unsubscribed or received a message after it was taken. The pipe is temporary test evidence. A production recovery needs a durable independent source of these events.

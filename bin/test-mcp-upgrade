@@ -8,14 +8,15 @@ require "sqlite3"
 
 File.umask(0o077)
 Dir.chdir(File.expand_path("..", __dir__))
-previous = "f0c0d2c814de6e2a7fbda614cdc7ba73e5ac810d"
+mode = ARGV.first == "--choices" ? ARGV.shift.delete_prefix("--") : "legacy"
+previous = mode == "choices" ? "64d3d59346c0054ca7be81ba1553026c137f3e87" : "f0c0d2c814de6e2a7fbda614cdc7ba73e5ac810d"
 probe = File.expand_path("test/upgrade/mcp_access.rb")
 if ARGV.size == 3 && ARGV.shift == "--images"
   require_relative "../test/upgrade/packaged_mcp_access"
-  PackagedMcpAccess.run(*ARGV, probe)
+  PackagedMcpAccess.run(*ARGV, probe, mode)
   exit
 end
-abort "Usage: bin/test-mcp-upgrade [--images PREVIOUS_IMAGE_ID CANDIDATE_IMAGE_ID]" unless ARGV.empty?
+abort "Usage: bin/test-mcp-upgrade [--choices] [--images PREVIOUS_IMAGE_ID CANDIDATE_IMAGE_ID]" unless ARGV.empty?
 
 Dir.mktmpdir("relaymill-access-") do |root|
   old, live, fallback = %w[previous live fallback].map { |name| File.join(root, name).tap { |dir| Dir.mkdir(dir) } }
@@ -30,7 +31,7 @@ Dir.mktmpdir("relaymill-access-") do |root|
       "RELAYMILL_KEY_FILE" => nil, "SCHEMA" => nil, "DATABASE_URL" => nil,
       "PRIMARY_DATABASE_URL" => nil, "QUEUE_DATABASE_URL" => nil, "CACHE_DATABASE_URL" => nil, "CABLE_DATABASE_URL" => nil
     }
-    [ %w[bin/rails db:prepare], [ RbConfig.ruby, probe, phase ] ].each do |command|
+    [ %w[bin/rails db:prepare], [ RbConfig.ruby, probe, phase, mode ] ].each do |command|
       # Never forward application output, database rows or credential material.
       output, _, status = Open3.capture3(env, *command, chdir: path)
       abort "Check failed during #{phase} (#{command.first == 'bin/rails' ? 'prepare' : 'probe'})" unless status.success?
@@ -50,5 +51,9 @@ Dir.mktmpdir("relaymill-access-") do |root|
   run.call(Dir.pwd, live, "restart")
   run.call(old, fallback, "fallback")
   run.call(old, fallback, "reconciled")
-  puts "PASS four stores, prior choices default off, revocations and sign-out persisted after fallback, no delivery"
+  if mode == "choices"
+    puts "PASS four stores, submission retained, scheduling revoked, pending code and session closed after fallback, no delivery"
+  else
+    puts "PASS four stores, prior choices default off, revocations and sign-out persisted after fallback, no delivery"
+  end
 end

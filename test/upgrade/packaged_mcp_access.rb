@@ -15,7 +15,7 @@ module PackagedMcpAccess
     export HOME=/tmp RELAYMILL_KEY_FILE="$root/instance.keys" RELAYMILL_STORAGE_DIR="$root/stores"
     export RELAYMILL_MCP_ORIGIN=https://localhost
     bin/rails db:prepare > "$root/prepare.log" 2>&1 || exit 11
-    bundle exec ruby "$root/probe.rb" "$1" > "$root/check.log" 2>&1 || exit 12
+    bundle exec ruby "$root/probe.rb" "$1" "$2" > "$root/check.log" 2>&1 || exit 12
     grep -qx "PASS $1" "$root/check.log" || exit 13
     case "$1" in
       seed|upgrade|fallback)
@@ -25,27 +25,31 @@ module PackagedMcpAccess
     esac
   SH
 
-  def self.run(previous, candidate, probe)
+  def self.run(previous, candidate, probe, mode)
     abort "Expected two distinct images" if previous == candidate
     platform = PackagedUpgrade.platform(previous)
     abort "Different image platforms" unless PackagedUpgrade.platform(candidate) == platform
     files = { "probe.rb" => File.binread(probe), "instance.keys" => Array.new(4) { SecureRandom.hex(32) }.join("\n") + "\n" }
-    original = check(previous, platform, "seed", files)
-    revoked = check(candidate, platform, "upgrade", files.merge(original))
-    check(candidate, platform, "restart", files.merge(revoked))
-    reconciled = check(previous, platform, "fallback", files.merge(original))
-    check(previous, platform, "reconciled", files.merge(reconciled))
-    puts "PASS #{platform} four stores, old rights unchanged, revocations and sign-out persisted after fallback, no jobs or delivery"
+    original = check(previous, platform, "seed", files, mode)
+    revoked = check(candidate, platform, "upgrade", files.merge(original), mode)
+    check(candidate, platform, "restart", files.merge(revoked), mode)
+    reconciled = check(previous, platform, "fallback", files.merge(original), mode)
+    check(previous, platform, "reconciled", files.merge(reconciled), mode)
+    if mode == "choices"
+      puts "PASS #{platform} four stores, submission retained, scheduling revoked, pending code and session closed after fallback, no delivery"
+    else
+      puts "PASS #{platform} four stores, old rights unchanged, revocations and sign-out persisted after fallback, no jobs or delivery"
+    end
   end
 
-  def self.check(image, platform, phase, files)
+  def self.check(image, platform, phase, files, mode)
     input = StringIO.new(+"".b)
     Gem::Package::TarWriter.new(input) do |tar|
       files.each do |name, data|
         tar.add_file_simple(name, 0o600, data.bytesize) { |entry| entry.write(data) }
       end
     end
-    output, _, status = PackagedUpgrade.isolated(image, platform, SCRIPT, input.string, "access-check", phase)
+    output, _, status = PackagedUpgrade.isolated(image, platform, SCRIPT, input.string, "access-check", phase, mode)
     unless status.success?
       step = { 11 => "prepare", 12 => "probe", 13 => "result" }.fetch(status.exitstatus, "container")
       abort "Packaged access check failed during #{phase} (#{step})"

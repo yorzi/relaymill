@@ -251,6 +251,18 @@ In a fresh checkout with no local instance, install the locked npm packages and 
 
 On 2026-12-13 the local run used Docker Engine 29.5.3, Compose 5.1.4, Ruby 4.0.10 on Linux ARM64 and Caddy 2.11.9. With base images and dependency layers cached, the script reached its first verified HTTPS 200 in 5 seconds with empty application storage and 4 seconds on repeat. Timing ends before operator creation. The initial build needed an explicit npx executable. The separate proxy network and Unix socket allowed the loopback port to work while keeping Rails on an internal network. A cold VPS install, a public certificate, external mail and hosted AI remain unmeasured.
 
+## Access review build · 2026-12-17
+
+Rebuild Core `05abf7a2e882b0f62f8660f5e8a3bb5dd4179f5c` from a clean checkout with the [retained Linux dependencies](#rebuild-with-retained-linux-dependencies) from the [migration correction](#native-migration-correction--2026-12-16). Two independent Linux amd64 rebuilds matched byte for byte. The verifier checked 316 committed files, 23 generated assets, the installer, Docker and OCI digests. It rejected a different base, an existing destination and changed dependency inputs.
+
+| Component | SHA-256 |
+|---|---|
+| Core archive | `8953b62500fe7bd679f91e9772a2378fa56894005ff4ecd19ba7949fdace2bf9` |
+| Application image | `57a8b3c1a5d7f97e835d55786dc45872ac6da9bc583aea6f81e7e1fb63730605` |
+| Local proxy image | `5813f7eb9b94fac4970f9f576695fe1ed1d53d41586fd3eaa350caf7c4627d9c` |
+
+The application image passed [access upgrade and fallback](UPGRADE_DRILL.md#keep-one-permission-during-fallback) with two earlier builds. This records a test archive only. Use the exact revision above for the archive and the updated rehearsal command for the check.
+
 ## Retained dependency build · 2026-12-17
 
 Cloud Linux amd64, Ruby 4.0.10, Node 24.22.3, Python 3.12.14, Docker 29.9.2. The [retained dependency rebuild](#rebuild-with-retained-linux-dependencies) used the source and installer from `64d3d59346c0054ca7be81ba1553026c137f3e87`. The helper and this record were committed after exercising that source version. To reproduce the exact digest use the helper from this change with the source checkout at the recorded commit. A later HEAD records its own revision and time.
