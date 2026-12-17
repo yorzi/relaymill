@@ -3,8 +3,13 @@
 
 require "tmpdir"
 
-abort "Usage: bin/test-queue-upgrade" unless ARGV.empty?
 Dir.chdir(File.expand_path("..", __dir__))
+if ARGV.size == 3 && ARGV.first == "--images"
+  require_relative "../test/upgrade/packaged_queue"
+  PackagedQueue.run(ARGV[1], ARGV[2])
+  exit
+end
+abort "Usage: bin/test-queue-upgrade [--images PREVIOUS_IMAGE_ID CANDIDATE_IMAGE_ID]" unless ARGV.empty?
 ok = Dir.mktmpdir("relaymill-queue-upgrade-") do |directory|
   env = {
     "RAILS_ENV" => "test", "RELAYMILL_STORAGE_DIR" => directory,

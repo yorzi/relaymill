@@ -1,7 +1,18 @@
 # frozen_string_literal: true
 
 require "digest"
-require_relative "../../config/environment"
+
+packaged = ENV["RAILS_ENV"] == "production"
+if packaged
+  abort "Expected an isolated queue drill" unless __dir__ == "/tmp/queue-drill" &&
+    File.realpath(ENV.fetch("RELAYMILL_STORAGE_DIR")) == "/tmp/queue-drill/stores" &&
+    ENV["RELAYMILL_PAUSE_DISPATCH"] == "1" && Dir.pwd == "/rails"
+else
+  abort "Expected disposable test storage" unless ENV["RAILS_ENV"] == "test" && ARGV.empty? &&
+    File.basename(File.realpath(ENV.fetch("RELAYMILL_STORAGE_DIR"))).start_with?("relaymill-queue-upgrade-")
+end
+require File.expand_path("config/environment")
+raise "Dispatch active" if packaged && !Broadcasts.dispatch_paused?
 
 # No worker runs here. The fixture has no executable job payloads.
 class QueueIndexDrill
@@ -21,15 +32,14 @@ class QueueIndexDrill
     @db = db
     @migration = db.pool.migration_context
     dir = File.realpath(ENV.fetch("RELAYMILL_STORAGE_DIR"))
-    @path = File.join(dir, "test_queue.sqlite3")
-    raise unless Rails.env.test? && File.basename(dir).start_with?("relaymill-queue-upgrade-")
+    @path = File.join(dir, "#{Rails.env}_queue.sqlite3")
     raise unless db.adapter_name == "SQLite" && File.identical?(@path, db.pool.db_config.database)
     raise unless db.equal?(ActiveRecord::Tasks::DatabaseTasks.migration_connection)
     raise unless db.select_value("PRAGMA journal_mode") == "wal"
-    raise unless ROWS.keys.all? { |table| db.select_value("SELECT COUNT(*) FROM solid_queue_#{table}").zero? }
   end
 
   def run
+    require_empty!
     ActiveRecord::Migration.suppress_messages do
       @migration.run(:down, VERSION)
       seed
@@ -47,7 +57,25 @@ class QueueIndexDrill
     puts "PASS 55500 jobs, 45500 ready and 5000 claimed unchanged through upgrade, repeat, reversal and reapply"
   end
 
+  def check_phase(phase)
+    indexed = case phase
+    when "seed"
+      require_empty!
+      seed
+      false
+    when "upgrade", "restart", "reapply" then true
+    when "reverse", "fallback" then false
+    else raise "Unknown queue phase"
+    end
+    rows = verify(indexed)
+    puts "queue #{phase} #{Digest::SHA256.hexdigest(rows.join)}"
+  end
+
   private
+    def require_empty!
+      raise unless ROWS.keys.all? { |table| @db.select_value("SELECT COUNT(*) FROM solid_queue_#{table}").zero? }
+    end
+
     def seed
       @db.transaction do
         @db.execute(<<~SQL)
@@ -86,13 +114,15 @@ class QueueIndexDrill
     end
 
     def verify(indexed)
-      raise "Queue rows changed" unless fingerprint == @before
+      rows = fingerprint
+      raise "Queue rows changed" if @before && rows != @before
       raise unless @db.select_value("PRAGMA integrity_check") == "ok" && @db.select_rows("PRAGMA foreign_key_check").empty?
       raise unless @db.select_values(LOOKUP) == [ "queue-1-#{SUFFIX}", "queue-10-#{SUFFIX}" ]
       raise unless @migration.get_all_versions.include?(VERSION) == indexed
       raise unless @db.index_exists?(:solid_queue_jobs, nil, name: INDEX) == indexed
       plan = @db.select_rows("EXPLAIN QUERY PLAN #{LOOKUP}")
       raise unless plan.any? { |row| row.last.include?(INDEX) } == indexed
+      rows
     end
 
     def used_bytes
@@ -112,5 +142,6 @@ end
 
 # Rails migrations use the task connection even when called through a model pool.
 ActiveRecord::Tasks::DatabaseTasks.with_temporary_connection(SolidQueue::Record.connection_db_config) do |db|
-  QueueIndexDrill.new(db).run
+  drill = QueueIndexDrill.new(db)
+  packaged ? drill.check_phase(ARGV.fetch(0)) : drill.run
 end

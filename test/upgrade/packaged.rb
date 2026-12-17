@@ -5,6 +5,33 @@ require "rubygems/package"
 require "stringio"
 
 module PackagedUpgrade
+  STORES = %w[primary queue cache cable].map { |role| "production_#{role}.sqlite3" }.freeze
+
+  def self.pack_files(files)
+    input = StringIO.new(+"".b)
+    Gem::Package::TarWriter.new(input) do |tar|
+      files.each do |name, data|
+        tar.add_file_simple(name, 0o600, data.bytesize) { |entry| entry.write(data) }
+      end
+    end
+    input.string
+  end
+
+  def self.unpack_stores(output)
+    pending = STORES.dup
+    result = {}
+    Gem::Package::TarReader.new(StringIO.new(output)) do |tar|
+      tar.each do |entry|
+        abort "Unexpected store" unless entry.file? && pending.delete(entry.full_name)
+        data = entry.read
+        abort "Invalid store" unless data.start_with?("SQLite format 3\0")
+        result["stores/#{entry.full_name}"] = data
+      end
+    end
+    abort "Missing store" unless pending.empty?
+    result
+  end
+
   def self.platform(image)
     abort "Expected a full Core image ID" unless image.match?(/\Asha256:[a-f0-9]{64}\z/)
     endpoint = ENV["DOCKER_HOST"]

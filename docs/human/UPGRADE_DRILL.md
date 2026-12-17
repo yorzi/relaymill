@@ -28,7 +28,7 @@ On 2026-12-17, all five snapshots matched on Linux amd64 with Ruby 4.0.10 and SQ
 
 ## Measure the index on a stopped queue
 
-Run `bin/test-queue-upgrade` on a development checkout. The command accepts no arguments. It creates private test databases, clears database URL and schema overrides, and starts no workers. It first reverses queue migration `20261217010000` on an empty database. It then creates 50,000 unfinished jobs with long keys (45,000 ready and 5,000 claimed), 5,000 completed jobs and 500 ready jobs without keys. These synthetic rows have no executable payloads.
+Run `bin/test-queue-upgrade` on a development checkout. Without arguments it runs the source rehearsal. It creates private test databases, clears database URL and schema overrides, and starts no workers. It first reverses queue migration `20261217010000` on an empty database. It then creates 50,000 unfinished jobs with long keys (45,000 ready and 5,000 claimed), 5,000 completed jobs and 500 ready jobs without keys. These synthetic rows have no executable payloads.
 
 Check the first upgrade, another migration pass, reversal and reapplication. Each pass must preserve the ordered contents of all three tables, SQLite integrity and foreign keys. The lookup must find one ready and one claimed key and exclude a completed one. Only the indexed passes should use `index_solid_queue_jobs_on_open_keys`. A successful run prints the counts and removes the test stores.
 
@@ -43,6 +43,29 @@ On 2026-12-17 three runs on shared Linux amd64 with Ruby 4.0.10 gave the followi
 All rows matched in each run. Both builds of the index increased space in use by 5,050,368 bytes per build, measured as the change in occupied SQLite pages multiplied by the page size. Reversal freed those pages for reuse. The database file can stay the same size. After a checkpoint and truncation before each timed migration, the write-ahead log measured 5,096,472 bytes immediately after each build and 28,872 after each reversal.
 
 These figures omit temporary sort space, backup space and concurrent writes. Measure the actual key lengths, peak filesystem usage and writer delays on an isolated copy before scheduling downtime. Keep the pre-upgrade backup until the application and queue checks pass.
+
+## Carry a stopped queue between two images
+
+Use a local Docker engine and two independently verified Core images of the same architecture. Match the older [access review build](LOCAL_PREVIEW.md#access-review-build--2026-12-17) and the [stopped queue build](LOCAL_PREVIEW.md#stopped-queue-build--2026-12-17). Set the two variables to the full application image IDs including the `sha256:` prefix.
+
+```sh
+bin/test-queue-upgrade --images "$PREVIOUS_IMAGE_ID" "$CANDIDATE_IMAGE_ID"
+bin/test-mcp-upgrade --tool-lists --images "$PREVIOUS_IMAGE_ID" "$CANDIDATE_IMAGE_ID"
+```
+
+The queue command creates the [synthetic backlog](#measure-the-index-on-a-stopped-queue) in the older image. Each container boots with dispatch paused, no network and no host directory mounted. The runner passes the four closed SQLite files in memory. It rejects missing, duplicate, invalid or extra entries. A pending write-ahead log or rollback journal stops the transfer. No worker consumes the jobs.
+
+| Phase | Application | Expected queue |
+|---|---|---|
+| Seed | Previous | 55,500 jobs without the new index |
+| Upgrade and restart | Candidate, two separate boots | The migration and partial index are present. The lookup uses the index. |
+| Reverse | Candidate | Only the queue index migration is reversed. |
+| Fallback | Previous | The old code reopens the same rows without the index. |
+| Reapply | Candidate | The index and query plan return. |
+
+At each boot compare ordered row digests for jobs, ready executions and claimed executions against the initial values held outside the containers. Require SQLite integrity and foreign keys, the expected migration history and the same two open keys. This tests an in-place schema change while writers are stopped. Restoring a backup still requires fresh auxiliary stores and an empty queue.
+
+On 2026-12-17 all six boots passed on Linux amd64 with 55,500 jobs, 45,500 ready executions and 5,000 claimed executions. Swapping the image order failed during seed. The [separate permission rehearsal](#check-the-token-list-across-an-upgrade) passed on the same pair. The source drill also passed. The application suite passed 404 tests with 8,565 assertions. Live writer delays, peak disk use and an actual host cutover remain open.
 
 ## Check attachment scope
 

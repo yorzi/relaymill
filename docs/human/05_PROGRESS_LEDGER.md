@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261217-18 — Reopen a stopped queue on both sides of an image upgrade
+
+[Run the six isolated boots](UPGRADE_DRILL.md#carry-a-stopped-queue-between-two-images) with the [verified Linux images](LOCAL_PREVIEW.md#stopped-queue-build--2026-12-17). Job, ready and claimed rows matched before and after reversing and reapplying the index. The same pair passed the permission fallback rehearsal.
+
 ### WORK-20261217-17 — Measure a stopped queue upgrade and reversal
 
 [Run the synthetic migration drill](UPGRADE_DRILL.md#measure-the-index-on-a-stopped-queue) to time the index build, measure occupied pages and inspect the write-ahead log. Three runs preserved all 55,500 jobs and their ready and claimed rows across four migration passes. Production capacity remains unverified.

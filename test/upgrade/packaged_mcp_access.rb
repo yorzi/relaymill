@@ -6,7 +6,6 @@ require_relative "packaged"
 # Five independent, offline boots. Only synthetic SQLite copies travel from
 # one phase to the next. Keep them in memory and never mount a host directory.
 module PackagedMcpAccess
-  STORES = %w[primary queue cache cable].map { |role| "production_#{role}.sqlite3" }.freeze
   SCRIPT = <<~'SH'
     umask 077
     root=/tmp/access
@@ -45,29 +44,15 @@ module PackagedMcpAccess
   end
 
   def self.check(image, platform, phase, files, mode)
-    input = StringIO.new(+"".b)
-    Gem::Package::TarWriter.new(input) do |tar|
-      files.each do |name, data|
-        tar.add_file_simple(name, 0o600, data.bytesize) { |entry| entry.write(data) }
-      end
-    end
-    output, _, status = PackagedUpgrade.isolated(image, platform, SCRIPT, input.string, "access-check", phase, mode)
+    input = PackagedUpgrade.pack_files(files)
+    output, _, status = PackagedUpgrade.isolated(image, platform, SCRIPT, input, "access-check", phase, mode)
     unless status.success?
       step = { 11 => "prepare", 12 => "probe", 13 => "result" }.fetch(status.exitstatus, "container")
       abort "Packaged access check failed during #{phase} (#{step})"
     end
     stores = {}
     if %w[seed upgrade fallback].include?(phase)
-      pending = STORES.dup
-      Gem::Package::TarReader.new(StringIO.new(output)) do |tar|
-        tar.each do |entry|
-          abort "Unexpected store" unless entry.file? && pending.delete(entry.full_name)
-          data = entry.read
-          abort "Invalid store" unless data.start_with?("SQLite format 3\0")
-          stores["stores/#{entry.full_name}"] = data
-        end
-      end
-      abort "Missing store" unless pending.empty?
+      stores = PackagedUpgrade.unpack_stores(output)
     else
       abort "Unexpected output" unless output.empty?
     end

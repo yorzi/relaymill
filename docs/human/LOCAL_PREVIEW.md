@@ -265,6 +265,18 @@ In a fresh checkout with no local instance, install the locked npm packages and 
 
 On 2026-12-13 the local run used Docker Engine 29.5.3, Compose 5.1.4, Ruby 4.0.10 on Linux ARM64 and Caddy 2.11.9. With base images and dependency layers cached, the script reached its first verified HTTPS 200 in 5 seconds with empty application storage and 4 seconds on repeat. Timing ends before operator creation. The initial build needed an explicit npx executable. The separate proxy network and Unix socket allowed the loopback port to work while keeping Rails on an internal network. A cold VPS install, a public certificate, external mail and hosted AI remain unmeasured.
 
+## Stopped queue build · 2026-12-17
+
+Rebuild Core `ae296913f35a6d5e68331ed84501abe4ab8b2860` from the [retained Linux dependencies](#rebuild-with-retained-linux-dependencies). On Linux amd64 two independent archives matched byte for byte. The comparison covered 319 committed inputs, 23 generated files, the installer and both image manifests.
+
+| Component | SHA-256 |
+|---|---|
+| Core archive | `7e09ca7063fef8723837a18c816c460b9a3169cd63b6ee0fa019165ff1d616fa` |
+| Application image | `e071753f5dc8634b9a46a907f1351d8ef6f0876d422e02fc8da43a3d4f6eb036` |
+| Local proxy image | `5813f7eb9b94fac4970f9f576695fe1ed1d53d41586fd3eaa350caf7c4627d9c` |
+
+Pair this application image with the [earlier access review build](#access-review-build--2026-12-17). The [stopped queue rehearsal](UPGRADE_DRILL.md#carry-a-stopped-queue-between-two-images) preserved all jobs through the upgrade, restart, index reversal, previous application boot and second upgrade. Run only on trusted local images with synthetic stores.
+
 ## Queue and installer build · 2026-12-17
 
 Rebuild `9b5260a17c7cf9ca6530a9f9ccdc7d420fbd7ef4` twice using the [retained Linux dependencies](#rebuild-with-retained-linux-dependencies) on Linux amd64. The two private archives matched byte for byte. The independent check covered 319 committed inputs and 23 generated files. It refused the wrong base archive, an existing output and changed dependency inputs.
