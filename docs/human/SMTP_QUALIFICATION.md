@@ -34,6 +34,20 @@ The relay must handle signing. Perform the [received-header check](SES_QUALIFICA
 
 Select the address marked **SMTP** in a draft, save it and review the submitted identity, footer and scheduled time. The worker checks the approved configuration and current permission again before writing an uncertain attempt. Only a final 250 response after the message body records acceptance. A later disconnect during QUIT keeps that result. A disconnect or timeout while waiting for the message result stays unknown. Review uncertain attempts with the provider before considering another send. Neither unknown nor rejected submissions are automatically retried.
 
+## Review refusals while dispatch is paused
+
+Open the approval report and expand **Recipient results**. For a recorded temporary refusal, such as `SMTP-451`, the English and Chinese views now explain why a paused host has no retry button. Check the provider response and the source of the pause. Resuming dispatch does not authorize a retry.
+
+A permanent refusal still shows the provider verification instruction. If acceptance is uncertain, keep the attempt on hold and reconcile with the provider. A successful retry shows the original refusal, the new attempt and the operator who authorized it. SMTP acceptance alone cannot confirm delivery.
+
+WORK-20261218-02 · FR-07-AC-02 and NFR-05 partial. With disposable test storage, the test assets built and database overrides unset, run `bin/rails test test/marketing_delivery_test.rb -n /paused_recipient_report/` and then `bin/rails test`. Use only the local TLS fixture and intercepted SES requests.
+
+1. Load a retry form after the temporary refusal, then pause dispatch before submitting it. Require the original attempt only, the pause explanation and no new form. Switch to Chinese and repeat the read.
+2. On the active synthetic source explicitly authorize one retry, then pause again. Check the accepted result and both attempts. Require no pending retry prompt.
+3. Check the separate permanent and unknown paths and the confirmed SES refusal. Hide raw provider diagnostics.
+
+Cloud Linux amd64, Ruby 4.0.10. Before the change both paused refusal checks failed on the missing explanation. All four focused cases passed with 56 assertions. The full suite passed 411 tests with 8,648 assertions and no skips. The retry policy, stored results and dispatch controls are unchanged.
+
 ## Check the message result when QUIT fails
 
 WORK-20261218-01 · FR-07 partial · IMPLEMENTATION_BUG. A second error during QUIT used to hide a definitive DATA refusal or turn an unrecognized reply into a failure. This could hide an eligible operator retry or misstate an uncertain submission. The sender now preserves the message result before closing the connection. The retry policy is unchanged.

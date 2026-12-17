@@ -57,10 +57,13 @@
               <% end %>
             </div>
           <% end %>
-          <% if row.status == "failed" && !row.retryable? %>
+          <% retryable = row.retryable? %>
+          <% if row.status == "failed" && !retryable %>
             <p><%= t("delivery.unavailable") %></p>
-          <% elsif row.retryable? && current_membership.can_retry_delivery? && @approval.status == "approved" &&
-              @approval.schedule_state == "sending" && @approval.id == row.broadcast_approval_id && !Broadcasts.dispatch_paused? %>
+          <% elsif retryable && Broadcasts.dispatch_paused? %>
+            <p class="field-help"><%= t("delivery.retry_paused", provider: report.provider_name) %></p>
+          <% elsif retryable && current_membership.can_retry_delivery? && @approval.status == "approved" &&
+              @approval.schedule_state == "sending" && @approval.id == row.broadcast_approval_id %>
             <%= form_with url: retry_delivery_workspace_broadcast_approval_path(@workspace, @broadcast, @approval),
                 class: "retry-delivery", data: { turbo: false } do |form| %>
               <%= form.hidden_field :delivery_id, value: row.id, id: nil %>

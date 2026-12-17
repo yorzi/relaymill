@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261218-02 — Explain why retries are unavailable during a dispatch pause
+
+[Check the recipient report](SMTP_QUALIFICATION.md#review-refusals-while-dispatch-is-paused). A temporary refusal now shows the pause in either language. Permanent refusals and uncertain outcomes keep their specific guidance. The original attempt remains unchanged after a stale form submission.
+
 ### WORK-20261218-01 — Preserve SMTP submission results when closing the connection fails
 
 [Repeat the loopback relay checks](SMTP_QUALIFICATION.md#check-the-message-result-when-quit-fails). A closing failure preserves the submission outcome and its retry evidence. The regression tests also check attribution and repeated jobs.

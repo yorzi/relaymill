@@ -1088,6 +1088,83 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_requested :post, ENDPOINT, times: 2
   end
 
+  test "paused recipient report explains a temporary SMTP refusal and ignores a previously opened retry" do
+    use_smtp
+    prepare_delivery
+    LocalSmtp.new(@smtp, reply: :temporary).run { submit }
+    @attempt = @delivery.reload.delivery_attempt
+    sign_in_for_report
+    get @report_path, params: { results: "failed" }
+    assert_select ".retry-delivery input[name=confirm][required]"
+    token = css_select('meta[name="csrf-token"]').sole["content"]
+
+    with_dispatch_pause do
+      post retry_delivery_workspace_broadcast_approval_path(@workspace, @broadcast, @approval),
+        params: { delivery_id: @delivery.id, attempt_id: @attempt.id, confirm: "1", authenticity_token: token }
+      assert_response :see_other
+      follow_redirect!
+      assert_select "#delivery-report [role=status]", text: /No new attempt/
+      assert_select ".retry-delivery", count: 0
+      assert_select ".attempt-history p", text: "Refusal · SMTP-451"
+      assert_select ".delivery-rows article p", text: /Dispatch is paused\. Retries are disabled\./
+      @user.update!(locale: "zh-CN")
+      get @report_path, params: { results: "failed" }
+      assert_select ".delivery-rows[open] article p", text: "已停发，当前无法重试。请向 SMTP 核实拒绝原因。"
+      assert_select ".attempt-history p", text: "拒绝原因 · SMTP-451"
+      assert_select ".retry-delivery", count: 0
+      assert_equal [ @attempt.id ], @delivery.reload.delivery_attempts.pluck(:id)
+    end
+
+    LocalSmtp.new(@smtp).run { assert retry_rejected }
+    with_dispatch_pause do
+      get @report_path
+      assert_select ".attempt-history", count: 2
+      assert_select ".attempt-history p", text: "重试了尝试 ##{@attempt.id}，由用户 ##{@user.id} 授权"
+      assert_select ".delivery-rows article h3", text: /SMTP 已受理/
+      assert_select ".delivery-rows article p", text: /已停发，当前无法重试/, count: 0
+      assert_select ".retry-delivery", count: 0
+    end
+  end
+
+  test "paused recipient report keeps an unknown SMTP result separate from a refusal" do
+    use_smtp
+    prepare_delivery
+    LocalSmtp.new(@smtp, reply: :unexpected, quit: :temporary).run { submit }
+    sign_in_for_report
+    with_dispatch_pause do
+      get @report_path, params: { results: "unconfirmed" }
+      assert_select "#delivery-report [role=status]", text: /awaiting confirmation/
+      assert_select ".attempt-history p", text: /Inconclusive/
+      assert_select ".delivery-rows article p", text: /Retries are disabled|Refusal/, count: 0
+      assert_select ".retry-delivery", count: 0
+    end
+  end
+
+  test "paused recipient report keeps a permanent SMTP refusal ineligible" do
+    use_smtp
+    prepare_delivery
+    LocalSmtp.new(@smtp, reply: :reject, quit: :disconnect).run { submit }
+    sign_in_for_report
+    with_dispatch_pause do
+      get @report_path, params: { results: "failed" }
+      assert_select ".delivery-rows article p", text: "Retry unavailable. Verify the result with the provider."
+      assert_select ".delivery-rows article p", text: /Retries are disabled/, count: 0
+      assert_select ".retry-delivery", count: 0
+    end
+  end
+
+  test "paused recipient report shows the pause for a confirmed SES refusal without provider details" do
+    reject_delivery
+    sign_in_for_report
+    with_dispatch_pause do
+      get @report_path, params: { results: "failed" }
+      assert_select ".delivery-rows article p", text: /Dispatch is paused\. Retries are disabled\./
+      assert_select ".attempt-history p", text: "Refusal · MessageRejected"
+      assert_select ".retry-delivery", count: 0
+      refute_includes response.body, "private provider detail"
+    end
+  end
+
   test "SMTP QUIT disconnect does not erase a temporary DATA refusal or authorize a second job" do
     use_smtp
     prepare_delivery
