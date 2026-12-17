@@ -1703,6 +1703,40 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_not_requested :post, ENDPOINT
   end
 
+  test "paused reports explain pending claims after a withdrawal without authorizing submission" do
+    prepare_delivery
+    sign_in_for_report
+    summary = workspace_broadcast_path(@workspace, @broadcast)
+    paths = { summary => "#delivery-summary", @report_path => "#delivery-report" }
+    guidance = /Check current permissions and recent opt-outs before resuming/
+    paths.each do |path, section|
+      get path
+      assert_select "#{section} p", text: guidance, count: 0
+    end
+
+    with_dispatch_pause do
+      TopicUnsubscribe.record!(TopicUnsubscribe.resolve(TopicUnsubscribe.issue(@identity, topic: "notes")))
+      paths.each do |path, section|
+        get path, headers: { "X-RelayMill-Report" => "refresh" }
+        assert_response :success
+        assert_select "#{section} p", text: guidance, count: 1
+        assert_select "#{section} form", count: 0
+      end
+      assert_equal "claiming", @delivery.reload.status
+      assert_nil @delivery.delivery_attempt
+    end
+
+    submit
+    assert_suppressed
+    assert_equal "unsubscribed", @delivery.suppression_reason
+    with_dispatch_pause do
+      paths.each do |path, section|
+        get path
+        assert_select "#{section} p", text: guidance, count: 0
+      end
+    end
+  end
+
   test "awaiting submission excludes unknown attempts and follows a shrinking second page" do
     use_smtp
     26.times { |index| add_sample(index) }
@@ -1716,11 +1750,13 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     sign_in_for_report
     refresh = with_dispatch_pause do
       get workspace_broadcast_path(@workspace, @broadcast)
+      assert_select "#delivery-summary p", text: /恢复投递前，请核对当前许可和最新退订记录/, count: 1
       pending = css_select(".delivery-summary a").find { |link| link.text == "待提交 26 人" }
       assert pending, "Missing pending submission link"
       get pending["href"]
       assert_response :success
       assert_equal "no-store", response.headers["Cache-Control"]
+      assert_select "#delivery-report p", text: /恢复投递前，请核对当前许可和最新退订记录/, count: 1
       assert_select "#delivery-report details[open] article", count: 25
       assert_select "#delivery-report .attempt-history, #delivery-report form", count: 0
       assert_select "#delivery-report h3", text: /已在本地领取/, count: 25

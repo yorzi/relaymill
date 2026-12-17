@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261218-06 — Explain pending claims during a dispatch pause
+
+[Check permission and withdrawal changes before resuming](SES_QUALIFICATION.md#check-consent-before-resuming). The summary and approval report now explain why a local claim can outlast consent. Viewing either report leaves the queue untouched.
+
 ### WORK-20261218-05 — Separate recipients awaiting submission from unconfirmed attempts
 
 [Follow the count from a broadcast summary or filter its approval report](SES_QUALIFICATION.md#find-recipients-awaiting-submission). The pending list excludes attempts already in progress or awaiting confirmation. A refresh preserves the page as its rows change.

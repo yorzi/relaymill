@@ -8,6 +8,9 @@
 <% end %>
 <p><%= t("delivery.through", total: report.unsubscribed) %></p>
 <%= render "shared/engagement", metrics: report.engagement if report.engagement %>
+<% if report.pending_while_paused? %>
+  <p class="field-help"><%= t("delivery.pending_paused") %></p>
+<% end %>
 <% if report.current["unknown"] %>
   <p role="status"><%= t("delivery.hold", total: report.current["unknown"], provider: report.provider_name) %></p>
 <% end %>

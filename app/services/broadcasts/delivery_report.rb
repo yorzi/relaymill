@@ -46,6 +46,10 @@ module Broadcasts
       ChannelAccount.provider_name(@provider)
     end
 
+    def pending_while_paused?
+      current.fetch("claiming", 0).positive? && Broadcasts.dispatch_paused?
+    end
+
     def available_filters
       choices = filters.filter_map do |key, status|
         [ key, current[status] ] if key != filter && current[status]

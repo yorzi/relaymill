@@ -24,6 +24,9 @@
       <% end %>
       <p class="field-help"><%= t("delivery.opt_out_hint") %></p>
       <%= render "shared/engagement", metrics: report.engagement if report.engagement %>
+      <% if report.pending_while_paused? %>
+        <p class="field-help"><%= t("delivery.pending_paused") %></p>
+      <% end %>
       <% if report.current["unknown"] %>
         <p role="status"><%= t("delivery.uncertain", provider: report.provider_name) %></p>
       <% elsif !report.smtp? && report.current["provider_accepted"] %>

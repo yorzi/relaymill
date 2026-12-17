@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S3 · FR-07-AC-02 and NFR-05 partial · paused claims | [Refresh pending claims after withdrawal](../human/SES_QUALIFICATION.md#check-consent-before-resuming) in the summary and approval report. | The bilingual reminder appeared only with pending work during a pause. The next synthetic scan suppressed the withdrawn recipient without an attempt. |
 | S3 · FR-07-AC-02 and NFR-05 partial · pending submissions | [Open pending recipients separately from unconfirmed attempts](../human/SES_QUALIFICATION.md#find-recipients-awaiting-submission) and refresh the last page. | The bilingual browser flow cleared a pending row after submission. The SMTP report preserved pagination and found both unknown attempts without another send. |
 | S3 · FR-07-AC-02 and NFR-05 partial · competing scans | [Read the same first page in two processes](../human/SES_QUALIFICATION.md#interrupt-one-of-two-workers-on-the-same-page) and interrupt the first at submission. | The second worker claimed another recipient. Resuming preserved the first unknown result and respected the withdrawal. All 51 attempts belonged to different deliveries. |
 | S3 · FR-07-AC-02 and NFR-05 partial · paused backlog | [Pause during an intercepted submission](../human/SES_QUALIFICATION.md#pause-a-submission-scan-with-a-backlog) and withdraw a reader on the next page. | A paused worker read one page. On resume it skipped the withdrawal and kept the original unknown attempt. The other 50 synthetic submissions were accepted. |

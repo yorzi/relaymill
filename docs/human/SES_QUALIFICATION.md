@@ -100,6 +100,23 @@ Both summary links were missing before the change. The two checks now pass 63 as
 
 The marketing file passed 73 tests and 1,164 assertions. The full suite passed 414 tests and 8,715 assertions without failures, errors or skips. Both Ruby files passed RuboCop and Node checked the browser script.
 
+## Check consent before resuming
+
+When dispatch is paused and a marketing broadcast still has local claims, the summary and approval report remind you to check current permissions and recent opt-outs. A recipient who withdrew after the due-time check can still appear under **awaiting submission**. The unsubscribe count only covers opt-outs attributed to that broadcast's links.
+
+Keep dispatch paused while reconciling changes. Refresh the report to see the latest recorded results. Reading it leaves claims and permissions unchanged. A later submission scan rechecks eligibility and suppresses a withdrawn recipient before contacting the provider.
+
+WORK-20261218-06 · FR-07-AC-02 and NFR-05 partial. In disposable test storage, run the following checks with synthetic senders and intercepted requests.
+
+```sh
+bin/rails test test/marketing_delivery_test.rb -n '/paused_reports_explain|awaiting_submission_excludes/'
+bundle exec bin/test-browser-s0 --first-broadcast
+```
+
+The two integration tests first reproduced the missing reminders. Both now pass 48 assertions. The English SES case verifies both refreshed views after a withdrawal, zero attempts and suppression on the next scan. The reminder stays hidden while dispatch is active or no claim remains. The Chinese SMTP case checks the reminder on the summary and the filtered report alongside a separate unknown attempt.
+
+On Cloud Linux amd64 the marketing tests passed 74 cases and 1,185 assertions. The full suite passed 415 tests and 8,736 assertions without failures, errors or skips. RuboCop passed both Ruby files. The first-broadcast browser check still passed with one intercepted SES request. No external delivery or live restart was tested.
+
 ## Pause a submission scan with a backlog
 
 Use the [same disposable test setup](#check-withdrawals-between-submission-batches). Keep all SDK requests intercepted. Run `bin/rails test test/marketing_delivery_test.rb -n /pause_during_submission/`.
