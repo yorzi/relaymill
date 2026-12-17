@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "open3"
 require "socket"
 require "timeout"
 
@@ -19,11 +20,18 @@ module McpPythonFixture
       url = JSON.parse(parent.gets(16_384))
       raise unless url.is_a?(String)
 
-      parent.puts JSON.generate(yield(url))
+      result = yield(url)
+      # In browser mode the client owns the loopback listener and receives
+      # the redirect directly. Only the in-process form needs this reply.
+      parent.puts JSON.generate(result) if callback
       raise unless parent.gets(16) == "ok\n" && process.value.success?
       raise unless DraftProposal.where(membership: member).count == 1
     end
-    puts "PASS Python SDK native OAuth, two default tools, workspace isolation and one suggestion"
+    if callback
+      puts "PASS Python SDK native OAuth, two default tools, workspace isolation and one suggestion"
+    else
+      puts "PASS Python SDK and Chromium, direct loopback callback, submission only, isolated suggestions"
+    end
   ensure
     child&.close
     parent&.close
@@ -31,5 +39,15 @@ module McpPythonFixture
       Process.kill("KILL", pid)
       process.join
     end
+  end
+
+  def self.consent!(origin, url, member, password)
+    raise unless Rails.env.test? && Broadcasts.dispatch_paused?
+
+    settings = ENV.to_h.slice("PATH", "HOME", "TMPDIR", "PLAYWRIGHT_BROWSERS_PATH")
+    input = JSON.generate([ origin, url, member.workspace_id, member.user.email_address, password ])
+    output, _, status = Open3.capture3(settings, "node", File.join(__dir__, "mcp_browser.mjs"),
+      stdin_data: input, unsetenv_others: true)
+    raise unless status.success? && output == "ok\n"
   end
 end

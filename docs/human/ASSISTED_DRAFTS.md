@@ -126,6 +126,16 @@ bundle exec bin/test-mcp-host --python
 
 For the [focused Rails tests](#check-simultaneous-submission-and-scheduling-requests), use a fresh test database and let the tests set the dispatch state. An inherited pause initially hid the two external-material forms expected by the draft tests. With the same seed (42734) and the normal test environment, all 51 tests and 1,228 assertions passed. The log check covered 147 synthetic values across seven categories. Leave deployed instances and the SDK harness paused during rehearsals.
 
+### Follow an SDK redirect through Chromium
+
+Use the [Python client environment](#check-a-second-sdk-with-native-oauth) with the locked Playwright dependency, Chromium and prepared assets. Run `bundle exec bin/test-mcp-host --python-browser` from Core. Use an isolated test checkout. The host and the Python client each choose a separate temporary IPv4 loopback port. The client owns the callback listener. Chromium receives the test inputs through a private pipe and starts signed out. Do not enable browser traces, screenshots or request logging.
+
+1. Require discovery and registration by the official Python SDK. Follow its S256 request through login and back to consent. Check the application name, local callback origin, blank workspace selection and two unchecked choices. Select the second workspace and submission alone.
+2. The browser must return directly to the Python listener. Check the issuer and original state before exchanging the code. Require a 15-minute grant for the selected membership, no refresh token and exactly four tools. These are counts, draft suggestions, approval preview and submission. The fixture only reads counts and proposes copy. It never submits a broadcast.
+3. Verify a single proposal for repeated matching inputs, denial in the other workspace and no schedule, approval, job or delivery. Stop the listeners and check that the isolated snapshot keeps the older OAuth grant inactive until the later revocation is reconciled.
+
+On 2026-12-17 three fresh Linux amd64 runs passed using Python 3.12.14 and MCP 1.29.0. The Rails log check covered four generated values in three categories each time. The in-process Python check, Ruby SDK, scheduling and concurrent checks also passed. This verifies a native SDK using Chromium. Third-party desktop applications and a deployed issuer still need separate checks.
+
 ### Choose email operations
 
 Use **MCP access** for a new personal token or the app consent page for a new OAuth authorization. Older grants, outstanding authorization codes and unselected boxes keep the original permissions. To change access, revoke the earlier credential and create a new one. Client registration, callback parameters, code exchange and tool arguments cannot select either option.

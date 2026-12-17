@@ -5,10 +5,11 @@
 require "tmpdir"
 require "securerandom"
 
-abort "Usage: bin/test-mcp-host [--schedules | --concurrent | --python]" unless ARGV.empty? ||
-  (ARGV.one? && %w[--schedules --concurrent --python].include?(ARGV.first))
+abort "Usage: bin/test-mcp-host [--schedules | --concurrent | --python | --python-browser]" unless ARGV.empty? ||
+  (ARGV.one? && %w[--schedules --concurrent --python --python-browser].include?(ARGV.first))
 schedules = ARGV.first == "--schedules"
-python = ARGV.first == "--python"
+python_browser = ARGV.first == "--python-browser"
+python = python_browser || ARGV.first == "--python"
 concurrent = ARGV.shift == "--concurrent"
 Dir.chdir(File.expand_path("..", __dir__))
 ENV["RAILS_ENV"] = "test"
@@ -39,6 +40,10 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
   server = Puma::Server.new(lambda do |env|
     pairs&.arrive(env["HTTP_X_TEST_PAIR"])
     result = Rails.application.call(env)
+    if python_browser && env["PATH_INFO"] == "/oauth/authorize" && env["REQUEST_METHOD"] == "POST" && result.first == 303
+      response = URI.decode_www_form(URI(result[1]["location"]).query).to_h
+      TestLogAudit.watch(:callback, response.fetch("code"), response.fetch("state"))
+    end
     observed << [ env.fetch("REQUEST_METHOD"), env.fetch("PATH_INFO"), result.first ]
     result
   end)
@@ -84,15 +89,17 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
     phase = "personal bearer"
     resource = "#{origin}/mcp"
     exercise.call(MCP::Client::HTTP.new(url: resource, headers: { "Authorization" => "Bearer #{personal}" }), first, second) unless concurrent
-    phase = "member login"
-    browser = Rack::Test::Session.new(Rack::MockSession.new(Rails.application, URI(origin).authority))
-    browser.get("#{origin}/session/new")
-    csrf = Nokogiri::HTML(browser.last_response.body).at_css('meta[name="csrf-token"]')["content"]
-    browser.post("#{origin}/session", email_address: actor.email_address, password: password, authenticity_token: csrf)
-    raise unless browser.last_response.status == 303
+    unless python_browser
+      phase = "member login"
+      browser = Rack::Test::Session.new(Rack::MockSession.new(Rails.application, URI(origin).authority))
+      browser.get("#{origin}/session/new")
+      csrf = Nokogiri::HTML(browser.last_response.body).at_css('meta[name="csrf-token"]')["content"]
+      browser.post("#{origin}/session", email_address: actor.email_address, password: password, authenticity_token: csrf)
+      raise unless browser.last_response.status == 303
+    end
 
     phase = "SDK discovery and registration"
-    callback = "http://127.0.0.1:43210/return"
+    callback = "http://127.0.0.1:43210/return" unless python_browser
     result = nil
     consent = lambda do |url|
       phase = "member consent"
@@ -128,8 +135,13 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
       phase = "Python SDK"
       require_relative "../test/support/mcp_python_fixture"
       McpPythonFixture.exercise!(origin, callback, second, first) do |url|
-        consent.call(url)
-        result
+        if python_browser
+          phase = "Chromium consent and Python callback"
+          McpPythonFixture.consent!(origin, url, second, password)
+        else
+          consent.call(url)
+          result
+        end
       end
     elsif concurrent
       phase = "independent client"
@@ -152,6 +164,14 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
       [ "POST", "/oauth/token", 200 ], [ "POST", "/mcp", 200 ] ]
     raise unless (expected - observed).empty? && Delivery.none? && DeliveryAttempt.none?
     raise unless Doorkeeper::AccessGrant.sole.revoked? && Doorkeeper::AccessToken.sole.membership_id == second.id
+
+    if python_browser
+      requests = observed.filter_map { |method, path, status| [ method, status ] if path == "/oauth/authorize" }
+      raise unless requests == [ [ "GET", 302 ], [ "GET", 200 ], [ "POST", 303 ] ]
+      issued = McpToken.active.find_by!(membership: second)
+      raise unless issued.oauth_access_token.expires_in == 900
+      raise unless issued.broadcast_allowed?(:submit) && !issued.broadcast_allowed?(:schedule) && SolidQueue::Job.none?
+    end
 
     server.stop(true)
     server = nil

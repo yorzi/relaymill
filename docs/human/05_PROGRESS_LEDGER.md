@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261217-07 — Return from Chromium to the Python SDK listener
+
+[Followed the SDK request through sign-in and workspace consent](ASSISTED_DRAFTS.md#follow-an-sdk-redirect-through-chromium) on two local ports. Checked submission alone, the exact tool list, isolated proposals and recovery after revocation in three fresh runs. Existing Python, Ruby, scheduling and concurrency checks also passed.
+
 ### WORK-20261217-06 — Explain MCP permissions on a restored copy
 
 The [restored access page](ASSISTED_DRAFTS.md#review-mcp-access-on-a-restored-copy) explains why submission and scheduling are unavailable and where to revoke access on the original instance. Checked English and Chinese, existing grants, five widths and keyboard navigation. The change leaves token permissions and the original workspace unchanged.

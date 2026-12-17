@@ -1,10 +1,11 @@
-"""Optional official MCP Python client for bin/test-mcp-host --python."""
+"""Optional official MCP Python client for bin/test-mcp-host --python and --python-browser."""
 
 import asyncio
 import json
 import logging
 import re
 import socket
+from urllib.parse import parse_qs, urlsplit
 
 import httpx
 from mcp import ClientSession
@@ -34,17 +35,61 @@ async def exercise(pipe):
     origin, callback, selected, other = json.loads(pipe.readline())
     if not re.fullmatch(r"http://127\.0\.0\.1:[0-9]+", origin):
         raise ValueError("Expected a loopback host")
+    if callback:
+        await connect(pipe, origin, callback, selected, other)
+        return
+
+    # Keep the listener in the SDK process. A browser completes the redirect
+    # on a second ephemeral loopback port without a callback bridge.
+    returned = asyncio.get_running_loop().create_future()
+
+    async def accept(reader, writer):
+        try:
+            headers = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), 5)
+            method, target, version = headers.split(b"\r\n", 1)[0].decode("ascii").split()
+            uri = urlsplit(target)
+            values = parse_qs(uri.query, strict_parsing=True)
+            if (method != "GET" or version != "HTTP/1.1" or uri.path != "/return" or uri.netloc or uri.scheme
+                    or set(values) != {"iss", "code", "state"} or values["iss"] != [origin]
+                    or len(values["code"]) != 1 or len(values["state"]) != 1 or returned.done()):
+                return
+            writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nCache-Control: no-store\r\n"
+                         b"Connection: close\r\n\r\nReturned")
+            server.close()
+            returned.set_result((values["code"][0], values["state"][0]))
+            await writer.drain()
+        except (ValueError, TimeoutError, asyncio.IncompleteReadError, asyncio.LimitOverrunError):
+            return
+        finally:
+            writer.close()
+
+    async with await asyncio.start_server(accept, "127.0.0.1", 0, limit=8192) as server:
+        port = server.sockets[0].getsockname()[1]
+        await connect(pipe, origin, f"http://127.0.0.1:{port}/return", selected, other, returned)
+
+
+async def connect(pipe, origin, callback, selected, other, returned=None):
     resource = origin + "/mcp"
 
     async def local_only(request):
         if not str(request.url).startswith(origin + "/"):
             raise ValueError("Unexpected destination")
 
+    expected_state = None
+
     async def redirect(url):
+        nonlocal expected_state
+        query = parse_qs(urlsplit(url).query, strict_parsing=True)
+        assert query["redirect_uri"] == [callback] and query["code_challenge_method"] == ["S256"]
+        expected_state, = query["state"]
         print(json.dumps(url), file=pipe, flush=True)
 
     async def receive():
-        code, state = json.loads(pipe.readline())
+        if returned is not None:
+            code, state = await asyncio.wait_for(returned, 35)
+        else:
+            code, state = json.loads(pipe.readline())
+        assert state and state == expected_state
         return code, state
 
     metadata = OAuthClientMetadata(
@@ -65,7 +110,10 @@ async def exercise(pipe):
                 assert server.protocolVersion == "2025-11-25"
                 assert store.client and store.tokens and not store.tokens.refresh_token
                 tools = await session.list_tools()
-                assert sorted(tool.name for tool in tools.tools) == ["suggest_email_draft", "workspace_summary"]
+                expected = ["suggest_email_draft", "workspace_summary"]
+                if returned is not None:
+                    expected.extend(["preview_broadcast_approval", "request_broadcast_approval"])
+                assert sorted(tool.name for tool in tools.tools) == sorted(expected)
                 counts = await session.call_tool("workspace_summary", {"workspace_id": selected})
                 assert not counts.isError
                 assert json.loads(counts.content[0].text) == {"contacts": 0, "segments": 0, "broadcasts": 0}
@@ -84,7 +132,7 @@ if __name__ == "__main__":
     logging.disable(logging.CRITICAL)
     with socket.socket(fileno=3) as bridge:
         # The inherited socket can start in nonblocking mode. Wait for the
-        # in-process consent form before reading the callback.
+        # caller to supply the test settings before starting the SDK.
         bridge.settimeout(45)
         with bridge.makefile("rw", encoding="utf-8") as channel:
             asyncio.run(exercise(channel))
