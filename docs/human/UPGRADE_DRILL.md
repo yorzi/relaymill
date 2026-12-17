@@ -26,6 +26,24 @@ Queue migration `20261217010000` adds a non-unique index for unfinished jobs wit
 
 On 2026-12-17, all five snapshots matched on Linux amd64 with Ruby 4.0.10 and SQLite. Fresh storage passed four tests with 107 assertions. Three consecutive concurrent runs passed four tests with 109 assertions each. The application suite passed 402 tests with 8,554 assertions. These results do not establish production throughput or the space required for a live upgrade.
 
+## Measure the index on a stopped queue
+
+Run `bin/test-queue-upgrade` on a development checkout. The command accepts no arguments. It creates private test databases, clears database URL and schema overrides, and starts no workers. It first reverses queue migration `20261217010000` on an empty database. It then creates 50,000 unfinished jobs with long keys (45,000 ready and 5,000 claimed), 5,000 completed jobs and 500 ready jobs without keys. These synthetic rows have no executable payloads.
+
+Check the first upgrade, another migration pass, reversal and reapplication. Each pass must preserve the ordered contents of all three tables, SQLite integrity and foreign keys. The lookup must find one ready and one claimed key and exclude a completed one. Only the indexed passes should use `index_solid_queue_jobs_on_open_keys`. A successful run prints the counts and removes the test stores.
+
+On 2026-12-17 three runs on shared Linux amd64 with Ruby 4.0.10 gave the following times in milliseconds. The timer covers the Rails migration call, excluding application startup, fixture creation, checkpoints and verification.
+
+| Run | First upgrade | Reversal | Reapply |
+|---|---:|---:|---:|
+| 1 | 65.72 | 4.63 | 45.31 |
+| 2 | 50.19 | 13.16 | 46.46 |
+| 3 | 61.40 | 8.52 | 73.38 |
+
+All rows matched in each run. Both builds of the index increased space in use by 5,050,368 bytes per build, measured as the change in occupied SQLite pages multiplied by the page size. Reversal freed those pages for reuse. The database file can stay the same size. After a checkpoint and truncation before each timed migration, the write-ahead log measured 5,096,472 bytes immediately after each build and 28,872 after each reversal.
+
+These figures omit temporary sort space, backup space and concurrent writes. Measure the actual key lengths, peak filesystem usage and writer delays on an isolated copy before scheduling downtime. Keep the pre-upgrade backup until the application and queue checks pass.
+
 ## Check attachment scope
 
 Expect `no attachment store` during seed, upgrade, restart and rollback. Run both `bin/test-upgrade` and `bin/test-upgrade --image CORE_IMAGE_ID`. Each phase checks for the Active Storage engine and model API, looks for Active Storage tables in all four SQLite databases and inspects only the disposable storage directory. The four databases, their SQLite sidecars and a local test log are the only allowed regular files. An unexpected file, directory or symlink stops the drill.

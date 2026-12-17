@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261217-17 — Measure a stopped queue upgrade and reversal
+
+[Run the synthetic migration drill](UPGRADE_DRILL.md#measure-the-index-on-a-stopped-queue) to time the index build, measure occupied pages and inspect the write-ahead log. Three runs preserved all 55,500 jobs and their ready and claimed rows across four migration passes. Production capacity remains unverified.
+
 ### WORK-20261217-16 — Rehearse the packaged queue upgrade
 
 [Rebuild and check the Linux archive](LOCAL_PREVIEW.md#queue-and-installer-build--2026-12-17). The two copies matched. The network-isolated upgrade and restart kept the waiting job. The previous version restored both withdrawals with an empty queue.

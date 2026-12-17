@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S0 · NFR-01-AC-01 and NFR-03 partial · queue migration cost | [Measure an upgrade, repeat, reversal and reapplication](../human/UPGRADE_DRILL.md#measure-the-index-on-a-stopped-queue) with writers stopped. | Three synthetic runs preserved 55,500 jobs and both execution tables. Each build used 5,050,368 additional bytes in SQLite pages. Live writer delays and peak disk space remain open. |
 | S0/S5 · FR-08-AC-02 and NFR-03 partial · queue image | [Repeat the archive build and packaged upgrade](../human/LOCAL_PREVIEW.md#queue-and-installer-build--2026-12-17). | PASS · LOCAL · WORK-20261217-16 · Both archives matched. Four stores passed after upgrade and restart. The old version recovered both withdrawals. |
 | S0 · NFR-01-AC-01 and NFR-03 partial · queue lookup | [Check fresh storage, upgrade and reversal](../human/UPGRADE_DRILL.md#check-the-open-job-index) with keyed, unkeyed and finished jobs. | PASS · LOCAL · WORK-20261217-15 · SQLite used the partial index. Five job records matched through reapplication. Three concurrent runs passed. |
 | S5 · NFR-03-AC-01 partial · local storage | [Simulate disk exhaustion and a missing mount](../human/LOCAL_PREVIEW.md#distinguish-a-full-disk-from-a-directory-error) before first setup and on reinstall. | PASS · LOCAL · WORK-20261217-14 · [Both errors](../human/LOCAL_PREVIEW.md#reinstall-check-on-2026-12-17) preserved existing keys, container IDs and loopback HTTPS. Source installer with existing images. |
