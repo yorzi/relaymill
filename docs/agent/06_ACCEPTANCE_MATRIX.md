@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S1/S4 · FR-06-AC-02 and FR-10 partial · team approval | [Open one request in two Chromium contexts](../human/ASSISTED_DRAFTS.md#review-one-submission-with-separate-team-accounts) and schedule only after review. | Three bilingual checks passed with distinct author, reviewer and scheduler accounts, one decision and one waiting schedule. |
 | S0/S1 · FR-06-AC-01/02 partial · active client role changes | [Keep the original Python client open](../human/ASSISTED_DRAFTS.md#follow-a-role-change-in-the-same-sdk-session) and compare both workspaces in Chromium. | Three loopback runs passed. Counts remained available, the previous submission choice resumed and scheduling stayed off. |
 | S1/S4 · FR-06-AC-02 and NFR-05 partial · callable methods | [Expand the list for one grant](../human/ASSISTED_DRAFTS.md#check-callable-tools-for-one-token) and compare it with effective scopes and role. | Source and loopback Chromium passed for personal, OAuth and restored access, including counts-only and independent submission or scheduling. |
 | S0/S1 · FR-06-AC-01/02 partial · native callback | [Follow registration through Chromium and back to the Python listener](../human/ASSISTED_DRAFTS.md#follow-an-sdk-redirect-through-chromium). Select submission only. Require four tools, one proposal, no approvals and an isolated recovery copy. | Three fresh loopback runs passed using the official SDK. Third-party desktop applications and a deployed issuer remain open. |

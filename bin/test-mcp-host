@@ -5,12 +5,13 @@
 require "tmpdir"
 require "securerandom"
 
-abort "Usage: bin/test-mcp-host [--schedules | --concurrent | --python | --python-browser]" unless ARGV.empty? ||
-  (ARGV.one? && %w[--schedules --concurrent --python --python-browser].include?(ARGV.first))
+abort "Usage: bin/test-mcp-host [--schedules | --concurrent | --team-browser | --python | --python-browser]" unless ARGV.empty? ||
+  (ARGV.one? && %w[--schedules --concurrent --team-browser --python --python-browser].include?(ARGV.first))
 schedules = ARGV.first == "--schedules"
 python_browser = ARGV.first == "--python-browser"
 python = python_browser || ARGV.first == "--python"
-concurrent = ARGV.shift == "--concurrent"
+team_browser = ARGV.first == "--team-browser"
+concurrent = %w[--concurrent --team-browser].include?(ARGV.shift)
 Dir.chdir(File.expand_path("..", __dir__))
 ENV["RAILS_ENV"] = "test"
 ENV["RELAYMILL_PAUSE_DISPATCH"] = "1"
@@ -32,7 +33,7 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
 
   if concurrent
     require_relative "../test/support/mcp_concurrent_fixture"
-    pairs = McpConcurrentFixture.new
+    pairs = McpConcurrentFixture.new(team_browser:)
   end
 
   phase = "start"
@@ -179,6 +180,7 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
     server = nil
     if concurrent
       pairs.verify!
+      puts "PASS separate browser sessions for author and reviewer, keyboard decision and matching history" if team_browser
       phase = "scheduler review after app revocation"
       pairs.review_after_revocation!(browser)
       TestLogAudit.verify!

@@ -9,8 +9,9 @@ class McpConcurrentFixture
   VERSION = "2025-11-25"
   BASE = %w[suggest_email_draft workspace_summary].freeze
 
-  def initialize
+  def initialize(team_browser: false)
     raise unless Rails.env.test? && Broadcasts.dispatch_paused?
+    @logins = {} if team_browser
     @arrivals = Queue.new
     @release = Queue.new
   end
@@ -60,7 +61,12 @@ class McpConcurrentFixture
     raise unless approval.reload.schedule_state.nil? && approval.status == "pending"
     @reviewer = user("reviewer")
     author.workspace.memberships.create!(user: @reviewer, role: "viewer", approver: true)
-    raise unless approval.decide!(@reviewer, "approved") == :ok
+    if @logins
+      @reviewer.update!(locale: "zh-CN")
+      browser_review!(approval)
+    else
+      raise unless approval.decide!(@reviewer, "approved") == :ok
+    end
     # Count committed transitions, not the two successful responses.
     transitions = Queue.new
     BroadcastApproval.after_update_commit do
@@ -136,7 +142,21 @@ class McpConcurrentFixture
   def user(name)
     password = SecureRandom.hex(24)
     TestLogAudit.watch(:password, password)
-    User.create!(email_address: "#{name}@example.test", password: password)
+    actor = User.create!(email_address: "#{name}@example.test", password: password)
+    @logins[name] = [ actor.email_address, password ] if @logins
+    actor
+  end
+
+  # Only the disposable users sign in. Neither MCP client receives a
+  # browser login, and Chromium receives no personal or OAuth token.
+  def browser_review!(approval)
+    require "open3"
+    input = JSON.generate([ @origin.to_s, approval.id, @logins.fetch("author"), @logins.fetch("reviewer") ])
+    settings = ENV.to_h.slice("PATH", "HOME", "TMPDIR", "PLAYWRIGHT_BROWSERS_PATH")
+    output, _, status = Open3.capture3(settings, "node", File.join(__dir__, "mcp_team.mjs"),
+      stdin_data: input, unsetenv_others: true)
+    raise unless status.success? && output == "ok\n"
+    raise unless approval.reload.status == "approved" && approval.decided_by == @reviewer && approval.schedule_state.nil?
   end
 
   def together(label, *keys)

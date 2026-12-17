@@ -62,6 +62,16 @@ Use isolated test storage and compiled assets. Run `bin/rails test test/draft_pr
 
 On 2026-12-17, three regression checks reproduced the unclear status or base label before the fix. Chromium checked the English personal token with scheduling as its only optional operation and the Chinese counts-only token at 320, 390, 768 and 1280 pixels. Both fit without horizontal scrolling. Keyboard navigation, the separate native consent test and the bilingual token list passed. The [five focused files](#check-simultaneous-submission-and-scheduling-requests) passed with 51 tests and 1,296 assertions. The full suite passed with 397 tests and 8,403 assertions. Its log check covered 189 synthetic values across 26 categories. This is source-host evidence. Installed releases retain their own screens.
 
+### Review one submission with separate team accounts
+
+Run `bundle exec bin/test-mcp-host --team-browser` after preparing test assets and the locked Playwright browser. The disposable host pauses dispatch and runs the [concurrent requests](#check-simultaneous-submission-and-scheduling-requests). The decision takes place in a separate Chromium context with a designated reviewer account. Both MCP clients must wait for that decision.
+
+1. Submit the same saved draft twice concurrently as the author. Find one pending request. The scheduler must be unable to proceed before review.
+2. In English, open **Approval requests** as the author at 1280 pixels. Check the submitted source and the absence of approval and rejection buttons. In Chinese at 390 pixels, open the same request as a viewer with separate approval rights. Verify the message preview, one eligible contact, topic and local preparation. Approve with the keyboard. Check the pause notice and absence of a scheduling button for the reviewer.
+3. Reload the author's page and find the same single approved item in **Review history**. Only then run both scheduling calls. Check the single saved transition, three distinct user IDs, the [waiting schedule after revocation](#check-saved-schedules-after-revoking-access) and zero delivery jobs or attempts.
+
+On 2026-12-17 three fresh loopback runs passed. Each log check covered eight synthetic values in five categories. Regression runs with `--concurrent`, `--schedules` and `--python-browser` passed. The fixture creates distinct members locally. It does not test onboarding, require different people on every workspace or give agents approval rights.
+
 ### Check callable tools for one token
 
 On the save page or under **MCP access → My active tokens**, expand **Available tools**. Match the method names to the client you connected. Refresh the page after a role change. The client may discover both default methods even when the token can use only one. Each request still needs the right workspace, permissions and inputs.

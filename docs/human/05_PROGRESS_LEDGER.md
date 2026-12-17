@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261217-11 — Follow one team approval through two browser sessions
+
+[Check the same pending request](ASSISTED_DRAFTS.md#review-one-submission-with-separate-team-accounts) as its English author and Chinese reviewer. Three runs linked the decision to the original request and a third account's single schedule, with dispatch paused.
+
 ### WORK-20261217-10 — Check role changes during a running SDK session
 
 [Compare discovery with callable tools](ASSISTED_DRAFTS.md#follow-a-role-change-in-the-same-sdk-session) after reducing and restoring the member’s role. Three loopback runs confirmed the original grant, separate personal access and a single exchange per run.
