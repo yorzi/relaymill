@@ -8,15 +8,19 @@ require "sqlite3"
 
 File.umask(0o077)
 Dir.chdir(File.expand_path("..", __dir__))
-mode = ARGV.first == "--choices" ? ARGV.shift.delete_prefix("--") : "legacy"
-previous = mode == "choices" ? "64d3d59346c0054ca7be81ba1553026c137f3e87" : "f0c0d2c814de6e2a7fbda614cdc7ba73e5ac810d"
+mode = %w[--choices --tool-lists].include?(ARGV.first) ? ARGV.shift.delete_prefix("--") : "legacy"
+previous = {
+  "legacy" => "f0c0d2c814de6e2a7fbda614cdc7ba73e5ac810d",
+  "choices" => "64d3d59346c0054ca7be81ba1553026c137f3e87",
+  "tool-lists" => "05abf7a2e882b0f62f8660f5e8a3bb5dd4179f5c"
+}.fetch(mode)
 probe = File.expand_path("test/upgrade/mcp_access.rb")
 if ARGV.size == 3 && ARGV.shift == "--images"
   require_relative "../test/upgrade/packaged_mcp_access"
   PackagedMcpAccess.run(*ARGV, probe, mode)
   exit
 end
-abort "Usage: bin/test-mcp-upgrade [--choices] [--images PREVIOUS_IMAGE_ID CANDIDATE_IMAGE_ID]" unless ARGV.empty?
+abort "Usage: bin/test-mcp-upgrade [--choices | --tool-lists] [--images PREVIOUS_IMAGE_ID CANDIDATE_IMAGE_ID]" unless ARGV.empty?
 
 Dir.mktmpdir("relaymill-access-") do |root|
   old, live, fallback = %w[previous live fallback].map { |name| File.join(root, name).tap { |dir| Dir.mkdir(dir) } }
@@ -51,7 +55,9 @@ Dir.mktmpdir("relaymill-access-") do |root|
   run.call(Dir.pwd, live, "restart")
   run.call(old, fallback, "fallback")
   run.call(old, fallback, "reconciled")
-  if mode == "choices"
+  if mode == "tool-lists"
+    puts "PASS callable methods matched selected grants, scheduling revoked and fallback reconciled, no delivery"
+  elsif mode == "choices"
     puts "PASS four stores, submission retained, scheduling revoked, pending code and session closed after fallback, no delivery"
   else
     puts "PASS four stores, prior choices default off, revocations and sign-out persisted after fallback, no delivery"

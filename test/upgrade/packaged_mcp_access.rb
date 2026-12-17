@@ -35,7 +35,9 @@ module PackagedMcpAccess
     check(candidate, platform, "restart", files.merge(revoked), mode)
     reconciled = check(previous, platform, "fallback", files.merge(original), mode)
     check(previous, platform, "reconciled", files.merge(reconciled), mode)
-    if mode == "choices"
+    if mode == "tool-lists"
+      puts "PASS #{platform} callable methods matched selected grants, scheduling revoked and fallback reconciled, no delivery"
+    elsif mode == "choices"
       puts "PASS #{platform} four stores, submission retained, scheduling revoked, pending code and session closed after fallback, no delivery"
     else
       puts "PASS #{platform} four stores, old rights unchanged, revocations and sign-out persisted after fallback, no jobs or delivery"

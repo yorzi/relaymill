@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261217-12 — Rebuild the tool list and check it across fallback
+
+[Rebuild the same archive twice](LOCAL_PREVIEW.md#callable-tools-build--2026-12-17) and [compare the two token displays](UPGRADE_DRILL.md#check-the-token-list-across-an-upgrade). Source and packaged runs each retained submission and applied the later scheduling revocation and sign-out to the older copy.
+
 ### WORK-20261217-11 — Follow one team approval through two browser sessions
 
 [Check the same pending request](ASSISTED_DRAFTS.md#review-one-submission-with-separate-team-accounts) as its English author and Chinese reviewer. Three runs linked the decision to the original request and a third account's single schedule, with dispatch paused.

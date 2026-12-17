@@ -251,6 +251,18 @@ In a fresh checkout with no local instance, install the locked npm packages and 
 
 On 2026-12-13 the local run used Docker Engine 29.5.3, Compose 5.1.4, Ruby 4.0.10 on Linux ARM64 and Caddy 2.11.9. With base images and dependency layers cached, the script reached its first verified HTTPS 200 in 5 seconds with empty application storage and 4 seconds on repeat. Timing ends before operator creation. The initial build needed an explicit npx executable. The separate proxy network and Unix socket allowed the loopback port to work while keeping Rails on an internal network. A cold VPS install, a public certificate, external mail and hosted AI remain unmeasured.
 
+## Callable tools build · 2026-12-17
+
+Use Core `10dcb997589e77e5049010606035107b80fc32c6` and the [retained Linux dependencies](#rebuild-with-retained-linux-dependencies) on Linux amd64. Two offline builds from this revision matched byte for byte. The verifier checked 317 committed files and 23 generated public files, including the installer and application image checks. The archive is 181,724,839 bytes.
+
+| Component | SHA-256 |
+|---|---|
+| Core archive | `08a293896c38306ebae0f50c06c3c3f37b9cf7d6021167ee1428f15e7e1e59ce` |
+| Application image | `95a4865487ff426f6e03e7ddd2bc4082224b4ca2317b654326e930d361e1117e` |
+| Local proxy image | `5813f7eb9b94fac4970f9f576695fe1ed1d53d41586fd3eaa350caf7c4627d9c` |
+
+The new image includes the [callable tool list](ASSISTED_DRAFTS.md#check-callable-tools-for-one-token). Use the [five-boot check](UPGRADE_DRILL.md#check-the-token-list-across-an-upgrade) to compare the stored choices with the older display before and after fallback. This is private preview evidence. No external registry or public installation was involved.
+
 ## Access review build · 2026-12-17
 
 Rebuild Core `05abf7a2e882b0f62f8660f5e8a3bb5dd4179f5c` from a clean checkout with the [retained Linux dependencies](#rebuild-with-retained-linux-dependencies) from the [migration correction](#native-migration-correction--2026-12-16). Two independent Linux amd64 rebuilds matched byte for byte. The verifier checked 316 committed files, 23 generated assets, the installer, Docker and OCI digests. It rejected a different base, an existing destination and changed dependency inputs.

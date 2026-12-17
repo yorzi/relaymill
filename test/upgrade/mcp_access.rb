@@ -3,8 +3,8 @@
 # Synthetic model records only. Never open an existing installation or start a listener.
 phase = ARGV.fetch(0)
 mode = ARGV.fetch(1)
-raise unless %w[legacy choices].include?(mode)
-choices = mode == "choices"
+raise unless %w[legacy choices tool-lists].include?(mode)
+choices = mode != "legacy"
 store = File.realpath(ENV.fetch("RELAYMILL_STORAGE_DIR"))
 raise unless %w[seed upgrade restart fallback reconciled].include?(phase) && ENV["RELAYMILL_PAUSE_DISPATCH"] == "1"
 packaged = ENV["RAILS_ENV"] == "production"
@@ -71,6 +71,35 @@ has_columns = choices || %w[upgrade restart].include?(phase)
   raise unless columns.map { |column| item[column] } == expected
   if item.is_a?(McpToken) && !item.revoked_at
     raise unless [ item.broadcast_allowed?(:submit), item.broadcast_allowed?(:schedule) ] == expected
+  end
+end
+
+# Compare the same pre-existing grants across the UI change. The old
+# snapshot has no method list and still contains the later-revoked app.
+if mode == "tool-lists"
+  upgraded = %w[upgrade restart].include?(phase)
+  tokens = McpToken.active.order(:id).to_a
+  raise unless tokens == (%w[restart reconciled].include?(phase) ? [ personal ] : [ personal, linked ])
+
+  tokens.each do |token|
+    options = token == personal ? %w[preview_broadcast_approval request_broadcast_approval] : %w[schedule_broadcast]
+    %w[en zh-CN].each do |locale|
+      html = I18n.with_locale(locale) do
+        McpTokensController.render(partial: "mcp_tokens/details", locals: { token: token })
+      end
+      raise if html.include?(token.token_digest)
+
+      page = Nokogiri::HTML5.fragment(html)
+      raise unless page.css(".mcp-operations .granted").one? && page.css(".mcp-operations .not-granted").one?
+      if upgraded
+        names = %w[workspace_summary suggest_email_draft] + options
+        raise unless page.css(".mcp-tools dt").map(&:text).sort == names.sort
+        title = locale == "en" ? "Available tools (#{names.size})" : "可调用的工具（#{names.size}）"
+        raise unless page.css(".mcp-tools summary").sole.text == title
+      else
+        raise unless page.css(".mcp-tools").empty?
+      end
+    end
   end
 end
 

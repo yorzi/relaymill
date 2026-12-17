@@ -144,6 +144,23 @@ On 2026-12-17 both paths passed all five phases with separate choices. The legac
 
 The drill knows which decisions the synthetic operator made. It does not discover or replay later changes automatically. Keep a restored instance isolated until an operator has reconciled the independent record of later decisions. A passing database comparison alone cannot authorize reopening access.
 
+### Check the token list across an upgrade
+
+Use the test runner containing this section. Prepare an [access review build](LOCAL_PREVIEW.md#access-review-build--2026-12-17) and a [callable tools build](LOCAL_PREVIEW.md#callable-tools-build--2026-12-17) on the same architecture. Check each archive against its recorded digest before loading the images locally. Run from Core with the locked Ruby dependencies and local Git history.
+
+```sh
+previous=sha256:57a8b3c1a5d7f97e835d55786dc45872ac6da9bc583aea6f81e7e1fb63730605
+candidate=sha256:95a4865487ff426f6e03e7ddd2bc4082224b4ca2317b654326e930d361e1117e
+bin/test-mcp-upgrade --tool-lists
+bin/test-mcp-upgrade --tool-lists --images "$previous" "$candidate"
+```
+
+1. Seed separate choices on `05abf7a2`. Keep the personal submission permission. The linked app has scheduling only. Verify both original operation summaries in English and Chinese.
+2. On upgrade, check four callable methods for the personal token and three for the app. Revoke the app grant and pending code, then sign out. Restart and verify only the personal token and its four methods remain.
+3. On fallback, open the untouched earlier copy. Both grants appear in the older display again. Keep dispatch paused. Repeat the known revocations and sign-out there. Boot once more and check the surviving personal choice.
+
+On 2026-12-17 the source and network-disabled image runs each passed five boots. Every boot checked integrity and foreign keys for all four databases. No broadcast, delivery or job was created. The source runs with no option and `--choices` also passed. The tool-list check renders token details inside Rails. It cannot discover missing revocations or replace a record of operator decisions.
+
 ## Limits for a real cutover
 
 The test deliberately assumes the later unsubscribe can be obtained independently and the original keys remain available. A snapshot alone cannot establish who unsubscribed or received a message after it was taken. The pipe is temporary test evidence. A production recovery needs a durable independent source of these events.
