@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261218-01 — Preserve SMTP submission results when closing the connection fails
+
+[Repeat the loopback relay checks](SMTP_QUALIFICATION.md#check-the-message-result-when-quit-fails). A closing failure preserves the submission outcome and its retry evidence. The regression tests also check attribution and repeated jobs.
+
 ### WORK-20261217-18 — Reopen a stopped queue on both sides of an image upgrade
 
 [Run the six isolated boots](UPGRADE_DRILL.md#carry-a-stopped-queue-between-two-images) with the [verified Linux images](LOCAL_PREVIEW.md#stopped-queue-build--2026-12-17). Job, ready and claimed rows matched before and after reversing and reapplying the index. The same pair passed the permission fallback rehearsal.

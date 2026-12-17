@@ -15,9 +15,10 @@ end)
 class LocalSmtp
   attr_reader :recipient, :sender, :message, :authenticated, :connections
 
-  def initialize(config, reply: :accept)
+  def initialize(config, reply: :accept, quit: :normal)
     @config = config
     @reply = reply
+    @quit = quit
     @connections = 0
     @context = OpenSSL::SSL::SSLContext.new
     @context.key = OpenSSL::PKey::EC.generate("prime256v1")
@@ -106,10 +107,19 @@ class LocalSmtp
     return if @reply == :drop
     return tls.gets if @reply == :timeout
 
-    tls.write({ reject: "550 Refused\r\n", temporary: "451 Please try later\r\n" }.fetch(@reply, "250 Accepted\r\n"))
+    replies = { reject: "550 Refused\r\n", temporary: "451 Please try later\r\n", unexpected: "399 Unexpected\r\n" }
+    tls.write(replies.fetch(@reply, "250 Accepted\r\n"))
     return if @reply == :quit_drop
+    if @quit == :normal
+      tls.write("221 Bye\r\n") if tls.gets == "QUIT\r\n"
+      return
+    end
 
-    tls.write("221 Bye\r\n") if tls.gets == "QUIT\r\n"
+    expect(tls, "QUIT")
+    return if @quit == :disconnect
+
+    raise "Unexpected closing response" unless @quit == :temporary
+    tls.write("451 Closing failure\r\n")
   rescue OpenSSL::SSL::SSLError
     raise unless @reply == :wrong_host
   ensure

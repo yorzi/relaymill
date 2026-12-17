@@ -34,23 +34,28 @@ module RelayMill
         return :configuration if message.dig(:subject, :data).match?(/[[:cntrl:]]/)
 
         encoded = encode(account, recipient, message)
-        accepted = false
+        # Net::SMTP sends QUIT in ensure. A second error there must not
+        # replace the reply to the message or supply evidence for a retry.
+        result = nil
         settings.connect do |smtp|
-          accepted = smtp.send_message(encoded, account.from_address, recipient).status == "250"
-        rescue Net::SMTPServerBusy => error
-          # Record a temporary refusal during message submission only. A
-          # greeting, authentication or QUIT error cannot qualify a retry.
-          code = error.response&.status
-          yield "SMTP-#{code}" if block_given? && %w[450 451 452].include?(code)
-          raise
+          result = :unknown
+          result = :smtp_accepted if smtp.send_message(encoded, account.from_address, recipient).status == "250"
+        rescue Net::SMTPUnknownError
+          result = :unknown
+        rescue Net::SMTPError => error
+          result = :smtp_rejected
+          if error.is_a?(Net::SMTPServerBusy) && block_given?
+            code = error.response&.status
+            yield "SMTP-#{code}" if %w[450 451 452].include?(code)
+          end
         end
-        accepted ? :smtp_accepted : :unknown
+        result || :unknown
       rescue ActiveRecord::Encryption::Errors::Base
         :configuration
       rescue Net::SMTPUnknownError, IOError, SystemCallError, Timeout::Error, OpenSSL::SSL::SSLError
-        accepted ? :smtp_accepted : :unknown
+        result || :unknown
       rescue Net::SMTPError
-        accepted ? :smtp_accepted : :smtp_rejected
+        result || :smtp_rejected
       end
       private_class_method :submit
 

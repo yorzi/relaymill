@@ -34,6 +34,21 @@ The relay must handle signing. Perform the [received-header check](SES_QUALIFICA
 
 Select the address marked **SMTP** in a draft, save it and review the submitted identity, footer and scheduled time. The worker checks the approved configuration and current permission again before writing an uncertain attempt. Only a final 250 response after the message body records acceptance. A later disconnect during QUIT keeps that result. A disconnect or timeout while waiting for the message result stays unknown. Review uncertain attempts with the provider before considering another send. Neither unknown nor rejected submissions are automatically retried.
 
+## Check the message result when QUIT fails
+
+WORK-20261218-01 · FR-07 partial · IMPLEMENTATION_BUG. A second error during QUIT used to hide a definitive DATA refusal or turn an unrecognized reply into a failure. This could hide an eligible operator retry or misstate an uncertain submission. The sender now preserves the message result before closing the connection. The retry policy is unchanged.
+
+Use private, disposable test storage with database overrides unset. Prepare it with `RAILS_ENV=test bin/rails db:prepare`. Run `bin/rails test test/marketing_delivery_test.rb -n /SMTP_QUIT/` and then `bin/rails test`. The test client uses a synthetic loopback TLS relay. Run each ordinary job twice and check the single recorded attempt before any explicit retry.
+
+| DATA reply | QUIT outcome | Expected record |
+|---|---|---|
+| 451 | Disconnect | Failed with `SMTP-451`. One operator-authorized retry links to the original attempt and operator. |
+| 250 on that retry | 451 | Accepted by provider. No rejection code or further retry. |
+| 550 | Disconnect | Failed with no retry code. |
+| Unrecognized 399 | 451 | Unknown. No rejection code or retry. |
+
+On Cloud Linux amd64 with Ruby 4.0.10 the original sender failed all three cases. The fix passed 3 tests with 27 assertions. The full Core suite passed 407 tests with 8,592 assertions, no skips. External relay behavior, signing and inbox delivery still require a controlled trial. Reconcile existing unknowns separately. This change does not rewrite earlier attempts.
+
 ## Verification and rollback
 
 Run `bin/rails test test/smtp_channel_test.rb test/marketing_delivery_test.rb test/ses_channel_test.rb test/ses_setup_test_email_test.rb` with disposable test storage. The SMTP fixture binds only to loopback, trusts a disposable certificate in that client, and captures synthetic envelopes and MIME. With assets built, run `bin/test-browser-s0 --ses-channel` to check activation and switching providers for the same sender.

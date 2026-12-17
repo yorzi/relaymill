@@ -1088,6 +1088,50 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_requested :post, ENDPOINT, times: 2
   end
 
+  test "SMTP QUIT disconnect does not erase a temporary DATA refusal or authorize a second job" do
+    use_smtp
+    prepare_delivery
+    server = LocalSmtp.new(@smtp, reply: :temporary, quit: :disconnect).run { 2.times { submit } }
+    assert_equal 1, server.connections
+    @attempt = @delivery.reload.delivery_attempt
+    assert_equal "failed", @delivery.status
+    assert_equal "SMTP-451", @attempt.rejection_code
+    assert @attempt.confirmed_rejection?
+    assert_equal 1, @delivery.delivery_attempts.count
+
+    LocalSmtp.new(@smtp, quit: :temporary).run { assert retry_rejected }
+    second = @delivery.reload.delivery_attempt
+    assert_equal [ @attempt.id, @user.id ], [ second.retry_of_id, second.authorized_by_id ]
+    assert_equal "provider_accepted", @delivery.status
+    assert_nil second.rejection_code
+    assert_nil retry_rejected
+    assert_equal 2, @delivery.delivery_attempts.count
+  end
+
+  test "SMTP QUIT disconnect preserves a permanent DATA refusal without offering retry" do
+    use_smtp(port: 465)
+    prepare_delivery
+    LocalSmtp.new(@smtp, reply: :reject, quit: :disconnect).run { 2.times { submit } }
+    @attempt = @delivery.reload.delivery_attempt
+    assert_equal "failed", @delivery.status
+    assert_equal "failed", @attempt.outcome
+    assert_nil @attempt.rejection_code
+    assert_nil retry_rejected
+    assert_equal 1, @delivery.delivery_attempts.count
+  end
+
+  test "SMTP QUIT refusal cannot turn an unexpected DATA response into a rejection" do
+    use_smtp
+    prepare_delivery
+    LocalSmtp.new(@smtp, reply: :unexpected, quit: :temporary).run { 2.times { submit } }
+    @attempt = @delivery.reload.delivery_attempt
+    assert_equal "unknown", @delivery.status
+    assert_equal "unknown", @attempt.outcome
+    assert_nil @attempt.rejection_code
+    assert_nil retry_rejected
+    assert_equal 1, @delivery.delivery_attempts.count
+  end
+
   test "SMTP temporary submission refusal permits one explicit retry and a timeout permits none" do
     use_smtp
     prepare_delivery
