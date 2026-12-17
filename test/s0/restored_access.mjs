@@ -35,6 +35,8 @@ try {
     await access.selectOption("write")
     assert.equal(await page.locator("main input[type=checkbox], .mcp-choices, .mcp-operations .granted").count(), 0)
     await access.selectOption("read")
+    await page.locator(".mcp-tools summary").press("Enter")
+    assert.deepEqual(await page.locator(".mcp-tools dt").allInnerTexts(), ["workspace_summary", "suggest_email_draft"])
     for (const width of [320, 360, 390, 768, 1280]) {
       await page.setViewportSize({ width, height: 820 })
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), title + " at " + width)

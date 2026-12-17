@@ -25,6 +25,14 @@ en:
     create: Create token
     active: My active tokens
     empty: You have no active tokens in this workspace.
+    tool_count: "Available tools (%{count})"
+    tool_scope: Your client may show extra tools. Each call is checked against this token’s permissions and your role.
+    tools:
+      workspace_summary: Count contacts, segments and broadcasts
+      suggest_email_draft: Suggest email copy for your review
+      preview_broadcast_approval: Check how many recipients qualify for a saved broadcast
+      request_broadcast_approval: Submit a saved broadcast for a person to review
+      schedule_broadcast: Queue a previously approved broadcast for its saved time
     expires: Expires
     revoke: "Revoke token #%{id}"
     revoked: "Token #%{id} revoked."
@@ -60,6 +68,14 @@ zh-CN:
     create: 创建令牌
     active: 我的有效令牌
     empty: 你在此工作区暂无有效令牌。
+    tool_count: "可调用的工具（%{count}）"
+    tool_scope: 客户端可能还会列出其他工具。每次调用都会重新核对令牌权限和你的角色。
+    tools:
+      workspace_summary: 查看联系人、分群和广播数量
+      suggest_email_draft: 提出邮件草稿建议，供你审阅
+      preview_broadcast_approval: 查看已保存广播中符合条件的收件人数
+      request_broadcast_approval: 将已保存的广播提交给人工审批
+      schedule_broadcast: 按已保存的时间将已批准的广播加入队列
     expires: 到期时间
     revoke: "撤销令牌 #%{id}"
     revoked: "已撤销令牌 #%{id}。"

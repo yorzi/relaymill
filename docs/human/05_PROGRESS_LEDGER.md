@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261217-09 — List the tools each token can call
+
+[Check effective access](ASSISTED_DRAFTS.md#check-callable-tools-for-one-token) on the one-time page and active list. Personal and OAuth checks cover independent options, changes in role and restored copies. Discovery and grant rules are unchanged.
+
 ### WORK-20261217-08 — Keep submission separate from scheduling across fallback
 
 [Rehearsed a selective revocation](UPGRADE_DRILL.md#keep-one-permission-during-fallback) on checkouts and in offline images. Both versions preserved the personal submission choice when the operator retired the app access, pending code and session. The [repeated Core build](LOCAL_PREVIEW.md#access-review-build--2026-12-17) also passed the earlier migration rehearsal.

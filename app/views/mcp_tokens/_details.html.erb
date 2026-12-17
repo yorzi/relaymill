@@ -23,4 +23,19 @@
 <% if token.writable? && !token.write_allowed? %>
   <p class="profile-context"><%= t("mcp_access.limited") %></p>
 <% end %>
+<% tools = callable_mcp_tools(token) %>
+<details class="mcp-tools">
+  <summary><%= t("mcp_access.tool_count", count: tools.size) %></summary>
+  <p class="profile-context"><%= t("mcp_access.tool_scope") %></p>
+  <% if tools.any? %>
+    <dl>
+      <% tools.each do |name| %>
+        <div>
+          <dt dir="ltr"><%= name %></dt>
+          <dd><%= t("mcp_access.tools.#{name}") %></dd>
+        </div>
+      <% end %>
+    </dl>
+  <% end %>
+</details>
 <p class="profile-context"><%= t("mcp_access.expires") %> <time datetime="<%= token.expires_at.utc.iso8601 %>"><%= token.expires_at.utc %></time></p>

@@ -137,8 +137,17 @@ try {
   await page.goto(origin)
   await page.getByRole("link", { name: "MCP 访问" }).press("Enter")
   await page.getByText("Studio Desktop · 本地工作台").waitFor()
-  await page.locator("li").getByText(/提交给人工审批/).waitFor()
+  await page.locator("li .mcp-operations").getByText(/提交给人工审批/).waitFor()
   assert.equal(await page.locator("li").getByText(/广播排期/).count(), 0)
+  await page.getByText("可调用的工具（4）", { exact: true }).press("Enter")
+  assert.deepEqual(await page.locator(".mcp-tools dt").allInnerTexts(), [
+    "workspace_summary", "suggest_email_draft", "preview_broadcast_approval", "request_broadcast_approval"
+  ])
+  for (const width of [320, 390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 844 })
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  }
+  console.log("PASS submission-only OAuth tool names fit four widths, scheduling absent")
   await page.getByRole("button", { name: /撤销令牌/ }).press("Enter")
   await page.getByText("你在此工作区暂无有效令牌。").waitFor()
   console.log("PASS S256 exchange, counts, personal suggestion with no broadcast, and Chinese revocation")

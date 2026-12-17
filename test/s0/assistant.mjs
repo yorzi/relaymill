@@ -11,7 +11,20 @@ try {
   page.setDefaultTimeout(6000)
   await page.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort())
   const click = name => page.getByRole("button", { name }).click()
-  const issued = async scheduling => {
+  const expandTools = async (root, locale, scheduling) => {
+    const tools = root.locator(".mcp-tools")
+    const expected = scheduling ? ["workspace_summary", "suggest_email_draft", "schedule_broadcast"] : ["workspace_summary"]
+    const summary = tools.locator("summary")
+    assert.equal(await summary.innerText(), locale === "en" ? `Available tools (${expected.length})` : `可调用的工具（${expected.length}）`)
+    assert(await tools.locator("dl").isHidden())
+    await summary.press("Enter")
+    await tools.locator("dl").waitFor()
+    assert.deepEqual(await tools.locator("dt").allInnerTexts(), expected)
+    assert.equal(await tools.locator("dd").count(), expected.length)
+    assert.equal(await tools.locator("dd").first().innerText(), locale === "en"
+      ? "Count contacts, segments and broadcasts" : "查看联系人、分群和广播数量")
+  }
+  const issued = async (locale, scheduling) => {
     // Never capture a screenshot while the one-time value is visible.
     const details = page.locator(".mcp-issued")
     await details.locator("time[datetime]").waitFor()
@@ -19,19 +32,21 @@ try {
     assert.equal(await details.locator(".not-granted").count(), scheduling ? 1 : 2)
     assert.equal(await details.locator(".granted").count(), scheduling ? 1 : 0)
     if (scheduling) await details.locator(".granted").filter({ hasText: /Granted · Schedule an approved/ }).waitFor()
+    await expandTools(details, locale, scheduling)
     for (const width of [320, 390, 768, 1280]) {
       await page.setViewportSize({ width, height: 844 })
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     }
     await page.setViewportSize({ width: 390, height: 844 })
   }
-  const accessList = async (locale, title, label) => {
+  const accessList = async (locale, title, label, scheduling) => {
     await page.getByRole("heading", { name: title, exact: true }).waitFor()
     assert.equal(await page.locator("html").getAttribute("lang"), locale)
     assert.equal(await page.title(), title + " · RelayMill")
     assert.equal(await page.getByLabel(label).inputValue(), "read")
     assert.equal(await page.locator("li time").count(), 1)
     assert.equal(await page.locator("main code").count(), 0)
+    await expandTools(page.locator("li"), locale, scheduling)
     for (const width of [320, 768, 1280]) {
       await page.setViewportSize({ width, height: 844 })
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
@@ -80,7 +95,7 @@ try {
   assert(!await submit.isChecked() && await schedule.isChecked())
   const workspace_id = Number(new URL(page.url()).pathname.split("/")[2])
   await click("Create token")
-  await issued(true)
+  await issued("en", true)
   const bearer = await page.locator("code").innerText()
   const call = async (name, args) => {
     const response = await fetch(origin + "/mcp", {
@@ -101,7 +116,7 @@ try {
   await page.getByLabel("Subject", { exact: true }).waitFor()
   assert.equal((await call("workspace_summary")).broadcasts, 1)
   await visit("MCP access")
-  await accessList("en", "MCP access", "Token access")
+  await accessList("en", "MCP access", "Token access", true)
   await page.locator("li").getByText(/Schedule an approved/).waitFor()
   assert.equal(await page.locator("li").getByText(/human approval/).count(), 0)
   assert.equal(await page.getByRole("button", { name: /Revoke token/ }).getAttribute("aria-describedby"), "schedule-reminder")
@@ -119,11 +134,11 @@ try {
   assert.equal(await page.getByRole("button", { name: "创建令牌" }).evaluate(el => el === document.activeElement), true)
   await page.keyboard.press("Enter")
   await page.getByRole("heading", { name: "请立即保存令牌" }).waitFor()
-  await issued(false)
+  await issued("zh-CN", false)
   assert.equal(await page.locator("html").getAttribute("lang"), "zh-CN")
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await page.getByRole("link", { name: "返回 MCP 访问" }).press("Enter")
-  await accessList("zh-CN", "MCP 访问", "令牌权限")
+  await accessList("zh-CN", "MCP 访问", "令牌权限", false)
   await page.getByText(/仅查看数量/).waitFor()
   assert.equal(await page.locator("#schedule-reminder").count(), 0)
   await page.getByRole("button", { name: /撤销令牌/ }).press("Enter")
@@ -140,6 +155,7 @@ try {
   console.log("PASS both schedule revocations linked to the workspace queue at 320 px, no link for read-only access")
   console.log("PASS bilingual access list at three widths and Chinese keyboard return to an empty list")
   console.log("PASS English schedule-only and Chinese read-only token summaries at four widths")
+  console.log("PASS keyboard tool lists on issuance and return, with only effective methods in each language")
   await page.goto(origin)
   await page.getByRole("button", { name: "English" }).press("Enter")
   await page.getByRole("link", { name: "Draft suggestions" }).waitFor()

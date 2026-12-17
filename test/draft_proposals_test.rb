@@ -55,6 +55,12 @@ class DraftProposalsTest < ActionDispatch::IntegrationTest
       assert_equal submit, token.broadcast_allowed?(:submit)
       assert_equal schedule, token.broadcast_allowed?(:schedule)
       assert_equal false, token.broadcast_allowed?(:approve)
+      expected = %w[workspace_summary suggest_email_draft]
+      expected += %w[preview_broadcast_approval request_broadcast_approval] if submit
+      expected << "schedule_broadcast" if schedule
+      assert_equal expected, css_select(".mcp-issued .mcp-tools dt").map(&:text)
+      assert_select ".mcp-tools summary", "Available tools (#{expected.size})"
+      assert_select ".mcp-tools dd", count: expected.size
     end
     assert_no_difference "McpToken.count" do
       [ { access: "read", broadcast_submission: "1" }, { access: "read", broadcast_scheduling: "1" },
@@ -66,6 +72,7 @@ class DraftProposalsTest < ActionDispatch::IntegrationTest
       get @tokens
       assert_select ".mcp-choices", count: 0
       assert_select "li", text: /suspends write permissions/, count: 4
+      assert_equal [ "workspace_summary" ] * 4, css_select("li .mcp-tools dt").map(&:text)
       assert McpToken.all.none? { |token| token.broadcast_allowed?(:submit) || token.broadcast_allowed?(:schedule) }
       post @tokens, params: { access: "write", broadcast_scheduling: "1", authenticity_token: @csrf }
       assert_response :not_found
@@ -111,6 +118,8 @@ class DraftProposalsTest < ActionDispatch::IntegrationTest
     assert_select "li", text: /仅查看数量/
     assert_select "li", text: /当前角色/
     assert_select "li .mcp-operations .unavailable", "已授权，当前不可用"
+    assert_select "li .mcp-tools summary", "可调用的工具（1）"
+    assert_select "li .mcp-tools dd", "查看联系人、分群和广播数量"
     assert_select "select[name=access] option[value=write]", count: 0
     @member.update!(role: "editor")
     get @tokens
@@ -118,6 +127,7 @@ class DraftProposalsTest < ActionDispatch::IntegrationTest
     assert_select "li", text: /当前角色/, count: 0
     assert_select "li .mcp-operations .granted", text: /已授权 · 按已保存的时间为已批准的广播排期/
     assert_select "li .mcp-operations .not-granted", "未授权"
+    assert_equal %w[workspace_summary suggest_email_draft schedule_broadcast], css_select("li .mcp-tools dt").map(&:text)
     assert_select "select[name=access] option[value=write]", "查看数量并提出草稿建议"
   end
 
@@ -139,6 +149,7 @@ class DraftProposalsTest < ActionDispatch::IntegrationTest
       assert_select "select[name=access][aria-describedby=access-limits] option[value=read]", count: 1
       assert_select ".mcp-choices", count: 0
       assert_select ".mcp-operations .unavailable", count: 2
+      assert_equal %w[workspace_summary suggest_email_draft], css_select("li .mcp-tools dt").map(&:text)
       assert_select ".mcp-operations .granted", count: 0
       assert_select "#schedule-reminder", count: 1
     end

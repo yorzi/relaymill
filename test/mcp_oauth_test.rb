@@ -97,6 +97,7 @@ class McpOauthTest < ActionDispatch::IntegrationTest
       get workspace_mcp_tokens_path(@editor.workspace)
       assert_select "li", text: /eligible count/, count: submit ? 1 : 0
       assert_select "li", text: /Schedule an approved/, count: schedule ? 1 : 0
+      assert_equal expected.sort, css_select("li .mcp-tools dt").map(&:text).sort
       assert_equal 200, revoke(@fields[:client_id]).status
       assert_equal 401, rpc("tools/list").status
     end
@@ -114,6 +115,7 @@ class McpOauthTest < ActionDispatch::IntegrationTest
     assert_equal %w[schedule_broadcast suggest_email_draft workspace_summary], result(rpc("tools/list"))["tools"].pluck("name").sort
     get workspace_mcp_tokens_path(@editor.workspace)
     assert_select "li .mcp-operations .unavailable", "Granted, currently unavailable"
+    assert_equal %w[workspace_summary suggest_email_draft schedule_broadcast], css_select("li .mcp-tools dt").map(&:text)
     assert_select "li .mcp-operations .granted", text: /Schedule an approved/
     assert_select "li .mcp-operations dd", text: /eligible count/, count: 0
     assert_equal 200, revoke(@fields[:client_id]).status
@@ -134,6 +136,13 @@ class McpOauthTest < ActionDispatch::IntegrationTest
     assert_equal %w[schedule_broadcast suggest_email_draft workspace_summary], result(rpc("tools/list"))["tools"].pluck("name").sort
     get workspace_mcp_tokens_path(@editor.workspace)
     assert_select "li strong", text: /Suggest drafts$/
+    assert_equal %w[suggest_email_draft schedule_broadcast], css_select("li .mcp-tools dt").map(&:text)
+    @editor.update!(role: "viewer")
+    get workspace_mcp_tokens_path(@editor.workspace)
+    assert_select "li .mcp-tools dt", count: 0
+    assert_select "li .mcp-tools summary", "Available tools (0)"
+    @editor.update!(role: "editor")
+    get workspace_mcp_tokens_path(@editor.workspace)
     assert_select "li strong", text: /only/, count: 0
     assert_select "li .mcp-operations .granted", text: /Schedule an approved/
   end

@@ -62,6 +62,23 @@ Use isolated test storage and compiled assets. Run `bin/rails test test/draft_pr
 
 On 2026-12-17, three regression checks reproduced the unclear status or base label before the fix. Chromium checked the English personal token with scheduling as its only optional operation and the Chinese counts-only token at 320, 390, 768 and 1280 pixels. Both fit without horizontal scrolling. Keyboard navigation, the separate native consent test and the bilingual token list passed. The [five focused files](#check-simultaneous-submission-and-scheduling-requests) passed with 51 tests and 1,296 assertions. The full suite passed with 397 tests and 8,403 assertions. Its log check covered 189 synthetic values across 26 categories. This is source-host evidence. Installed releases retain their own screens.
 
+### Check callable tools for one token
+
+On the save page or under **MCP access → My active tokens**, expand **Available tools**. Match the method names to the client you connected. Refresh the page after a role change. The client may discover both default methods even when the token can use only one. Each request still needs the right workspace, permissions and inputs.
+
+| When access is effective | Methods shown |
+|---|---|
+| Counts | `workspace_summary` |
+| Draft suggestions | `suggest_email_draft` |
+| Submission | `preview_broadcast_approval` and `request_broadcast_approval` |
+| Scheduling | `schedule_broadcast` |
+
+For example, a write-only OAuth grant with scheduling has two methods. If the member becomes a viewer, the count drops to zero. A restored review hides the submission and scheduling methods even for a member who originally selected both. No method can approve a broadcast.
+
+With compiled test assets and isolated storage, run `bin/rails test test/draft_proposals_test.rb test/mcp_oauth_test.rb test/mcp_broadcast_test.rb test/workspace_guide_test.rb test/mcp_consent_test.rb test/mcp_choice_migration_test.rb`. Run `bundle exec bin/test-browser-s0` separately with `--assistant`, `--mcp-consent` and `--restored-access`. Use the keyboard to expand the list. Check method names, the translated descriptions and page width. Keep the one-time value out of screenshots.
+
+On 2026-12-17, nine checks failed on the previous screens. After the change, all 59 focused tests passed with 1,520 assertions. Chromium verified personal grants at issuance and on return, a submission-only optional choice in OAuth, and the two default methods on a restored review. English and Chinese pages fit at 320 pixels. The source suite passed with 400 tests and 8,516 assertions, including log checks for 195 synthetic values in 26 categories. This check did not rebuild an installer.
+
 ### Review MCP access on a restored copy
 
 Use **MCP access** in the workspace you are reviewing. A restored copy allows counts and permitted draft suggestions. It hides both optional email operations. Existing grants for submission or scheduling appear as unavailable. Revoking a token on this copy affects only this copy. To remove access on the original instance, use the original instance's MCP page. [Check existing schedules separately](#check-saved-schedules-after-revoking-access).

@@ -129,11 +129,17 @@
 .mcp-choices:disabled label { color: #54645f; }
 .mcp-choices #broadcast-impact { font-size: .95rem; color: #78371b; }
 .mcp-access li { border-top: 1px solid #cedbd5; padding-block: 1rem; }
-.mcp-access li > div { flex: 1 1 18rem; }
+.mcp-access li > div { flex: 1 1 18rem; min-width: 0; }
 .mcp-access li form { margin: 0; }
 .mcp-access li button { color: #87341e; min-height: 2.75rem; }
 .mcp-issued { margin-block: 1rem; border-block: 1px solid #cedbd5; padding-block: 1rem; overflow-wrap: anywhere; }
 .mcp-issued > p:first-child { margin-bottom: .5rem; }
+.mcp-tools { overflow-wrap: anywhere; font-size: .95rem; }
+.mcp-tools summary { width: fit-content; padding-block: .7rem; min-height: 2.75rem; font-weight: 600; color: #155843; cursor: pointer; }
+.mcp-tools summary:focus-visible { outline: 3px solid #075985; outline-offset: 2px; }
+.mcp-tools dl { margin-block: .5rem 1rem; border-left: 3px solid #cedbd5; padding-inline-start: .8rem; }
+.mcp-tools dl > div + div { margin-top: .6rem; }
+.mcp-tools dt { font-family: ui-monospace, monospace; font-weight: 600; }
 .mcp-operations { margin-top: .5rem; font-size: .95rem; }
 .mcp-operations > div { display: flex; flex-wrap: wrap; gap: .15rem .75rem; padding-block: .2rem; }
 .mcp-operations dt { flex: 0 0 9rem; font-weight: 600; }
