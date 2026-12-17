@@ -92,6 +92,16 @@ The job checks the pause after each submission so the batch reader can stop befo
 
 WORK-20261218-03 · FR-07-AC-02 and NFR-05 partial. On Cloud Linux amd64 with Ruby 4.0.10, the previous job loaded two pages under this pause. The new job loaded one. The focused case passed 17 assertions. The marketing file passed 71 tests and 1,114 assertions. The full suite passed 412 tests and 8,665 assertions, with no failures, errors or skips. Both changed Ruby files passed RuboCop. No live provider was contacted.
 
+## Interrupt one of two workers on the same page
+
+Use disposable test storage and the same locked bundle for all processes. Run `bin/rails test test/marketing_delivery_test.rb -n /two_processes_sharing/`. The fixture starts two Ruby processes against the same test database. It passes synthetic settings over private sockets, disables network access through WebMock and intercepts each SES request.
+
+1. Queue 52 synthetic recipients. Hold both workers after reading the first page, then allow each to claim in turn. Check that the two requests refer to different recipients. The first durable claim leaves 51 ready rows. The second leaves 50. Neither attempt has a local result yet.
+2. Interrupt the first process at its intercepted request. Accept the second submission and pause that worker. Keep the remaining 50 rows ready. Apply a withdrawal at position 51 while the test supervisor is paused.
+3. Resume in the supervisor and run the job twice. Expect 49 further requests. Across all processes, check 51 attempts for 51 distinct deliveries, 50 acceptances, one suppression and the original unknown attempt without a response. An empty ready queue does not resolve that unknown result.
+
+WORK-20261218-04 · FR-07-AC-02 and NFR-05 partial. Cloud Linux amd64 with Ruby 4.0.10. The initial supervisor reused a cached count across a child commit. Reading the pending counts without the local query cache gave 51 then 50. Three seeds passed 20 assertions each. The marketing file passed 72 tests and 1,134 assertions. The full suite passed 413 tests and 8,685 assertions without failures, errors or skips. RuboCop passed both Ruby files. The test controls the order of overlapping scans. It does not measure sustained contention, configuration propagation or actual provider acceptance.
+
 ## Before a live trial
 
 1. Record the approved workspace, sender identity and domain, region, configuration set, isolated test recipients, message count, budget and trial window. Any external submission needs explicit authorization. Confirm control of the recipient mailboxes and exclude customer audiences.

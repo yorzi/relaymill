@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S3 · FR-07-AC-02 and NFR-05 partial · competing scans | [Read the same first page in two processes](../human/SES_QUALIFICATION.md#interrupt-one-of-two-workers-on-the-same-page) and interrupt the first at submission. | The second worker claimed another recipient. Resuming preserved the first unknown result and respected the withdrawal. All 51 attempts belonged to different deliveries. |
 | S3 · FR-07-AC-02 and NFR-05 partial · paused backlog | [Pause during an intercepted submission](../human/SES_QUALIFICATION.md#pause-a-submission-scan-with-a-backlog) and withdraw a reader on the next page. | A paused worker read one page. On resume it skipped the withdrawal and kept the original unknown attempt. The other 50 synthetic submissions were accepted. |
 | S3 · FR-07-AC-02 and NFR-05 partial · paused reports | [Check refusal, acceptance and uncertainty on a paused host](../human/SMTP_QUALIFICATION.md#review-refusals-while-dispatch-is-paused). | PASS · CLOUD · WORK-20261218-02 · Both languages explain the pause. A previously opened form added no attempt. Four cases with a loopback relay and intercepted SES. |
 | S3 · FR-07 partial · SMTP closing errors | [Check the DATA reply across a failed QUIT](../human/SMTP_QUALIFICATION.md#check-the-message-result-when-quit-fails). | PASS · CLOUD · WORK-20261218-01 · Synthetic STARTTLS and implicit TLS. The temporary refusal allowed an explicit, attributed retry. Permanent refusal and unknown outcome stayed ineligible. |

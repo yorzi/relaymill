@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261218-04 — Check overlapping submission workers across interruption and pause
+
+[Read one backlog with two Rails processes](SES_QUALIFICATION.md#interrupt-one-of-two-workers-on-the-same-page). Both saw the first page before either claimed a delivery. An interrupted attempt stayed unknown and a withdrawal on the next page suppressed the pending submission.
+
 ### WORK-20261218-03 — Stop reading the submission backlog when dispatch pauses
 
 [Pause the first of 52 intercepted submissions](SES_QUALIFICATION.md#pause-a-submission-scan-with-a-backlog) and check the queue before and after resuming. The worker stopped after one page, respected a later withdrawal and left the uncertain attempt untouched.

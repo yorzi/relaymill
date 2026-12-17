@@ -5,6 +5,7 @@ require "webmock/minitest"
 require "open3"
 require_relative "support/local_smtp"
 require_relative "support/signed_notification"
+require_relative "support/submission_worker"
 
 class MarketingDeliveryTest < ActionDispatch::IntegrationTest
   self.use_transactional_tests = false
@@ -1545,6 +1546,57 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
       assert_select "#delivery-report article", count: 2
     end
     assert_not_requested :post, ENDPOINT
+  end
+
+  test "two processes sharing a backlog keep an interrupted attempt unknown across pause and resume" do
+    51.times { |index| add_sample(index) }
+    schedule_broadcast
+    DispatchScheduledBroadcastsJob.perform_now
+    rows = @broadcast.deliveries.order(:id).to_a
+    assert_equal 52, rows.size
+    first, second = rows
+    withdrawn = ChannelIdentity.find(rows.fetch(50).channel_identity_id)
+
+    # The parent cannot invalidate its SQL cache when either child commits.
+    pending = -> { Delivery.uncached { @broadcast.deliveries.ready_for_submission.count } }
+    SubmissionWorker.open(@account, @settings) do |one|
+      SubmissionWorker.open(@account, @settings) do |two|
+        one.wait_for("page")
+        two.wait_for("page")
+        one.release(:claim)
+        one.wait_for("attempt #{first.id}")
+        assert_equal 51, pending.call
+        two.release(:claim)
+        two.wait_for("attempt #{second.id}")
+        assert_equal 50, pending.call
+        [ first, second ].each do |row|
+          assert_equal "unknown", row.reload.status
+          assert_nil row.delivery_attempts.sole.responded_at
+        end
+        one.finish(:interrupt)
+        two.finish(:accept_and_pause)
+      end
+    end
+
+    assert_equal "provider_accepted", second.reload.status
+    with_dispatch_pause do
+      submit
+      assert_equal 50, pending.call
+      TopicUnsubscribe.record!(TopicUnsubscribe.resolve(TopicUnsubscribe.issue(withdrawn, topic: "notes")))
+    end
+    stub_request(:post, ENDPOINT).to_return do
+      { body: { MessageId: SecureRandom.uuid }.to_json }
+    end
+    2.times { submit }
+    assert_equal "unknown", first.reload.status
+    assert_nil first.delivery_attempts.sole.responded_at
+    assert_equal "unsubscribed", rows.fetch(50).reload.suppression_reason
+    assert_equal 50, @broadcast.deliveries.where(status: "provider_accepted").count
+    attempts = DeliveryAttempt.where(delivery_id: rows.map(&:id))
+    assert_equal 51, attempts.count
+    assert_equal 51, attempts.distinct.count(:delivery_id)
+    assert_empty @broadcast.deliveries.ready_for_submission
+    assert_requested :post, ENDPOINT, times: 49
   end
 
   test "a pause during submission stops the backlog scan and leaves uncertainty alone on resume" do
