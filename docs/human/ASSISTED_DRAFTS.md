@@ -62,6 +62,14 @@ Use isolated test storage and compiled assets. Run `bin/rails test test/draft_pr
 
 On 2026-12-17, three regression checks reproduced the unclear status or base label before the fix. Chromium checked the English personal token with scheduling as its only optional operation and the Chinese counts-only token at 320, 390, 768 and 1280 pixels. Both fit without horizontal scrolling. Keyboard navigation, the separate native consent test and the bilingual token list passed. The [five focused files](#check-simultaneous-submission-and-scheduling-requests) passed with 51 tests and 1,296 assertions. The full suite passed with 397 tests and 8,403 assertions. Its log check covered 189 synthetic values across 26 categories. This is source-host evidence. Installed releases retain their own screens.
 
+### Review MCP access on a restored copy
+
+Use **MCP access** in the workspace you are reviewing. A restored copy allows counts and permitted draft suggestions. It hides both optional email operations. Existing grants for submission or scheduling appear as unavailable. Revoking a token on this copy affects only this copy. To remove access on the original instance, use the original instance's MCP page. [Check existing schedules separately](#check-saved-schedules-after-revoking-access).
+
+To reproduce with synthetic data, use the [isolated test setup](../../RE_ENTRY.md) and compiled browser assets. Run `bin/rails test test/draft_proposals_test.rb test/mcp_oauth_test.rb test/mcp_broadcast_test.rb test/workspace_guide_test.rb test/mcp_consent_test.rb`. Then run `bundle exec bin/test-browser-s0 --restored-access`. The browser fixture starts with a personal grant in a temporary database, pauses dispatch and enters review mode. It never submits the token form or revokes the grant. Check the English and Chinese explanation, both unavailable states, the empty waiting list link and widths from 320 to 1280 pixels. The integration test also compares ordinary paused access with review mode.
+
+On 2026-12-17 the initial page check reproduced the ordinary dispatch guidance on a review copy. The focused suite passed 55 tests and 1,454 assertions. The full Rails run passed 400 tests and 8,483 assertions. Chromium passed `--restored-access`, `--workspace-guide`, `--assistant` and `--mcp-consent`. This evidence covers the source checkout. Test a newly built archive separately.
+
 ### Check saved schedules after revoking access
 
 If you belong to more than one workspace, select the workspace you authorized on the home page. Choosing a workspace in the OAuth form does not switch the website to that workspace.

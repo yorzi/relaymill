@@ -121,6 +121,39 @@ class DraftProposalsTest < ActionDispatch::IntegrationTest
     assert_select "select[name=access] option[value=write]", "查看数量并提出草稿建议"
   end
 
+  test "the restored access page explains unavailable operations and local revocation in both languages" do
+    original = ENV["RELAYMILL_RESTORE_REVIEW"]
+    pause = ENV["RELAYMILL_PAUSE_DISPATCH"]
+    McpToken.issue!(@member, writable: true, broadcast_submission: true, broadcast_scheduling: true)
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = "1"
+    ENV["RELAYMILL_RESTORE_REVIEW"] = "1"
+    {
+      "en" => [ /cannot submit broadcasts for review or schedule them/, /Revoking a token here affects only this copy/ ],
+      "zh-CN" => [ /不能提审或排期/, /在这里撤销令牌只对当前副本生效/ ]
+    }.each do |locale, messages|
+      @user.update!(locale:)
+      get @tokens
+      assert_response :ok
+      assert_select ".restore-review", count: 1
+      messages.each { |text| assert_select "#access-limits", text: }
+      assert_select "select[name=access][aria-describedby=access-limits] option[value=read]", count: 1
+      assert_select ".mcp-choices", count: 0
+      assert_select ".mcp-operations .unavailable", count: 2
+      assert_select ".mcp-operations .granted", count: 0
+      assert_select "#schedule-reminder", count: 1
+    end
+
+    ENV.delete("RELAYMILL_RESTORE_REVIEW")
+    get @tokens
+    assert_select ".restore-review", count: 0
+    assert_select "#access-limits", text: I18n.t("mcp_access.limits", locale: "zh-CN")
+    assert_select ".mcp-choices input[type=checkbox]", count: 2
+    assert_select ".mcp-operations .granted", count: 2
+  ensure
+    ENV["RELAYMILL_RESTORE_REVIEW"] = original
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = pause
+  end
+
   test "the personal access pages keep the workspace language and show the next step" do
     @user.update!(locale: "zh-CN")
     get @tokens

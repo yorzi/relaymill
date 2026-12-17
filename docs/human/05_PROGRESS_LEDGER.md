@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261217-06 — Explain MCP permissions on a restored copy
+
+The [restored access page](ASSISTED_DRAFTS.md#review-mcp-access-on-a-restored-copy) explains why submission and scheduling are unavailable and where to revoke access on the original instance. Checked English and Chinese, existing grants, five widths and keyboard navigation. The change leaves token permissions and the original workspace unchanged.
+
 ### WORK-20261217-05 — Rebuild the private preview from a verified dependency archive
 
 Added an [offline build path](LOCAL_PREVIEW.md#rebuild-with-retained-linux-dependencies) for an unchanged Linux amd64 dependency set. [Two builds matched](LOCAL_PREVIEW.md#retained-dependency-build--2026-12-17), and the fresh installation passed the browser and store checks after a disk space failure on the first attempt. The full build remains available for dependency changes.

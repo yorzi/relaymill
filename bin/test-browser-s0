@@ -8,6 +8,7 @@ Dir.chdir(File.expand_path("..", __dir__))
 browser = case ARGV
 when [] then [ "node", "test/s0/asset_navigation.mjs" ]
 when %w[--model-settings], %w[--model-settings-zh] then [ "node", "test/s0/model_settings.mjs", ARGV.first ]
+when [ "--restored-access" ] then [ "node", "test/s0/restored_access.mjs" ]
 when [ "--workspace-guide" ] then [ "node", "test/s0/workspace_guide.mjs" ]
 when [ "--first-broadcast" ] then [ "node", "test/s0/first_broadcast.mjs" ]
 when [ "--ses-channel" ], [ "--ses-channel-zh" ] then [ "node", "test/s0/ses_channel.mjs", ARGV.first ]
@@ -28,10 +29,10 @@ when [ "--post-send-review" ], [ "--post-send-review-zh" ] then [ "node", "test/
 when [ "--mcp-consent" ] then [ "node", "test/s0/mcp_consent.mjs" ]
 when [ "--assistant" ] then [ "node", "test/s0/assistant.mjs" ]
 when [ "--ios-safari" ] then [ RbConfig.ruby, "test/s0/ios_navigation.rb" ]
-else abort "Usage: bin/test-browser-s0 [--first-broadcast | --model-settings | --model-settings-zh | --workspace-guide | --ios-safari | --ses-channel | --ses-channel-zh | --contacts | --contacts-zh | --permissions-zh | --password-recovery | --password-recovery-zh | --unsubscribe | --broadcast-draft | --segments | --segments-zh | --segment-ai | --segment-ai-zh | --approval | --marketing | --retry-delivery | --admin-resources | --contact-import | --contact-export-zh | --steps | --steps-zh | --sequence | --sequence-zh | --assistant | --mcp-consent | --post-send-review | --post-send-review-zh]"
+else abort "Usage: bin/test-browser-s0 [--first-broadcast | --model-settings | --model-settings-zh | --restored-access | --workspace-guide | --ios-safari | --ses-channel | --ses-channel-zh | --contacts | --contacts-zh | --permissions-zh | --password-recovery | --password-recovery-zh | --unsubscribe | --broadcast-draft | --segments | --segments-zh | --segment-ai | --segment-ai-zh | --approval | --marketing | --retry-delivery | --admin-resources | --contact-import | --contact-export-zh | --steps | --steps-zh | --sequence | --sequence-zh | --assistant | --mcp-consent | --post-send-review | --post-send-review-zh]"
 end
 ENV["RAILS_ENV"] = "test"
-ENV["RELAYMILL_PAUSE_DISPATCH"] = "1" if ARGV == [ "--workspace-guide" ]
+ENV["RELAYMILL_PAUSE_DISPATCH"] = "1" if %w[--workspace-guide --restored-access].include?(ARGV.first)
 ENV["RELAYMILL_BROWSER_PASSWORD"] = SecureRandom.hex(32)
 %w[DATABASE_URL PRIMARY_DATABASE_URL QUEUE_DATABASE_URL CACHE_DATABASE_URL CABLE_DATABASE_URL SCHEMA].each { |key| ENV.delete(key) }
 
@@ -51,6 +52,11 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
   else
     InstanceBootstrap.claim!(token: InstanceBootstrap.issue!, email_address: "operator@example.test",
       password: ENV.fetch("RELAYMILL_BROWSER_PASSWORD"), workspace_name: "Workspace")
+  end
+  if ARGV == [ "--restored-access" ]
+    # Model an existing personal grant in the temporary database before review starts.
+    McpToken.issue!(Membership.sole, writable: true, broadcast_submission: true, broadcast_scheduling: true)
+    ENV["RELAYMILL_RESTORE_REVIEW"] = "1"
   end
   require "puma"
 
@@ -338,6 +344,12 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
     abort "Unexpected account language" unless User.sole.locale == (ARGV.first.end_with?("-zh") ? "zh-CN" : "en")
     abort "Unexpected profile writes" unless Contact.sole.tags == [ "Studio, weekly", "试读" ] && ChannelIdentity.count == 3 &&
       !ChannelIdentity.exists?(subscribed: true) && MarketingPermission.none? && Delivery.none? && DeliveryAttempt.none?
+  end
+  if ARGV == [ "--restored-access" ]
+    grant = McpToken.sole
+    abort "Unexpected restored access change" unless grant.broadcast_submission? && grant.broadcast_scheduling? &&
+      grant.revoked_at.nil? && !grant.broadcast_allowed?(:submit) && !grant.broadcast_allowed?(:schedule) &&
+      Broadcast.none? && BroadcastApproval.none? && Delivery.none? && DeliveryAttempt.none?
   end
   if ARGV == [ "--workspace-guide" ]
     abort "Unexpected trial writes" unless User.sole.locale == "en" && Contact.count.zero? && Broadcast.count == 1 &&

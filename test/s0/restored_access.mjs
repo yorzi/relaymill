@@ -1,0 +1,51 @@
+import assert from "node:assert/strict"
+import { chromium } from "playwright"
+
+const origin = process.env.RELAYMILL_BROWSER_ORIGIN
+assert.equal(new URL(origin).hostname, "127.0.0.1")
+const browser = await chromium.launch()
+try {
+  const page = await browser.newPage()
+  page.setDefaultTimeout(8000)
+  let external = 0
+  await page.route("**/*", route => {
+    if (new URL(route.request().url()).origin === origin) return route.continue()
+    external++
+    return route.abort()
+  })
+  const link = name => page.getByRole("link", { name, exact: true })
+  await page.goto(origin)
+  await page.getByLabel("Email", { exact: true }).fill("operator@example.test")
+  await page.getByLabel("Password", { exact: true }).fill(process.env.RELAYMILL_BROWSER_PASSWORD)
+  await page.getByRole("button", { name: "Sign in" }).press("Enter")
+
+  for (const [title, label, note, grant, review] of [
+    ["MCP access", "Token access", "Revoking a token here affects only this copy.", "Granted, currently unavailable", "Restored copy"],
+    ["MCP 访问", "令牌权限", "在这里撤销令牌只对当前副本生效。", "已授权，当前不可用", "恢复副本"]
+  ]) {
+    if (title === "MCP 访问") await page.getByRole("button", { name: "简体中文", exact: true }).press("Enter")
+    await link(title).press("Enter")
+    await page.getByRole("heading", { name: title, exact: true }).waitFor()
+    await page.locator(".restore-review").getByText(review, { exact: true }).waitFor()
+    const access = page.getByLabel(label, { exact: true })
+    assert((await access.getAttribute("aria-describedby")).split(" ").includes("access-limits"))
+    assert((await page.locator("#access-limits").innerText()).includes(note))
+    assert.equal(await page.locator(".mcp-operations").getByText(grant, { exact: true }).count(), 2)
+    assert.equal(await access.inputValue(), "read")
+    await access.selectOption("write")
+    assert.equal(await page.locator("main input[type=checkbox], .mcp-choices, .mcp-operations .granted").count(), 0)
+    await access.selectOption("read")
+    for (const width of [320, 360, 390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 820 })
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), title + " at " + width)
+    }
+    await page.locator("#schedule-reminder a").press("Enter")
+    await page.locator("#scheduled-broadcasts").waitFor()
+    assert.equal(new URL(page.url()).hash, "#scheduled-broadcasts")
+    await page.goto(origin)
+    console.log("PASS", title, "restored grant unavailable, copy-only revocation and waiting schedule link at five widths")
+  }
+  assert.equal(external, 0)
+} finally {
+  await browser.close()
+}
