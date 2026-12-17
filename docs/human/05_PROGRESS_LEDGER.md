@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261217-16 — Rehearse the packaged queue upgrade
+
+[Rebuild and check the Linux archive](LOCAL_PREVIEW.md#queue-and-installer-build--2026-12-17). The two copies matched. The network-isolated upgrade and restart kept the waiting job. The previous version restored both withdrawals with an empty queue.
+
 ### WORK-20261217-15 — Index open jobs by class and concurrency key
 
 [Exercise a fresh queue, upgrade twice, reverse and reapply](UPGRADE_DRILL.md#check-the-open-job-index). The query used the new partial index. All five job records and their ready and claimed rows remained unchanged. Three concurrent storage checks passed. Only disposable test stores were used.

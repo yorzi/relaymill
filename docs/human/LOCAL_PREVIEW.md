@@ -265,6 +265,18 @@ In a fresh checkout with no local instance, install the locked npm packages and 
 
 On 2026-12-13 the local run used Docker Engine 29.5.3, Compose 5.1.4, Ruby 4.0.10 on Linux ARM64 and Caddy 2.11.9. With base images and dependency layers cached, the script reached its first verified HTTPS 200 in 5 seconds with empty application storage and 4 seconds on repeat. Timing ends before operator creation. The initial build needed an explicit npx executable. The separate proxy network and Unix socket allowed the loopback port to work while keeping Rails on an internal network. A cold VPS install, a public certificate, external mail and hosted AI remain unmeasured.
 
+## Queue and installer build · 2026-12-17
+
+Rebuild `9b5260a17c7cf9ca6530a9f9ccdc7d420fbd7ef4` twice using the [retained Linux dependencies](#rebuild-with-retained-linux-dependencies) on Linux amd64. The two private archives matched byte for byte. The independent check covered 319 committed inputs and 23 generated files. It refused the wrong base archive, an existing output and changed dependency inputs.
+
+| Component | SHA-256 |
+|---|---|
+| Core archive | `27479320059165f277f2fecae11e49726e8d232ec08c5d3498ed3852ad521b1f` |
+| Application image | `777e754884a8c159b819c00cba8fe2b6d43679564246316434198ca015ca1e5d` |
+| Local proxy image | `5813f7eb9b94fac4970f9f576695fe1ed1d53d41586fd3eaa350caf7c4627d9c` |
+
+The archive contains the [storage diagnostics](#distinguish-a-full-disk-from-a-directory-error) and [open job index](UPGRADE_DRILL.md#check-the-open-job-index). Run `bin/test-upgrade --image "$CORE_IMAGE_ID"` with the verified application ID including its `sha256:` prefix. The [packaged rehearsal](UPGRADE_DRILL.md#rehearse-the-packaged-runtime) started with two encrypted contacts, one opt-out and one waiting job. Upgrade and restart with dispatch paused preserved the job and both withdrawals. Restoring the old primary with the later withdrawal and fresh auxiliary stores retained both withdrawals and no waiting jobs. The image ran without networking. This check used cached dependencies and disposable data. A cold installation on the target host remains unverified.
+
 ## Callable tools build · 2026-12-17
 
 Use Core `10dcb997589e77e5049010606035107b80fc32c6` and the [retained Linux dependencies](#rebuild-with-retained-linux-dependencies) on Linux amd64. Two offline builds from this revision matched byte for byte. The verifier checked 317 committed files and 23 generated public files, including the installer and application image checks. The archive is 181,724,839 bytes.
