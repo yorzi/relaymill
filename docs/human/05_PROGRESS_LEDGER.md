@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261218-13 — Check the complete loopback message against a synthetic relay signature
+
+[Qualify broadcast and sequence messages](SMTP_QUALIFICATION.md#check-synthetic-dkim-on-loopback-smtp) from captured SMTP DATA. Changed links, changed bodies and both operator messages failed qualification. The check leaves sender settings unchanged.
+
 ### WORK-20261218-12 — Verify membership fallback across two application images
 
 [Compare the archive and image digests](LOCAL_PREVIEW.md#membership-fallback-build--2026-12-18) and [repeat the four-store checks](UPGRADE_DRILL.md#repeat-with-two-isolated-application-images). Ten offline boots covered the role change, removal and rejoining, separate revocation and explicit reconciliation.

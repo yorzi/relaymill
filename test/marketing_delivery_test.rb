@@ -66,6 +66,7 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     server = LocalSmtp.new(@smtp, reply: :quit_drop).run { 2.times { submit } }
     assert_equal 1, server.connections
     assert server.authenticated
+    assert server.check_one_click!("marketing") if ENV["RELAYMILL_TEST_SMTP_DKIM"] == "1"
     assert_equal "<#{@identity.address}>", server.recipient
     assert_equal "<#{@smtp[:from_address]}>", server.sender
     assert_equal "provider_accepted", @delivery.reload.status
@@ -381,6 +382,10 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
       end
       follow_redirect!
       assert_select "[role=status]", text: /SMTP accepted the test email/
+    end
+    if ENV["RELAYMILL_TEST_SMTP_DKIM"] == "1"
+      assert server.check_one_click!("operator")
+      assert preview.check_one_click!("operator")
     end
     assert_equal "<#{@user.email_address}>", preview.recipient
     mail = Mail.read_from_string(preview.message)

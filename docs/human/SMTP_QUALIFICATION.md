@@ -34,6 +34,30 @@ The relay must handle signing. Perform the [received-header check](SES_QUALIFICA
 
 Select the address marked **SMTP** in a draft, save it and review the submitted identity, footer and scheduled time. The worker checks the approved configuration and current permission again before writing an uncertain attempt. Only a final 250 response after the message body records acceptance. A later disconnect during QUIT keeps that result. A disconnect or timeout while waiting for the message result stays unknown. Review uncertain attempts with the provider before considering another send. Neither unknown nor rejected submissions are automatically retried.
 
+## Check synthetic DKIM on loopback SMTP
+
+Use an isolated Core checkout, Ruby 4.0.10, Node 24 and the locked application dependencies. Start with no database URL overrides. Prepare the [optional offline verifier](SES_QUALIFICATION.md#verify-a-complete-sample-against-a-trusted-public-key) and build both test assets. These commands use temporary test stores. Remove the test directory after review.
+
+```sh
+umask 077
+export RAILS_ENV=test
+export RELAYMILL_STORAGE_DIR="$(mktemp -d)"
+npm ci --prefix tools/verify-message --ignore-scripts --no-audit --no-fund
+node --test tools/verify-message/test.mjs
+bin/rails db:prepare
+bin/rails tailwindcss:build
+bin/vite build --mode test
+RELAYMILL_TEST_SMTP_DKIM=1 bin/rails test test/marketing_delivery_test.rb test/sequence_dispatch_test.rb \
+  -i '/SMTP_uses_the_approved|SMTP_acceptance_without_a_message|SMTP_test_copies_go/'
+```
+
+Expect three cases. The synthetic relay uses TLS on loopback. The helper reads the SMTP DATA bytes after dot removal over a pipe, signs them in memory and checks them with the offline receiver tool. Only the temporary public record goes to disk. This flag applies to test fixtures only.
+
+- The broadcast and sequence messages must each have a valid signature covering the complete canonicalized body, From and both one-click fields. The same verifier must reject a changed link and an appended body. The broadcast case also posts the original one-click action to the test application and checks the withdrawal in its report.
+- A setup message and an operator preview lack the one-click fields. Even with a synthetic signature neither qualifies as a marketing sample.
+
+Cloud verification on 2026-12-18 used Linux amd64, Ruby 4.0.10 and Node 24.22.3. All five verifier cases and three integration cases with 132 assertions passed. With the same option the complete Rails suite passed 421 tests with 8,845 assertions. The log check covered 205 synthetic values in 26 categories. Lint passed for the three changed Ruby files. There was no external submission, DNS lookup for DKIM or mailbox observation. Keep the real relay signing check and the operator attestation separate.
+
 ## Review refusals while dispatch is paused
 
 Open the approval report and expand **Recipient results**. For a recorded temporary refusal, such as `SMTP-451`, the English and Chinese views now explain why a paused host has no retry button. Check the provider response and the source of the pause. Resuming dispatch does not authorize a retry.

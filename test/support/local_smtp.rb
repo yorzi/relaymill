@@ -1,4 +1,5 @@
 require "net/smtp"
+require "open3"
 require "socket"
 require "openssl"
 
@@ -51,6 +52,16 @@ class LocalSmtp
     Net::SMTP.singleton_class.remove_method(:new) if client
     worker&.kill&.join
     server&.close
+  end
+
+  # Only the synthetic relay has the original DATA bytes. Keep these off disk
+  # and out of assertion messages, including on a failed qualification.
+  def check_one_click!(kind)
+    checker = File.expand_path("../../tools/verify-message/check-smtp.mjs", __dir__)
+    output, error, status = Open3.capture3("node", checker, kind, stdin_data: message, binmode: true)
+    raise "Unexpected offline SMTP qualification result" unless status.success? && error.empty? && output == "PASS #{kind}\n"
+
+    true
   end
 
   def client_for(client, server, address, port, options)

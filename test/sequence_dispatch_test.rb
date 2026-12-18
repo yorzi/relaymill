@@ -227,6 +227,7 @@ class SequenceDispatchTest < ActionDispatch::IntegrationTest
     server = travel_back { LocalSmtp.new(smtp) }
     server.run { 2.times { dispatch } }
     assert server.authenticated
+    assert server.check_one_click!("marketing") if ENV["RELAYMILL_TEST_SMTP_DKIM"] == "1"
     assert_equal 1, server.connections
     original = member.deliveries.sole
     assert_equal "provider_accepted", original.status
