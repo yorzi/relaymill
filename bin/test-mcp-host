@@ -5,8 +5,9 @@
 require "tmpdir"
 require "securerandom"
 
-abort "Usage: bin/test-mcp-host [--schedules | --concurrent | --team-browser | --python | --python-browser]" unless ARGV.empty? ||
-  (ARGV.one? && %w[--schedules --concurrent --team-browser --python --python-browser].include?(ARGV.first))
+abort "Usage: bin/test-mcp-host [--grants | --schedules | --concurrent | --team-browser | --python | --python-browser]" unless ARGV.empty? ||
+  (ARGV.one? && %w[--grants --schedules --concurrent --team-browser --python --python-browser].include?(ARGV.first))
+grants = ARGV.first == "--grants"
 schedules = ARGV.first == "--schedules"
 python_browser = ARGV.first == "--python-browser"
 python = python_browser || ARGV.first == "--python"
@@ -26,7 +27,7 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
   require "rack/test"
   require_relative "../test/support/test_log_audit"
 
-  if schedules || concurrent
+  if grants || schedules || concurrent
     require_relative "../test/support/mcp_broadcast_fixture"
     candidate = McpBroadcastFixture.new if schedules
   end
@@ -60,8 +61,10 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
     actor = User.create!(email_address: "studio@example.test", password: password)
     first, second = %w[Studio Gallery].map { |name| Workspace.create!(name: name).memberships.create!(user: actor, role: "editor") }
     author = concurrent ? pairs.author_for(second.workspace) : first
-    personal = McpToken.issue!(author, writable: true, broadcast_submission: schedules || concurrent, broadcast_scheduling: schedules)
-    TestLogAudit.watch(:personal, personal)
+    unless grants
+      personal = McpToken.issue!(author, writable: true, broadcast_submission: schedules || concurrent, broadcast_scheduling: schedules)
+      TestLogAudit.watch(:personal, personal)
+    end
 
     exercise = lambda do |transport, member, other|
       transport.connect(protocol_version: "2025-11-25")
@@ -89,7 +92,9 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
 
     phase = "personal bearer"
     resource = "#{origin}/mcp"
-    exercise.call(MCP::Client::HTTP.new(url: resource, headers: { "Authorization" => "Bearer #{personal}" }), first, second) unless concurrent
+    unless concurrent || grants
+      exercise.call(MCP::Client::HTTP.new(url: resource, headers: { "Authorization" => "Bearer #{personal}" }), first, second)
+    end
     unless python_browser
       phase = "member login"
       browser = Rack::Test::Session.new(Rack::MockSession.new(Rails.application, URI(origin).authority))
@@ -102,7 +107,7 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
     phase = "SDK discovery and registration"
     callback = "http://127.0.0.1:43210/return" unless python_browser
     result = nil
-    consent = lambda do |url|
+    consent = lambda do |url, permissions = nil|
       phase = "member consent"
       raise unless url.to_s.split("?").first == "#{origin}/oauth/authorize"
       browser.get(url.to_s)
@@ -110,7 +115,9 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
 
       form = Nokogiri::HTML(browser.last_response.body)
       fields = form.css("input[type=hidden]").to_h { |input| [ input["name"], input["value"] ] }
-      if schedules || concurrent
+      if permissions
+        fields.merge!(permissions.call(form))
+      elsif schedules || concurrent
         boxes = form.css(".mcp-choices input[type=checkbox]")
         raise unless boxes.map { |box| box["name"] } == %w[broadcast_submission broadcast_scheduling]
         boxes.each do |box|
@@ -119,7 +126,7 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
           fields[box["name"]] = box["value"] if schedules || box["name"] == "broadcast_scheduling"
         end
       end
-      browser.post("#{origin}/oauth/authorize", fields.merge("membership_id" => second.id, "decision" => "allow"))
+      browser.post("#{origin}/oauth/authorize", fields.merge("membership_id" => (grants ? first : second).id, "decision" => "allow"))
       raise unless browser.last_response.status == 303
 
       returned = URI(browser.last_response.location)
@@ -131,8 +138,18 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
       result = params.values_at("code", "state")
       TestLogAudit.watch(:callback, *result)
       phase = "SDK exchange and tools"
+      result
     end
-    if python
+    if grants
+      require_relative "../test/support/mcp_grant_fixture"
+      matrix = McpGrantFixture.new(origin, first, browser)
+      matrix.verify!(callback, consent) { |step| phase = step }
+      server.stop(true)
+      server = nil
+      TestLogAudit.verify!
+      puts "PASS 5 personal and 7 native grants, 12 role changes and revocations, no approvals, jobs or sends"
+      next
+    elsif python
       phase = "Python SDK"
       require_relative "../test/support/mcp_python_fixture"
       McpPythonFixture.exercise!(origin, callback, second, first, password:) do |url|

@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S0/S1 · FR-06-AC-01/02 and NFR-05 partial · effective tools | [Compare personal and native discovery with each grant](../human/ASSISTED_DRAFTS.md#compare-discovery-with-effective-permissions). | WORK-20261218-09 · All 12 combinations matched across editor, viewer and restored editor roles. Revocation ended each connection. Ten suggestions, no approvals or sends. |
 | S3/S4 · FR-07-AC-02 and NFR-05 partial · account status | [Review the saved SES account check](../human/SES_QUALIFICATION.md#check-what-the-account-status-button-reads) under each hold. | WORK-20261218-08 · Opening the page made no request. The action made one intercepted read without a test message. Both browser languages associated the warning with the button. |
 | S3/S4 · FR-07-AC-02 and NFR-03-AC-02 partial · restore review | [Hold the scheduler and submissions with review alone](../human/UPGRADE_DRILL.md#hold-dispatch-throughout-restore-review). | WORK-20261218-07 · Four synthetic regressions passed, including a later opt-out, the extension clock and both banner languages. |
 | S3 · FR-07-AC-02 and NFR-05 partial · paused claims | [Refresh pending claims after withdrawal](../human/SES_QUALIFICATION.md#check-consent-before-resuming) in the summary and approval report. | The bilingual reminder appeared only with pending work during a pause. The next synthetic scan suppressed the withdrawn recipient without an attempt. |

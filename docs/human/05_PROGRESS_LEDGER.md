@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261218-09 — Compare client discovery with effective MCP permissions
+
+[Check all 12 personal and native grants](ASSISTED_DRAFTS.md#compare-discovery-with-effective-permissions) on a disposable server. The client can discover the original pair even with only one base permission. The workspace list tracks the current role, and every revocation ends access.
+
 ### WORK-20261218-08 — Explain the SES account check during a pause
 
 [Review when a saved account is queried](SES_QUALIFICATION.md#check-what-the-account-status-button-reads). The English and Chinese channel pages now explain that checking status still contacts Amazon SES during a dispatch pause or restore review. The saved sender and explanation are linked to the button.

@@ -102,6 +102,26 @@ bundle exec bin/test-mcp-host --python-browser
 
 The last command uses the [optional Python SDK](#check-a-second-sdk-with-native-oauth). Require both language checks, keyboard denial and approval, all four combinations, and no horizontal scrolling at 320, 390, 768 and 1280 pixels. Match the submission preview to the issued grant and recheck personal choices as a viewer and an editor.
 
+### Compare discovery with effective permissions
+
+For an existing connection, check **MCP access → My active tokens → Available tools**. The two original methods for counts and draft suggestions remain in the client discovery list for compatibility. A client that lists both may have access to just one. An app with only write access loses both when its editor becomes a viewer. The two extra operations are independent and require explicit choices.
+
+| Base permissions | Additional email permissions | Client lists | Editor can use | Viewer can use |
+|---|---|---:|---:|---:|
+| Counts | None | 2 | 1 | 1 |
+| Counts and suggestions | None | 2 | 2 | 1 |
+| Counts and suggestions | Submission | 4 | 4 | 1 |
+| Counts and suggestions | Scheduling | 3 | 3 | 1 |
+| Counts and suggestions | Both | 5 | 5 | 1 |
+| Suggestions only, native app | None | 2 | 1 | 0 |
+| Suggestions only, native app | Scheduling | 3 | 2 | 0 |
+
+Client counts above apply before the role change. A viewer discovers only the original pair. Submission includes both preview and request. Scheduling never grants approval. [Review the method names](#check-callable-tools-for-one-token) and confirm the workspace before connecting.
+
+With test assets built, run `bundle exec bin/test-mcp-host --grants`. The loopback check creates the first five combinations through personal forms and all seven through native registration, consent and S256 exchange. It matches the selected preview entries and the active list with an independent set of method names. It checks discovery before, during and after a role change, then expects HTTP 401 after revocation. Each connected editor tries both base methods. Missing scope returns 403. An unconfirmed full-list request and a schedule without approval both stop before saving an approval or registering a schedule.
+
+On 2026-12-18 the Cloud run passed all 12 combinations with ten synthetic draft proposals and no approvals, jobs or deliveries. All six other host modes passed, including separate team approval and the Python browser callback. The [seven-file regression](#preview-the-tools-before-granting-access) passed 69 tests and 1,671 assertions. The consent, assistant and restored access browser runs passed. These checks use disposable local clients and do not qualify third-party desktop clients.
+
 ### Check callable tools for one token
 
 On the save page or under **MCP access → My active tokens**, expand **Available tools**. Match the method names to the client you connected. Refresh the page after a role change. The client may discover both default methods even when the token can use only one. Each request still needs the right workspace, permissions and inputs.

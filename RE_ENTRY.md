@@ -305,6 +305,8 @@ To exercise Apple's mobile browser on macOS, use a booted iOS Simulator with Saf
 
 ### Run the MCP check
 
+Run `bundle exec bin/test-mcp-host --grants` after building the test assets to [compare discovery with the actual permissions](docs/human/ASSISTED_DRAFTS.md#compare-discovery-with-effective-permissions) for personal tokens and native apps.
+
 Check [native client registration](docs/human/ASSISTED_DRAFTS.md#check-native-client-registration-in-the-application), [member consent](docs/human/ASSISTED_DRAFTS.md#review-a-native-app-request) and [the SDK against the actual tools](docs/human/ASSISTED_DRAFTS.md#check-native-oauth-with-the-host-tools) in a disposable test store. See [assisted drafts](docs/human/ASSISTED_DRAFTS.md) for the application endpoint. The host test is `bundle exec bin/test-browser-s0 --assistant`.
 
 The S0 MCP qualification runs in a test-only Rails host with a temporary SQLite database. From the repository root, install the locked dependencies and run the checks:
