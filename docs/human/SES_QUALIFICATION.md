@@ -126,6 +126,18 @@ Both summary links were missing before the change. The two checks now pass 63 as
 
 The marketing file passed 73 tests and 1,164 assertions. The full suite passed 414 tests and 8,715 assertions without failures, errors or skips. Both Ruby files passed RuboCop and Node checked the browser script.
 
+## Hold a due schedule during the audience check
+
+A due worker can spend time verifying the approved audience. If dispatch pause or restore review becomes active during that work, the worker checks again before changing the schedule to `sending`. Leave the schedule in place while reviewing permissions. This check does not recall work already submitted to a provider.
+
+Use disposable test storage, prepared test assets and synthetic data. Run `bin/rails test test/broadcast_approval_test.rb test/channel_campaigns_test.rb test/marketing_delivery_test.rb`. The two cases named `during_a_due_audience_check` exercise the real dispatch job. Each turns on one hold at a permission read for a two-person audience.
+
+1. Expect the approved schedule to stay `scheduled` with no new delivery rows. Check both holds independently.
+2. Record a topic unsubscribe for one reader during the hold. Clear the test hold and scan twice.
+3. Expect exactly one suppressed row with reason `unsubscribed` and one `claiming` row for the other reader. This test stops before submission.
+
+On 2026-12-19 both checks originally found `sending`. With the additional check, both passed with 18 assertions on Cloud Linux amd64. The focused run passed 100 tests and 1,415 assertions. With the [offline receiver](SMTP_QUALIFICATION.md) enabled, the full suite passed 439 tests and 9,294 assertions. All five offline receiver tests also passed. These results cover a change observed in one process. Verify effective settings separately on every running worker.
+
 ## Check consent before resuming
 
 When dispatch is paused and a marketing broadcast still has local claims, the summary and approval report remind you to check current permissions and recent opt-outs. A recipient who withdrew after the due-time check can still appear under **awaiting submission**. The unsubscribe count only covers opt-outs attributed to that broadcast's links.

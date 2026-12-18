@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261219-07 — Preserve a pending schedule when a hold starts during audience checks
+
+[Check dispatch pause and restore review](SES_QUALIFICATION.md#hold-a-due-schedule-during-the-audience-check) after the worker has begun verifying permissions. The next eligible scan checks the audience again and respects an intervening unsubscribe.
+
 ### WORK-20261219-06 — Identify missing events in the SES preflight
 
 [Review enabled routes to the configured topic](SES_QUALIFICATION.md#identify-missing-sns-events) in both languages. Check missing events separately from an inconclusive response. Sending and account permissions are unchanged.

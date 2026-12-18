@@ -33,6 +33,9 @@ module Broadcasts
         return unless @approval.reload.schedule_state == "scheduled"
         checks = @approval.check_frozen_recipients!
         return unless checks
+        # A hold may start while checking the audience. Leave the schedule
+        # pending so the next scan checks permission again before claiming.
+        return if Broadcasts.dispatch_paused?
 
         changed = BroadcastApproval.due(now).where(id: @approval.id)
           .update_all(schedule_state: "sending", updated_at: now)

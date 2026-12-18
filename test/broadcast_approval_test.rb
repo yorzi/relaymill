@@ -172,6 +172,37 @@ class BroadcastApprovalTest < ActiveSupport::TestCase
     assert_empty Delivery.all
   end
 
+  %w[RELAYMILL_PAUSE_DISPATCH RELAYMILL_RESTORE_REVIEW].each do |flag|
+    test "a hold during a due audience check preserves the schedule under #{flag}" do
+      previous = ENV[flag]
+      second = add_reader("birch")
+      @draft.update!(scheduled_at: 1.minute.ago)
+      approval = submit
+      assert_equal :ok, approval.decide!(@reviewer, "approved")
+      assert_equal :ok, Broadcasts::Schedule.new(approval).register!(@author)
+      refute Broadcasts.dispatch_paused?
+
+      # Set the hold during the real permission lookup, after the job and
+      # the individual schedule have both passed their entry checks.
+      hold = ->(event) { ENV[flag] = "1" if event.payload[:name] == "MarketingPermission Pluck" }
+      ActiveSupport::Notifications.subscribed(hold, "sql.active_record") do
+        DispatchScheduledBroadcastsJob.perform_now
+      end
+      assert Broadcasts.dispatch_paused?
+      assert_equal "scheduled", approval.reload.schedule_state
+      assert_empty Delivery.all
+
+      TopicUnsubscribe.record!(TopicUnsubscribe.resolve(TopicUnsubscribe.issue(@first, topic: "updates")))
+      ENV[flag] = previous
+      2.times { DispatchScheduledBroadcastsJob.perform_now }
+      assert_equal "sending", approval.reload.schedule_state
+      assert_equal [ [ @first.id, "suppressed", "unsubscribed" ], [ second.id, "claiming", nil ] ],
+        Delivery.order(:contact_id).pluck(:channel_identity_id, :status, :suppression_reason)
+    ensure
+      ENV[flag] = previous
+    end
+  end
+
   test "a failed claim rolls back the schedule transition and a later worker can complete it" do
     @draft.update!(scheduled_at: 1.minute.ago)
     approval = submit

@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S3 · FR-07-AC-02 and NFR-03-AC-02 partial · hold during audience checks | [Pause during the permission read](../human/SES_QUALIFICATION.md#hold-a-due-schedule-during-the-audience-check) and unsubscribe before resuming. | WORK-20261219-07 · Both holds originally advanced the schedule. After the fix each kept it pending with no rows. Two resumed scans recorded one suppression and one claim. |
 | S3 · FR-07-AC-01/02 partial · SES event coverage | [Check event gaps on a saved sender](../human/SES_QUALIFICATION.md#identify-missing-sns-events). | The intercepted route checks and two narrow browser runs identified missing bounce and complaint events. Incomplete results remained unavailable. |
 | S0/S5 · NFR-05 partial · Linux comparison image | [Rebuild twice and check five cases](../human/LOCAL_PREVIEW.md#verify-the-offline-access-comparison). | The offline image and checkout agreed on access changes, a carried session, an unchanged schedule, later cancellation and invalid input. Both archive digests matched. |
 | S0/S5 · NFR-05 partial · offline comparison entry | [Compare the runtime entry with the checkout](../human/UPGRADE_DRILL.md#run-the-comparison-in-an-offline-image). | The standalone executable matched the source command without Rails or a checkout. Check each built image separately. |
