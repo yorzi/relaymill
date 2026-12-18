@@ -25,6 +25,19 @@ class WorkspaceGuideTest < ActionDispatch::IntegrationTest
     ENV["RELAYMILL_PAUSE_DISPATCH"] = @pause
   end
 
+  test "restore review identifies the held copy when the dispatch switch is absent or zero" do
+    previous = ENV["RELAYMILL_RESTORE_REVIEW"]
+    ENV["RELAYMILL_RESTORE_REVIEW"] = "1"
+    ENV.delete("RELAYMILL_PAUSE_DISPATCH")
+    get root_path
+    assert_select ".restore-review", text: /Restored copy.*Dispatch paused/
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = "0"
+    get new_session_path(locale: "zh-CN")
+    assert_select ".restore-review", text: /恢复副本.*投递已暂停/
+  ensure
+    ENV["RELAYMILL_RESTORE_REVIEW"] = previous
+  end
+
   test "a paused restore identifies itself on the workspace and login pages in both languages" do
     previous = ENV.delete("RELAYMILL_RESTORE_REVIEW")
     review = Rails.application.config.x.restore_review

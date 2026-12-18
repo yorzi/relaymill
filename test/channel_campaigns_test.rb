@@ -52,6 +52,31 @@ class ChannelCampaignsTest < ActionDispatch::IntegrationTest
     ENV["RELAYMILL_PAUSE_DISPATCH"] = previous
   end
 
+  test "restore review holds the extension clock independently of the dispatch setting" do
+    prior = ENV["RELAYMILL_PAUSE_DISPATCH"]
+    review = ENV["RELAYMILL_RESTORE_REVIEW"]
+    calls = []
+    stub_const(RelayMill::Channels, :Registry, RelayMill::ExtensionRegistry.new) do
+      register(:active, :dispatch_campaigns_due) { |now| calls << now }
+      ENV["RELAYMILL_RESTORE_REVIEW"] = "1"
+      [ nil, "0" ].each do |value|
+        ENV["RELAYMILL_PAUSE_DISPATCH"] = value
+        DispatchScheduledBroadcastsJob.perform_now
+        assert_empty calls
+      end
+      ENV["RELAYMILL_PAUSE_DISPATCH"] = "1"
+      ENV["RELAYMILL_RESTORE_REVIEW"] = "0"
+      DispatchScheduledBroadcastsJob.perform_now
+      assert_empty calls
+      ENV["RELAYMILL_PAUSE_DISPATCH"] = "0"
+      DispatchScheduledBroadcastsJob.perform_now
+      assert_equal 1, calls.size
+    end
+  ensure
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = prior
+    ENV["RELAYMILL_RESTORE_REVIEW"] = review
+  end
+
   private
 
   def register(name, method, &block)

@@ -588,6 +588,42 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_equal 0, Broadcasts::DeliveryReport.new(@approval).unsubscribed
   end
 
+  test "restore review holds a due schedule even without a separate pause" do
+    prior = ENV.delete("RELAYMILL_PAUSE_DISPATCH")
+    review = ENV["RELAYMILL_RESTORE_REVIEW"]
+    approval = schedule_broadcast
+    ENV["RELAYMILL_RESTORE_REVIEW"] = "1"
+    DispatchScheduledBroadcastsJob.perform_now
+    Broadcasts::Schedule.new(approval).start_if_due!(Time.current)
+    assert_equal "scheduled", approval.reload.schedule_state
+    assert_empty @broadcast.deliveries
+    assert_not_requested :post, ENDPOINT
+  ensure
+    ENV["RELAYMILL_RESTORE_REVIEW"] = review
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = prior
+  end
+
+  test "restore review holds an existing claim even with an explicit zero pause" do
+    prior = ENV["RELAYMILL_PAUSE_DISPATCH"]
+    review = ENV["RELAYMILL_RESTORE_REVIEW"]
+    prepare_delivery
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = "0"
+    ENV["RELAYMILL_RESTORE_REVIEW"] = "1"
+    assert Broadcasts.dispatch_paused?
+    submit
+    Broadcasts::SubmitDelivery.call(@delivery)
+    assert_equal "claiming", @delivery.reload.status
+    assert_nil @delivery.delivery_attempt
+    TopicUnsubscribe.record!(TopicUnsubscribe.resolve(TopicUnsubscribe.issue(@identity, topic: "notes")))
+    ENV["RELAYMILL_RESTORE_REVIEW"] = "0"
+    submit
+    assert_suppressed
+    assert_equal "unsubscribed", @delivery.suppression_reason
+  ensure
+    ENV["RELAYMILL_RESTORE_REVIEW"] = review
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = prior
+  end
+
   test "a recovery pause preserves a due schedule until dispatch resumes" do
     approval = BroadcastApproval.submit!(@broadcast, @user)
     assert_equal :ok, approval.decide!(@user, "approved")

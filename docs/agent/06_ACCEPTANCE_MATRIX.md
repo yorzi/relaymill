@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S3/S4 · FR-07-AC-02 and NFR-03-AC-02 partial · restore review | [Hold the scheduler and submissions with review alone](../human/UPGRADE_DRILL.md#hold-dispatch-throughout-restore-review). | WORK-20261218-07 · Four synthetic regressions passed, including a later opt-out, the extension clock and both banner languages. |
 | S3 · FR-07-AC-02 and NFR-05 partial · paused claims | [Refresh pending claims after withdrawal](../human/SES_QUALIFICATION.md#check-consent-before-resuming) in the summary and approval report. | The bilingual reminder appeared only with pending work during a pause. The next synthetic scan suppressed the withdrawn recipient without an attempt. |
 | S3 · FR-07-AC-02 and NFR-05 partial · pending submissions | [Open pending recipients separately from unconfirmed attempts](../human/SES_QUALIFICATION.md#find-recipients-awaiting-submission) and refresh the last page. | The bilingual browser flow cleared a pending row after submission. The SMTP report preserved pagination and found both unknown attempts without another send. |
 | S3 · FR-07-AC-02 and NFR-05 partial · competing scans | [Read the same first page in two processes](../human/SES_QUALIFICATION.md#interrupt-one-of-two-workers-on-the-same-page) and interrupt the first at submission. | The second worker claimed another recipient. Resuming preserved the first unknown result and respected the withdrawal. All 51 attempts belonged to different deliveries. |

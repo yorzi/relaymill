@@ -121,7 +121,25 @@ With the pause enabled, the recurring dispatch and submission jobs leave schedul
 
 Keep outbound traffic isolated. Requests already in flight, account diagnostics and other external integrations remain separate. Older builds through Core 394a420, including the 325cb2a trial image, allow manual tests during a pause. Use a matching Core and Pro release and verify the pause on the actual web process.
 
-Keep a record of the snapshot time, later deletions, withdrawals, address suppressions and provider activity. Reconcile against an independent source before resuming. Preserve unknown results for review. After operator approval, unset the variable or set it to exactly `0` and recreate the affected processes. Every other value, including an empty string, pauses dispatch. The next scan can process overdue work immediately and checks consent again.
+Keep a record of the snapshot time, later deletions, withdrawals, address suppressions and provider activity. Reconcile against an independent source before resuming. Preserve unknown results for review. After operator approval, leave [restore review](#hold-dispatch-throughout-restore-review), unset `RELAYMILL_PAUSE_DISPATCH` or set it to exactly `0`, then recreate the affected processes. Every other value of the pause switch, including an empty string, pauses dispatch. The next scan can process overdue work immediately and checks consent again.
+
+## Hold dispatch throughout restore review
+
+Set both `RELAYMILL_RESTORE_REVIEW=1` and `RELAYMILL_PAUSE_DISPATCH=1` for every process inspecting a restored instance. Keep workers stopped and outbound traffic isolated. The review banner identifies a restored copy. A routine dispatch pause alone leaves that banner off.
+
+Starting with WORK-20261218-07 the review flag independently holds dispatch. A process still under review will stay paused if the separate pause setting is absent or `0`. Ending review leaves a separate pause in force. Check each process before cutover. The hold does not terminate in-flight requests or isolate other integrations. Older builds, including `6ec6a9e`, need the explicit pause.
+
+### Reproduce the recovery hold
+
+Use the test environment with isolated stores and synthetic fixtures.
+
+```sh
+bin/rails test test/workspace_guide_test.rb test/channel_campaigns_test.rb test/marketing_delivery_test.rb -n '/restore_review/'
+```
+
+WORK-20261218-07 · IMPLEMENTATION_BUG · FR-07-AC-02 and NFR-03-AC-02 partial. With only the review flag set, a due schedule previously advanced to sending. The extension clock also ran, and the banner could be absent. The shared dispatch check now holds schedules, outstanding claims and extension scans for the entire review. Both the workspace and sign-in page identify the held copy. A later withdrawal suppresses the claim after review with no provider submission.
+
+Cloud Linux amd64, Ruby 4.0.10. Four reproductions failed before the fix and passed with 32 assertions afterward. Related integration tests passed 134 cases and 2,658 assertions. The full suite passed 419 tests and 8,768 assertions with no failures, errors or skips. This covers the source host and simulated services. Repeat with the final image before cutover.
 
 ## Check OAuth decisions after a snapshot
 

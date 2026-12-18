@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261218-07 — Keep dispatch paused throughout restore review
+
+[Verify both recovery settings independently](UPGRADE_DRILL.md#hold-dispatch-throughout-restore-review). A missing or zero pause setting now leaves dispatch on hold during review. Leaving review preserves an explicit pause. After both holds clear, an intervening withdrawal still prevents submission.
+
 ### WORK-20261218-06 — Explain pending claims during a dispatch pause
 
 [Check permission and withdrawal changes before resuming](SES_QUALIFICATION.md#check-consent-before-resuming). The summary and approval report now explain why a local claim can outlast consent. Viewing either report leaves the queue untouched.
