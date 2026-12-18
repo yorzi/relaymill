@@ -233,6 +233,53 @@ class McpOauthTest < ActionDispatch::IntegrationTest
     assert_empty Doorkeeper::AccessToken.all
   end
 
+  test "restore review keeps only personal counts and suggestions while a dispatch pause preserves native access" do
+    review = ENV["RELAYMILL_RESTORE_REVIEW"]
+    pause = ENV["RELAYMILL_PAUSE_DISPATCH"]
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = "1"
+    grant(broadcast_submission: "1", broadcast_scheduling: "1")
+    obtain
+    native = @raw
+    personal = McpToken.issue!(@editor, writable: true, broadcast_submission: true, broadcast_scheduling: true)
+    TestLogAudit.watch(:personal, personal)
+    base = %w[suggest_email_draft workspace_summary]
+    all = (base + %w[preview_broadcast_approval request_broadcast_approval schedule_broadcast]).sort
+    assert_equal all, result(rpc("tools/list"))["tools"].pluck("name").sort
+
+    ENV["RELAYMILL_RESTORE_REVIEW"] = "1"
+    assert_equal 401, rpc("tools/list").status
+    assert_equal 401, summary.status
+    assert_equal 401, suggest.status
+    @raw = personal
+    assert_equal base, result(rpc("tools/list"))["tools"].pluck("name").sort
+    assert_equal 0, JSON.parse(result(summary)["content"].sole["text"])["broadcasts"]
+    assert_difference "DraftProposal.count" do
+      refute result(suggest)["isError"]
+    end
+    assert_equal McpToken.authenticate(personal), DraftProposal.sole.mcp_token
+    get workspace_mcp_tokens_path(@editor.workspace)
+    assert_response :ok
+    assert_select "li .profile-context bdi", count: 0
+    assert_equal base, css_select("li .mcp-tools dt").map(&:text).sort
+    assert_select "li .mcp-operations .unavailable", count: 2
+    assert_select "#access-limits", /Personal tokens.*Native app access .*unavailable/
+
+    ENV.delete("RELAYMILL_RESTORE_REVIEW")
+    [ personal, native ].each do |credential|
+      @raw = credential
+      assert_equal all, result(rpc("tools/list"))["tools"].pluck("name").sort
+    end
+    get workspace_mcp_tokens_path(@editor.workspace)
+    assert_select "li .profile-context bdi", count: 1
+    assert_select "li .mcp-operations .granted", count: 4
+    assert_equal 0, Broadcast.count
+    assert_equal 0, BroadcastApproval.count
+    assert_equal 0, Delivery.count
+  ensure
+    ENV["RELAYMILL_RESTORE_REVIEW"] = review
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = pause
+  end
+
   test "expired grants and review copies cannot issue credentials" do
     previous = ENV["RELAYMILL_RESTORE_REVIEW"]
     grant

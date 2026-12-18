@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261218-10 — Distinguish personal and native access during restore review
+
+[Read the restored access warning](ASSISTED_DRAFTS.md#review-mcp-access-on-a-restored-copy) in English and Chinese. The [snapshot check](UPGRADE_DRILL.md#check-oauth-decisions-after-a-snapshot) verifies that revoking a personal token on the copy leaves its source grant and suggestion intact.
+
 ### WORK-20261218-09 — Compare client discovery with effective MCP permissions
 
 [Check all 12 personal and native grants](ASSISTED_DRAFTS.md#compare-discovery-with-effective-permissions) on a disposable server. The client can discover the original pair even with only one base permission. The workspace list tracks the current role, and every revocation ends access.

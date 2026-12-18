@@ -30,7 +30,11 @@ try {
     await page.locator(".restore-review").getByText(review, { exact: true }).waitFor()
     const access = page.getByLabel(label, { exact: true })
     assert((await access.getAttribute("aria-describedby")).split(" ").includes("access-limits"))
-    assert((await page.locator("#access-limits").innerText()).includes(note))
+    const limits = await page.locator("#access-limits").innerText()
+    assert(limits.includes(note))
+    assert.match(limits, title === "MCP access"
+      ? /Personal tokens.*Native app access \(OAuth\) is unavailable/
+      : /个人令牌.*原生应用授权（OAuth）不可用/)
     assert.equal(await page.locator(".mcp-operations").getByText(grant, { exact: true }).count(), 2)
     assert.equal(await access.inputValue(), "read")
     const locale = title === "MCP access" ? "en" : "zh-CN"
