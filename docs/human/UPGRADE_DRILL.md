@@ -192,6 +192,22 @@ Exit 0 can still include waiting broadcasts. Review each entry in the workspace 
 
 To reproduce, run `bundle exec ruby test/mcp_access_comparison_test.rb`, then `bundle exec bin/test-mcp-host --concurrent` and `bundle exec bin/test-mcp-host --team-browser` with the locked browser dependencies. On 2026-12-19 the nine comparison tests passed with 253 assertions. Both isolated host runs stopped their listeners before checking three pairs each. After application revocation the raw copy held sign-ins. Clearing only the disposable copy left the same approved schedule. The separate reviewer's cancellation then exposed one schedule waiting only on the older copy. The original schedule and sign-ins remained intact. Both log audits passed, with zero jobs, deliveries or attempts. The full test run with the locked message verifier and `RELAYMILL_TEST_SMTP_DKIM=1` passed 433 tests and 9,222 assertions with no skips.
 
+### Run the comparison in an offline image
+
+With an image that contains `lib/relay_mill/compare-mcp-access`, the host needs Docker only. Use a trusted local daemon. Verify the archive and the exact application image ID independently. Prepare a new private directory containing only the two [standalone snapshots](#compare-access-metadata-before-switching-copies), named `source.sqlite3` and `review.sqlite3`. Keep their original sidecars with their source stores. Never copy just the main file from a live store.
+
+```sh
+docker run --rm --pull=never --network=none --read-only --cap-drop=ALL \
+  --security-opt=no-new-privileges --user "$(id -u):$(id -g)" \
+  --mount "type=bind,src=$SNAPSHOTS,dst=/copies,readonly" \
+  --entrypoint bundle "$CORE_IMAGE_ID" exec ruby lib/relay_mill/compare-mcp-access \
+  --restore-review /copies/source.sqlite3 /copies/review.sqlite3
+```
+
+Use the [same exit rules](#check-sessions-and-waiting-broadcasts-before-reopening). Any failure to launch or incomplete output is a hold. Do not mount a running installation, the instance keys or a writable production directory. No port, service or Rails boot is needed. Older images may lack this file. Use the verified source checkout for those snapshots.
+
+On Linux the original `bin/compare-mcp-access` entry links to this standalone file. Both runtime build paths already include `lib`. Run `bundle exec ruby test/mcp_access_comparison_test.rb`. On 2026-12-19 the missing runtime entry failed the new check. After moving the executable, the source command and a standalone copy agreed. Ten checks passed with 266 assertions. The full offline test run passed 434 tests and 9,235 assertions with no skips. This source check is separate from verifying a specific image.
+
 ### Reproduce the stopped comparison
 
 Run `bundle exec ruby test/mcp_access_comparison_test.rb` and the source form of `bundle exec bin/test-mcp-upgrade --grant-times` with the [earlier revision available](#compare-existing-grant-times-after-an-upgrade). After restart, the source has revoked native access, its local link and the pending code. The first comparison must find one changed row in each of the three tables. The synthetic operator repeats the revocation during fallback. New snapshots must show zero differences. The image-only probe runs separately.

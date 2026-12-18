@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261219-04 — Include the stopped comparison in the runtime tree
+
+[Compare the source and standalone executable](UPGRADE_DRILL.md#run-the-comparison-in-an-offline-image). The existing command now points at the same file shipped under the runtime directory.
+
 ### WORK-20261219-03 — Check restored sign-ins and waiting broadcasts before switching
 
 [Compare the stopped copies](UPGRADE_DRILL.md#check-sessions-and-waiting-broadcasts-before-reopening) before sign-in. Hold any carried session and review every waiting broadcast independently of application access.

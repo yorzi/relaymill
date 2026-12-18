@@ -94,6 +94,20 @@ class McpAccessComparisonTest < Minitest::Test
     compare(2)
   end
 
+  def test_offline_entry_works_without_the_source_checkout
+    entry = File.expand_path("../lib/relay_mill/compare-mcp-access", __dir__)
+    assert File.executable?(entry)
+    assert File.identical?(entry, COMMAND)
+    refute File.symlink?(entry)
+    prepare_review
+    isolated = File.join(@directory, "standalone")
+    FileUtils.copy_file(entry, isolated)
+    out, err, status = Open3.capture3(RbConfig.ruby, isolated, "--restore-review", @source, @review, chdir: @directory)
+    assert_equal 0, status.exitstatus
+    assert_empty err
+    assert_equal review(0), out
+  end
+
   def test_restore_review_holds_any_session_even_when_both_copies_match
     prepare_review
     [ @source, @review ].each { |path| edit(path, "INSERT INTO sessions VALUES (42)") }

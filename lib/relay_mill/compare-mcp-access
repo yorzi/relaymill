@@ -1,0 +1,162 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "sqlite3"
+require "uri"
+
+# For two trusted, stopped, standalone primary snapshots only. Never open
+# Rails, a live database, or the application's credential configuration.
+class McpAccessComparison
+  class Invalid < StandardError; end
+
+  NATIVE = %w[application_id resource_owner_id workspace_id membership_id resource scopes
+              broadcast_submission broadcast_scheduling created_at expires_in revoked_at].freeze
+  COLUMNS = {
+    memberships: %w[user_id workspace_id role approver created_at],
+    mcp_tokens: %w[user_id workspace_id membership_id oauth_access_token_id writable
+                   broadcast_submission broadcast_scheduling created_at expires_at revoked_at],
+    oauth_applications: %w[scopes confidential issuer created_at],
+    oauth_access_tokens: NATIVE,
+    oauth_access_grants: NATIVE
+  }.freeze
+
+  # Match the workspace guide's approved schedules. Once dispatch has
+  # started, the attempt history needs its own review before any restart.
+  SCHEDULES = <<~SQL.freeze
+    SELECT a.id, a.broadcast_id, b.workspace_id, b.scheduled_at, a.submitted_by_id,
+           a.decided_by_id, a.decided_at, a.scheduled_by_id, a.intent_digest
+    FROM broadcast_approvals a LEFT JOIN broadcasts b ON b.id = a.broadcast_id
+    WHERE a.status = 'approved' AND a.schedule_state = 'scheduled' ORDER BY a.id
+  SQL
+
+  def initialize(source, review, restore_review: false)
+    @restore_review = restore_review
+    @paths = [ source, review ].map { |name| File.expand_path(name) }
+  end
+
+  def compare
+    original = fingerprints
+    raise Invalid if File.identical?(*@paths)
+
+    report = snapshot(@paths.first) do |source|
+      snapshot(@paths.last) do |review|
+        raise Invalid unless operator(source) == operator(review)
+
+        rows = COLUMNS.to_h do |table, fields|
+          # Reapplying a revocation changes its timestamp. Compare the
+          # decision itself, including expired and currently hidden grants.
+          columns = fields.map { |name| name == "revoked_at" ? "revoked_at IS NOT NULL" : name }
+          sql = "SELECT id, #{columns.join(", ")} FROM #{table} ORDER BY id"
+          [ table, compare_rows(source, review, sql) ]
+        end
+        if @restore_review
+          rows[:review_sessions] = { present: review.get_first_value("SELECT COUNT(*) FROM sessions") }
+          rows[:scheduled_broadcasts] = compare_rows(source, review, SCHEDULES, schedules: true)
+        end
+        rows
+      end
+    end
+    raise Invalid unless original == fingerprints
+
+    report
+  end
+
+  private
+
+  def fingerprints
+    @paths.map do |path|
+      stat = File.lstat(path)
+      raise Invalid unless stat.file? && stat.size.positive?
+      raise Invalid if %w[-wal -shm -journal].any? { |suffix| File.exist?(path + suffix) || File.symlink?(path + suffix) }
+
+      [ stat.dev, stat.ino, stat.size, stat.mtime, stat.ctime ]
+    end
+  end
+
+  def snapshot(path)
+    escaped = URI::DEFAULT_PARSER.escape(path, /[^a-zA-Z0-9_.\/-]/)
+    flags = SQLite3::Constants::Open::READONLY | SQLite3::Constants::Open::URI
+    SQLite3::Database.open("file:#{escaped}?mode=ro&immutable=1", flags: flags) do |db|
+      db.execute("PRAGMA trusted_schema=OFF")
+      db.execute("PRAGMA query_only=ON")
+      tables = db.execute("SELECT name FROM sqlite_schema WHERE type = 'table'").flatten
+      required = %w[users instance_bootstraps] + COLUMNS.keys.map(&:to_s)
+      required.concat(%w[sessions broadcasts broadcast_approvals]) if @restore_review
+      raise Invalid unless (required - tables).empty?
+
+      yield db
+    end
+  end
+
+  # A mismatch rules out a pair. A match cannot prove common provenance.
+  def operator(db)
+    row = db.get_first_row(<<~SQL)
+      SELECT users.id, users.created_at FROM instance_bootstraps
+      JOIN users ON users.id = instance_bootstraps.operator_id WHERE instance_bootstraps.id = 1
+    SQL
+    raise Invalid unless row && row.first.is_a?(Integer) && row.last.is_a?(String) && !row.last.empty?
+
+    row
+  end
+
+  def compare_rows(source, review, sql, schedules: false)
+    source.prepare(sql) do |left|
+      review.prepare(sql) { |right| differences(left.execute, right.execute, schedules:) }
+    end
+  end
+
+  def differences(source, review, schedules:)
+    paired = 0
+    counts = { source_only: 0, review_only: 0, changed: 0 }
+    left = source.next
+    right = review.next
+    while left || right
+      raise Invalid if schedules && (left&.include?(nil) || right&.include?(nil))
+      if !right || (left && left.first < right.first)
+        counts[:source_only] += 1
+        left = source.next
+      elsif !left || right.first < left.first
+        counts[:review_only] += 1
+        right = review.next
+      else
+        paired += 1
+        counts[:changed] += 1 unless left == right
+        left = source.next
+        right = review.next
+      end
+    end
+    if schedules
+      counts[:source_total] = paired + counts[:source_only]
+      counts[:review_total] = paired + counts[:review_only]
+    end
+    counts
+  end
+end
+
+restore_review = ARGV.first == "--restore-review"
+ARGV.shift if restore_review
+unless ARGV.size == 2
+  warn "Usage: bin/compare-mcp-access [--restore-review] SOURCE_PRIMARY REVIEW_PRIMARY"
+  exit 2
+end
+
+begin
+  report = McpAccessComparison.new(*ARGV, restore_review:).compare
+rescue McpAccessComparison::Invalid, SQLite3::Exception, SystemCallError, ArgumentError, URI::Error
+  warn "Cannot compare these snapshots. Check the stopped primary copies, origin and schema. Keep dispatch paused."
+  exit 2
+end
+report.each do |table, counts|
+  puts "#{table} " + counts.map { |name, count| "#{name}=#{count}" }.join(" ")
+end
+changed = report.values.any? do |counts|
+  counts.except(:source_total, :review_total).values.any?(&:positive?)
+end
+if restore_review
+  puts changed ? "Differences or restored sessions require review before switching." : "No selected differences or restored sessions."
+  puts "Keep dispatch paused. Review each remaining schedule, started work, snapshot provenance and credentials separately."
+else
+  puts changed ? "Access metadata differs. Reconcile the changes before switching." : "No differences in the selected metadata."
+  puts "Keep dispatch paused. Verify snapshot provenance, credentials, sessions and scheduled work separately."
+end
+exit(changed ? 1 : 0)
