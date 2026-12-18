@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261218-11 — Check membership changes after a four-store fallback
+
+[Compare a role change with removal and rejoining](UPGRADE_DRILL.md#reconcile-membership-changes-on-fallback) for one account in two workspaces. The older snapshot retained both editor memberships until explicit reconciliation. Restarting the upgraded and fallback copies preserved the restrictions.
+
 ### WORK-20261218-10 — Distinguish personal and native access during restore review
 
 [Read the restored access warning](ASSISTED_DRAFTS.md#review-mcp-access-on-a-restored-copy) in English and Chinese. The [snapshot check](UPGRADE_DRILL.md#check-oauth-decisions-after-a-snapshot) verifies that revoking a personal token on the copy leaves its source grant and suggestion intact.

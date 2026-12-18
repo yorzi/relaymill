@@ -29,12 +29,17 @@ module PackagedMcpAccess
     platform = PackagedUpgrade.platform(previous)
     abort "Different image platforms" unless PackagedUpgrade.platform(candidate) == platform
     files = { "probe.rb" => File.binread(probe), "instance.keys" => Array.new(4) { SecureRandom.hex(32) }.join("\n") + "\n" }
+    if mode == "memberships"
+      files["mcp_memberships.rb"] = File.binread(File.join(File.dirname(probe), "mcp_memberships.rb"))
+    end
     original = check(previous, platform, "seed", files, mode)
     revoked = check(candidate, platform, "upgrade", files.merge(original), mode)
     check(candidate, platform, "restart", files.merge(revoked), mode)
     reconciled = check(previous, platform, "fallback", files.merge(original), mode)
     check(previous, platform, "reconciled", files.merge(reconciled), mode)
-    if mode == "tool-lists"
+    if mode == "memberships"
+      puts "PASS #{platform} four stores, viewer counts only, rejoining restored no grants, stale fallback reconciled, no delivery"
+    elsif mode == "tool-lists"
       puts "PASS #{platform} callable methods matched selected grants, scheduling revoked and fallback reconciled, no delivery"
     elsif mode == "choices"
       puts "PASS #{platform} four stores, submission retained, scheduling revoked, pending code and session closed after fallback, no delivery"

@@ -151,6 +151,18 @@ In the same snapshot, the personal token remains active. Revoke it on the review
 
 This check covers a same-version synthetic primary copy and one explicit reconciliation. It does not replay revocations automatically, test a customer restore, or replace the four-store upgrade and rollback checks above.
 
+## Reconcile membership changes on fallback
+
+With the locked Ruby bundle and revision `3e31a706e7e545520b44caa707c25b474288f98c` available locally, run `bundle exec bin/test-mcp-upgrade --memberships`. This uses disposable SQLite stores, a dispatch pause and synthetic model records. There is no listener. It does not inspect an installed instance.
+
+1. Start with one signed-in user editing two workspaces. In each, create a personal grant with submission, a native grant with scheduling, a pending authorization code and one suggestion per grant. Capture the primary, queue, cache and cable stores.
+2. On the upgraded stores, reduce the first membership to viewer. Remove the second membership and add the user back as an editor. End the session. The viewer retains counts only. The original permission selections remain recorded. The new membership inherits neither credential nor the pending code. None of the four earlier suggestions can be saved.
+3. Restart the upgraded application and confirm these decisions. Boot the prior application on independent copies of the older stores. Verify that both editor memberships and the session still exist at that cutoff. Explicitly repeat the changes on that isolated copy. Restart it and check the same restrictions again.
+
+**Before switching back**, reconcile membership changes as well as [explicit revocations](#check-oauth-decisions-after-a-snapshot) against the stopped source. Check each workspace separately, including removals followed by a new membership for the same account. A matching user and role alone cannot establish continuity. Keep the copy isolated if any decision is unresolved.
+
+On 2026-12-18 all five boots passed in each source mode (default, `--choices`, `--tool-lists` and `--memberships`). Each boot checked SQLite integrity and foreign keys for all four stores. The new scenario created no broadcast, approval, queued job or delivery. A separate transport simulation checked the two probe files and the four-store paths through all five phases. Running `--memberships --images` on two distinct installed images remains unverified.
+
 ## Verify older access decisions during upgrade
 
 Run `bin/test-mcp-upgrade` with the locked Ruby dependencies and Core history including `f0c0d2c814de6e2a7fbda614cdc7ba73e5ac810d`. The command uses test databases, synthetic model records and no listener. It does not require any real access values.
