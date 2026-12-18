@@ -139,6 +139,25 @@ With compiled test assets and isolated storage, run `bin/rails test test/draft_p
 
 On 2026-12-17, nine checks failed on the previous screens. After the change, all 59 focused tests passed with 1,520 assertions. Chromium verified personal grants at issuance and on return, a submission-only optional choice in OAuth, and the two default methods on a restored review. English and Chinese pages fit at 320 pixels. The source suite passed with 400 tests and 8,516 assertions, including log checks for 195 synthetic values in 26 categories. This check did not rebuild an installer.
 
+### Identify a grant before revoking it
+
+Open **MCP access** in the intended workspace. Find the token number and compare the source, issue time, expiry and permissions. Both times use UTC. A personal token shows the same times when you first save it and when you return to the list. OAuth entries show the name provided by the app. Names can repeat. Use the number and times to distinguish two grants for the same app. Keep token values out of messages and screenshots.
+
+During [restore review](#review-mcp-access-on-a-restored-copy), the page warns that hidden OAuth grants can work again after review if OAuth is enabled. Check revocations since the snapshot on the original instance before switching. A hidden entry gives no evidence of revocation.
+
+Use disposable storage and compiled test assets. Run the following checks with the local SDK and browser dependencies installed.
+
+```sh
+bin/rails test test/mcp_oauth_test.rb test/draft_proposals_test.rb
+bundle exec bin/test-browser-s0 --assistant
+bundle exec bin/test-browser-s0 --restored-access
+bundle exec bin/test-mcp-host --python-browser
+bundle exec bin/test-mcp-host --grants
+bundle exec bin/test-mcp-host --team-browser
+```
+
+On 2026-12-18 two checks failed before the changes. The focused suite passed with 31 tests and 915 assertions. Chromium compared both times on creation and return in English and Chinese. The restored list showed the warning in both languages at widths from 320 to 1280 pixels. The Python SDK check distinguished a personal token from a native app grant after a role change. All twelve grant combinations passed. The full suite passed with 424 tests and 8,969 assertions, including a log check for 212 synthetic values in 26 categories. These results cover source with synthetic accounts. They do not establish a production cutover.
+
 ### Review MCP access on a restored copy
 
 Use **MCP access** in the workspace you are reviewing. During restore review, a personal token can still read counts and, if permitted, suggest drafts. The list hides native OAuth grants and the server refuses their requests. Personal grants for submission or scheduling appear as unavailable. Revoking a token on this copy affects only this copy. To remove access on the original instance, use the original instance's MCP page. [Check existing schedules separately](#check-saved-schedules-after-revoking-access).

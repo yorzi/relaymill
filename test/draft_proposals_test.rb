@@ -58,6 +58,7 @@ class DraftProposalsTest < ActionDispatch::IntegrationTest
       token = McpToken.authenticate(css_select("code").first.text)
       assert_select ".mcp-issued bdi", @workspace.name
       assert_select ".mcp-issued strong", text: /##{token.id} · Read counts and suggest drafts/
+      assert_equal token.created_at.utc.iso8601, css_select(".mcp-issued .mcp-origin time").first&.[]("datetime")
       assert_select ".mcp-issued time[datetime=?]", token.expires_at.utc.iso8601
       assert_select ".mcp-operations .granted", count: [ submit, schedule ].count(true)
       assert_select ".mcp-operations .not-granted", count: [ submit, schedule ].count(false)

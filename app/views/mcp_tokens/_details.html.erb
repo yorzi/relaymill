@@ -5,6 +5,16 @@
    else
      :inactive
    end %>
+<% access = token.oauth_access_token %>
+<% issued = (access&.created_at || token.created_at).utc %>
+<p class="profile-context mcp-origin">
+  <% if access %>
+    OAuth · <bdi><%= access.application.name %></bdi>
+  <% else %>
+    <%= t("mcp_access.personal") %>
+  <% end %>
+  · <%= t("mcp_access.issued") %> <time datetime="<%= issued.iso8601 %>"><%= issued %></time>
+</p>
 <strong>#<%= token.id %> · <%= t("mcp_access.#{base}") %></strong>
 <dl class="mcp-operations">
   <% { submit: token.broadcast_submission?, schedule: token.broadcast_scheduling? }.each do |action, selected| %>

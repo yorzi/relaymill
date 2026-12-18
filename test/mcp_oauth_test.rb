@@ -233,6 +233,48 @@ class McpOauthTest < ActionDispatch::IntegrationTest
     assert_empty Doorkeeper::AccessToken.all
   end
 
+  test "each active grant identifies its own source and issue time across a restore review" do
+    review = ENV["RELAYMILL_RESTORE_REVIEW"]
+    grant
+    obtain
+    native = McpToken.authenticate_oauth(@raw)
+    personal = nil
+    travel 1.minute do
+      raw = McpToken.issue!(@editor, writable: false) { |row| personal = row }
+      TestLogAudit.watch(:personal, raw)
+      { "en" => [ "Personal token", "Issued", /Check revocations since the snapshot/ ],
+        "zh-CN" => [ "个人令牌", "签发时间", /核对快照后的撤销记录/ ] }.each do |locale, (source, issued, warning)|
+        @user.update!(locale:)
+        get workspace_mcp_tokens_path(@editor.workspace)
+        assert_response :ok
+        assert_select "#restore-grants", count: 0
+        assert_select "li .mcp-origin", count: 2
+        assert_select "li .mcp-origin bdi", text: "Example <script>", count: 1
+        assert_select "li .mcp-origin script", count: 0
+        [ personal, native ].each do |token|
+          entry = css_select("li").find { |item| item.at_css("strong").text.start_with?("##{token.id} ·") }
+          origin = entry.at_css(".mcp-origin")
+          assert_includes origin.text, token == personal ? source : "OAuth"
+          assert_includes origin.text, issued
+          start = token.oauth_access_token&.created_at || token.created_at
+          assert_equal [ start, token.expires_at ].map { |t| t.utc.iso8601 }, entry.css("time").map { |t| t["datetime"] }
+          assert_equal start.utc.to_s, origin.at_css("time").text
+        end
+        assert [ raw, @raw, native.token_digest, personal.token_digest ].none? { |value| response.body.include?(value) }
+
+        ENV["RELAYMILL_RESTORE_REVIEW"] = "1"
+        get workspace_mcp_tokens_path(@editor.workspace)
+        assert_select "#restore-grants", text: warning
+        assert_select "li .mcp-origin", count: 1
+        assert_select "li .mcp-origin bdi", count: 0
+        assert_select "li .mcp-origin time[datetime=?]", personal.created_at.utc.iso8601
+        ENV.delete("RELAYMILL_RESTORE_REVIEW")
+      end
+    end
+  ensure
+    ENV["RELAYMILL_RESTORE_REVIEW"] = review
+  end
+
   test "restore review keeps only personal counts and suggestions while a dispatch pause preserves native access" do
     review = ENV["RELAYMILL_RESTORE_REVIEW"]
     pause = ENV["RELAYMILL_PAUSE_DISPATCH"]

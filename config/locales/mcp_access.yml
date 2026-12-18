@@ -24,6 +24,9 @@ en:
     limited: Your current role suspends write permissions. They can resume if your role changes.
     create: Create token
     active: My active tokens
+    personal: Personal token
+    issued: Issued
+    restore_grants: OAuth grants are hidden during review. Unexpired grants may work again when you finish review and enable OAuth. Check revocations since the snapshot before switching instances.
     empty: You have no active tokens in this workspace.
     preview: "Tools for this selection"
     preview_scope: "Your client may list more tools. Each call also depends on your current role."
@@ -69,6 +72,9 @@ zh-CN:
     limited: 当前角色暂停了写入权限。角色变更后，已授予的写入权限可能恢复。
     create: 创建令牌
     active: 我的有效令牌
+    personal: 个人令牌
+    issued: 签发时间
+    restore_grants: 恢复复核期间，列表会隐藏 OAuth 授权。结束复核并启用 OAuth 后，尚未过期的授权可能重新生效。切换实例前，请核对快照后的撤销记录。
     empty: 你在此工作区暂无有效令牌。
     preview: "按当前选择可调用的工具"
     preview_scope: "客户端可能列出更多工具。每次调用还需符合你当时的工作区角色权限。"

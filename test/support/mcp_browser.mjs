@@ -5,22 +5,26 @@ import { checkToolPreview } from "./mcp_tool_preview.mjs"
 
 async function reviewAccess(page, origin, role) {
   assert(["viewer", "editor"].includes(role))
-  const open = async (name, methods) => {
+  const open = async (name, methods, source) => {
     await page.getByRole("link", { name: "MCP access", exact: true }).press("Enter")
     await page.getByRole("link", { name, exact: true }).waitFor()
     assert.equal(await page.locator("main code").count(), 0)
+    const originLabel = page.locator("li .mcp-origin")
+    assert.match(await originLabel.innerText(), source)
+    const issue = await originLabel.locator("time").getAttribute("datetime")
+    assert(issue.endsWith("Z") && Number.isFinite(Date.parse(issue)))
     await page.locator("li .mcp-tools summary").press("Enter")
     assert.deepEqual(await page.locator("li .mcp-tools dt").allInnerTexts(), methods)
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   }
-  await open("Studio", ["workspace_summary", "suggest_email_draft"])
+  await open("Studio", ["workspace_summary", "suggest_email_draft"], /Personal token · Issued /)
   assert.equal(await page.locator("li bdi").count(), 0)
   await page.goto(origin)
   await page.getByRole("button", { name: "Gallery", exact: true }).press("Enter")
   await page.getByRole("heading", { name: "Gallery", exact: true }).waitFor()
   const methods = ["workspace_summary"]
   if (role === "editor") methods.push("suggest_email_draft", "preview_broadcast_approval", "request_broadcast_approval")
-  await open("Gallery", methods)
+  await open("Gallery", methods, /OAuth · Local Python SDK · Issued /)
   await checkToolPreview(page, "en", ["workspace_summary"])
   const choices = page.getByRole("checkbox")
   assert.equal(await choices.count(), role === "viewer" ? 0 : 2)

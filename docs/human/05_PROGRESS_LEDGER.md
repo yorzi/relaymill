@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261218-16 — Identify grants before revoking access
+
+[Compare personal and OAuth grants](ASSISTED_DRAFTS.md#identify-a-grant-before-revoking-it) by source, token number and UTC times. During restore review the list explains when hidden grants may resume. The change preserves current permissions, expiry and revocation behavior.
+
 ### WORK-20261218-15 — Rebuild the retry report preview twice
 
 [Check the Linux amd64 preview](LOCAL_PREVIEW.md#retry-report-build--2026-12-18) against its committed runtime files and generated assets. Both archives matched, including the installer and image digests.

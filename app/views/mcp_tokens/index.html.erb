@@ -28,6 +28,9 @@
     <%= f.submit t("mcp_access.create") %>
   <% end %>
   <h2><%= t("mcp_access.active") %></h2>
+  <% if reviewing %>
+    <p id="restore-grants" class="profile-impact"><%= t("mcp_access.restore_grants") %></p>
+  <% end %>
   <% if !schedule_revoked && @tokens.any?(&:broadcast_scheduling?) %>
     <p><%= render "schedule_reminder" %></p>
   <% end %>
@@ -38,9 +41,6 @@
       <% @tokens.each do |token| %>
         <li>
           <div>
-            <% if token.oauth_access_token %>
-              <p class="profile-context">OAuth · <bdi><%= token.oauth_access_token.application.name %></bdi></p>
-            <% end %>
             <%= render "mcp_tokens/details", token: token %>
           </div>
           <%= button_to t("mcp_access.revoke", id: token.id), workspace_mcp_token_path(@workspace, token),

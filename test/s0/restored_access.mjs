@@ -38,6 +38,14 @@ try {
     assert.equal(await page.locator(".mcp-operations").getByText(grant, { exact: true }).count(), 2)
     assert.equal(await access.inputValue(), "read")
     const locale = title === "MCP access" ? "en" : "zh-CN"
+    const warning = page.locator("#restore-grants")
+    assert(await warning.isVisible())
+    assert.match(await warning.innerText(), locale === "en"
+      ? /hidden.*may work again.*Check revocations since the snapshot/
+      : /隐藏 OAuth 授权.*可能重新生效.*核对快照后的撤销记录/)
+    const source = page.locator("li .mcp-origin")
+    assert.match(await source.innerText(), locale === "en" ? /Personal token · Issued / : /个人令牌 · 签发时间 /)
+    assert.equal(await source.locator("bdi").count(), 0)
     await checkToolPreview(page, locale, ["workspace_summary"])
     await access.selectOption("write")
     await checkToolPreview(page, locale, ["workspace_summary", "suggest_email_draft"])
@@ -56,6 +64,7 @@ try {
     console.log("PASS", title, "restored grant unavailable, copy-only revocation and waiting schedule link at five widths")
   }
   assert.equal(external, 0)
+  console.log("PASS both languages warned about hidden OAuth grants before switching instances")
 } finally {
   await browser.close()
 }
