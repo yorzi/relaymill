@@ -265,6 +265,18 @@ In a fresh checkout with no local instance, install the locked npm packages and 
 
 On 2026-12-13 the local run used Docker Engine 29.5.3, Compose 5.1.4, Ruby 4.0.10 on Linux ARM64 and Caddy 2.11.9. With base images and dependency layers cached, the script reached its first verified HTTPS 200 in 5 seconds with empty application storage and 4 seconds on repeat. Timing ends before operator creation. The initial build needed an explicit npx executable. The separate proxy network and Unix socket allowed the loopback port to work while keeping Rails on an internal network. A cold VPS install, a public certificate, external mail and hosted AI remain unmeasured.
 
+## Grant identification build · 2026-12-18
+
+Run the [retained dependency rebuild](#rebuild-with-retained-linux-dependencies) twice from a clean checkout at `f8d91efa1a871b3a7e9cd99864027b7015e3dd50`. Check the two archives with `python3 test/rebuild-preview.py "$FIRST" "$SECOND"` and compare both files byte for byte.
+
+| Linux amd64 input | Verified value |
+|---|---|
+| Preview archive SHA-256 | `f4a7a2309c60bc105f60b610d529b4cc3b4a467ddd389f256e5ef0dea9655e24` |
+| Application image | `sha256:cb1fbd957b2976250b7b95f18939655f896aad36bc9a5ce864e3531629a0c0ca` |
+| Local proxy image | `sha256:5813f7eb9b94fac4970f9f576695fe1ed1d53d41586fd3eaa350caf7c4627d9c` |
+
+Two independent Cloud builds matched. The check verified 319 committed files, 23 generated public files, the installer, Docker metadata and OCI digests. It rejected an incorrect dependency archive, an existing output and changed dependency inputs. A separate reconstruction matched the archive checksum and revision. [Grant identification](ASSISTED_DRAFTS.md#identify-a-grant-before-revoking-it) was tested on source. Check the installed image separately before use.
+
 ## Retry report build · 2026-12-18
 
 Run the [retained dependency rebuild](#rebuild-with-retained-linux-dependencies) twice from a clean checkout at `faad9e91c4963e7af4e5deda9f00133b646b6593`. Check the two archives with `python3 test/rebuild-preview.py "$FIRST" "$SECOND"` and compare both files byte for byte.

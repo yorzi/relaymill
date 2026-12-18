@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S5 · NFR-03-AC-01 partial · offline rebuild | [Compare the grant identification builds](../human/LOCAL_PREVIEW.md#grant-identification-build--2026-12-18) including installer and images. | PASS · CLOUD · WORK-20261218-17 · Both Linux amd64 archives and the separate reconstruction matched. This check covers the files before installation. |
 | S0/S1 · FR-06-AC-01/02 and NFR-05 partial · grant identification | [Check both times and the restored list](../human/ASSISTED_DRAFTS.md#identify-a-grant-before-revoking-it) in English and Chinese. | WORK-20261218-16 · PASS · CLOUD · 31 focused tests, five browser and SDK runs, 424 tests overall. The list kept native grants hidden during review and showed when access could resume. |
 | S5 · NFR-03-AC-01 partial · offline rebuild | [Compare both preview builds](../human/LOCAL_PREVIEW.md#retry-report-build--2026-12-18) including installer and images. | PASS · CLOUD · WORK-20261218-15 · Both archives matched on Linux amd64. The installation and runtime checks on this image remain open. |
 | S3 · FR-07-AC-02 and NFR-05 partial · retry history | [Filter recipients with retries](../human/SMTP_QUALIFICATION.md#find-recipients-with-retries) from the summary and approval without resubmitting. | PASS · CLOUD · WORK-20261218-14 · Counted each delivery once across repeated retries and pagination. Verified viewer access, a paused SMTP report and 360 px refresh. |
