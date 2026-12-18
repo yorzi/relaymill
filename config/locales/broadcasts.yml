@@ -180,6 +180,7 @@ en:
     empty: "No matching results on this page."
     more: "More results"
     filters:
+      retried: "%{total} with retries"
       awaiting_submission: "%{total} awaiting submission"
       unconfirmed: "%{total} unconfirmed"
       awaiting_feedback: "%{total} accepted without feedback"
@@ -190,6 +191,7 @@ en:
       suppressed: "%{total} suppressed"
       unsubscribed: "%{total} unsubscribed"
     actions:
+      retried: "Show only recipients with retries"
       awaiting_submission: "Show only recipients awaiting submission"
       unconfirmed: "Show only unconfirmed"
       awaiting_feedback: "Show only accepted without feedback"
@@ -200,6 +202,7 @@ en:
       suppressed: "Show only suppressed"
       unsubscribed: "Show only unsubscribed"
     explanations:
+      retried: "Each recipient appears once. Review the original refusal and each retry below."
       awaiting_submission: "These recipients have no submission attempt yet. Attempts awaiting confirmation are listed separately."
       unconfirmed: "Showing submissions with unconfirmed acceptance."
       awaiting_feedback: "Showing accepted submissions without delivery feedback."
@@ -425,6 +428,7 @@ zh-CN:
     empty: "本页没有符合条件的结果。"
     more: "查看更多结果"
     filters:
+      retried: "已重试 %{total} 人"
       awaiting_submission: "待提交 %{total} 人"
       unconfirmed: "待确认 %{total} 人"
       awaiting_feedback: "已受理无反馈 %{total} 人"
@@ -435,6 +439,7 @@ zh-CN:
       suppressed: "已抑制 %{total} 人"
       unsubscribed: "已退订 %{total} 人"
     actions:
+      retried: "只看已重试的收件人"
       awaiting_submission: "只看待提交"
       unconfirmed: "只看待确认"
       awaiting_feedback: "只看已受理无反馈"
@@ -445,6 +450,7 @@ zh-CN:
       suppressed: "只看已抑制"
       unsubscribed: "只看已退订"
     explanations:
+      retried: "每位收件人只列一次。可在下方核对首次拒绝和历次重试的结果。"
       awaiting_submission: "这些收件人尚无提交尝试。已尝试但结果未知的收件人列在「待确认」中。"
       unconfirmed: "当前显示尚未确认是否受理的提交。"
       awaiting_feedback: "当前显示已受理但没有投递反馈的提交。"

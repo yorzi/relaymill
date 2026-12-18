@@ -9,7 +9,7 @@ module Broadcasts
 
     def initialize(approval, filter: nil, after: nil, details: true, links: true, at: nil)
       @provider = approval.sender.fetch("provider")
-      @filter = filter if filters.key?(filter) || filter == "unsubscribed" || (!smtp? && RECEIPT_EVENTS.include?(filter))
+      @filter = filter if filters.key?(filter) || %w[retried unsubscribed].include?(filter) || (!smtp? && RECEIPT_EVENTS.include?(filter))
       @after = after.to_s.to_i.clamp(0, 2**63 - 1)
       scope = approval.delivery_rows
       # Keep counts and details on the same snapshot while callbacks arrive.
@@ -25,6 +25,9 @@ module Broadcasts
           end
           @accepted = attempts.where.not(provider_message_id: nil).or(attempts.where(outcome: "provider_accepted"))
             .distinct.count(:delivery_id)
+          # A second retry must not add another recipient to the report.
+          @retries = attempts.where.not(retry_of_id: nil)
+          @retried = @retries.distinct.count(:delivery_id)
           @withdrawals = attempts.where.not(unsubscribed_at: nil)
           @unsubscribed = @withdrawals.distinct.count(:delivery_id)
           @receipt_rows = DeliveryReceipt.joins(:delivery_attempt).where(delivery_attempt_id: attempts.select(:id))
@@ -59,6 +62,7 @@ module Broadcasts
           choices << [ event, receipts[event] ] if event != filter && receipts&.key?(event)
         end
       end
+      choices << [ "retried", @retried ] if @retried&.positive? && filter != "retried"
       choices << [ "unsubscribed", unsubscribed ] if unsubscribed&.positive? && filter != "unsubscribed"
       choices
     end
@@ -70,7 +74,9 @@ module Broadcasts
     end
 
     def load_page(scope)
-      if filter == "unsubscribed"
+      if filter == "retried"
+        scope = scope.where(id: @retries.select(:delivery_id))
+      elsif filter == "unsubscribed"
         scope = scope.where(id: @withdrawals.select(:delivery_id))
       elsif RECEIPT_EVENTS.include?(filter)
         # One delivery may be reported as delivered and later as a complaint.

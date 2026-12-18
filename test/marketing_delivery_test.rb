@@ -1227,6 +1227,35 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_equal 2, @delivery.delivery_attempts.count
   end
 
+  test "retry history distinguishes SMTP acceptance from a refusal with no retry" do
+    use_smtp
+    prepare_delivery
+    LocalSmtp.new(@smtp, reply: :temporary).run { submit }
+    @attempt = @delivery.reload.delivery_attempt
+    sign_in_for_report
+    get @report_path
+    assert_select "#delivery-report a", text: "Show only recipients with retries", count: 0
+    get @report_path, params: { results: "retried" }
+    assert_select "#delivery-report article", count: 0
+    LocalSmtp.new(@smtp).run { assert retry_rejected }
+    @user.update!(locale: "zh-CN")
+    with_dispatch_pause do
+      get workspace_broadcast_path(@workspace, @broadcast)
+      assert_select "#delivery-summary a", text: "已重试 1 人"
+      get @report_path
+      link = css_select("#delivery-report a").find { |item| item.text == "只看已重试的收件人" }
+      assert link
+      get link["href"]
+      assert_select "#delivery-report article", count: 1
+      assert_select "#delivery-report .attempt-history", count: 2
+      assert_select "#delivery-report p", text: /SMTP-451/
+      assert_select "#delivery-report .retry-delivery", count: 0
+      assert_equal 2, @delivery.delivery_attempts.count
+      assert_equal "provider_accepted", @delivery.reload.status
+      assert_not_requested :post, ENDPOINT
+    end
+  end
+
   test "SMTP QUIT disconnect preserves a permanent DATA refusal without offering retry" do
     use_smtp(port: 465)
     prepare_delivery
@@ -1525,6 +1554,42 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     get workspace_broadcast_path(@workspace.id + 1, @broadcast), headers: { "X-RelayMill-Report" => "refresh" }
     assert_response :not_found
     assert_requested :post, ENDPOINT, times: 1
+  end
+
+  test "retry history counts each delivery once across pages even after another rejection" do
+    size = Broadcasts::DeliveryReport::PAGE_SIZE
+    (size + 1).times { |index| add_sample(index) }
+    @approval = schedule_broadcast
+    DispatchScheduledBroadcastsJob.perform_now
+    deliveries = @broadcast.deliveries.order(:id).to_a
+    stub_request(:post, ENDPOINT).to_return_json(status: 400, headers: { "x-amzn-errortype" => "MessageRejected" },
+      body: { message: "synthetic" })
+    deliveries.each_with_index do |delivery, index|
+      attempt, = Broadcasts::SubmitDelivery.new(delivery).claim
+      attempt.record_response!("failed", nil, rejection_code: "MessageRejected")
+      next if index > size
+      (index.zero? ? 2 : 1).times do
+        attempt = Broadcasts::SubmitDelivery.retry_failed(delivery, attempt_id: attempt.id, user: @user)
+        assert_equal "failed", attempt.outcome
+      end
+    end
+    @workspace.memberships.sole.update!(role: "viewer", approver: false)
+    sign_in_for_report
+    get workspace_broadcast_path(@workspace, @broadcast)
+    link = css_select("#delivery-summary a").find { |item| item.text == "#{size + 1} with retries" }
+    assert link
+    get link["href"]
+    assert_select "#delivery-report article", count: size
+    assert_select "#delivery-report article:first-of-type .attempt-history", count: 3
+    assert_select "#delivery-report .retry-delivery", count: 0
+    assert_select "#delivery-report a", text: "Show only failed"
+    more = css_select("#delivery-report a").find { |item| item.text == "More results" }
+    get more["href"]
+    assert_equal more["href"].delete_suffix("#delivery-report"), css_select("#delivery-report .report-refresh a").sole["href"]
+    assert_select "#delivery-report details[open] article", count: 1
+    assert_select "#delivery-report article h3", text: /Contact ##{deliveries.fetch(size).contact_id} ·/
+    assert_select "#delivery-report a", text: "More results", count: 0
+    assert_requested :post, ENDPOINT, times: size + 2
   end
 
   test "delivery receipt pagination keeps its filter and counts each recipient once" do

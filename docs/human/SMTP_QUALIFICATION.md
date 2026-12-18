@@ -58,6 +58,24 @@ Expect three cases. The synthetic relay uses TLS on loopback. The helper reads t
 
 Cloud verification on 2026-12-18 used Linux amd64, Ruby 4.0.10 and Node 24.22.3. All five verifier cases and three integration cases with 132 assertions passed. With the same option the complete Rails suite passed 421 tests with 8,845 assertions. The log check covered 205 synthetic values in 26 categories. Lint passed for the three changed Ruby files. There was no external submission, DNS lookup for DKIM or mailbox observation. Keep the real relay signing check and the operator attestation separate.
 
+## Find recipients with retries
+
+In a marketing broadcast, follow the **with retries** count in **Delivery summary** or open **Recipient results** and choose **Show only recipients with retries**. The link appears after a retry is recorded. A refusal by itself leaves the recipient out. Each recipient appears once even after multiple retries. Open the history under the current result to check the first refusal, who authorized each retry and which message led to an unsubscribe. A retry can still be unconfirmed or refused.
+
+Refreshing or changing pages keeps the selection. Summary counts still cover the whole broadcast. A recipient can appear under both retries and unsubscribes. Reading a report makes no submission. The existing rules for [retrying while paused](#review-refusals-while-dispatch-is-paused) still apply.
+
+On a disposable test host, prepare the browser assets as described in [re-entry](../../RE_ENTRY.md). Run these checks with the bundled test fixtures.
+
+```sh
+bundle exec bin/rails test test/marketing_delivery_test.rb -i '/retry_history/'
+bundle exec bin/test-browser-s0 --retry-delivery
+bundle exec bin/test-browser-s0 --marketing
+```
+
+Check the English viewer report across 26 intercepted SES retries plus a second retry for one recipient. The extra refusal with no retry must stay out. In the paused Chinese report, compare the SMTP 451 and the following acceptance. At 360 px, use the keyboard to filter and refresh. Confirm that the no-retry run has no link.
+
+Cloud verification on 2026-12-18 passed both focused cases with 59 assertions and both browser flows. All 423 Rails tests passed with 8,904 assertions, including the synthetic SMTP signature checks. The log check covered 205 synthetic values across 26 categories. Lint passed for the two changed Ruby files. No live provider or mailbox was used.
+
 ## Review refusals while dispatch is paused
 
 Open the approval report and expand **Recipient results**. For a recorded temporary refusal, such as `SMTP-451`, the English and Chinese views now explain why a paused host has no retry button. Check the provider response and the source of the pause. Resuming dispatch does not authorize a retry.

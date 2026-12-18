@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261218-14 — Find recipients with retries from the delivery summary
+
+[Review retries in the original history](SMTP_QUALIFICATION.md#find-recipients-with-retries) across SES and SMTP. The count covers distinct deliveries in one approval and the filter keeps all attempts together. Checked a second page, viewer access, paused reports and keyboard refresh.
+
 ### WORK-20261218-13 — Check the complete loopback message against a synthetic relay signature
 
 [Qualify broadcast and sequence messages](SMTP_QUALIFICATION.md#check-synthetic-dkim-on-loopback-smtp) from captured SMTP DATA. Changed links, changed bodies and both operator messages failed qualification. The check leaves sender settings unchanged.
