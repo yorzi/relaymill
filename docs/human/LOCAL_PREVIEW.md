@@ -155,6 +155,29 @@ The helper verifies a private snapshot of the input. It retains the eight system
 
 Check the independent archive digest before loading. Use the [disposable installation check](#test-the-archive-on-a-disposable-docker-engine) with the corresponding source version. Test the upgrade separately. The new image does not modify the old tag or migrate a running instance.
 
+### Verify the offline access comparison
+
+The [two private rebuilds](#rebuild-with-retained-linux-dependencies) on Linux amd64 used the same retained dependency layers. Verify the following values independently before loading the images. This check covers the application image only.
+
+| Item | 2026-12-19 |
+|---|---|
+| Core revision | `a27749252c440fcc9f55bf51ea5dab259a8527e2` |
+| Archive SHA-256 | `8acf68acdf58849814edeb6c24bc552a56d4c063afaa368adb7e0de23b245c0c` |
+| Application image | `sha256:3078768f3299a16472e5f7a1bc5099b84efec0952cd1fb1a66d3e61b93924c54` |
+| Proxy image | `sha256:5813f7eb9b94fac4970f9f576695fe1ed1d53d41586fd3eaa350caf7c4627d9c` |
+
+Run the [offline command](UPGRADE_DRILL.md#run-the-comparison-in-an-offline-image) with a read-only directory on an isolated Linux host. Use synthetic standalone primary snapshots from one paused test instance. Run the source command on the same valid pairs. Check the five cases separately.
+
+| Case | Expected result |
+|---|---|
+| A user signed out after the backup | Exit 1. The review copy still contains one session. |
+| The source demoted a member and revoked application access, the linked token and a pending code | Exit 1. Four tables each show one changed row. One approved schedule remains on both sides. |
+| Two copies after those decisions | Exit 0. The approved schedule is still waiting. Keep dispatch paused. |
+| The reviewer then withdrew approval on the source | Exit 1. One broadcast waits only on the older copy. |
+| Invalid input | Exit 2 with no counts. Use the same file twice on the host and a disposable copy with a WAL sidecar in the image. |
+
+The two archives were byte-identical. The check matched 320 committed files and 23 generated assets, installer files and Docker and OCI metadata. Wrong input, an existing output and changes to locked dependencies were refused. All five outputs and error streams agreed across the checkout and offline image. The inputs were unchanged. The original container, image and volume inventory was restored. Only the private snapshot directory was mounted. Review late events, pending work and actual access separately before any switch.
+
 ### Check npm inputs before packaging
 
 Run `test/preview-npm.sh`. In addition to the six cache scenarios, seven simulated lockfile failures must stop before npm runs. The final lines count entries for the application, the email template compiler and the message verifier. The packaging command reads all three pairs of manifests and version 3 lockfiles from the committed archive before fetching dependencies. It checks direct declarations, installation paths, versioned public npm archive URLs and the format of each SHA-512 digest. Optional packages for other platforms are included. A new registry or package layout needs a corresponding review of the helper.

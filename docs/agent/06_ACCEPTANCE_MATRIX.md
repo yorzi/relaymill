@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S0/S5 · NFR-05 partial · Linux comparison image | [Rebuild twice and check five cases](../human/LOCAL_PREVIEW.md#verify-the-offline-access-comparison). | The offline image and checkout agreed on access changes, a carried session, an unchanged schedule, later cancellation and invalid input. Both archive digests matched. |
 | S0/S5 · NFR-05 partial · offline comparison entry | [Compare the runtime entry with the checkout](../human/UPGRADE_DRILL.md#run-the-comparison-in-an-offline-image). | The standalone executable matched the source command without Rails or a checkout. Check each built image separately. |
 | S0/S1 · FR-06-AC-02 and NFR-05 partial · restored sessions and broadcasts | [Check the stopped copies before sign-in](../human/UPGRADE_DRILL.md#check-sessions-and-waiting-broadcasts-before-reopening). | Two isolated host runs caught retained sessions and a stale schedule after a reviewer cancellation. Clearing sessions alone left the approved broadcast waiting. No dispatch. |
 | S0/S1 · FR-06-AC-01/02 and NFR-05 partial · independent access changes | [Compare source and review decisions after each SDK session](../human/UPGRADE_DRILL.md#compare-separate-decisions-after-an-sdk-session). | Nine comparisons across the Ruby SDK and both Python callback paths retained the personal revocation on the review copy after the application revocation was applied. |

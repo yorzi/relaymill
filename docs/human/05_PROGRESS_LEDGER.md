@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261219-05 — Verify the Linux image against the stopped source checks
+
+[Check the two archive builds and five offline comparisons](LOCAL_PREVIEW.md#verify-the-offline-access-comparison). The same approved schedule remained after access revocation. No services were started.
+
 ### WORK-20261219-04 — Include the stopped comparison in the runtime tree
 
 [Compare the source and standalone executable](UPGRADE_DRILL.md#run-the-comparison-in-an-offline-image). The existing command now points at the same file shipped under the runtime directory.
