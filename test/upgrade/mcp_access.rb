@@ -3,7 +3,7 @@
 # Synthetic model records only. Never open an existing installation or start a listener.
 phase = ARGV.fetch(0)
 mode = ARGV.fetch(1)
-raise unless %w[legacy choices tool-lists memberships].include?(mode)
+raise unless %w[legacy choices tool-lists memberships grant-times].include?(mode)
 choices = mode != "legacy"
 store = File.realpath(ENV.fetch("RELAYMILL_STORAGE_DIR"))
 raise unless %w[seed upgrade restart fallback reconciled].include?(phase) && ENV["RELAYMILL_PAUSE_DISPATCH"] == "1"
@@ -53,7 +53,10 @@ if phase == "seed"
       membership_id: member.id, scopes: client.scopes.to_s, resource: "#{issuer}/mcp", expires_in: 900 }
     Doorkeeper::AccessGrant.create!(**fields, **native_options, redirect_uri: callback, code_challenge_method: "S256",
       code_challenge: Doorkeeper::AccessGrant.generate_code_challenge(SecureRandom.urlsafe_base64(36)))
-    McpToken.attach!(member, Doorkeeper::AccessToken.create!(**fields, **native_options))
+    # Separate issuance from linking so the newer page cannot accidentally
+    # report the local association time as the OAuth issue time.
+    issued = mode == "grant-times" ? { created_at: 1.minute.ago } : {}
+    McpToken.attach!(member, Doorkeeper::AccessToken.create!(**fields, **native_options, **issued))
   end
 end
 
@@ -82,9 +85,9 @@ else
     end
   end
 
-  # Compare the same pre-existing grants across the UI change. The old
-  # snapshot has no method list and still contains the later-revoked app.
-  if mode == "tool-lists"
+  # Only the tool-list rehearsal starts without a method list. The next
+  # rehearsal keeps that list and adds a source and issue time on upgrade.
+  if %w[tool-lists grant-times].include?(mode)
     upgraded = %w[upgrade restart].include?(phase)
     tokens = McpToken.active.order(:id).to_a
     raise unless tokens == (%w[restart reconciled].include?(phase) ? [ personal ] : [ personal, linked ])
@@ -99,7 +102,24 @@ else
 
         page = Nokogiri::HTML5.fragment(html)
         raise unless page.css(".mcp-operations .granted").one? && page.css(".mcp-operations .not-granted").one?
-        if upgraded
+        if mode == "grant-times"
+          times = [ token.expires_at.utc ]
+          if upgraded
+            origin = page.css(".mcp-origin").sole
+            issued = token == personal ? personal.created_at.utc : native.created_at.utc
+            times.unshift(issued)
+            raise unless origin.css("time").sole.text == issued.to_s
+            if token == personal
+              raise unless origin.css("bdi").empty? && origin.text.include?(locale == "en" ? "Personal token" : "个人令牌")
+            else
+              raise unless origin.css("bdi").sole.text == "Rehearsal" && issued < linked.created_at
+            end
+          else
+            raise unless page.css(".mcp-origin").empty?
+          end
+          raise unless page.css("time").map { |node| node["datetime"] } == times.map(&:iso8601)
+        end
+        if upgraded || mode == "grant-times"
           names = %w[workspace_summary suggest_email_draft] + options
           raise unless page.css(".mcp-tools dt").map(&:text).sort == names.sort
           title = locale == "en" ? "Available tools (#{names.size})" : "可调用的工具（#{names.size}）"

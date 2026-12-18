@@ -151,6 +151,21 @@ In the same snapshot, the personal token remains active. Revoke it on the review
 
 This check covers a same-version synthetic primary copy and one explicit reconciliation. It does not replay revocations automatically, test a customer restore, or replace the four-store upgrade and rollback checks above.
 
+## Compare existing grant times after an upgrade
+
+Before a switch, check the source, issue time and expiry of [each active grant](ASSISTED_DRAFTS.md#identify-a-grant-before-revoking-it). The original app may show only the expiry. An older snapshot can bring a revoked native grant, pending authorization code and session back into the restored data. Keep that environment isolated while reconciling later decisions. Check that personal access still matches each member's choices.
+
+Run the first command from the checked-out source. For the second, load the verified [previous](LOCAL_PREVIEW.md#retry-report-build--2026-12-18) and [updated](LOCAL_PREVIEW.md#grant-identification-build--2026-12-18) Linux amd64 preview images on an isolated Docker engine. Use the complete application image IDs from those records. No working instance or operator keys are needed.
+
+```sh
+bin/test-mcp-upgrade --grant-times
+bin/test-mcp-upgrade --grant-times --images "$PREVIOUS_IMAGE_ID" "$CANDIDATE_IMAGE_ID"
+```
+
+The synthetic access token was issued one minute before the local record was attached. The new English and Chinese details must use the original OAuth issue time. The personal token uses its own creation time. Check each expiry and the effective tools. The operator revokes scheduling access, the pending code and the login session after capture. Restart must leave personal submission access alone. On fallback, the test first observes the old state and explicitly applies those later revocations again. Restart that reconciled copy and verify the same survivor.
+
+On 2026-12-18, all five phases passed on source and in separate disconnected containers with four SQLite stores. The source checks for legacy grants, independent choices, tool lists and membership changes also passed. There were no deliveries or queued jobs. This rehearsal checks synthetic records under a dispatch pause. Live revocations still require independent reconciliation.
+
 ## Reconcile membership changes on fallback
 
 With the locked Ruby bundle and revision `3e31a706e7e545520b44caa707c25b474288f98c` available locally, run `bundle exec bin/test-mcp-upgrade --memberships`. This uses disposable SQLite stores, a dispatch pause and synthetic model records. There is no listener. It does not inspect an installed instance.

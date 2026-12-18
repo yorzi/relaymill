@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S0/S1 · FR-06-AC-01/02 and NFR-03-AC-02 partial · grant time on fallback | [Run the five phases](../human/UPGRADE_DRILL.md#compare-existing-grant-times-after-an-upgrade) across the old and new images. | WORK-20261218-18 · PASS · CLOUD · Both locales matched original issue times and expiry. Personal submission survived native revocation on restart and after explicit fallback reconciliation. |
 | S5 · NFR-03-AC-01 partial · offline rebuild | [Compare the grant identification builds](../human/LOCAL_PREVIEW.md#grant-identification-build--2026-12-18) including installer and images. | PASS · CLOUD · WORK-20261218-17 · Both Linux amd64 archives and the separate reconstruction matched. This check covers the files before installation. |
 | S0/S1 · FR-06-AC-01/02 and NFR-05 partial · grant identification | [Check both times and the restored list](../human/ASSISTED_DRAFTS.md#identify-a-grant-before-revoking-it) in English and Chinese. | WORK-20261218-16 · PASS · CLOUD · 31 focused tests, five browser and SDK runs, 424 tests overall. The list kept native grants hidden during review and showed when access could resume. |
 | S5 · NFR-03-AC-01 partial · offline rebuild | [Compare both preview builds](../human/LOCAL_PREVIEW.md#retry-report-build--2026-12-18) including installer and images. | PASS · CLOUD · WORK-20261218-15 · Both archives matched on Linux amd64. The installation and runtime checks on this image remain open. |

@@ -39,6 +39,8 @@ module PackagedMcpAccess
     check(previous, platform, "reconciled", files.merge(reconciled), mode)
     if mode == "memberships"
       puts "PASS #{platform} four stores, viewer counts only, rejoining restored no grants, stale fallback reconciled, no delivery"
+    elsif mode == "grant-times"
+      puts "PASS #{platform} issue times and expiries matched, native access revoked and fallback reconciled, no delivery"
     elsif mode == "tool-lists"
       puts "PASS #{platform} callable methods matched selected grants, scheduling revoked and fallback reconciled, no delivery"
     elsif mode == "choices"

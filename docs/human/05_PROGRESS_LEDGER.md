@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261218-18 — Check grant times across upgrade and fallback
+
+[Compare the original OAuth issue time with the later local record](UPGRADE_DRILL.md#compare-existing-grant-times-after-an-upgrade) on source and two pinned images. Both languages showed the earlier time. The fallback copy needed the later native revocation and sign-out applied again.
+
 ### WORK-20261218-17 — Compare two builds of the grant identification preview
 
 [Check the Linux amd64 preview](LOCAL_PREVIEW.md#grant-identification-build--2026-12-18) against its committed runtime files and generated assets. Both archives matched, including the installer and image digests.
