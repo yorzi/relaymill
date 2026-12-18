@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261219-08 — Verify held schedules across two application boots
+
+[Check the Linux archive and both holds](LOCAL_PREVIEW.md#reopen-a-held-schedule-in-the-application-image) in disposable containers. A reader withdrew between the hold and restart in each case. Repeated scheduling prepared only the remaining reader.
+
 ### WORK-20261219-07 — Preserve a pending schedule when a hold starts during audience checks
 
 [Check dispatch pause and restore review](SES_QUALIFICATION.md#hold-a-due-schedule-during-the-audience-check) after the worker has begun verifying permissions. The next eligible scan checks the audience again and respects an intervening unsubscribe.

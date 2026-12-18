@@ -155,6 +155,30 @@ The helper verifies a private snapshot of the input. It retains the eight system
 
 Check the independent archive digest before loading. Use the [disposable installation check](#test-the-archive-on-a-disposable-docker-engine) with the corresponding source version. Test the upgrade separately. The new image does not modify the old tag or migrate a running instance.
 
+### Reopen a held schedule in the application image
+
+Repeat the [private rebuild](#rebuild-with-retained-linux-dependencies) on Linux amd64. On 2026-12-19 two builds from the revision below produced identical bytes. Both matched the committed installer, 320 runtime files, 23 generated assets and the Docker and OCI digests. An independent restore after the build session reconnected matched the archive and image IDs again.
+
+| Item | Verified build |
+|---|---|
+| Core revision | `8809a2ec541b9d1e9a1ebdb77c512f91a724eaa1` |
+| Archive SHA-256 | `d88d1287685db74ef3e660ea82caea20055652b4a72e8a78b79c50697fe1de2b` |
+| Application image | `sha256:79d16b6e6d893448d78a79c6595fc3d410ff3bd197a16ad5817b0f8c7412863f` |
+| Proxy image | `sha256:5813f7eb9b94fac4970f9f576695fe1ed1d53d41586fd3eaa350caf7c4627d9c` |
+
+Load the verified images into a local Docker engine. From the checkout containing WORK-20261219-08, supply the full **application** image ID to the following command.
+
+```sh
+ruby test/upgrade/packaged_schedule.rb "$APP_IMAGE_ID"
+```
+
+The check runs two disposable containers with networking disabled and a read-only root. The four SQLite stores, synthetic configuration and logs are kept in memory. It mounts no host directory. Each container starts two separate Rails processes on its own stores.
+
+1. The first process schedules a two-person broadcast. During the permission lookup the first container sets dispatch pause and the second sets restore review. The schedule must stay pending with no delivery rows. One reader then opts out.
+2. The next process starts paused. After verifying that the schedule is still pending, it clears the test pause within that process and scans twice. Expect one suppression for the withdrawn reader, one pending claim and no attempts or queued jobs.
+
+Both checks passed. This exercises [permission checks before claiming](SES_QUALIFICATION.md#hold-a-due-schedule-during-the-audience-check) and persists an opt-out across boots. It does not measure how quickly a setting reaches other workers. No worker or email provider is needed.
+
 ### Verify the offline access comparison
 
 The [two private rebuilds](#rebuild-with-retained-linux-dependencies) on Linux amd64 used the same retained dependency layers. Verify the following values independently before loading the images. This check covers the application image only.
