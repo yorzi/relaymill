@@ -151,6 +151,34 @@ In the same snapshot, the personal token remains active. Revoke it on the review
 
 This check covers a same-version synthetic primary copy and one explicit reconciliation. It does not replay revocations automatically, test a customer restore, or replace the four-store upgrade and rollback checks above.
 
+## Compare access metadata before switching copies
+
+Use two trusted standalone SQLite primary snapshots from the same installation. The first represents the stopped source at the cutoff. The second represents the restored or fallback copy. Keep the stores private and dispatch paused. Verify the installation, backup, cutoff and signing material independently. Use a consistent SQLite backup of each stopped store. Never discard a journal or WAL to make a live file pass.
+
+```sh
+bundle exec bin/compare-mcp-access "$SOURCE_PRIMARY" "$REVIEW_PRIMARY"
+```
+
+The command opens both snapshots read-only without starting Rails. It prints aggregate counts by table. `source_only` and `review_only` count IDs missing on the other side. `changed` counts IDs present on both sides with different selected fields. It compares all rows, including expired grants and those hidden by review mode or disabled OAuth.
+
+| Exit | Meaning and action |
+|---|---|
+| 0 | No differences in the selected metadata. Keep dispatch paused until the separate checks below are complete. |
+| 1 | At least one difference. Reconcile the affected memberships, applications, personal or linked grants and pending authorization codes against the source, then compare new snapshots. |
+| 2 | Comparison unavailable. Check the two distinct regular files, sidecars, original operator and current schema. No partial counts are printed. |
+
+The comparison includes membership role and approver status, the association between local and native grants, write and broadcast choices, issuance, expiry, scopes, resource, registration issuer and revocation state where recorded. Applying a revocation later can record a different time for the same decision. A restored copy missing a newer grant needs review even if the omission is deliberate. Never recreate a credential simply to match counts.
+
+An operator ID and creation time mismatch stops the check. Matching values do not establish common origin. The command does not select token material, passwords or client secrets. Separately verify user identity, application identity and redirect configuration, credential rotation, sessions, post-cutoff events, permissions outside MCP and existing scheduled work. Revoking an app does not cancel its prior schedules. The command cannot authorize a switch or resume dispatch.
+
+### Reproduce the stopped comparison
+
+Run `bundle exec ruby test/mcp_access_comparison_test.rb` and the source form of `bundle exec bin/test-mcp-upgrade --grant-times` with the [earlier revision available](#compare-existing-grant-times-after-an-upgrade). After restart, the source has revoked native access, its local link and the pending code. The first comparison must find one changed row in each of the three tables. The synthetic operator repeats the revocation during fallback. New snapshots must show zero differences. The image-only probe runs separately.
+
+On 2026-12-19 both source comparisons passed through all five phases with dispatch paused. Five standalone tests passed with 105 assertions, including filenames with reserved characters, missing files, links, sidecars, an unrelated operator and a missing table. An additional three-snapshot Rails check combined a role change with revocation and detected four changed rows. File checksums and the directory listing were unchanged. These checks used synthetic data only.
+
+For full regression coverage, install the locked dependencies for `tools/verify-message` as well as the application. With that subdirectory missing its dependencies, three offline SMTP checks stopped. After installing the locked verifier and rerunning `RELAYMILL_TEST_SMTP_DKIM=1 bundle exec bin/rails test` in fresh test storage, all 429 tests and 9,074 assertions passed with no skips. The log audit covered 212 synthetic values in 26 categories.
+
 ## Compare existing grant times after an upgrade
 
 Before a switch, check the source, issue time and expiry of [each active grant](ASSISTED_DRAFTS.md#identify-a-grant-before-revoking-it). The original app may show only the expiry. An older snapshot can bring a revoked native grant, pending authorization code and session back into the restored data. Keep that environment isolated while reconciling later decisions. Check that personal access still matches each member's choices.

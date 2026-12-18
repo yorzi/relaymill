@@ -37,6 +37,10 @@ if phase == "seed"
   issuer = ENV.fetch("RELAYMILL_MCP_ORIGIN")
   callback = "http://127.0.0.1:43210/return"
   user = User.create!(email_address: "member@example.test", password: SecureRandom.hex(24))
+  # The standalone comparison also checks the original operator's identity.
+  if mode == "grant-times" && !packaged
+    InstanceBootstrap.create!(id: 1, operator: user, expires_at: Time.current)
+  end
   user.sessions.create!
   # Never retain raw credentials. Where available, use separate personal
   # submission and native scheduling permissions in each workspace.

@@ -46,6 +46,22 @@ Dir.mktmpdir("relaymill-access-") do |root|
     puts "PASS #{phase}"
   end
 
+  compare = lambda do |expected|
+    snapshots = [ live, fallback ].map do |directory|
+      path = File.join(directory, "comparison-#{expected}.sqlite3")
+      SQLite3::Database.open(File.join(directory, "test_primary.sqlite3"), readonly: true) do |db|
+        db.execute("VACUUM INTO ?", [ path ])
+      end
+      path
+    end
+    output, errors, status = Open3.capture3(RbConfig.ruby, "bin/compare-mcp-access", *snapshots)
+    raise unless status.exitstatus == expected && errors.empty? && output.include?("Keep dispatch paused")
+    %w[mcp_tokens oauth_access_tokens oauth_access_grants].each do |table|
+      raise unless output.lines.include?("#{table} source_only=0 review_only=0 changed=#{expected}\n")
+    end
+    puts "PASS comparison of stopped copies, linked grant differences per table: #{expected}"
+  end
+
   run.call(old, live, "seed")
   %w[primary queue cache cable].each do |name|
     file = "test_#{name}.sqlite3"
@@ -55,8 +71,10 @@ Dir.mktmpdir("relaymill-access-") do |root|
   end
   run.call(Dir.pwd, live, "upgrade")
   run.call(Dir.pwd, live, "restart")
+  compare.call(1) if mode == "grant-times"
   run.call(old, fallback, "fallback")
   run.call(old, fallback, "reconciled")
+  compare.call(0) if mode == "grant-times"
   if mode == "memberships"
     puts "PASS four stores, viewer counts only, rejoining restored no grants, stale fallback reconciled, no delivery"
   elsif mode == "grant-times"

@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261219-01 — Compare stopped MCP access metadata before switching copies
+
+[Check two primary snapshots](UPGRADE_DRILL.md#compare-access-metadata-before-switching-copies) without starting the application or changing access. [Reproduce the fallback comparison](UPGRADE_DRILL.md#reproduce-the-stopped-comparison) and keep dispatch paused while reconciling the remaining decisions.
+
 ### WORK-20261218-18 — Check grant times across upgrade and fallback
 
 [Compare the original OAuth issue time with the later local record](UPGRADE_DRILL.md#compare-existing-grant-times-after-an-upgrade) on source and two pinned images. Both languages showed the earlier time. The fallback copy needed the later native revocation and sign-out applied again.
