@@ -155,6 +155,56 @@ class SesPreflightTest < ActionDispatch::IntegrationTest
     assert_equal %i[verify_domain check_dkim check_mail_from], states[2, 3]
   end
 
+  test "event gaps list only the required events missing from enabled routes to this topic" do
+    sign_in
+    stub_account
+    stub_request(:get, IDENTITY).to_return_json(body: @identity)
+    stub_feedback([ destination(%w[DELIVERY SEND SEND private-provider-value]),
+      destination(%w[BOUNCE], enabled: false), destination(%w[COMPLAINT], topic: "#{TOPIC}-other") ])
+    assert_no_difference %w[Delivery.count DeliveryAttempt.count BroadcastApproval.count SolidQueue::Job.count] do
+      [ [ "en", /do not cover bounce \(BOUNCE\) and complaint \(COMPLAINT\)/ ],
+        [ "zh-CN", /未覆盖退信（BOUNCE）、投诉（COMPLAINT）/ ] ].each do |language, expected|
+        @user.update!(locale: language)
+        post @path, params: @params
+        assert_response :success
+        assert_select "#ses-preflight li", count: 7
+        assert_select "#ses-preflight li", text: expected, count: 1
+        line = css_select("#ses-preflight li").last.text
+        refute_match(/SEND|DELIVERY/, line)
+        [ TOPIC, "saved-route", "private-provider-value" ].each { |raw| refute_includes response.body, raw }
+      end
+    end
+    assert_requested :get, /.*/, times: 8
+  end
+
+  test "event coverage is a union and missing labels never substitute for unavailable checks" do
+    stub_account
+    stub_request(:get, IDENTITY).to_return_json(body: @identity)
+    events = -> { RelayMill::Senders::AwsSes.preflight(account: @account, revision: @revision).fetch(:events) }
+    stub_feedback([])
+    assert_equal %w[SEND DELIVERY BOUNCE COMPLAINT], events.call.values.fetch(:missing)
+    stub_feedback([ destination(%w[DELIVERY]), destination(%w[BOUNCE COMPLAINT]) ])
+    assert_equal %w[SEND], events.call.values.fetch(:missing)
+    stub_feedback([ destination(%w[SEND DELIVERY]), destination(%w[BOUNCE COMPLAINT]) ])
+    assert_equal [ :covered, {} ], events.call.deconstruct
+    stub_request(:get, "#{SET}/event-destinations").to_timeout
+    assert_equal [ :unavailable, {} ], events.call.deconstruct
+    assert_requested :get, /.*/, times: 16
+  end
+
+  test "an omitted destination list or incomplete matching route gives no event diagnosis" do
+    stub_account
+    stub_request(:get, IDENTITY).to_return_json(body: @identity)
+    stub_feedback([])
+    [ {}, { EventDestinations: nil }, { EventDestinations: [ destination(nil) ] },
+      { EventDestinations: [ destination(%w[SEND DELIVERY]).except(:Enabled) ] } ].each do |body|
+      stub_request(:get, "#{SET}/event-destinations").to_return_json(body: body)
+      check = RelayMill::Senders::AwsSes.preflight(account: @account, revision: @revision).fetch(:events)
+      assert_equal [ :unavailable, {} ], check.deconstruct
+    end
+    assert_requested :get, /.*/, times: 16
+  end
+
   test "only exact operator bindings allow the set queries" do
     stub_account
     stub_request(:get, IDENTITY).to_return_json(body: {})

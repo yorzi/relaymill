@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261219-06 — Identify missing events in the SES preflight
+
+[Review enabled routes to the configured topic](SES_QUALIFICATION.md#identify-missing-sns-events) in both languages. Check missing events separately from an inconclusive response. Sending and account permissions are unchanged.
+
 ### WORK-20261219-05 — Verify the Linux image against the stopped source checks
 
 [Check the two archive builds and five offline comparisons](LOCAL_PREVIEW.md#verify-the-offline-access-comparison). The same approved schedule remained after access revocation. No services were started.

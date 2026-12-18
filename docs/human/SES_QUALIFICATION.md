@@ -35,6 +35,26 @@ Each lookup uses the saved regional client once, with a two-second connect timeo
 
 Repeat the [offline tests](../../RE_ENTRY.md#inspect-a-saved-ses-sender) with synthetic credentials. Expect only intercepted reads during preflight, no job or delivery, separate findings for access failures, and a cleared report after leaving the page. The browser scenario then tests the existing message action with a simulated timeout.
 
+### Identify missing SNS events
+
+In **Email channel**, open the preflight results and check **SNS events** alongside **Configuration set**. SES can report a complete set of event routes even when sending is disabled. Keep the saved sender and revision fixed during the check.
+
+- Coverage combines enabled destinations on the configured topic. A route for another topic or a disabled route contributes nothing. If only `SEND` and `DELIVERY` are covered, the report names bounce (`BOUNCE`) and complaint (`COMPLAINT`) in the selected language. Check those event types on the intended topic.
+- An empty list leaves all four events uncovered. An omitted destination list, a matching route with no enabled flag, or a matching enabled route without an event list leaves the result unavailable. Check the read result before changing routing.
+- An unmatched local profile skips the configuration set and event reads. A stale sender invalidates the report. Coverage alone cannot confirm that the application receives or processes signed feedback.
+
+To reproduce with intercepted SES responses, use isolated test storage and rebuilt test assets. Run the two browser checks separately.
+
+```sh
+bin/rails test test/ses_channel_test.rb test/ses_preflight_test.rb test/ses_setup_test_email_test.rb test/marketing_delivery_test.rb
+bundle exec bin/test-browser-s0 --ses-channel
+bundle exec bin/test-browser-s0 --ses-channel-zh
+```
+
+For the full suite with `RELAYMILL_TEST_SMTP_DKIM=1`, install the [offline receiver dependencies](SMTP_QUALIFICATION.md) in the test checkout as well. The first full run lacked that separate install. After installing the locked dependencies, all five receiver tests passed.
+
+On 2026-12-19, Cloud Linux amd64 passed 107 focused tests with 1,572 assertions and the full suite with 437 tests and 9,276 assertions. Chromium 159 checked both languages at 360 pixels. The first preflight skipped the unmatched profile. With a disabled synthetic profile bound to the saved revision, the second showed exactly the two missing events. No topic identifier, configuration set name or unrecognized event was displayed. The preflight made no delivery attempt. No live provider, DNS change or email delivery was involved.
+
 ## Compare the expected Easy DKIM records
 
 An operator interface can separately request `public_identity(account:, revision:)` from the registered SES adapter. This reads only [GetEmailIdentity](https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_GetEmailIdentity.html) for the saved domain. The result contains the sender domain, region, custom MAIL FROM child domain and three selector-to-target pairs. The targets use the [hosted zone returned for this identity](https://docs.aws.amazon.com/ses/latest/dg/creating-identities.html), including a regional suffix when present. Records may be expected before verification succeeds.

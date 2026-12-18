@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S3 · FR-07-AC-01/02 partial · SES event coverage | [Check event gaps on a saved sender](../human/SES_QUALIFICATION.md#identify-missing-sns-events). | The intercepted route checks and two narrow browser runs identified missing bounce and complaint events. Incomplete results remained unavailable. |
 | S0/S5 · NFR-05 partial · Linux comparison image | [Rebuild twice and check five cases](../human/LOCAL_PREVIEW.md#verify-the-offline-access-comparison). | The offline image and checkout agreed on access changes, a carried session, an unchanged schedule, later cancellation and invalid input. Both archive digests matched. |
 | S0/S5 · NFR-05 partial · offline comparison entry | [Compare the runtime entry with the checkout](../human/UPGRADE_DRILL.md#run-the-comparison-in-an-offline-image). | The standalone executable matched the source command without Rails or a checkout. Check each built image separately. |
 | S0/S1 · FR-06-AC-02 and NFR-05 partial · restored sessions and broadcasts | [Check the stopped copies before sign-in](../human/UPGRADE_DRILL.md#check-sessions-and-waiting-broadcasts-before-reopening). | Two isolated host runs caught retained sessions and a stale schedule after a reviewer cancellation. Clearing sessions alone left the approved broadcast waiting. No dispatch. |

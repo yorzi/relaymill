@@ -1,6 +1,6 @@
 module RelayMill
   module Senders
-    # Only local status keys and numeric quota data may reach a view.
+    # Only local status keys, required event names and numeric quota data may reach a view.
     class SesPreflight
       EVENTS = %w[SEND DELIVERY BOUNCE COMPLAINT].freeze
       Check = Data.define(:state, :values)
@@ -110,12 +110,21 @@ module RelayMill
         end
         read(:events) do
           result = @client.get_configuration_set_event_destinations(configuration_set_name: name)
-          events = Array(result.event_destinations).flat_map do |destination|
-            next [] unless destination.enabled == true && destination.sns_destination&.topic_arn == profile.fetch(:topic_arn)
+          destinations = result.event_destinations
+          next :unavailable unless destinations.is_a?(Array)
 
-            Array(destination.matching_event_types)
+          routes = destinations.select { |destination| destination.sns_destination&.topic_arn == profile.fetch(:topic_arn) }
+          next :unavailable if routes.any? { |route| route.enabled.nil? }
+          enabled = routes.select { |route| route.enabled == true }
+          next :unavailable unless enabled.all? { |route| route.matching_event_types.is_a?(Array) }
+
+          events = enabled.flat_map(&:matching_event_types)
+          missing = EVENTS - events
+          if missing.empty?
+            record(:events, :covered)
+          else
+            record(:events, :check_events, missing: missing)
           end
-          record(:events, (EVENTS - events).empty? ? :covered : :check_events)
         end
       end
 

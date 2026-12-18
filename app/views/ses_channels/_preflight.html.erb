@@ -7,7 +7,12 @@
       <ul>
         <% report.each do |key, check| %>
           <% scope = key == :account ? "ses_status" : "ses_preflight" %>
-          <li><strong><%= t("ses_preflight.labels.#{key}", locale: locale) %></strong> · <%= t("#{scope}.#{check.state}", locale: locale, **check.values) %></li>
+          <% values = check.values %>
+          <% if check.state == :check_events %>
+            <% names = values.fetch(:missing).map { |event| t("ses_preflight.event_names.#{event}", locale: locale) } %>
+            <% values = { missing: locale == "zh-CN" ? names.join("、") : names.to_sentence(locale: :en) } %>
+          <% end %>
+          <li><strong><%= t("ses_preflight.labels.#{key}", locale: locale) %></strong> · <%= t("#{scope}.#{check.state}", locale: locale, **values) %></li>
         <% end %>
       </ul>
       <p class="field-help"><%= t("ses_preflight.limits", locale: locale) %></p>

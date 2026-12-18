@@ -122,8 +122,26 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
     require "webmock"
     WebMock.enable!
     WebMock.disable_net_connect!
+    # Leave the first preflight unbound. Stage a disabled profile for
+    # the saved revision when the operator checks the account separately.
+    topic = "arn:aws:sns:eu-west-1:123456789012:synthetic-route"
     status_request = WebMock.stub_request(:get, "https://email.eu-west-1.amazonaws.com/v2/email/account")
-      .to_return_json(body: { SendingEnabled: false })
+      .to_return_json(body: { SendingEnabled: false }).then.to_return do
+        account = ChannelAccount.find_by!(provider: "aws_ses")
+        Rails.application.config.x.ses_marketing = { "channel_#{account.id}".to_sym => {
+          enabled: false, workspace_id: account.workspace_id, from_address: account.from_address, region: account.region,
+          channel_revision: account.updated_at.utc.iso8601(6), topic_arn: topic, configuration_set: "synthetic-set"
+        } }
+        { body: { SendingEnabled: false }.to_json }
+      end
+    set_url = "https://email.eu-west-1.amazonaws.com/v2/email/configuration-sets/synthetic-set"
+    set_request = WebMock.stub_request(:get, set_url)
+      .to_return_json(body: { ConfigurationSetName: "synthetic-set", SendingOptions: { SendingEnabled: false } })
+    events_request = WebMock.stub_request(:get, "#{set_url}/event-destinations")
+      .to_return_json(body: { EventDestinations: [
+        { Enabled: true, MatchingEventTypes: %w[SEND DELIVERY], SnsDestination: { TopicArn: topic } },
+        { Enabled: false, MatchingEventTypes: %w[BOUNCE COMPLAINT], SnsDestination: { TopicArn: topic } }
+      ] })
     identity_request = WebMock.stub_request(:get, "https://email.eu-west-1.amazonaws.com/v2/email/identities/example.test")
       .to_return_json(body: { IdentityType: "DOMAIN", VerificationStatus: "SUCCESS", VerifiedForSendingStatus: true })
     setup_request = WebMock.stub_request(:post, "https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails")
@@ -418,7 +436,9 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
       second.retry_of_id == first.id && second.authorized_by_id == membership.user_id &&
       second.outcome == "provider_accepted" && first.delivery_id == second.delivery_id
   end
-  WebMock.assert_requested(status_request, times: 2) if status_request
+  WebMock.assert_requested(status_request, times: 3) if status_request
+  WebMock.assert_requested(set_request, times: 1) if set_request
+  WebMock.assert_requested(events_request, times: 1) if events_request
   WebMock.assert_requested(setup_request, times: 1) if setup_request
-  WebMock.assert_requested(identity_request, times: 1) if identity_request
+  WebMock.assert_requested(identity_request, times: 2) if identity_request
 end
