@@ -265,6 +265,18 @@ In a fresh checkout with no local instance, install the locked npm packages and 
 
 On 2026-12-13 the local run used Docker Engine 29.5.3, Compose 5.1.4, Ruby 4.0.10 on Linux ARM64 and Caddy 2.11.9. With base images and dependency layers cached, the script reached its first verified HTTPS 200 in 5 seconds with empty application storage and 4 seconds on repeat. Timing ends before operator creation. The initial build needed an explicit npx executable. The separate proxy network and Unix socket allowed the loopback port to work while keeping Rails on an internal network. A cold VPS install, a public certificate, external mail and hosted AI remain unmeasured.
 
+## Retry report build · 2026-12-18
+
+Run the [retained dependency rebuild](#rebuild-with-retained-linux-dependencies) twice from a clean checkout at `faad9e91c4963e7af4e5deda9f00133b646b6593`. Check the two archives with `python3 test/rebuild-preview.py "$FIRST" "$SECOND"` and compare both files byte for byte.
+
+| Linux amd64 input | Verified value |
+|---|---|
+| Preview archive SHA-256 | `6e98f8fbdc4b34b6722618dc38ea3155b81e8dc4d52655fe78dc2f6cd2caed81` |
+| Application image | `sha256:32fef63196fe8ab6e9139bbd63659e3a2f3b619ef57b34a3327b1abfbfd143cd` |
+| Local proxy image | `sha256:5813f7eb9b94fac4970f9f576695fe1ed1d53d41586fd3eaa350caf7c4627d9c` |
+
+Two independent Cloud builds matched. The check verified 319 committed files, 23 generated public files, the installer, Docker metadata and OCI digests. It rejected an incorrect dependency archive, an existing output and changed dependency inputs. The [retry history filter](SMTP_QUALIFICATION.md#find-recipients-with-retries) was tested on the source host. Installation and browser checks on this particular image are still pending.
+
 ## Membership fallback build · 2026-12-18
 
 Two [private Linux amd64 rebuilds](#rebuild-with-retained-linux-dependencies) of `30c837156547f7ed5f61120f49aebcc58a015d2c` produced identical archives. The check compared 319 committed files, 23 generated files, the installer, Docker and OCI digests. Ruby 4.0.10, Node 24.22.3 and Docker 29.9.2 ran in Cloud.

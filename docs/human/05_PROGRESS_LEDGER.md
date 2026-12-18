@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261218-15 — Rebuild the retry report preview twice
+
+[Check the Linux amd64 preview](LOCAL_PREVIEW.md#retry-report-build--2026-12-18) against its committed runtime files and generated assets. Both archives matched, including the installer and image digests.
+
 ### WORK-20261218-14 — Find recipients with retries from the delivery summary
 
 [Review retries in the original history](SMTP_QUALIFICATION.md#find-recipients-with-retries) across SES and SMTP. The count covers distinct deliveries in one approval and the filter keeps all attempts together. Checked a second page, viewer access, paused reports and keyboard refresh.
