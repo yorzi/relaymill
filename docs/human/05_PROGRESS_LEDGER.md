@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261218-12 — Verify membership fallback across two application images
+
+[Compare the archive and image digests](LOCAL_PREVIEW.md#membership-fallback-build--2026-12-18) and [repeat the four-store checks](UPGRADE_DRILL.md#repeat-with-two-isolated-application-images). Ten offline boots covered the role change, removal and rejoining, separate revocation and explicit reconciliation.
+
 ### WORK-20261218-11 — Check membership changes after a four-store fallback
 
 [Compare a role change with removal and rejoining](UPGRADE_DRILL.md#reconcile-membership-changes-on-fallback) for one account in two workspaces. The older snapshot retained both editor memberships until explicit reconciliation. Restarting the upgraded and fallback copies preserved the restrictions.

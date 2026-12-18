@@ -161,7 +161,20 @@ With the locked Ruby bundle and revision `3e31a706e7e545520b44caa707c25b474288f9
 
 **Before switching back**, reconcile membership changes as well as [explicit revocations](#check-oauth-decisions-after-a-snapshot) against the stopped source. Check each workspace separately, including removals followed by a new membership for the same account. A matching user and role alone cannot establish continuity. Keep the copy isolated if any decision is unresolved.
 
-On 2026-12-18 all five boots passed in each source mode (default, `--choices`, `--tool-lists` and `--memberships`). Each boot checked SQLite integrity and foreign keys for all four stores. The new scenario created no broadcast, approval, queued job or delivery. A separate transport simulation checked the two probe files and the four-store paths through all five phases. Running `--memberships --images` on two distinct installed images remains unverified.
+On 2026-12-18 all five boots passed in each source mode (default, `--choices`, `--tool-lists` and `--memberships`). Each boot checked SQLite integrity and foreign keys for all four stores. The new scenario created no broadcast, approval, queued job or delivery. A separate transport simulation checked the two probe files and the four-store paths through all five phases.
+
+### Repeat with two isolated application images
+
+Load the [verified archives](LOCAL_PREVIEW.md#membership-fallback-build--2026-12-18) on the same local Docker engine. Assign the two application IDs, each with its `sha256:` prefix, to the variables below. Run from the candidate checkout.
+
+```sh
+bundle exec bin/test-mcp-upgrade --memberships --images "$PREVIOUS_IMAGE_ID" "$CANDIDATE_IMAGE_ID"
+bundle exec bin/test-mcp-upgrade --choices --images "$PREVIOUS_IMAGE_ID" "$CANDIDATE_IMAGE_ID"
+```
+
+On 2026-12-18 both runs passed five separate Linux amd64 container boots with a read-only root, no network, no host directory mounts and dispatch paused. All four SQLite stores passed integrity and foreign key checks on each boot. The first run reproduced the two workspace decisions and rejected confirmation of all four old suggestions after reconciliation. The second retained personal submission access while closing native scheduling access, its pending code and the session. Neither run queued work or created a delivery.
+
+The older stores still contained the earlier decisions on first fallback. The fixture reapplied later changes explicitly. This exercise checks a stopped instance with synthetic records. It measures neither live cutover time nor changes made by concurrent writers.
 
 ## Verify older access decisions during upgrade
 

@@ -265,6 +265,18 @@ In a fresh checkout with no local instance, install the locked npm packages and 
 
 On 2026-12-13 the local run used Docker Engine 29.5.3, Compose 5.1.4, Ruby 4.0.10 on Linux ARM64 and Caddy 2.11.9. With base images and dependency layers cached, the script reached its first verified HTTPS 200 in 5 seconds with empty application storage and 4 seconds on repeat. Timing ends before operator creation. The initial build needed an explicit npx executable. The separate proxy network and Unix socket allowed the loopback port to work while keeping Rails on an internal network. A cold VPS install, a public certificate, external mail and hosted AI remain unmeasured.
 
+## Membership fallback build · 2026-12-18
+
+Two [private Linux amd64 rebuilds](#rebuild-with-retained-linux-dependencies) of `30c837156547f7ed5f61120f49aebcc58a015d2c` produced identical archives. The check compared 319 committed files, 23 generated files, the installer, Docker and OCI digests. Ruby 4.0.10, Node 24.22.3 and Docker 29.9.2 ran in Cloud.
+
+| Input | Previous | Candidate |
+|---|---|---|
+| Core revision | `3e31a706e7e545520b44caa707c25b474288f98c` | `30c837156547f7ed5f61120f49aebcc58a015d2c` |
+| Archive SHA-256 | `4365a2ace5055c735aa19090905011fb0bf09ca24ee78634a3b10c70b2cf6316` | `2adf54603a988c7bd937db09079907ac93766191cdad5fbdf59f68ab5a133356` |
+| Application image SHA-256 | `2b6fcd3a16e0fded703b6c9c38d5771503624183cbcf387431700b2ae29fe126` | `85d8f63890627533649d2ccfd155f1b91f1b34871dc8cf92d7aa823a52af91db` |
+
+Both archives include the same local proxy image `sha256:5813f7eb9b94fac4970f9f576695fe1ed1d53d41586fd3eaa350caf7c4627d9c`. The [offline checks](UPGRADE_DRILL.md#reconcile-membership-changes-on-fallback) used the two application images alone. Neither archive is a public release.
+
 ## Stopped queue build · 2026-12-17
 
 Rebuild Core `ae296913f35a6d5e68331ed84501abe4ab8b2860` from the [retained Linux dependencies](#rebuild-with-retained-linux-dependencies). On Linux amd64 two independent archives matched byte for byte. The comparison covered 319 committed inputs, 23 generated files, the installer and both image manifests.
