@@ -20,7 +20,17 @@ class McpAccessComparison
     oauth_access_grants: NATIVE
   }.freeze
 
-  def initialize(source, review)
+  # Match the workspace guide's approved schedules. Once dispatch has
+  # started, the attempt history needs its own review before any restart.
+  SCHEDULES = <<~SQL.freeze
+    SELECT a.id, a.broadcast_id, b.workspace_id, b.scheduled_at, a.submitted_by_id,
+           a.decided_by_id, a.decided_at, a.scheduled_by_id, a.intent_digest
+    FROM broadcast_approvals a LEFT JOIN broadcasts b ON b.id = a.broadcast_id
+    WHERE a.status = 'approved' AND a.schedule_state = 'scheduled' ORDER BY a.id
+  SQL
+
+  def initialize(source, review, restore_review: false)
+    @restore_review = restore_review
     @paths = [ source, review ].map { |name| File.expand_path(name) }
   end
 
@@ -32,16 +42,18 @@ class McpAccessComparison
       snapshot(@paths.last) do |review|
         raise Invalid unless operator(source) == operator(review)
 
-        COLUMNS.to_h do |table, fields|
+        rows = COLUMNS.to_h do |table, fields|
           # Reapplying a revocation changes its timestamp. Compare the
           # decision itself, including expired and currently hidden grants.
           columns = fields.map { |name| name == "revoked_at" ? "revoked_at IS NOT NULL" : name }
           sql = "SELECT id, #{columns.join(", ")} FROM #{table} ORDER BY id"
-          counts = source.prepare(sql) do |left|
-            review.prepare(sql) { |right| differences(left.execute, right.execute) }
-          end
-          [ table, counts ]
+          [ table, compare_rows(source, review, sql) ]
         end
+        if @restore_review
+          rows[:review_sessions] = { present: review.get_first_value("SELECT COUNT(*) FROM sessions") }
+          rows[:scheduled_broadcasts] = compare_rows(source, review, SCHEDULES, schedules: true)
+        end
+        rows
       end
     end
     raise Invalid unless original == fingerprints
@@ -68,7 +80,9 @@ class McpAccessComparison
       db.execute("PRAGMA trusted_schema=OFF")
       db.execute("PRAGMA query_only=ON")
       tables = db.execute("SELECT name FROM sqlite_schema WHERE type = 'table'").flatten
-      raise Invalid unless (%w[users instance_bootstraps] + COLUMNS.keys.map(&:to_s) - tables).empty?
+      required = %w[users instance_bootstraps] + COLUMNS.keys.map(&:to_s)
+      required.concat(%w[sessions broadcasts broadcast_approvals]) if @restore_review
+      raise Invalid unless (required - tables).empty?
 
       yield db
     end
@@ -85,11 +99,19 @@ class McpAccessComparison
     row
   end
 
-  def differences(source, review)
+  def compare_rows(source, review, sql, schedules: false)
+    source.prepare(sql) do |left|
+      review.prepare(sql) { |right| differences(left.execute, right.execute, schedules:) }
+    end
+  end
+
+  def differences(source, review, schedules:)
+    paired = 0
     counts = { source_only: 0, review_only: 0, changed: 0 }
     left = source.next
     right = review.next
     while left || right
+      raise Invalid if schedules && (left&.include?(nil) || right&.include?(nil))
       if !right || (left && left.first < right.first)
         counts[:source_only] += 1
         left = source.next
@@ -97,22 +119,29 @@ class McpAccessComparison
         counts[:review_only] += 1
         right = review.next
       else
+        paired += 1
         counts[:changed] += 1 unless left == right
         left = source.next
         right = review.next
       end
     end
+    if schedules
+      counts[:source_total] = paired + counts[:source_only]
+      counts[:review_total] = paired + counts[:review_only]
+    end
     counts
   end
 end
 
+restore_review = ARGV.first == "--restore-review"
+ARGV.shift if restore_review
 unless ARGV.size == 2
-  warn "Usage: bin/compare-mcp-access SOURCE_PRIMARY REVIEW_PRIMARY"
+  warn "Usage: bin/compare-mcp-access [--restore-review] SOURCE_PRIMARY REVIEW_PRIMARY"
   exit 2
 end
 
 begin
-  report = McpAccessComparison.new(*ARGV).compare
+  report = McpAccessComparison.new(*ARGV, restore_review:).compare
 rescue McpAccessComparison::Invalid, SQLite3::Exception, SystemCallError, ArgumentError, URI::Error
   warn "Cannot compare these snapshots. Check the stopped primary copies, origin and schema. Keep dispatch paused."
   exit 2
@@ -120,7 +149,14 @@ end
 report.each do |table, counts|
   puts "#{table} " + counts.map { |name, count| "#{name}=#{count}" }.join(" ")
 end
-changed = report.values.any? { |counts| counts.values.any?(&:positive?) }
-puts changed ? "Access metadata differs. Reconcile the changes before switching." : "No differences in the selected metadata."
-puts "Keep dispatch paused. Verify snapshot provenance, credentials, sessions and scheduled work separately."
+changed = report.values.any? do |counts|
+  counts.except(:source_total, :review_total).values.any?(&:positive?)
+end
+if restore_review
+  puts changed ? "Differences or restored sessions require review before switching." : "No selected differences or restored sessions."
+  puts "Keep dispatch paused. Review each remaining schedule, started work, snapshot provenance and credentials separately."
+else
+  puts changed ? "Access metadata differs. Reconcile the changes before switching." : "No differences in the selected metadata."
+  puts "Keep dispatch paused. Verify snapshot provenance, credentials, sessions and scheduled work separately."
+end
 exit(changed ? 1 : 0)

@@ -200,6 +200,9 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
       puts "PASS separate browser sessions for author and reviewer, keyboard decision and matching history" if team_browser
       phase = "scheduler review after app revocation"
       pairs.review_after_revocation!(browser)
+      phase = "stopped session and schedule review"
+      require_relative "../test/support/mcp_restore_probe"
+      McpRestoreProbe.verify_schedule!(dir)
       TestLogAudit.verify!
       puts "PASS independent client, concurrent lists, one request and one schedule, separate actors, zero jobs or sends"
       puts "PASS scheduler revoked app, checked the same waiting approval and UTC time, author access unchanged"

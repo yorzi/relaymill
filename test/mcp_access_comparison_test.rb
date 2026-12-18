@@ -94,11 +94,86 @@ class McpAccessComparisonTest < Minitest::Test
     compare(2)
   end
 
+  def test_restore_review_holds_any_session_even_when_both_copies_match
+    prepare_review
+    [ @source, @review ].each { |path| edit(path, "INSERT INTO sessions VALUES (42)") }
+    compare(0)
+    result = review(1)
+    assert_includes result, "review_sessions present=1"
+    assert_includes result, "scheduled_broadcasts source_only=0 review_only=0 changed=0 source_total=1 review_total=1"
+    refute_includes result, "No differences"
+    edit(@review, "DELETE FROM sessions")
+    result = review(0)
+    assert_includes result, "review_sessions present=0"
+    assert_includes result, "Keep dispatch paused"
+    assert_includes result, "Review each remaining schedule"
+    edit(@review, "UPDATE mcp_tokens SET revoked_at = 'later' WHERE id = 1")
+    assert_includes review(1), "mcp_tokens source_only=0 review_only=0 changed=1"
+  end
+
+  def test_restore_review_detects_same_count_schedule_changes
+    prepare_review
+    [
+      "UPDATE broadcasts SET scheduled_at = 'earlier'",
+      "UPDATE broadcast_approvals SET decided_by_id = 3",
+      "UPDATE broadcast_approvals SET scheduled_by_id = 3",
+      "UPDATE broadcast_approvals SET intent_digest = 'private-marker-different'",
+      "UPDATE broadcasts SET workspace_id = 5"
+    ].each do |change|
+      FileUtils.copy_file(@source, @review)
+      edit(@review, change)
+      assert_includes review(1), "scheduled_broadcasts source_only=0 review_only=0 changed=1 source_total=1 review_total=1"
+    end
+  end
+
+  def test_restore_review_distinguishes_new_schedules_from_cancelled_and_started_work
+    prepare_review
+    edit(@source, "UPDATE broadcast_approvals SET status = 'revoked'")
+    assert_includes review(1), "scheduled_broadcasts source_only=0 review_only=1 changed=0 source_total=0 review_total=1"
+    edit(@source, "UPDATE broadcast_approvals SET status = 'approved', schedule_state = 'sending'")
+    assert_includes review(1), "scheduled_broadcasts source_only=0 review_only=1 changed=0"
+    edit(@review, "UPDATE broadcast_approvals SET schedule_state = NULL")
+    assert_includes review(0), "scheduled_broadcasts source_only=0 review_only=0 changed=0 source_total=0 review_total=0"
+    edit(@source, "UPDATE broadcast_approvals SET schedule_state = 'scheduled'")
+    assert_includes review(1), "scheduled_broadcasts source_only=1 review_only=0 changed=0 source_total=1 review_total=0"
+  end
+
+  def test_restore_review_refuses_missing_tables_and_orphan_schedules_without_partial_counts
+    review(2)
+    prepare_review
+    edit(@review, "DELETE FROM broadcasts")
+    review(2)
+    FileUtils.copy_file(@source, @review)
+    edit(@source, "DROP TABLE broadcasts")
+    review(2)
+    FileUtils.copy_file(@review, @source)
+    edit(@review, "DROP TABLE sessions")
+    review(2)
+    compare(0)
+  end
+
   private
 
-  def compare(status, source = @source, review = @review)
+  def review(status)
+    compare(status, "--restore-review", @source, @review)
+  end
+
+  def prepare_review
+    edit(@source, <<~SQL)
+      CREATE TABLE sessions (id INTEGER PRIMARY KEY);
+      CREATE TABLE broadcasts (id INTEGER PRIMARY KEY, workspace_id, scheduled_at);
+      CREATE TABLE broadcast_approvals (id INTEGER PRIMARY KEY, broadcast_id, submitted_by_id, decided_by_id,
+        scheduled_by_id, decided_at, intent_digest, status, schedule_state);
+      INSERT INTO broadcasts VALUES (4, 1, 'private-marker');
+      INSERT INTO broadcast_approvals VALUES (7, 4, 1, 2, 1, 'private-marker', 'private-marker', 'approved', 'scheduled');
+    SQL
+    FileUtils.copy_file(@source, @review)
+  end
+
+  def compare(status, *arguments)
+    arguments = [ @source, @review ] if arguments.empty?
     before = files
-    out, err, result = Open3.capture3(RbConfig.ruby, COMMAND, source, review)
+    out, err, result = Open3.capture3(RbConfig.ruby, COMMAND, *arguments)
     assert_equal status, result.exitstatus
     assert_equal before, files
     refute_match(/private-marker|mcp:write|#{Regexp.escape(@directory)}/, out + err)

@@ -85,6 +85,57 @@ module McpRestoreProbe
     puts "PASS isolated OAuth review held the older grant and suggestion, then applied one later synthetic revocation explicitly"
   end
 
+  # Called after the listener stops and the scheduler has revoked the app.
+  # The app decision leaves an approved broadcast behind. Only its reviewer
+  # changes that decision, on a separate synthetic instance.
+  def self.verify_schedule!(dir)
+    config = ActiveRecord::Base.connection_db_config.configuration_hash
+    raise unless Rails.env.test? && Broadcasts.dispatch_paused? && config[:database] == File.join(dir, "test_primary.sqlite3")
+
+    sessions = Session.count
+    request = BroadcastApproval.sole
+    raise unless sessions.positive? && request.status == "approved" && request.schedule_state == "scheduled"
+    InstanceBootstrap.create!(id: 1, operator_id: request.scheduled_by_id, expires_at: Time.current)
+    original, raw, working, cleared, cancelled = %w[original raw working cleared cancelled].map do |name|
+      File.join(dir, "#{name}.sqlite3")
+    end
+    capture(original)
+    capture(raw)
+    check_schedule(original, raw, sessions:, cancelled: false)
+
+    capture(working)
+    begin
+      ActiveRecord::Base.establish_connection(config.merge(database: working))
+      raise unless ActiveRecord::Base.connection_db_config.database == working
+
+      Session.delete_all
+      capture(cleared)
+      check_schedule(original, cleared, sessions: 0, cancelled: false)
+      copied = BroadcastApproval.sole
+      raise unless copied.revoke!(copied.decided_by) == :ok && copied.reload.status == "revoked"
+
+      capture(cancelled)
+      check_schedule(cancelled, cleared, sessions: 0, cancelled: true)
+    ensure
+      ActiveRecord::Base.establish_connection(config)
+    end
+    raise unless Session.count == sessions && request.reload.status == "approved" && request.schedule_state == "scheduled"
+    raise unless SolidQueue::Job.none? && Delivery.none? && DeliveryAttempt.none?
+
+    puts "PASS held copied sessions, checked one waiting broadcast and detected an independent reviewer cancellation"
+  end
+
+  def self.check_schedule(source, review, sessions:, cancelled:)
+    command = File.expand_path("../../bin/compare-mcp-access", __dir__)
+    output, errors, status = Open3.capture3(RbConfig.ruby, command, "--restore-review", source, review)
+    raise unless status.exitstatus == (sessions.positive? || cancelled ? 1 : 0) && errors.empty?
+    raise unless output.include?("Keep dispatch paused") && output.lines.include?("review_sessions present=#{sessions}\n")
+    raise unless output.lines.grep(/^[a-z_]+ source_only=0 review_only=0 changed=0$/).size == 5
+
+    expected = "scheduled_broadcasts source_only=0 review_only=#{cancelled ? 1 : 0} changed=0"
+    raise unless output.lines.include?("#{expected} source_total=#{cancelled ? 0 : 1} review_total=1\n")
+  end
+
   def self.capture(path)
     ActiveRecord::Base.connection_pool.with_connection do |connection|
       connection.raw_connection.execute("VACUUM INTO ?", [ path ])

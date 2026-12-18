@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261219-03 — Check restored sign-ins and waiting broadcasts before switching
+
+[Compare the stopped copies](UPGRADE_DRILL.md#check-sessions-and-waiting-broadcasts-before-reopening) before sign-in. Hold any carried session and review every waiting broadcast independently of application access.
+
 ### WORK-20261219-02 — Compare separate access decisions after SDK sessions
 
 [Reproduce the three snapshot comparisons](UPGRADE_DRILL.md#compare-separate-decisions-after-an-sdk-session) with each SDK path. Keep the source unchanged when a personal grant has been revoked only on the review copy.

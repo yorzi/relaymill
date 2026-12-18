@@ -171,6 +171,27 @@ The comparison includes membership role and approver status, the association bet
 
 An operator ID and creation time mismatch stops the check. Matching values do not establish common origin. The command does not select token material, passwords or client secrets. Separately verify user identity, application identity and redirect configuration, credential rotation, sessions, post-cutoff events, permissions outside MCP and existing scheduled work. Revoking an app does not cancel its prior schedules. The command cannot authorize a switch or resume dispatch.
 
+### Check sessions and waiting broadcasts before reopening
+
+Use the same [two stopped primary snapshots](#compare-access-metadata-before-switching-copies). Run this check **before the first sign-in** on the restored copy. Keep outbound traffic isolated and dispatch paused.
+
+```sh
+bundle exec bin/compare-mcp-access --restore-review "$SOURCE_PRIMARY" "$REVIEW_PRIMARY"
+```
+
+The usual five access checks still run. Two additional rows cover risks that survive an access decision.
+
+| Row | What requires attention |
+|---|---|
+| `review_sessions` | Any row on the restored copy holds the switch, even if the source still has the same session. Use a fresh isolated restore with prior sign-ins invalidated. Never copy a session back to reconcile a count. |
+| `scheduled_broadcasts` | Compare approved broadcasts waiting for dispatch, including overdue work. The totals count each side. Differences cover approval IDs, workspace and broadcast associations, submission, decision and scheduling actors, decision time, intent digest and scheduled time. |
+
+Exit 1 means at least one access difference, a retained session or a schedule difference. A broadcast waiting only on the review side may already have started on the source, or the reviewer may have withdrawn approval. Keep the hold and check the approval and delivery history on both copies. Exit 2 means the comparison could not finish. No partial counts are valid.
+
+Exit 0 can still include waiting broadcasts. Review each entry in the workspace guide before a separate decision to resume. Revoking application access leaves an existing schedule in place. Check started work, audience and permission changes, follow-up sequences, jobs, receipts and events after the cutoff separately. No output from this command authorizes sending.
+
+To reproduce, run `bundle exec ruby test/mcp_access_comparison_test.rb`, then `bundle exec bin/test-mcp-host --concurrent` and `bundle exec bin/test-mcp-host --team-browser` with the locked browser dependencies. On 2026-12-19 the nine comparison tests passed with 253 assertions. Both isolated host runs stopped their listeners before checking three pairs each. After application revocation the raw copy held sign-ins. Clearing only the disposable copy left the same approved schedule. The separate reviewer's cancellation then exposed one schedule waiting only on the older copy. The original schedule and sign-ins remained intact. Both log audits passed, with zero jobs, deliveries or attempts. The full test run with the locked message verifier and `RELAYMILL_TEST_SMTP_DKIM=1` passed 433 tests and 9,222 assertions with no skips.
+
 ### Reproduce the stopped comparison
 
 Run `bundle exec ruby test/mcp_access_comparison_test.rb` and the source form of `bundle exec bin/test-mcp-upgrade --grant-times` with the [earlier revision available](#compare-existing-grant-times-after-an-upgrade). After restart, the source has revoked native access, its local link and the pending code. The first comparison must find one changed row in each of the three tables. The synthetic operator repeats the revocation during fallback. New snapshots must show zero differences. The image-only probe runs separately.
