@@ -84,6 +84,35 @@ class SesPreflightTest < ActionDispatch::IntegrationTest
     assert_not_requested :any, /.*/
   end
 
+  test "the saved account check still contacts SES under each hold but never sends mail" do
+    pause = ENV["RELAYMILL_PAUSE_DISPATCH"]
+    review = ENV["RELAYMILL_RESTORE_REVIEW"]
+    sign_in
+    assert_select "#ses-status-hint", text: /contacts Amazon SES.*does not send email/
+    stub_account
+    [ [ "1", "0", "en", /paused.*still contacts Amazon SES/ ],
+      [ "0", "1", "zh-CN", /停发期间.*仍会.*Amazon SES.*不会发送邮件/ ] ].each_with_index do |(held, restoring, language, hint), index|
+      ENV["RELAYMILL_PAUSE_DISPATCH"] = held
+      ENV["RELAYMILL_RESTORE_REVIEW"] = restoring
+      @user.update!(locale: language)
+      get workspace_ses_channel_path(@workspace)
+      assert_response :success
+      assert_select "#ses-status-hint", text: hint, count: 1
+      assert_select 'form[action$="/account_status"] button[aria-describedby="saved-sender ses-status-hint"]', count: 1
+      assert_select 'form[action$="/test_email"], #ses-preflight button', count: 0
+      assert_requested :get, /./, times: index
+      assert_no_difference %w[Delivery.count DeliveryAttempt.count SolidQueue::Job.count] do
+        post account_status_workspace_ses_channel_path(@workspace), params: @params
+      end
+      assert_redirected_to workspace_ses_channel_path(@workspace)
+      assert_requested :get, "#{API}/account", times: index + 1
+      assert_requested :get, /./, times: index + 1
+    end
+  ensure
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = pause
+    ENV["RELAYMILL_RESTORE_REVIEW"] = review
+  end
+
   test "pause and stale revisions stop reads and rotation during the last read discards every finding" do
     sign_in
     previous = ENV["RELAYMILL_PAUSE_DISPATCH"]

@@ -17,6 +17,12 @@ The panel uses the approval checks for the workspace and saved sender revision, 
 
 Run `bin/rails test test/marketing_delivery_test.rb test/ses_channel_test.rb` and `bin/test-browser-s0 --ses-channel` with rebuilt assets. Verify disabled settings, a changed channel, each missing attestation and the separately intercepted account and test actions.
 
+## Check what the account status button reads
+
+Opening **Email channel** reads local settings only. **Check SES account status** uses the saved sender settings to request GetAccount from Amazon SES. It sends no email. The button remains available during a dispatch pause or restore review, when both the full preflight and test email are unavailable. For an offline review, leave the button alone. Only run it with permission to contact the account.
+
+On 2026-12-18 the Cloud run of `bin/rails test test/ses_channel_test.rb test/smtp_channel_test.rb test/ses_preflight_test.rb test/ses_setup_test_email_test.rb test/marketing_delivery_test.rb` passed 107 cases and 1,566 assertions. With each hold set separately the page made no request. Each button action made one intercepted account read and added no delivery, attempt or job. With rebuilt assets, `bundle exec bin/test-browser-s0 --ses-channel` and `--ses-channel-zh` checked the saved sender and the button description at 360 px in both languages. No live account was used.
+
 ## Run a read-only SES preflight
 
 With permission to read the intended AWS account, save the sender and region and choose **Run read-only SES checks** in **Email channel**. Only an instance operator who also administers the selected workspace sees this action. Opening the page does not contact SES. A dispatch pause prevents the preflight. Do not resume dispatch just to run it. An outdated channel form or a rotation during the check discards the report. Review the current sender before trying again.

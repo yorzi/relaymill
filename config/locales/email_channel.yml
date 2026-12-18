@@ -8,6 +8,8 @@ en:
     saved_sender: "Saved sender · %{address} · %{region}"
     test_hint: A test sends a fixed message to your sign-in address using the saved sender. Save edits first.
     check: Check SES account status
+    check_hint: This check contacts Amazon SES using the saved settings. It does not send email.
+    check_paused: Sending is paused. This check still contacts Amazon SES using the saved settings. It does not send email.
     test: Send test email to me
     checking: Checking SES…
     sending: Sending test…
@@ -21,6 +23,8 @@ zh-CN:
     saved_sender: "已保存的发件地址 · %{address} · %{region}"
     test_hint: 试发会用已保存的发件地址向你的登录邮箱发送固定内容。如有修改，请先保存。
     check: 检查 SES 账号状态
+    check_hint: 检查会使用已保存的设置联系 Amazon SES，不会发送邮件。
+    check_paused: 停发期间，检查仍会使用已保存的设置联系 Amazon SES，不会发送邮件。
     test: 给自己发测试邮件
     checking: 正在检查 SES…
     sending: 正在试发…

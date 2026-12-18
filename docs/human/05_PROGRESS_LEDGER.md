@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261218-08 — Explain the SES account check during a pause
+
+[Review when a saved account is queried](SES_QUALIFICATION.md#check-what-the-account-status-button-reads). The English and Chinese channel pages now explain that checking status still contacts Amazon SES during a dispatch pause or restore review. The saved sender and explanation are linked to the button.
+
 ### WORK-20261218-07 — Keep dispatch paused throughout restore review
 
 [Verify both recovery settings independently](UPGRADE_DRILL.md#hold-dispatch-throughout-restore-review). A missing or zero pause setting now leaves dispatch on hold during review. Leaving review preserves an explicit pause. After both holds clear, an intervening withdrawal still prevents submission.

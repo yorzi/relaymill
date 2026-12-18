@@ -17,9 +17,11 @@
   <% if @account %>
     <% revision = @account.updated_at.utc.iso8601(6) %>
     <p id="saved-sender"><%= t("email_channel.saved_sender", address: @account.from_address, region: @account.region) %></p>
+    <% paused = Broadcasts.dispatch_paused? %>
+    <p id="ses-status-hint" class="field-help"><%= t(paused ? "email_channel.check_paused" : "email_channel.check_hint") %></p>
     <%= button_to t("email_channel.check"), account_status_workspace_ses_channel_path(@workspace),
-      params: { channel_revision: revision }, aria: { describedby: "saved-sender" }, data: { turbo_submits_with: t("email_channel.checking") } %>
-    <% if Broadcasts.dispatch_paused? %>
+      params: { channel_revision: revision }, aria: { describedby: "saved-sender ses-status-hint" }, data: { turbo_submits_with: t("email_channel.checking") } %>
+    <% if paused %>
       <p><%= I18n.t!("channel_tests.paused_hint", locale: current_user.locale) %></p>
     <% else %>
       <p id="test-hint" class="field-help"><%= t("email_channel.test_hint") %></p>
