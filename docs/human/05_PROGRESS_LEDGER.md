@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261219-02 — Compare separate access decisions after SDK sessions
+
+[Reproduce the three snapshot comparisons](UPGRADE_DRILL.md#compare-separate-decisions-after-an-sdk-session) with each SDK path. Keep the source unchanged when a personal grant has been revoked only on the review copy.
+
 ### WORK-20261219-01 — Compare stopped MCP access metadata before switching copies
 
 [Check two primary snapshots](UPGRADE_DRILL.md#compare-access-metadata-before-switching-copies) without starting the application or changing access. [Reproduce the fallback comparison](UPGRADE_DRILL.md#reproduce-the-stopped-comparison) and keep dispatch paused while reconciling the remaining decisions.

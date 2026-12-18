@@ -179,6 +179,24 @@ On 2026-12-19 both source comparisons passed through all five phases with dispat
 
 For full regression coverage, install the locked dependencies for `tools/verify-message` as well as the application. With that subdirectory missing its dependencies, three offline SMTP checks stopped. After installing the locked verifier and rerunning `RELAYMILL_TEST_SMTP_DKIM=1 bundle exec bin/rails test` in fresh test storage, all 429 tests and 9,074 assertions passed with no skips. The log audit covered 212 synthetic values in 26 categories.
 
+### Compare separate decisions after an SDK session
+
+From a disposable test checkout, prepare the browser assets and both SDKs as in [the Chromium callback check](ASSISTED_DRAFTS.md#follow-an-sdk-redirect-through-chromium). Run these tests one at a time. Each closes its listener before capturing the three comparisons. The synthetic source revokes application access after the initial snapshot. Only the review copy revokes the independent personal grant.
+
+```sh
+bundle exec bin/test-mcp-host
+bundle exec bin/test-mcp-host --python
+bundle exec bin/test-mcp-host --python-browser
+```
+
+| Review copy compared with the stopped source | Changed local grants | Changed OAuth access records |
+|---|---:|---:|
+| Original snapshot before reconciliation | 1 | 1 |
+| Personal grant revoked on the copy | 2 | 1 |
+| Application revocation also applied to the copy | 1 | 0 |
+
+The remaining difference is intentional. Never undo a revocation to force a clean report. Memberships, applications and pending codes were unchanged. On 2026-12-19 all nine comparisons reported differences and kept the hold. The original personal grant remained available and its proposal stayed unconfirmed. No approval, job or outbound delivery was requested. All three log audits passed.
+
 ## Compare existing grant times after an upgrade
 
 Before a switch, check the source, issue time and expiry of [each active grant](ASSISTED_DRAFTS.md#identify-a-grant-before-revoking-it). The original app may show only the expiry. An older snapshot can bring a revoked native grant, pending authorization code and session back into the restored data. Keep that environment isolated while reconciling later decisions. Check that personal access still matches each member's choices.

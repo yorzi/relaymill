@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "open3"
+
 # Exercise an isolated copy of the SDK fixture, with no listener running.
 # This is a test comparison, not a production credential import format.
 module McpRestoreProbe
@@ -9,16 +11,19 @@ module McpRestoreProbe
     raise unless config[:database] == File.join(dir, "test_primary.sqlite3")
 
     snapshot = File.join(dir, "review.sqlite3")
+    source = File.join(dir, "stopped-source.sqlite3")
     live = McpToken.active.find_by!(membership_id: member_id)
     raise unless live.oauth_access_token&.accessible?
     personal = McpToken.active.where(oauth_access_token_id: nil).sole
     raise unless personal.read_allowed? && personal.write_allowed?
     identity = live.attributes.slice("id", "workspace_id", "membership_id", "user_id", "oauth_access_token_id", "token_digest")
-    ActiveRecord::Base.connection_pool.with_connection do |connection|
-      connection.raw_connection.execute("VACUUM INTO ?", [ snapshot ])
-    end
+    InstanceBootstrap.create!(id: 1, operator_id: live.user_id, expires_at: Time.current)
+    capture(snapshot)
     live.revoke!
     raise unless live.reload.revoked_at && live.oauth_access_token.revoked?
+
+    capture(source)
+    compare(source, snapshot, local: 1, native: 1)
 
     # Keep the older copy isolated. The snapshot predates the decision and
     # cannot know about it until the operator reconciles later changes.
@@ -55,9 +60,16 @@ module McpRestoreProbe
         raise unless pending.reload.confirmed_at.nil? && Broadcast.none? && Delivery.none?
       end
 
+      separate = File.join(dir, "personal-only.sqlite3")
+      capture(separate)
+      compare(source, separate, local: 2, native: 1)
+
       # Model an explicit operator action on the matching synthetic record.
       stale.revoke!
       raise unless stale.reload.revoked_at && stale.oauth_access_token.revoked?
+      applied = File.join(dir, "applied.sqlite3")
+      capture(applied)
+      compare(source, applied, local: 1, native: 0)
       ENV["RELAYMILL_RESTORE_REVIEW"] = previous
       raise unless McpToken.active.none?
       raise unless DraftProposal.count == 2 && Broadcast.none? && Delivery.none?
@@ -68,7 +80,25 @@ module McpRestoreProbe
     raise unless McpToken.find_by!(identity).revoked_at && DraftProposal.count == 2
     raise unless McpToken.active.sole == personal && !personal.reload.revoked_at
     raise unless DraftProposal.find_by!(mcp_token_id: personal.id).confirmed_at.nil?
+    puts "PASS stopped comparisons found both decisions, then only the review copy's personal revocation"
     puts "PASS personal revocation held only on the review copy, original grant and suggestion intact"
     puts "PASS isolated OAuth review held the older grant and suggestion, then applied one later synthetic revocation explicitly"
+  end
+
+  def self.capture(path)
+    ActiveRecord::Base.connection_pool.with_connection do |connection|
+      connection.raw_connection.execute("VACUUM INTO ?", [ path ])
+    end
+  end
+
+  def self.compare(source, review, local:, native:)
+    command = File.expand_path("../../bin/compare-mcp-access", __dir__)
+    output, errors, status = Open3.capture3(RbConfig.ruby, command, source, review)
+    raise unless status.exitstatus == 1 && errors.empty? && output.include?("Keep dispatch paused")
+
+    { memberships: 0, mcp_tokens: local, oauth_applications: 0,
+      oauth_access_tokens: native, oauth_access_grants: 0 }.each do |table, count|
+      raise unless output.lines.include?("#{table} source_only=0 review_only=0 changed=#{count}\n")
+    end
   end
 end
