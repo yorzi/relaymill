@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261219-11 — Explain why a recorded attempt can still be unconfirmed
+
+[Check the status and recipient filter in both languages](SES_QUALIFICATION.md#review-a-recorded-attempt-after-an-interruption). Keep the original evidence visible and explain what happens when dispatch resumes.
+
 ### WORK-20261219-10 — Reopen held attempts in a rebuilt offline image
 
 [Compare the builds and run both checks](LOCAL_PREVIEW.md#reopen-an-uncertain-attempt-without-replaying-it). The extended test follows a withdrawal, a rolled-back attempt and a committed unknown across five application processes per hold.

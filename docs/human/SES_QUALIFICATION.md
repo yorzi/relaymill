@@ -63,6 +63,14 @@ The adapter requires three distinct Easy DKIM tokens, the SES signing zone and a
 
 Run `bin/rails test test/ses_preflight_test.rb`. Check pending identities, missing and repeated selectors, mismatched envelopes, timeouts and rotation with intercepted requests only.
 
+## Review a recorded attempt after an interruption
+
+Open **Recipient results** on a marketing approval and select **Show only unconfirmed**. The application records an attempt before contacting the sender. [A hold at that boundary](#hold-a-message-while-recording-the-attempt) can leave an attempt without a request ever reaching the provider. Keep the attempt for reconciliation. Resuming dispatch will not retry it.
+
+Use prepared test assets and disposable databases. Run `bin/rails test test/marketing_delivery_test.rb -n /unconfirmed_reports_distinguish/`. Check the English and Chinese status messages and the filtered explanation, then refresh the report. There should be one unchanged attempt, no retry form and no provider call. The filter should not describe a recorded attempt as proof of submission.
+
+On Cloud Linux amd64 on 2026-12-19 the previous report lacked this guidance. The regression passed 36 assertions after the text change. The marketing, sequence dispatch, order sequence and broadcast approval tests passed 133 tests and 2,164 assertions. The full suite passed 444 tests and 9,373 assertions. Chromium also passed `bin/test-browser-s0 --marketing` and `--retry-delivery` on disposable loopback instances. This text change is newer than the [offline attempt check](LOCAL_PREVIEW.md#reopen-an-uncertain-attempt-without-replaying-it).
+
 ## Separate unconfirmed submissions from missing delivery feedback
 
 On a scheduled marketing approval, open **Recipient results**. **Show only unconfirmed** lists attempts for which acceptance is unknown. **Show only accepted without feedback** lists messages already accepted by SES without a recorded delivery, hard bounce or complaint. A Send notification can establish acceptance. A later delivery, bounce or complaint moves the row out of this second filter. A late Send notification cannot undo a stronger result. Counts above the list always cover the whole approval. Neither filter sends or retries a message. Missing feedback alone is not evidence of failure.

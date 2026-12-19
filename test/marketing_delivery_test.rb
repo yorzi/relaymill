@@ -1852,6 +1852,32 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_not_requested :post, ENDPOINT
   end
 
+  test "unconfirmed reports distinguish a recorded attempt from proof of submission in both languages" do
+    prepare_delivery
+    stub_request(:post, ENDPOINT).to_return_json(body: { MessageId: "unexpected" })
+    hold_at_attempt(after_commit: true) { submit }
+    sign_in_for_report
+    attempt = @delivery.reload.delivery_attempts.sole.attributes
+
+    { "en" => [ /Resuming dispatch will not retry/, /An attempt record does not prove that SES received/ ],
+      "zh-CN" => [ /恢复投递不会重发/, /尝试记录不能证明 SES 已收到/ ] }.each do |locale, (hold, explanation)|
+      @user.update!(locale: locale)
+      get @report_path
+      assert_select "#delivery-report [role=status]", text: hold
+      assert_select "#delivery-report p", text: explanation, count: 0
+      [ {}, { "X-RelayMill-Report" => "refresh" } ].each do |headers|
+        get @report_path, params: { results: "unconfirmed" }, headers: headers
+        assert_response :success
+        assert_select "#delivery-report [role=status]", text: hold
+        assert_select "#delivery-report p", text: explanation, count: 1
+        assert_select "#delivery-report .attempt-history", count: 1
+        assert_select "#delivery-report form", count: 0
+      end
+    end
+    assert_equal attempt, @delivery.reload.delivery_attempts.sole.attributes
+    assert_not_requested :post, ENDPOINT
+  end
+
   test "paused reports explain pending claims after a withdrawal without authorizing submission" do
     prepare_delivery
     sign_in_for_report
