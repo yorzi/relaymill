@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261219-16 — Verify the delivery comparison inside a rebuilt application image
+
+[Rebuild and compare the two stopped snapshots](LOCAL_PREVIEW.md#compare-delivery-history-inside-a-disconnected-image). An interrupted insert left a waiting claim. An interrupted submission after commit kept one unconfirmed result through restart.
+
 ### WORK-20261219-15 — Find outstanding broadcasts in a paused workspace
 
 [Review waiting claims and unconfirmed results](UPGRADE_DRILL.md#find-started-broadcasts-in-the-paused-workspace) even when the schedule list is empty. Report links show current counts per approval in the selected workspace. The local support note stays free of identifiers.

@@ -4,11 +4,11 @@ require "securerandom"
 require_relative "packaged"
 
 # Use a separate container per hold. Each phase reopens the same four stores.
-unless ARGV.size == 1 || (ARGV.size == 2 && ARGV.last == "--submission")
-  abort "Usage: ruby test/upgrade/packaged_schedule.rb IMAGE_ID [--submission]"
+unless ARGV.size == 1 || (ARGV.size == 2 && %w[--submission --delivery-review].include?(ARGV.last))
+  abort "Usage: ruby test/upgrade/packaged_schedule.rb IMAGE_ID [--submission | --delivery-review]"
 end
 image, option = ARGV
-mode = option ? "submission" : "schedule"
+mode = { nil => "schedule", "--submission" => "submission", "--delivery-review" => "delivery" }.fetch(option)
 platform = PackagedUpgrade.platform(image)
 script = <<~'SH'
   umask 077
@@ -17,24 +17,31 @@ script = <<~'SH'
   tar -xf - -C "$root"
   export HOME=/tmp RELAYMILL_KEY_FILE="$root/instance.keys" RELAYMILL_STORAGE_DIR="$root/stores"
   phases="hold reopen"
-  if [ "$2" = submission ]; then phases="$phases insert commit review"; fi
+  if [ "$2" != schedule ]; then phases="$phases insert commit review"; fi
   for phase in $phases; do
     bin/rails db:prepare > "$root/prepare.log" 2>&1 || exit 11
     bundle exec ruby "$root/probe.rb" "$phase" "$1" "$2" > "$root/check.log" 2>&1 || { echo "$phase"; exit 12; }
     grep -qx "PASS $phase" "$root/check.log" || exit 13
+    if [ "$2" = delivery ] && { [ "$phase" = insert ] || [ "$phase" = review ]; }; then
+      bundle exec ruby "$root/delivery_review.rb" "$phase" > "$root/comparison.log" 2>&1 || exit 14
+      grep -qx "PASS $phase" "$root/comparison.log" || exit 14
+    fi
   done
 SH
 %w[RELAYMILL_PAUSE_DISPATCH RELAYMILL_RESTORE_REVIEW].each do |flag|
   payload = PackagedUpgrade.pack_files(
     "probe.rb" => File.binread(File.join(__dir__, "schedule_hold.rb")),
     "submission_hold.rb" => File.binread(File.join(__dir__, "submission_hold.rb")),
+    "delivery_review.rb" => File.binread(File.join(__dir__, "delivery_review.rb")),
     "instance.keys" => Array.new(4) { SecureRandom.hex(32) }.join("\n") + "\n"
   )
   output, _, status = PackagedUpgrade.isolated(image, platform, script, payload, "schedule-check", flag, mode)
-  stage = { 11 => "prepare", 12 => "probe", 13 => "result" }.fetch(status.exitstatus, "container")
+  stage = { 11 => "prepare", 12 => "probe", 13 => "result", 14 => "delivery comparison" }.fetch(status.exitstatus, "container")
   stage = output.strip if status.exitstatus == 12 && %w[hold reopen insert commit review].include?(output.strip)
   abort "Packaged schedule check failed for #{flag} (#{stage})" unless status.success? && output.empty?
-  if mode == "submission"
+  if mode == "delivery"
+    puts "PASS #{platform} #{flag} image compared a waiting claim with one unconfirmed attempt after restart"
+  elsif mode == "submission"
     puts "PASS #{platform} #{flag} claim rolled back, committed unknown survived restart, no submission"
   else
     puts "PASS #{platform} #{flag} held during consent check, reopened, one withdrawal, one claim, no attempts"

@@ -2,6 +2,8 @@
 
 # Only the optional submission probe runs a worker, with the sender replaced.
 phase, flag, mode = ARGV
+delivery_review = mode == "delivery"
+mode = "submission" if delivery_review
 raise unless %w[schedule submission].include?(mode) && %w[RELAYMILL_PAUSE_DISPATCH RELAYMILL_RESTORE_REVIEW].include?(flag)
 raise unless %w[hold reopen].include?(phase) || (mode == "submission" && %w[insert commit review].include?(phase))
 raise unless ENV["RAILS_ENV"] == "production" && Dir.pwd == "/rails" && __dir__ == "/tmp/schedule-check" &&
@@ -27,6 +29,7 @@ if phase == "hold"
   raise if Workspace.exists? || User.exists?
   editor = User.create!(email_address: "editor@example.test", password: SecureRandom.hex(20))
   reviewer = User.create!(email_address: "reviewer@example.test", password: SecureRandom.hex(20))
+  InstanceBootstrap.create!(id: 1, operator: editor, expires_at: Time.current) if delivery_review
   workspace = Workspace.create!(name: "Schedule rehearsal")
   workspace.memberships.create!(user: editor, role: "editor")
   workspace.memberships.create!(user: reviewer, role: "viewer", approver: true)

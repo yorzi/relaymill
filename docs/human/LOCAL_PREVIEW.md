@@ -155,6 +155,28 @@ The helper verifies a private snapshot of the input. It retains the eight system
 
 Check the independent archive digest before loading. Use the [disposable installation check](#test-the-archive-on-a-disposable-docker-engine) with the corresponding source version. Test the upgrade separately. The new image does not modify the old tag or migrate a running instance.
 
+### Compare delivery history inside a disconnected image
+
+Use a clean checkout of the revision below for [both independent builds](#rebuild-with-retained-linux-dependencies). On 2026-12-19 both Linux amd64 builds produced identical archives. The installer, 321 committed runtime files, 23 generated public files and Docker and OCI digests matched. Changed dependency inputs, an incorrect base archive and a pre-existing output were refused.
+
+| Item | Private build |
+|---|---|
+| Core revision | `0267f6f54b622658e7cdc6a97b4a84fc9a70de82` |
+| Archive SHA-256 | `c64d84dbfd369d09037201dfa4a7ffb5e5b8a7780ff27f5e3450ff60d6646387` |
+| Application image | `sha256:65bd24d2acf3993f82a68a8a070f35c136c5bc3d6ac4437d8f9d7fcb74def2f9` |
+| Proxy image | `sha256:5813f7eb9b94fac4970f9f576695fe1ed1d53d41586fd3eaa350caf7c4627d9c` |
+
+Load the verified application image locally. Run these checks from a source checkout containing WORK-20261219-16. Set `APP_IMAGE_ID` to the full application image ID. Both commands run with networking disabled, a read-only root and temporary stores. No installation directory is mounted.
+
+```sh
+ruby test/upgrade/packaged_schedule.rb "$APP_IMAGE_ID"
+ruby test/upgrade/packaged_schedule.rb "$APP_IMAGE_ID" --delivery-review
+```
+
+The second mode includes the [submission hold](#reopen-an-uncertain-attempt-without-replaying-it). It also captures two standalone primary snapshots after the respective processes exit. The first records a claim after an interrupted insert. The second records one unconfirmed attempt after commit and restart. The comparison command comes from the application image.
+
+Both dispatch pause and restore review passed. The waiting schedule and access comparison returned 0. The [delivery comparison](UPGRADE_DRILL.md#compare-started-email-before-switching) returned 1 for one changed delivery, one additional attempt and no receipt difference. The older copy had one waiting claim and the newer copy had one unconfirmed result. Both snapshots retained their checksums. No provider submission, retry or job was created. All disposable containers were removed and the original image and volume inventories matched. This verifies the comparison inside that image only. The stopped copies still require operator review.
+
 ### Reopen an uncertain attempt without replaying it
 
 [Rebuild twice](#rebuild-with-retained-linux-dependencies) and check both archives on Linux amd64. The following private build produced identical bytes on 2026-12-19. The installer, 320 committed files, 23 generated assets and Docker and OCI digests matched. Reconstructing the archive from the retained local base also matched.
