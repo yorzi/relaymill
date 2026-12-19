@@ -220,6 +220,18 @@ Exit 2 means the comparison failed. Discard incomplete output. Older tools may l
 
 On 2026-12-19 the standalone checks passed 14 tests and 370 assertions, including equal totals with changed history, an orphan receipt and unchanged input files. The Rails scenario passed 47 assertions. For the full suite, install the locked frontend and message verifier dependencies, build test Tailwind and run `RAILS_ENV=test bundle exec bin/vite build --mode test`. The first run omitted the Vite build and page requests failed. With those assets in a fresh copy, `RELAYMILL_TEST_SMTP_DKIM=1 bundle exec bin/rails test` passed 455 tests and 9,622 assertions with no skips. All five verifier tests passed. This is a source check with simulated feedback.
 
+### Find started broadcasts in the paused workspace
+
+After the [offline comparison](#compare-started-email-before-switching), keep the restored instance isolated and dispatch paused. Use a fresh authorized sign-in. Open **Broadcast guide and help** in each workspace. The waiting schedule list can be empty even while messages from earlier broadcasts remain outstanding.
+
+1. Look for **Broadcasts that need a delivery check**. Each request appears once. Choose **awaiting submission** to check claims against current permissions, withdrawals and the source's attempts before they can run.
+2. Choose **unconfirmed** to inspect the recorded attempts. Keep them on hold. Compare late provider receipts against both copies and refresh after reconciliation. Do not resend.
+3. Use **Older delivery reports** to check the rest, ten requests per page. The schedule list has its own page. A temporary language switch preserves both positions. The report itself follows the account language.
+
+The list uses current marketing delivery states for broadcasts only. The offline counts also cover sequence email and other workspaces. An absent list does not clear either of those checks. No recipient names or message text appear in the list or support note.
+
+With test assets built, run `bundle exec bin/rails test test/workspace_guide_test.rb` and `bundle exec bin/test-browser-s0 --held-broadcasts`. Repeat the browser command with `--workspace-guide` and `--restored-access`. On 2026-12-19 the 12 guide tests passed 272 assertions, including workspace isolation, viewer access, both cursors and settled rows. Chromium opened the two unconfirmed results on an older request at 360 px and one waiting claim at 1280 px. Keyboard navigation and both languages passed with no queued jobs or change to delivery outcomes. The other two browser checks passed. Separate browser runs covered the first broadcast, approval and Chinese contact lookup. The trial request was intercepted locally. The isolated suite with the offline message verifier passed 457 tests and 9,676 assertions with no skips. No provider was contacted for this check.
+
 ### Run the comparison in an offline image
 
 With an image that contains `lib/relay_mill/compare-mcp-access`, the host needs Docker only. Use a trusted local daemon. Verify the archive and the exact application image ID independently. Prepare a new private directory containing only the two [standalone snapshots](#compare-access-metadata-before-switching-copies), named `source.sqlite3` and `review.sqlite3`. Keep their original sidecars with their source stores. Never copy just the main file from a live store.

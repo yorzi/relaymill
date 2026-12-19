@@ -11,7 +11,7 @@
   <header>
     <%= link_to t("guide.home"), root_path %>
     <%= link_to (alternate == "en" ? "English" : "简体中文"),
-      workspace_guide_path(@workspace, locale: alternate, before: params[:before]), lang: alternate, hreflang: alternate %>
+      workspace_guide_path(@workspace, **@pages, locale: alternate), lang: alternate, hreflang: alternate %>
   </header>
   <h1><%= t("guide.title") %></h1>
   <p class="guide-role"><%= role %> · <%= review %></p>
@@ -27,15 +27,16 @@
         <% end %>
       </ul>
       <% if @more %>
-        <%= link_to t("guide.older"), workspace_guide_path(@workspace, locale: I18n.locale, before: @scheduled.last.first) %>
+        <%= link_to t("guide.older"), workspace_guide_path(@workspace, **@pages, locale: I18n.locale, before: @scheduled.last.first) %>
       <% end %>
       <% if params.key?(:before) %>
-        <%= link_to t("guide.latest"), workspace_guide_path(@workspace, locale: I18n.locale) %>
+        <%= link_to t("guide.latest"), workspace_guide_path(@workspace, **@pages.except(:before), locale: I18n.locale) %>
       <% end %>
     <% else %>
       <p><strong><%= t("guide.empty") %></strong></p>
     <% end %>
   </section>
+  <%= render "outstanding" if @paused && (@started.any? || @pages[:deliveries_before]) %>
   <section>
     <h2><%= t("guide.first") %></h2>
     <ol>

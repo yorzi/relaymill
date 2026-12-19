@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261219-15 — Find outstanding broadcasts in a paused workspace
+
+[Review waiting claims and unconfirmed results](UPGRADE_DRILL.md#find-started-broadcasts-in-the-paused-workspace) even when the schedule list is empty. Report links show current counts per approval in the selected workspace. The local support note stays free of identifiers.
+
 ### WORK-20261219-14 — Compare started email on two stopped copies
 
 [Check delivery history before switching](UPGRADE_DRILL.md#compare-started-email-before-switching). The optional delivery review includes access, restored sessions and scheduled broadcasts. Pending claims and unconfirmed results hold the switch even on matching copies.

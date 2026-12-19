@@ -1,0 +1,30 @@
+<section id="started-broadcasts" class="guide-warning" tabindex="-1" aria-labelledby="started-heading">
+  <h2 id="started-heading"><%= t("guide.started") %></h2>
+  <% if @started.any? %>
+    <p><%= t("guide.reconcile") %></p>
+    <ul>
+      <% @started.each do |id, broadcast_id, waiting, unknown| %>
+        <% request_label = t("guide.request", id: id) %>
+        <li>
+          <strong><%= request_label %></strong>
+          <% { awaiting_submission: waiting, unconfirmed: unknown }.each do |filter, count| %>
+            <% next if count.zero? %>
+            <% label = t("delivery.filters.#{filter}", total: count) %>
+            <%= link_to label, workspace_broadcast_approval_path(@workspace, broadcast_id, id, results: filter, anchor: "delivery-report"),
+              aria: { label: "#{request_label} · #{label}" } %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p><%= t("guide.no_older_reports") %></p>
+  <% end %>
+  <% if @older_reports %>
+    <%= link_to t("guide.older_reports"), workspace_guide_path(@workspace, **@pages, locale: I18n.locale,
+      deliveries_before: @started.last.first, anchor: "started-broadcasts"), rel: "next" %>
+  <% end %>
+  <% if @pages[:deliveries_before] %>
+    <%= link_to t("guide.latest_reports"), workspace_guide_path(@workspace, **@pages.except(:deliveries_before),
+      locale: I18n.locale, anchor: "started-broadcasts") %>
+  <% end %>
+</section>

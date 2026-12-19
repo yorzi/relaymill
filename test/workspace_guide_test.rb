@@ -1,5 +1,6 @@
 require_relative "../config/environment"
 require "rails/test_help"
+require_relative "support/held_broadcasts"
 
 class WorkspaceGuideTest < ActionDispatch::IntegrationTest
   setup do
@@ -246,6 +247,65 @@ class WorkspaceGuideTest < ActionDispatch::IntegrationTest
       assert_select "a[href=?]", path(approvals.first)
       assert_select "a", text: "Latest requests"
       get @guide, params: { before: "1" * 30 }
+      assert_response :bad_request
+    end
+  end
+
+  test "a paused workspace separates started mail from schedules and opens filtered reports" do
+    request = HeldBroadcasts.seed(@workspace, @user).sole
+    HeldBroadcasts.seed(@other, @user)
+    @member.update!(role: "viewer")
+    assert_no_difference [ "Delivery.count", "DeliveryAttempt.count", "BroadcastApproval.count", "SolidQueue::Job.count" ] do
+      get @guide
+      assert_response :success
+      assert_equal "no-store", response.headers["Cache-Control"]
+      assert_select "#scheduled-broadcasts strong", text: /no approved broadcasts/
+      assert_select "#started-broadcasts li", count: 1
+      assert_select "#started-broadcasts a[href=?]", "#{path(request)}?results=awaiting_submission#delivery-report", text: /1 awaiting submission/
+      assert_select "#started-broadcasts a[href=?]", "#{path(request)}?results=unconfirmed#delivery-report", text: /2 unconfirmed/
+      refute response.body.match?(/Private (studio|issue|content|reader|office|subject)|example\.test|synthetic/i)
+      assert_select "textarea", text: /unconfirmed|Request #/, count: 0
+      get @guide, params: { locale: "zh-CN" }
+      assert_select "#started-broadcasts p", text: /不要重发/
+      assert_select "#started-broadcasts li", text: /待提交 1 人.*待确认 2 人/m
+      assert_select "form, button", count: 0
+      get path(request), params: { results: "unconfirmed" }
+      assert_select "#delivery-report details[open] article", count: 2
+      assert_select ".retry-delivery", count: 0
+      ENV["RELAYMILL_PAUSE_DISPATCH"] = "0"
+      get @guide
+      assert_select "#started-broadcasts", count: 0
+    end
+  end
+
+  test "the paused guide pages started approvals independently and drops settled work" do
+    approvals = HeldBroadcasts.seed(@workspace, @user, count: 11)
+    scheduled(@workspace)
+    last = scheduled(@workspace)
+    get @guide, params: { before: last.id, locale: "zh-CN" }
+    assert_select "#scheduled-broadcasts li", count: 1
+    assert_select "#started-broadcasts li", count: 10
+    get css_select("#started-broadcasts a[rel=next]").sole["href"]
+    assert_select 'html[lang="zh-CN"]'
+    assert_select "#scheduled-broadcasts li", count: 1
+    assert_select "#started-broadcasts li", count: 1
+    assert_select "#started-broadcasts a[href=?]", "#{path(approvals.first)}?results=unconfirmed#delivery-report"
+    get css_select("header a[lang=en]").sole["href"]
+    assert_select "#started-broadcasts li", count: 1
+    assert_select "#scheduled-broadcasts li", count: 1
+    assert_select "#started-broadcasts a[rel=next]", count: 0
+    approvals.first.broadcast.deliveries.update_all(status: "delivered")
+    get @guide, params: { deliveries_before: approvals.second.id }
+    assert_select "#started-broadcasts li", count: 0
+    get css_select("#started-broadcasts a").sole["href"]
+    assert_select "#started-broadcasts li", count: 10
+    assert_select "#started-broadcasts a[rel=next]", count: 0
+    Delivery.where(status: "claiming").update_all(marketing: false)
+    Delivery.where(status: "unknown").update_all(status: "delivered")
+    get @guide
+    assert_select "#started-broadcasts", count: 0
+    %w[0 invalid 9223372036854775808].each do |value|
+      get @guide, params: { deliveries_before: value }
       assert_response :bad_request
     end
   end

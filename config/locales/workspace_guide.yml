@@ -18,6 +18,11 @@ en:
     request: "Request #%{id}"
     older: Older requests
     latest: Latest requests
+    started: Broadcasts that need a delivery check
+    reconcile: Pending email may go out when dispatch resumes. Check each report against provider records. Do not resend email with an unconfirmed result. Review sequences separately.
+    no_older_reports: No older broadcasts need a delivery check on this page.
+    older_reports: Older delivery reports
+    latest_reports: Latest delivery reports
     first: Review a first broadcast
     channel: Check the email channel
     sender: Review the sender with the instance operator. A channel test can send real mail. You can write a draft without a sender or a model key.
@@ -68,6 +73,11 @@ zh-CN:
     request: "审批单 #%{id}"
     older: 查看更早的审批单
     latest: 返回最新审批单
+    started: 已开始、还需核对投递的广播
+    reconcile: 恢复投递后，待提交的邮件可能发出。请打开报告，逐项对照服务商记录。结果待确认的邮件不要重发。序列邮件请另行核对。
+    no_older_reports: 本页没有更早的待核对广播。
+    older_reports: 查看更早的投递报告
+    latest_reports: 返回最新投递报告
     first: 复核第一封广播
     channel: 检查邮件通道
     sender: 与实例运营者核对发件人。通道测试可能发出真实邮件。没有发件人或模型密钥也能写草稿。
