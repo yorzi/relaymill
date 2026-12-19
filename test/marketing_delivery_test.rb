@@ -1,5 +1,6 @@
 require_relative "../config/environment"
 require "rails/test_help"
+require "active_support/testing/constant_stubbing"
 require_relative "support/test_log_audit"
 require "webmock/minitest"
 require "open3"
@@ -9,6 +10,7 @@ require_relative "support/submission_worker"
 
 class MarketingDeliveryTest < ActionDispatch::IntegrationTest
   self.use_transactional_tests = false
+  include ActiveSupport::Testing::ConstantStubbing
   include WebMock::API
   include SignedNotification
   ENDPOINT = "https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails"
@@ -756,6 +758,15 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
       @settings.replace(original)
     end
     assert_not_requested :post, ENDPOINT
+  end
+
+  test "a claimed studio letter cannot inherit approval for the previous layout" do
+    stub_const(Broadcasts::StudioLetter, :REVISION, Digest::SHA256.hexdigest("previous layout")) do
+      prepare_delivery
+    end
+    submit
+    assert_equal "superseded", @approval.reload.status
+    assert_suppressed
   end
 
   test "revised footer supersedes approval before the network boundary" do

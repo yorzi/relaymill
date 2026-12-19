@@ -12,7 +12,7 @@ module Broadcasts
       text = "#{message.text.rstrip}\n\n#{postal}\nUnsubscribe: #{url}"
       body = { text: { data: text, charset: "UTF-8" } }
       if message.html
-        footer = %(<p style="text-align:center;font:14px sans-serif">#{ERB::Util.html_escape(postal)}<br><a href="#{ERB::Util.html_escape(url)}">Unsubscribe</a></p>)
+        footer = %(<p style="text-align:center;font:14px sans-serif;overflow-wrap:anywhere;word-break:break-word">#{ERB::Util.html_escape(postal)}<br><a href="#{ERB::Util.html_escape(url)}">Unsubscribe</a></p>)
         html = Engagement.instrument(message.html, broadcast: broadcast, reference: reference, consent: consent,
           origin: profile.fetch("public_origin"))
         html = html.sub(%r{</body>}i) { |tag| footer + tag }

@@ -1,5 +1,6 @@
 require_relative "../config/environment"
 require "rails/test_help"
+require "active_support/testing/constant_stubbing"
 require "webmock/minitest"
 require_relative "support/sequence_host"
 require_relative "support/local_smtp"
@@ -8,6 +9,7 @@ require_relative "../db/migrate/20261214000700_identify_sequence_deliveries"
 
 class SequenceDispatchTest < ActionDispatch::IntegrationTest
   include SequenceHost
+  include ActiveSupport::Testing::ConstantStubbing
   include WebMock::API
   include SignedNotification
 
@@ -327,6 +329,22 @@ class SequenceDispatchTest < ActionDispatch::IntegrationTest
     dispatch
     assert_equal "provider_accepted", original.reload.status
     assert_equal "stopped", member.reload.status
+    assert_not_requested :post, ENDPOINT
+  end
+
+  test "a studio letter layout change invalidates the enrolled version" do
+    @steps.first[:email_format] = "studio_letter"
+    version = stub_const(Broadcasts::StudioLetter, :REVISION, Digest::SHA256.hexdigest("previous layout")) do
+      approved = approve
+      travel 1.minute
+      assert record_event(@attempts.first)
+      approved
+    end
+    travel 1.hour
+    dispatch
+    assert_equal "approval_changed", entries.sole.reason
+    RefreshSequenceVersionsJob.perform_now
+    assert_equal "superseded", version.reload.status
     assert_not_requested :post, ENDPOINT
   end
 

@@ -9,6 +9,7 @@
       .letter h2 { font-size: 24px; }
       .letter p, .letter ul, .letter ol { margin: 0 0 16px; }
       .letter a { color: #17664f; text-decoration: underline; }
+      .letter pre { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
       .letter blockquote { margin: 16px 0; padding-left: 14px; border-left: 3px solid #9cbaac; }
     </mj-style>
   </mj-head>

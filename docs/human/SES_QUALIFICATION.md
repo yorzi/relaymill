@@ -63,6 +63,21 @@ The adapter requires three distinct Easy DKIM tokens, the SES signing zone and a
 
 Run `bin/rails test test/ses_preflight_test.rb`. Check pending identities, missing and repeated selectors, mismatched envelopes, timeouts and rotation with intercepted requests only.
 
+## Check the studio letter at narrow widths
+
+**Upgrade check.** The template revision changes when the compiled layout changes. Before upgrading, review queued studio letters and active sequences. A claim approved with the previous layout cannot send the revised HTML. Review the new rendering and obtain fresh approval for affected work. Check enrollment and delivery history before scheduling again. Do not replay uncertain attempts.
+
+Use a private, disposable test directory with the [test dependencies](../../RE_ENTRY.md), prepared Rails test stores and Playwright Chromium. Run these checks from the repository root. The layout check needs no sender. The two approval checks use synthetic records and block external requests.
+
+```sh
+RAILS_ENV=test node test/studio-letter-layout.mjs
+RAILS_ENV=test bundle exec bin/rails test test/marketing_delivery_test.rb test/sequence_dispatch_test.rb -i '/previous_layout|layout_change/'
+```
+
+The browser renders an actual marketing message with synthetic contact data, a long code line, a long linked label and a long address. It verifies the code text, the address and the unsubscribe target against the one-click header. Check both the complete message and the variant with style sheets removed at 320, 390, 600 and 1024 CSS pixels. No element under test should widen the document. The approval checks must supersede the old broadcast and sequence with no submission.
+
+On Cloud Linux amd64 on 2026-12-19 the previous layout failed at 320 pixels. Separate probes measured 1,254 pixels for code and 1,447 for an unbroken address. After rebuilding twice with the locked MJML compiler, each probe fit 320 pixels. Both browser modes passed without a request. The sample subject, plain text and unsubscribe headers matched the prior rendering byte for byte. This covers Chromium only. Actual inboxes, remote delivery and provider acceptance remain unverified.
+
 ## Review a recorded attempt after an interruption
 
 Open **Recipient results** on a marketing approval and select **Show only unconfirmed**. The application records an attempt before contacting the sender. [A hold at that boundary](#hold-a-message-while-recording-the-attempt) can leave an attempt without a request ever reaching the provider. Keep the attempt for reconciliation. Resuming dispatch will not retry it.

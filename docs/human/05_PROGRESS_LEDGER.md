@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261219-12 — Wrap long code and postal addresses in studio letters
+
+[Recheck email width and approvals across layout changes](SES_QUALIFICATION.md#check-the-studio-letter-at-narrow-widths). The original message text, indentation and opt-out target are preserved. Review pending studio letters before upgrading.
+
 ### WORK-20261219-11 — Explain why a recorded attempt can still be unconfirmed
 
 [Check the status and recipient filter in both languages](SES_QUALIFICATION.md#review-a-recorded-attempt-after-an-interruption). Keep the original evidence visible and explain what happens when dispatch resumes.
