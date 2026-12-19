@@ -24,13 +24,14 @@ when [ "--approval" ], [ "--marketing" ], [ "--retry-delivery" ] then [ "node", 
 when %w[--contacts], %w[--contacts-zh] then [ "node", "test/s0/contacts.mjs", ARGV.first ]
 when [ "--permissions-zh" ] then [ "node", "test/s0/permissions.mjs" ]
 when %w[--password-recovery], %w[--password-recovery-zh] then [ "node", "test/s0/password_recovery.mjs", ARGV.first ]
+when %w[--held-steps], %w[--held-steps-zh] then [ "node", "test/s0/held_steps.mjs", ARGV.first ]
 when %w[--steps], %w[--steps-zh] then [ "node", "test/s0/sequence_steps.mjs", ARGV.first ]
 when %w[--sequence], %w[--sequence-zh] then [ "node", "test/s0/sequence.mjs", ARGV.first ]
 when [ "--post-send-review" ], [ "--post-send-review-zh" ] then [ "node", "test/s0/post_send_review.mjs", ARGV.first ]
 when [ "--mcp-consent" ] then [ "node", "test/s0/mcp_consent.mjs" ]
 when [ "--assistant" ] then [ "node", "test/s0/assistant.mjs" ]
 when [ "--ios-safari" ] then [ RbConfig.ruby, "test/s0/ios_navigation.rb" ]
-else abort "Usage: bin/test-browser-s0 [--first-broadcast | --model-settings | --model-settings-zh | --restored-access | --workspace-guide | --held-broadcasts | --ios-safari | --ses-channel | --ses-channel-zh | --contacts | --contacts-zh | --permissions-zh | --password-recovery | --password-recovery-zh | --unsubscribe | --broadcast-draft | --segments | --segments-zh | --segment-ai | --segment-ai-zh | --approval | --marketing | --retry-delivery | --admin-resources | --contact-import | --contact-export-zh | --steps | --steps-zh | --sequence | --sequence-zh | --assistant | --mcp-consent | --post-send-review | --post-send-review-zh]"
+else abort "Usage: bin/test-browser-s0 [--first-broadcast | --model-settings | --model-settings-zh | --restored-access | --workspace-guide | --held-broadcasts | --held-steps | --held-steps-zh | --ios-safari | --ses-channel | --ses-channel-zh | --contacts | --contacts-zh | --permissions-zh | --password-recovery | --password-recovery-zh | --unsubscribe | --broadcast-draft | --segments | --segments-zh | --segment-ai | --segment-ai-zh | --approval | --marketing | --retry-delivery | --admin-resources | --contact-import | --contact-export-zh | --steps | --steps-zh | --sequence | --sequence-zh | --assistant | --mcp-consent | --post-send-review | --post-send-review-zh]"
 end
 ENV["RAILS_ENV"] = "test"
 ENV["RELAYMILL_PAUSE_DISPATCH"] = "1" if %w[--workspace-guide --restored-access --held-broadcasts].include?(ARGV.first)
@@ -63,8 +64,6 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
     require_relative "../test/support/held_broadcasts"
     ENV["RELAYMILL_RESTORE_REVIEW"] = "1"
     HeldBroadcasts.seed(Workspace.sole, User.sole, count: 11)
-    held_rows = -> { [ Delivery.order(:id).pluck(:status), DeliveryAttempt.order(:id).pluck(:id, :outcome), DeliveryReceipt.count ] }
-    held_before = held_rows.call
   end
   require "puma"
 
@@ -76,7 +75,7 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
       .to_return_json(status: 429, body: { type: "error", error: { type: "rate_limit_error", message: "fixture" } })
   end
 
-  if %w[--sequence --sequence-zh --steps --steps-zh].include?(ARGV.first)
+  if %w[--sequence --sequence-zh --steps --steps-zh --held-steps --held-steps-zh].include?(ARGV.first)
     require_relative "../test/support/sequence_fixture"
     require "webmock"
     WebMock.enable!
@@ -85,11 +84,25 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
     User.sole.update!(locale: "zh-CN") if ARGV.first.end_with?("-zh")
     fixture = Object.new.extend(SequenceFixture)
     fixture.setup_audience(Workspace.sole, User.sole)
-    if ARGV.first.start_with?("--steps")
+    if ARGV.first.start_with?("--held-steps")
+      held_endpoint = fixture.browser_outcomes
+      ENV["RELAYMILL_PAUSE_DISPATCH"] = "1"
+      ENV["RELAYMILL_RESTORE_REVIEW"] = "1"
+      SequenceEnrollment.order(:id).first.stop!("suppressed")
+      Membership.sole.update!(role: "viewer", approver: false)
+    elsif ARGV.first.start_with?("--steps")
       step_endpoint = fixture.browser_outcomes
     else
       sequence_counts = [ DeliveryAttempt.count, DeliveryReceipt.count, EngagementEvent.count ]
     end
+  end
+
+  if ARGV == [ "--held-broadcasts" ] || held_endpoint
+    held_rows = -> {
+      [ SequenceEnrollment.order(:id).pluck(:status, :current_step_id), Delivery.order(:id).pluck(:status),
+        DeliveryAttempt.order(:id).pluck(:id, :outcome), DeliveryReceipt.count ]
+    }
+    held_before = held_rows.call
   end
 
   if %w[--post-send-review --post-send-review-zh].include?(ARGV.first)
@@ -377,6 +390,7 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
       grant.revoked_at.nil? && !grant.broadcast_allowed?(:submit) && !grant.broadcast_allowed?(:schedule) &&
       Broadcast.none? && BroadcastApproval.none? && Delivery.none? && DeliveryAttempt.none?
   end
+  WebMock.assert_requested(:post, held_endpoint, times: 2) if held_endpoint
   if held_before
     abort "Held mail changed" unless Broadcasts.dispatch_paused? && held_before == held_rows.call && SolidQueue::Job.none?
   end

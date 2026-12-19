@@ -228,9 +228,23 @@ After the [offline comparison](#compare-started-email-before-switching), keep th
 2. Choose **unconfirmed** to inspect the recorded attempts. Keep them on hold. Compare late provider receipts against both copies and refresh after reconciliation. Do not resend.
 3. Use **Older delivery reports** to check the rest, ten requests per page. The schedule list has its own page. A temporary language switch preserves both positions. The report itself follows the account language.
 
-The list uses current marketing delivery states for broadcasts only. The offline counts also cover sequence email and other workspaces. An absent list does not clear either of those checks. No recipient names or message text appear in the list or support note.
+The list uses current marketing delivery states for broadcasts only. The offline counts also cover [sequence email](#review-sequence-email-in-the-paused-workspace) and other workspaces. An absent list does not clear either of those checks. No recipient names or message text appear in the list or support note.
 
 With test assets built, run `bundle exec bin/rails test test/workspace_guide_test.rb` and `bundle exec bin/test-browser-s0 --held-broadcasts`. Repeat the browser command with `--workspace-guide` and `--restored-access`. On 2026-12-19 the 12 guide tests passed 272 assertions, including workspace isolation, viewer access, both cursors and settled rows. Chromium opened the two unconfirmed results on an older request at 360 px and one waiting claim at 1280 px. Keyboard navigation and both languages passed with no queued jobs or change to delivery outcomes. The other two browser checks passed. Separate browser runs covered the first broadcast, approval and Chinese contact lookup. The trial request was intercepted locally. The isolated suite with the offline message verifier passed 457 tests and 9,676 assertions with no skips. No provider was contacted for this check.
+
+### Review sequence email in the paused workspace
+
+An empty broadcast list can still leave unresolved email. While dispatch is paused, open **Broadcast guide and help** in each workspace and look for **Sequence email that needs a delivery check**.
+
+1. Read the enrollment state beside the delivery number. A stopped enrollment can still have an earlier attempt awaiting confirmation. Do not resend it.
+2. Select the step to open the saved version and the exact delivery. Expand its history to compare the original response with later receipts and provider records. A late receipt can settle the delivery even when the original attempt remains unconfirmed.
+3. Return to the guide and check **Older sequence deliveries**. Each page shows up to ten outstanding deliveries. Switching the guide language keeps the schedule, broadcast and sequence pages. The details page follows the account language.
+
+A settled delivery leaves this list. Its evidence stays in the sequence history. This view does not cover upcoming steps, every failure or new activity after the snapshot. Keep dispatch paused until those checks are complete.
+
+With test assets built, run `bundle exec bin/rails test test/sequence_dispatch_test.rb -n /paused_guide/`. Run `bundle exec bin/test-browser-s0 --held-steps` and repeat with `--held-steps-zh`. The fixture intercepts the initial timeout and rejection locally before opening the paused guide as a viewer.
+
+On 2026-12-19 the two tests first reproduced the missing list. They then passed 81 assertions covering a stopped enrollment, a late receipt, ten other claims, separate pages, viewer access and workspace selection. In Chromium the link focused the correct step at 360 px. Tab and Enter opened its original response. Reload at 1280 px kept the target in both languages. No attempt, receipt, enrollment or queued job changed during these visits. Browser checks also passed for `--held-broadcasts`, `--workspace-guide`, `--restored-access`, `--steps` and `--steps-zh`. The isolated suite passed 459 tests and 9,757 assertions with no skips. Five offline message checks passed. No external delivery was attempted.
 
 ### Run the comparison in an offline image
 

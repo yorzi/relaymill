@@ -1,0 +1,55 @@
+import assert from "node:assert/strict"
+import { chromium } from "playwright"
+
+const origin = process.env.RELAYMILL_BROWSER_ORIGIN
+assert.equal(new URL(origin).hostname, "127.0.0.1")
+const zh = process.argv.includes("--held-steps-zh")
+const browser = await chromium.launch()
+try {
+  const page = await browser.newPage({ viewport: { width: 360, height: 720 } })
+  page.setDefaultTimeout(8000)
+  const errors = []
+  page.on("pageerror", error => errors.push(error.message))
+  await page.route("**/*", route => {
+    if (new URL(route.request().url()).origin === origin) return route.continue()
+    errors.push("unexpected origin")
+    return route.abort()
+  })
+  const fit = async () => assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await page.goto(origin)
+  await page.getByLabel("Email", { exact: true }).fill("operator@example.test")
+  await page.getByLabel("Password").fill(process.env.RELAYMILL_BROWSER_PASSWORD)
+  await page.getByRole("button", { name: "Sign in" }).click()
+  await page.getByRole("link", { name: zh ? "广播操作与帮助" : "Broadcast guide and help" }).press("Enter")
+  const section = page.locator("#sequence-deliveries")
+  await section.getByText(zh ? /不要重发/ : /Do not resend/).waitFor()
+  assert.equal(await section.locator("li").count(), 1)
+  assert.match(await section.innerText(), zh ? /已停止/ : /Stopped/)
+  assert.doesNotMatch(await section.innerText(), /Field guide|Alder|example\.test/)
+  assert.equal(await page.locator("main form, #started-broadcasts").count(), 0)
+  await fit()
+  const link = section.getByRole("link", { name: zh ? /第 1 步.*受理待核/ : /Step 1.*unconfirmed/ })
+  const target = new URL(await link.getAttribute("href"), origin).hash
+  assert.match(target, /^#sequence-delivery-\d+$/)
+  await link.press("Enter")
+  const step = page.locator(target + '[data-state="unknown"]')
+  await step.waitFor()
+  assert.equal(new URL(page.url()).hash, target)
+  assert.ok(await step.evaluate(node => document.activeElement === node))
+  assert.ok(await step.evaluate(node => node.getBoundingClientRect().top < innerHeight && node.getBoundingClientRect().bottom > 0))
+  await page.keyboard.press("Tab")
+  assert.ok(await step.locator("summary").evaluate(node => document.activeElement === node))
+  await page.keyboard.press("Enter")
+  await step.locator(".step-attempt").waitFor()
+  assert.match(await step.innerText(), zh ? /原始响应/ : /Original response/)
+  assert.equal(await page.locator(".retry-delivery, .review-actions button").count(), 0)
+  await fit()
+  await page.setViewportSize({ width: 1280, height: 880 })
+  await page.reload()
+  await step.waitFor()
+  await fit()
+  assert.deepEqual(errors, [])
+  console.log("PASS " + (zh ? "zh-CN" : "en") + " stopped sequence, keyboard jump, original response and reload at 360 and 1280 px")
+} finally {
+  await browser.close()
+}

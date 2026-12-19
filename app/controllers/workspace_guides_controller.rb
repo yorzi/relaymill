@@ -5,7 +5,7 @@ class WorkspaceGuidesController < ApplicationController
     no_store
     @paused = Broadcasts.dispatch_paused?
     @pages = {}
-    %i[before deliveries_before].each do |key|
+    %i[before deliveries_before steps_before].each do |key|
       next unless params.key?(key)
 
       cursor = Integer(params[key].to_s, 10, exception: false)
@@ -21,6 +21,9 @@ class WorkspaceGuidesController < ApplicationController
       @started = outstanding_broadcasts
       @older_reports = @started.size > 10
       @started.pop if @older_reports
+      @steps = outstanding_steps
+      @older_steps = @steps.size > 10
+      @steps.pop if @older_steps
     end
 
     language = params[:locale].in?(%w[en zh-CN]) ? params[:locale] : current_user.locale
@@ -34,6 +37,16 @@ class WorkspaceGuidesController < ApplicationController
       schedule_state: "scheduled", status: "approved").order(id: :desc)
     scope = scope.where(broadcast_approvals: { id: ...@pages[:before] }) if @pages[:before]
     scope.limit(11).pluck(:id, :broadcast_id, "broadcasts.scheduled_at")
+  end
+
+  # An enrollment can stop while an earlier attempt is still unconfirmed.
+  # Keep the exact version and entry so older steps stay reachable.
+  def outstanding_steps
+    scope = Delivery.joins(:sequence_enrollment, :sequence_step)
+      .where(workspace_id: @workspace.id, marketing: true, status: %w[claiming unknown])
+    scope = scope.where(id: ...@pages[:steps_before]) if @pages[:steps_before]
+    scope.order(id: :desc).limit(11).pluck(:id, :sequence_version_id, :sequence_enrollment_id, :status,
+      "sequence_enrollments.sequence_id", "sequence_enrollments.status", "sequence_steps.position")
   end
 
   # One row per approval, including both filters on the page boundary.

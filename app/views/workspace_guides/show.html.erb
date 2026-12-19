@@ -37,6 +37,7 @@
     <% end %>
   </section>
   <%= render "outstanding" if @paused && (@started.any? || @pages[:deliveries_before]) %>
+  <%= render "sequence_deliveries" if @paused && (@steps.any? || @pages[:steps_before]) %>
   <section>
     <h2><%= t("guide.first") %></h2>
     <ol>

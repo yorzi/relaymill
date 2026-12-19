@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261219-17 — Find unresolved sequence email in a paused workspace
+
+[Open the recorded step](UPGRADE_DRILL.md#review-sequence-email-in-the-paused-workspace) even if its enrollment has stopped. The guide shows current claims and unconfirmed outcomes separately from broadcasts. The existing sequence review retains its role checks.
+
 ### WORK-20261219-16 — Verify the delivery comparison inside a rebuilt application image
 
 [Rebuild and compare the two stopped snapshots](LOCAL_PREVIEW.md#compare-delivery-history-inside-a-disconnected-image). An interrupted insert left a waiting claim. An interrupted submission after commit kept one unconfirmed result through restart.

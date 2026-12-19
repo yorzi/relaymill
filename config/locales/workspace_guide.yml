@@ -23,6 +23,12 @@ en:
     no_older_reports: No older broadcasts need a delivery check on this page.
     older_reports: Older delivery reports
     latest_reports: Latest delivery reports
+    sequence_checks: Sequence email that needs a delivery check
+    sequence_hold: Stopping an enrollment does not settle an earlier attempt. Check each step against provider records. Do not resend unconfirmed email.
+    sequence_record: "Sequence #%{series} · Delivery #%{id}"
+    no_older_steps: No older sequence email needs a delivery check on this page.
+    older_steps: Older sequence deliveries
+    latest_steps: Latest sequence deliveries
     first: Review a first broadcast
     channel: Check the email channel
     sender: Review the sender with the instance operator. A channel test can send real mail. You can write a draft without a sender or a model key.
@@ -78,6 +84,12 @@ zh-CN:
     no_older_reports: 本页没有更早的待核对广播。
     older_reports: 查看更早的投递报告
     latest_reports: 返回最新投递报告
+    sequence_checks: 还需核对投递的序列邮件
+    sequence_hold: 停止序列后，之前的投递仍可能没有结果。请逐步核对服务商记录。结果待确认的邮件不要重发。
+    sequence_record: "序列 #%{series} · 投递 #%{id}"
+    no_older_steps: 本页没有更早的待核对序列邮件。
+    older_steps: 查看更早的序列投递
+    latest_steps: 返回最新序列投递
     first: 复核第一封广播
     channel: 检查邮件通道
     sender: 与实例运营者核对发件人。通道测试可能发出真实邮件。没有发件人或模型密钥也能写草稿。

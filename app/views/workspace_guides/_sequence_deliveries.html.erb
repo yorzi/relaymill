@@ -1,0 +1,27 @@
+<section id="sequence-deliveries" class="guide-warning" tabindex="-1" aria-labelledby="sequence-checks-heading">
+  <h2 id="sequence-checks-heading"><%= t("guide.sequence_checks") %></h2>
+  <% if @steps.any? %>
+    <p><%= t("guide.sequence_hold") %></p>
+    <ul>
+      <% @steps.each do |id, version, entry, status, series, enrollment, position| %>
+        <% record = t("guide.sequence_record", series: series, id: id) %>
+        <% label = "#{t("flow.step", number: position)} · #{t("flow.result.#{status}")}" %>
+        <li>
+          <strong><%= record %></strong> · <%= t("flow.#{enrollment}") %>
+          <%= link_to label, review_workspace_sequence_path(@workspace, series, version, before: entry + 1,
+            anchor: "sequence-delivery-#{id}"), aria: { label: "#{record} · #{label}" } %>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p><%= t("guide.no_older_steps") %></p>
+  <% end %>
+  <% if @older_steps %>
+    <%= link_to t("guide.older_steps"), workspace_guide_path(@workspace, **@pages, locale: I18n.locale,
+      steps_before: @steps.last.first, anchor: "sequence-deliveries"), rel: "next" %>
+  <% end %>
+  <% if @pages[:steps_before] %>
+    <%= link_to t("guide.latest_steps"), workspace_guide_path(@workspace, **@pages.except(:steps_before),
+      locale: I18n.locale, anchor: "sequence-deliveries") %>
+  <% end %>
+</section>

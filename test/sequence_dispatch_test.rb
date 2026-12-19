@@ -533,7 +533,99 @@ class SequenceDispatchTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the paused guide finds a stopped sequence until the late receipt settles its email" do
+    pause = ENV["RELAYMILL_PAUSE_DISPATCH"]
+    start_three
+    withdraw_first
+    assert_equal "stopped", @a.reload.status
+    delivery = @a.deliveries.sole
+    view_guide_as_reader
+    get workspace_guide_path(@workspace)
+    assert_select "#sequence-deliveries", count: 0
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = "1"
+    target = review_workspace_sequence_path(@workspace, @sequence, @approval, before: @a.id + 1,
+      anchor: "sequence-delivery-#{delivery.id}")
+    assert_no_difference [ "Delivery.count", "DeliveryAttempt.count", "SolidQueue::Job.count" ] do
+      get workspace_guide_path(@workspace)
+      assert_response :success
+      assert_equal "no-store", response.headers["Cache-Control"]
+      assert_select "#scheduled-broadcasts strong", text: /no approved broadcasts/
+      assert_select "#started-broadcasts", count: 0
+      assert_select "#sequence-deliveries li", count: 1
+      assert_select "#sequence-deliveries a[href=?]", target, text: /Step 1.*unconfirmed/i
+      assert_select "#sequence-deliveries li", text: /Stopped/
+      assert_select "main form, main button", count: 0
+      assert_select "textarea", text: /Delivery #|Sequence #/, count: 0
+      assert_no_match(/example\.test|Alder|Primary 1|#{delivery.delivery_attempt.reference}/i, response.body)
+      get target.split("#").first
+      assert_response :success
+      assert_select "#entry-#{@a.id} #sequence-delivery-#{delivery.id}[data-state=unknown] details", count: 1
+      assert_select ".retry-delivery, .review-actions button", count: 0
+    end
+    assert notice(delivery.delivery_attempt)
+    assert_equal "provider_accepted", delivery.reload.status
+    assert_equal "unknown", delivery.delivery_attempt.outcome
+    get workspace_guide_path(@workspace)
+    assert_select "#sequence-deliveries", count: 0
+    assert_equal "stopped", @a.reload.status
+  ensure
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = pause
+  end
+
+  test "the paused guide pages sequence claims independently and respects the selected workspace" do
+    pause = ENV["RELAYMILL_PAUSE_DISPATCH"]
+    start_three
+    10.times do
+      series = @workspace.sequences.create!(name: "Other sequence")
+      version = SequenceVersion.submit!(series, @user, attributes: @fields, steps: @steps)
+      assert_equal :ok, version.decide!(@user, "approved")
+      step = version.steps.first
+      member = @a.dup
+      member.update!(sequence: series, sequence_version: version, current_step: step)
+      member.deliveries.create!(workspace_id: @workspace.id, contact_id: member.contact_id, channel_account_id: @account.id,
+        channel_identity_id: member.channel_identity_id, address_version: member.address_version, sequence_version: version,
+        sequence_step: step, status: "claiming", marketing: true, channel_type: "email")
+    end
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = "1"
+    view_guide_as_reader
+    guide = workspace_guide_path(@workspace)
+    get guide, params: { locale: "zh-CN", before: 8, deliveries_before: 9 }
+    assert_select "#sequence-deliveries li", count: 10, text: /正在认领/
+    get css_select("#sequence-deliveries a[rel=next]").sole["href"]
+    assert_select "#sequence-deliveries li", count: 1, text: /受理待核/
+    assert_select "#sequence-deliveries p", text: /不要重发/
+    get css_select("header a[lang=en]").sole["href"]
+    assert_select "#sequence-deliveries li", count: 1, text: /unconfirmed/
+    latest = css_select("#sequence-deliveries > a").sole["href"]
+    assert_equal({ "before" => "8", "deliveries_before" => "9", "locale" => "en" }, Rack::Utils.parse_query(URI(latest).query))
+    get latest
+    assert_select "#sequence-deliveries li", count: 10
+    %w[0 -1 invalid 9223372036854775808].each do |value|
+      get guide, params: { steps_before: value }
+      assert_response :bad_request
+    end
+    @other = Workspace.create!(name: "Other")
+    @other.memberships.create!(user: @user, role: "viewer")
+    get root_path
+    post select_workspace_path(@other), params: { authenticity_token: css_select('meta[name="csrf-token"]').sole["content"] }
+    assert_response :see_other
+    get guide
+    assert_response :not_found
+    get workspace_guide_path(@other)
+    assert_response :success
+    assert_select "#sequence-deliveries", count: 0
+  ensure
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = pause
+  end
+
   private
+
+  def view_guide_as_reader
+    @membership.update!(role: "viewer", approver: false)
+    get new_session_path
+    token = css_select('meta[name="csrf-token"]').sole["content"]
+    post session_path, params: { email_address: @user.email_address, password: @password, authenticity_token: token }
+  end
 
   def withdraw_first
     token = TopicUnsubscribe.issue(@readers.first, topic: "welcome")
