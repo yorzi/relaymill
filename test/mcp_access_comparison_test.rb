@@ -246,6 +246,43 @@ class McpAccessComparisonTest < Minitest::Test
     update_details(2)
   end
 
+  def test_suppression_review_keeps_the_existing_report_and_detects_changed_scopes
+    prepare_deliveries
+    suppression_review(2)
+    prepare_suppressions
+    assert_includes suppression_review(0), "suppressions source_only=0 review_only=0 changed=0"
+    edit(@review, <<~SQL)
+      UPDATE address_suppressions SET reason = 'manual';
+      UPDATE suppressions SET address_digest = 'private-marker-new';
+      UPDATE contact_topic_opt_outs SET topic = '*';
+    SQL
+    refute_includes delivery_review(0), "suppressions "
+    result = suppression_review(1)
+    %w[address_suppressions suppressions contact_topic_opt_outs].each do |table|
+      assert_includes result.lines(chomp: true), "#{table} source_only=0 review_only=0 changed=1"
+    end
+    assert_includes result, "Keep dispatch paused"
+    assert_includes result, "deliveries source_only=0 review_only=0 changed=0"
+  end
+
+  def test_suppression_review_covers_unpaired_rows_and_refuses_broken_history
+    prepare_deliveries
+    prepare_suppressions
+    edit(@review, "DELETE FROM address_suppressions; UPDATE suppressions SET id = 2")
+    edit(@source, "DELETE FROM contact_topic_opt_outs")
+    result = compare(1, "--delivery-review", "--explain-updates", "--include-suppressions", @source, @review)
+    assert_includes result, "delivery_updates updated_at_only=0 status_changed=0 other_changed=0"
+    assert_includes result, "address_suppressions source_only=1 review_only=0 changed=0"
+    assert_includes result, "suppressions source_only=1 review_only=1 changed=0"
+    assert_includes result, "contact_topic_opt_outs source_only=0 review_only=1 changed=0"
+    edit(@review, "PRAGMA foreign_keys=OFF; UPDATE contact_topic_opt_outs SET contact_id = 2")
+    suppression_review(2)
+    FileUtils.copy_file(@source, @review)
+    edit(@source, "DROP TABLE suppressions")
+    suppression_review(2)
+    delivery_review(0)
+  end
+
   def test_delivery_review_also_checks_access_sessions_and_unstarted_schedules
     prepare_deliveries
     edit(@review, <<~SQL)
@@ -271,6 +308,27 @@ class McpAccessComparisonTest < Minitest::Test
   end
 
   private
+
+  def suppression_review(status)
+    compare(status, "--delivery-review", "--include-suppressions", @source, @review)
+  end
+
+  def prepare_suppressions
+    edit(@source, <<~SQL)
+      CREATE TABLE contacts (id INTEGER PRIMARY KEY);
+      INSERT INTO contacts VALUES (1);
+      CREATE TABLE address_suppressions (id INTEGER PRIMARY KEY, workspace_id, channel_type, address_digest,
+        reason, created_at, updated_at);
+      CREATE TABLE suppressions (id INTEGER PRIMARY KEY, workspace_id, channel_type, address_digest,
+        topic, created_at, updated_at);
+      CREATE TABLE contact_topic_opt_outs (id INTEGER PRIMARY KEY, workspace_id, contact_id REFERENCES contacts(id),
+        channel_type, topic, created_at, updated_at);
+      INSERT INTO address_suppressions VALUES (1, 1, 'email', 'private-marker', 'hard_bounce', 'a', 'b');
+      INSERT INTO suppressions VALUES (1, 1, 'email', 'private-marker', 'private-marker-topic', 'a', 'b');
+      INSERT INTO contact_topic_opt_outs VALUES (1, 1, 1, 'email', 'private-marker-topic', 'a', 'b');
+    SQL
+    FileUtils.copy_file(@source, @review)
+  end
 
   def update_details(status)
     compare(status, "--delivery-review", "--explain-updates", @source, @review)

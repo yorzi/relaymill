@@ -638,20 +638,44 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     refute @delivery.retryable?
   end
 
+  test "a stopped suppression review detects withdrawals without a delivery attempt" do
+    bootstrap = InstanceBootstrap.create!(id: 1, operator: @user, expires_at: 1.minute.ago)
+    prepare_delivery
+    Dir.mktmpdir do |dir|
+      earlier = stopped_snapshot(dir, "earlier")
+      target = TopicUnsubscribe.resolve(TopicUnsubscribe.issue(@identity, topic: "notes"))
+      2.times { TopicUnsubscribe.record!(target) }
+      AddressSuppression.create!(workspace: @workspace, address_digest: @identity.address_digest, channel_type: "email", reason: "manual")
+      later = stopped_snapshot(dir, "later")
+      command = [ RbConfig.ruby, Rails.root.join("bin/compare-mcp-access").to_s, "--delivery-review" ]
+      report, err, status = Open3.capture3(*command, later, earlier)
+      assert_empty err
+      assert_includes report, "deliveries source_only=0 review_only=0 changed=0"
+      out, err, result = Open3.capture3(*command, "--include-suppressions", later, earlier)
+      assert_equal 1, result.exitstatus
+      assert_empty err
+      assert_includes out, "Keep dispatch paused"
+      %w[address_suppressions suppressions contact_topic_opt_outs].each do |table|
+        assert_includes out.lines(chomp: true), "#{table} source_only=1 review_only=0 changed=0"
+      end
+      assert_equal 1, status.exitstatus
+      assert_includes out, "delivery_attempts source_only=0 review_only=0 changed=0"
+      assert_includes out, "source_email awaiting_submission=1 unconfirmed=0"
+      [ @identity.address, @identity.address_digest, dir ].each { |value| refute_includes out, value }
+    end
+  ensure
+    bootstrap&.destroy!
+  end
+
   test "a stopped review distinguishes a pending claim from a held attempt and later feedback" do
     bootstrap = InstanceBootstrap.create!(id: 1, operator: @user, expires_at: 1.minute.ago)
     prepare_delivery
     stub_request(:post, ENDPOINT).to_return_json(body: { MessageId: "unexpected" })
     Dir.mktmpdir do |dir|
-      capture = lambda do |name|
-        path = File.join(dir, name)
-        Delivery.connection_pool.with_connection { |db| db.raw_connection.execute("VACUUM INTO ?", [ path ]) }
-        path
-      end
-      waiting = capture.call("waiting")
+      waiting = stopped_snapshot(dir, "waiting")
       hold_at_attempt(after_commit: true) { submit }
       @attempt = @delivery.delivery_attempts.sole
-      held = capture.call("held")
+      held = stopped_snapshot(dir, "held")
       review = lambda do |source, restored|
         out, err, status = Open3.capture3(RbConfig.ruby, Rails.root.join("bin/compare-mcp-access").to_s,
           "--delivery-review", "--explain-updates", source, restored)
@@ -674,7 +698,7 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
       end
       assert_equal "unknown", @attempt.reload.outcome
       assert_equal "delivered", @delivery.reload.status
-      settled = review.call(capture.call("settled"), held)
+      settled = review.call(stopped_snapshot(dir, "settled"), held)
       assert_includes settled, "delivery_updates updated_at_only=0 status_changed=1 other_changed=0"
       assert_includes settled, "source_email awaiting_submission=0 unconfirmed=0"
       assert_includes settled, "review_email awaiting_submission=0 unconfirmed=1"
@@ -2239,6 +2263,12 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_equal :ok, approval.decide!(@user, "approved")
     assert_equal :ok, Broadcasts::Schedule.new(approval).register!(@user)
     approval
+  end
+
+  def stopped_snapshot(dir, name)
+    path = File.join(dir, name)
+    Delivery.connection_pool.with_connection { |db| db.raw_connection.execute("VACUUM INTO ?", [ path ]) }
+    path
   end
 
   def prepare_delivery

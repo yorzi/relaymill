@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261219-19 — Compare withdrawals on stopped primary copies
+
+[Check address blocks and both withdrawal scopes](UPGRADE_DRILL.md#compare-withdrawals-and-address-blocks) before resuming delivery. The optional check retains the hold on either side and reports aggregate differences without printing addresses, digests, contacts or topics.
+
 ### WORK-20261219-18 — Explain changed delivery rows on stopped copies
 
 [Compare aggregate counts](UPGRADE_DRILL.md#explain-changed-delivery-rows) for changed status, update time alone and other fields. A difference in update time still holds the switch. Existing reports keep their format when the option is absent.

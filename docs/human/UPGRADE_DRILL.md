@@ -240,6 +240,28 @@ An update time alone still requires review and returns **exit 1**. The counts ca
 
 On 2026-12-19, `bundle exec ruby test/mcp_access_comparison_test.rb` passed 16 tests and 434 assertions. A timestamp change alone held the switch. A mix of three changed rows and two unpaired IDs separated all three categories without reporting the values. `bundle exec bin/rails test test/marketing_delivery_test.rb -i /stopped_review/` passed 51 assertions. The held attempt and subsequent simulated delivery receipt each changed the delivery status. No request reached the provider. In fresh test storage with the [test assets](#compare-started-email-before-switching) and `RELAYMILL_TEST_SMTP_DKIM=1`, 461 tests and 9,825 assertions passed with no skips. All five message verifier tests passed.
 
+### Compare withdrawals and address blocks
+
+An opt-out can arrive without a linked attempt. A manual address block can leave the delivery history unchanged. While both primary snapshots remain [stopped and isolated](#compare-access-metadata-before-switching-copies), compare these records across all workspaces before allowing any delivery.
+
+```sh
+bundle exec bin/compare-mcp-access --delivery-review --include-suppressions "$SOURCE_PRIMARY" "$REVIEW_PRIMARY"
+```
+
+For [delivery change counts](#explain-changed-delivery-rows) as well, put `--explain-updates` before `--include-suppressions`. The extra comparison reads the three tables in ID order and reports aggregate differences. Digest values, topic names and contact IDs stay inside the process.
+
+| Table | Check when a row differs |
+|---|---|
+| `address_suppressions` | Workspace, channel, address digest and reason for a manual block, complaint or hard bounce |
+| `suppressions` | Workspace, channel, address digest and topic, including all topics |
+| `contact_topic_opt_outs` | Workspace, contact, channel and topic, including a withdrawal that follows a contact to another address |
+
+Creation and update times count in all three tables. The report compares raw rows. A replacement with a different ID appears on each side. A source-only block may be missing on the review copy. A review-only withdrawal may also need to be retained. **Keep dispatch paused for either direction.** Preserve both copies, reconcile later withdrawals with the original records and verify the corrected snapshot independently. Never delete a withdrawal to make the counts match.
+
+Exit 1 still holds the switch. Missing tables or a broken foreign key stop the check with exit 2 and no counts. Exit 0 checks only the selected data. Verify identity changes, erasures, permission grants, keys, provider records and the cutoff separately.
+
+On 2026-12-19, `bundle exec ruby test/mcp_access_comparison_test.rb` passed 18 tests and 510 assertions. A reason change, an address change and an all-topics withdrawal were detected with equal row counts. `bundle exec bin/rails test test/marketing_delivery_test.rb -i "/stopped_(suppression_)?review/"` passed two tests and 79 assertions. A repeated topic withdrawal and one manual block produced one source-only row in each table with unchanged delivery and attempt history. In fresh test storage with the [test assets](#compare-started-email-before-switching) and `RELAYMILL_TEST_SMTP_DKIM=1`, 464 tests and 9,929 assertions passed with no skips. All five message verifier tests passed. No provider was contacted.
+
 ### Find started broadcasts in the paused workspace
 
 After the [offline comparison](#compare-started-email-before-switching), keep the restored instance isolated and dispatch paused. Use a fresh authorized sign-in. Open **Broadcast guide and help** in each workspace. The waiting schedule list can be empty even while messages from earlier broadcasts remain outstanding.
