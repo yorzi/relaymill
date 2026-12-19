@@ -155,6 +155,32 @@ The helper verifies a private snapshot of the input. It retains the eight system
 
 Check the independent archive digest before loading. Use the [disposable installation check](#test-the-archive-on-a-disposable-docker-engine) with the corresponding source version. Test the upgrade separately. The new image does not modify the old tag or migrate a running instance.
 
+### Reopen an uncertain attempt without replaying it
+
+[Rebuild twice](#rebuild-with-retained-linux-dependencies) and check both archives on Linux amd64. The following private build produced identical bytes on 2026-12-19. The installer, 320 committed files, 23 generated assets and Docker and OCI digests matched. Reconstructing the archive from the retained local base also matched.
+
+| Item | Verified build |
+|---|---|
+| Core revision | `8071ac20555dcd18df89a69fb43b73ccbc9cdc5c` |
+| Archive SHA-256 | `ecb81ff5ce6d13a884f0c018c12002a26f7d3e1a9ac3b7a4ab23859708449fe6` |
+| Application image | `sha256:26d4a5c6b1dcc89ccb19fd487e7c667828f3e879fc723328ecc6e31e554f1784` |
+| Proxy image | `sha256:5813f7eb9b94fac4970f9f576695fe1ed1d53d41586fd3eaa350caf7c4627d9c` |
+
+Load the verified images locally and use the checkout containing WORK-20261219-10. Supply the full application image ID. The [original check](#reopen-a-held-schedule-in-the-application-image) and the extended check both use disposable containers with a read-only root, no network and no host mounts.
+
+```sh
+ruby test/upgrade/packaged_schedule.rb "$APP_IMAGE_ID"
+ruby test/upgrade/packaged_schedule.rb "$APP_IMAGE_ID" --submission
+```
+
+The second command starts five Rails processes in sequence for each hold. One container exercises dispatch pause and another exercises restore review. Each keeps four temporary SQLite stores and a synthetic sender. The test replaces the sender call with a failure so any submission stops the run.
+
+1. Start the hold during the audience check. Record a withdrawal and restart. Check one suppression and one pending marketing claim.
+2. Trigger the hold again at the attempt insert. Confirm the transaction rolls back. Reopen the pending claim in a new process and trigger the hold after commit instead.
+3. Reopen once more. Verify the single `unknown` attempt is unchanged after two scans with the test hold lifted. Require no retries, no queued work and no sender call.
+
+Both commands passed for both holds. This checks the [claim and submission boundaries](SES_QUALIFICATION.md#hold-a-message-while-recording-the-attempt) across restarts. A hold cannot recall an in-flight submission. Verify settings on all workers before operating a real instance.
+
 ### Reopen a held schedule in the application image
 
 Repeat the [private rebuild](#rebuild-with-retained-linux-dependencies) on Linux amd64. On 2026-12-19 two builds from the revision below produced identical bytes. Both matched the committed installer, 320 runtime files, 23 generated assets and the Docker and OCI digests. An independent restore after the build session reconnected matched the archive and image IDs again.

@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
-# Only run from the isolated image harness. The scheduler prepares rows.
-# Do not run a worker, register a transport or submit any of those rows.
-phase, flag = ARGV
-raise unless %w[hold reopen].include?(phase) && %w[RELAYMILL_PAUSE_DISPATCH RELAYMILL_RESTORE_REVIEW].include?(flag)
+# Only the optional submission probe runs a worker, with the sender replaced.
+phase, flag, mode = ARGV
+raise unless %w[schedule submission].include?(mode) && %w[RELAYMILL_PAUSE_DISPATCH RELAYMILL_RESTORE_REVIEW].include?(flag)
+raise unless %w[hold reopen].include?(phase) || (mode == "submission" && %w[insert commit review].include?(phase))
 raise unless ENV["RAILS_ENV"] == "production" && Dir.pwd == "/rails" && __dir__ == "/tmp/schedule-check" &&
   File.realpath(ENV.fetch("RELAYMILL_STORAGE_DIR")) == "#{__dir__}/stores" &&
   ENV["RELAYMILL_KEY_FILE"] == "#{__dir__}/instance.keys" && ENV["RELAYMILL_PAUSE_DISPATCH"] == "1"
@@ -18,6 +18,11 @@ raise unless Broadcasts.dispatch_paused? && !ActiveRecord::Base.connection_pool.
   end
 end
 
+if mode == "submission"
+  require_relative "submission_hold"
+  SubmissionHold.configure(ChannelAccount.sole) unless phase == "hold"
+end
+
 if phase == "hold"
   raise if Workspace.exists? || User.exists?
   editor = User.create!(email_address: "editor@example.test", password: SecureRandom.hex(20))
@@ -27,6 +32,7 @@ if phase == "hold"
   workspace.memberships.create!(user: reviewer, role: "viewer", approver: true)
   sender = workspace.configure_ses!(region: "eu-west-1", from_address: "sender@example.test",
     access_key_id: SecureRandom.hex(12), secret_access_key: SecureRandom.hex(20))
+  SubmissionHold.configure(sender) if mode == "submission"
   draft = workspace.broadcasts.create!(name: "News", topic: "letters", channel_type: "email",
     subject: "Test", body_markdown: "Synthetic fixture", scheduled_at: 1.minute.ago, channel_account: sender)
   readers = %w[first second].map do |name|
@@ -47,7 +53,7 @@ if phase == "hold"
   ActiveSupport::Notifications.subscribed(hold, "sql.active_record") { DispatchScheduledBroadcastsJob.perform_now }
   raise unless Broadcasts.dispatch_paused? && approval.reload.schedule_state == "scheduled" && Delivery.none?
   TopicUnsubscribe.record!(TopicUnsubscribe.resolve(TopicUnsubscribe.issue(readers.first, topic: "letters")))
-else
+elsif phase == "reopen"
   DispatchScheduledBroadcastsJob.perform_now
   approval = BroadcastApproval.sole
   raise unless approval.schedule_state == "scheduled" && Delivery.none?
@@ -57,6 +63,9 @@ else
   raise unless ids.size == 2 && approval.reload.schedule_state == "sending"
   raise unless Delivery.order(:contact_id).pluck(:channel_identity_id, :status, :suppression_reason) ==
     [ [ ids.first, "suppressed", "unsubscribed" ], [ ids.last, "claiming", nil ] ]
+else
+  SubmissionHold.check(phase, flag)
 end
-raise unless DeliveryAttempt.none? && SolidQueue::Job.none?
+raise if %w[hold reopen insert].include?(phase) && DeliveryAttempt.exists?
+raise if SolidQueue::Job.exists?
 puts "PASS #{phase}"

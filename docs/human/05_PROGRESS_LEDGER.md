@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261219-10 — Reopen held attempts in a rebuilt offline image
+
+[Compare the builds and run both checks](LOCAL_PREVIEW.md#reopen-an-uncertain-attempt-without-replaying-it). The extended test follows a withdrawal, a rolled-back attempt and a committed unknown across five application processes per hold.
+
 ### WORK-20261219-09 — Stop sending when a hold starts while recording an attempt
 
 [Exercise the two transaction boundaries](SES_QUALIFICATION.md#hold-a-message-while-recording-the-attempt) with a broadcast, an explicit retry and a sequence. Preserve the original claim or rejection before commit and keep any committed unknown out of the submission queue.
