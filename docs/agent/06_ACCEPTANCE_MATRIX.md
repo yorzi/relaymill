@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S2/S3 · FR-07-AC-02 and NFR-03-AC-02 partial · hold during submission | [Pause at the attempt insert and after commit](../human/SES_QUALIFICATION.md#hold-a-message-while-recording-the-attempt). | WORK-20261219-09 · Four cases originally called the intercepted sender. All now stop before submission. Uncommitted attempts roll back. A committed unknown remains ineligible for replay. |
 | S3/S5 · FR-07-AC-02 and NFR-03-AC-02 partial · paused image restart | [Reopen each held schedule in a new process](../human/LOCAL_PREVIEW.md#reopen-a-held-schedule-in-the-application-image). | WORK-20261219-08 · Two identical builds. Four offline boots preserved the pending schedules, then honored both withdrawals without attempts. |
 | S3 · FR-07-AC-02 and NFR-03-AC-02 partial · hold during audience checks | [Pause during the permission read](../human/SES_QUALIFICATION.md#hold-a-due-schedule-during-the-audience-check) and unsubscribe before resuming. | WORK-20261219-07 · Both holds originally advanced the schedule. After the fix each kept it pending with no rows. Two resumed scans recorded one suppression and one claim. |
 | S3 · FR-07-AC-01/02 partial · SES event coverage | [Check event gaps on a saved sender](../human/SES_QUALIFICATION.md#identify-missing-sns-events). | The intercepted route checks and two narrow browser runs identified missing bounce and complaint events. Incomplete results remained unavailable. |

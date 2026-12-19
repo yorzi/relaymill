@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261219-09 — Stop sending when a hold starts while recording an attempt
+
+[Exercise the two transaction boundaries](SES_QUALIFICATION.md#hold-a-message-while-recording-the-attempt) with a broadcast, an explicit retry and a sequence. Preserve the original claim or rejection before commit and keep any committed unknown out of the submission queue.
+
 ### WORK-20261219-08 — Verify held schedules across two application boots
 
 [Check the Linux archive and both holds](LOCAL_PREVIEW.md#reopen-a-held-schedule-in-the-application-image) in disposable containers. A reader withdrew between the hold and restart in each case. Repeated scheduling prepared only the remaining reader.

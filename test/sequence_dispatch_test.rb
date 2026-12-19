@@ -173,6 +173,31 @@ class SequenceDispatchTest < ActionDispatch::IntegrationTest
     assert_counts [ 1, 1, 1 ]
   end
 
+  test "restore review during attempt creation leaves the sequence step available for a fresh check" do
+    previous = ENV["RELAYMILL_RESTORE_REVIEW"]
+    approve
+    travel 1.minute
+    assert record_event(@attempts.first)
+    travel 5.minutes
+    entry = entries.sole
+    accept_requests
+    hold = ->(event) { ENV["RELAYMILL_RESTORE_REVIEW"] = "1" if event.payload[:name] == "DeliveryAttempt Create" }
+    ActiveSupport::Notifications.subscribed(hold, "sql.active_record") { dispatch }
+    assert Broadcasts.dispatch_paused?
+    assert_not_requested :post, ENDPOINT
+    assert_empty entry.reload.deliveries
+    assert_equal 1, entry.current_step.position
+    assert_equal "running", entry.status
+
+    ENV["RELAYMILL_RESTORE_REVIEW"] = previous
+    2.times { dispatch }
+    assert_requested :post, ENDPOINT, times: 1
+    assert_equal "provider_accepted", entry.reload.deliveries.sole.status
+    assert_equal 2, entry.current_step.position
+  ensure
+    ENV["RELAYMILL_RESTORE_REVIEW"] = previous
+  end
+
   test "manual and recovery pauses retain accepted evidence without permission to advance" do
     start_three
     @a.change!(@user, "pause")

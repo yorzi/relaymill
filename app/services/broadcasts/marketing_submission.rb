@@ -7,6 +7,9 @@ module Broadcasts
 
       attempt, account, payload = submission
       sender = RelayMill::Senders::Registry.fetch(account.provider)
+      # A hold after commit must not dispatch or reopen a durable unknown.
+      return if Broadcasts.dispatch_paused?
+
       result, message_id, rejection = sender.submit_marketing(account: account, payload: payload)
       attempt.record_response!(result, message_id, rejection_code: rejection)
       attempt
@@ -36,6 +39,10 @@ module Broadcasts
       attempt = delivery.delivery_attempts.create!(reference: reference, outcome: "unknown", started_at: Time.current,
         unsubscribe_digest: TopicUnsubscribe.digest(token), retry_of_id: previous&.id, authorized_by_id: operator&.id,
         address_digest: identity.address_digest, topic_arn: route)
+      # A hold during rendering or persistence can still roll back the entire
+      # claim, including a new sequence delivery or a manual retry.
+      raise ActiveRecord::Rollback if Broadcasts.dispatch_paused?
+
       [ attempt, account, payload ]
     end
   end

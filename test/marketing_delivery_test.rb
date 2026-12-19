@@ -593,6 +593,49 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_equal 0, Broadcasts::DeliveryReport.new(@approval).unsubscribed
   end
 
+  test "a hold during attempt creation leaves the claim subject to later withdrawal" do
+    prepare_delivery
+    stub_request(:post, ENDPOINT).to_return_json(body: { MessageId: "unexpected" })
+    hold_at_attempt { submit }
+    assert_not_requested :post, ENDPOINT
+    assert_equal "claiming", @delivery.reload.status
+    assert_empty @delivery.delivery_attempts
+
+    TopicUnsubscribe.record!(TopicUnsubscribe.resolve(TopicUnsubscribe.issue(@identity, topic: "notes")))
+    2.times { submit }
+    assert_suppressed
+    assert_equal "unsubscribed", @delivery.suppression_reason
+  end
+
+  test "a hold during attempt creation preserves the rejected attempt on manual retry" do
+    reject_delivery
+    original = @attempt.attributes
+    hold_at_attempt { retry_rejected }
+    assert_requested :post, ENDPOINT, times: 1
+    assert_equal "failed", @delivery.reload.status
+    assert_equal original, @delivery.delivery_attempts.sole.attributes
+    submit
+    assert_requested :post, ENDPOINT, times: 1
+    stub_request(:post, ENDPOINT).to_return_json(body: { MessageId: "confirmed" })
+    retry_rejected
+    assert_equal "provider_accepted", @delivery.reload.status
+    assert_equal @attempt.id, @delivery.delivery_attempt.retry_of_id
+    assert_requested :post, ENDPOINT, times: 2
+  end
+
+  test "a hold after attempt commit prevents submission and never replays the uncertain attempt" do
+    prepare_delivery
+    stub_request(:post, ENDPOINT).to_return_json(body: { MessageId: "unexpected" })
+    hold_at_attempt(after_commit: true) { submit }
+    2.times { submit }
+    assert_not_requested :post, ENDPOINT
+    assert_equal "unknown", @delivery.reload.status
+    attempt = @delivery.delivery_attempts.sole
+    assert_equal "unknown", attempt.outcome
+    assert_nil attempt.responded_at
+    refute @delivery.retryable?
+  end
+
   test "restore review holds a due schedule even without a separate pause" do
     prior = ENV.delete("RELAYMILL_PAUSE_DISPATCH")
     review = ENV["RELAYMILL_RESTORE_REVIEW"]
@@ -1988,6 +2031,19 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     token = css_select('meta[name="csrf-token"]').sole["content"]
     post session_path, params: { email_address: @user.email_address, password: @password, authenticity_token: token }
     assert_response :redirect
+  end
+
+  def hold_at_attempt(after_commit: false)
+    previous = ENV["RELAYMILL_PAUSE_DISPATCH"]
+    pause = -> { ENV["RELAYMILL_PAUSE_DISPATCH"] = "1" }
+    listener = lambda do |event|
+      next unless event.payload[:name] == "DeliveryAttempt Create"
+      after_commit ? ActiveRecord.after_all_transactions_commit(&pause) : pause.call
+    end
+    ActiveSupport::Notifications.subscribed(listener, "sql.active_record") { yield }
+    assert Broadcasts.dispatch_paused?
+  ensure
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = previous
   end
 
   def with_dispatch_pause

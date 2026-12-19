@@ -126,6 +126,20 @@ Both summary links were missing before the change. The two checks now pass 63 as
 
 The marketing file passed 73 tests and 1,164 assertions. The full suite passed 414 tests and 8,715 assertions without failures, errors or skips. Both Ruby files passed RuboCop and Node checked the browser script.
 
+## Hold a message while recording the attempt
+
+Check the running worker's settings before resuming delivery. The worker checks both dispatch pause and restore review while recording the attempt and again before handing the message to the sender.
+
+| When the worker sees the hold | What to check |
+|---|---|
+| Before the claim transaction commits | The worker rolls back the new attempt. The original broadcast claim remains available for a new permission check. A rejected attempt still needs an explicit retry. A new sequence delivery rolls back with its attempt. |
+| After commit, before the sender call | The worker skips the call and keeps the durable `unknown` attempt. Verify the evidence before further action. Releasing the hold must never cause a replay. |
+| After the sender call starts | A hold cannot recall the request. Review the original attempt and any later receipt. |
+
+Run `bin/rails test test/marketing_delivery_test.rb test/sequence_dispatch_test.rb -n '/during_attempt_creation|after_attempt_commit/'` with prepared test assets and disposable test databases. The tests use intercepted requests and observe the attempt insert. They switch a hold on immediately or from the transaction's commit callback. Check that a later unsubscribe suppresses the pending broadcast, a rejected manual retry keeps its original evidence and the paused sequence can advance exactly once after resumption.
+
+On 2026-12-19 all four cases initially reached the simulated sender despite the hold. With the two checks in place all four passed with 43 assertions on Cloud Linux amd64. Adding `test/order_sequence_test.rb` and `test/broadcast_approval_test.rb` and removing the name filter passed 132 tests and 2,128 assertions. The complete test suite passed 443 tests and 9,337 assertions with the [local SMTP checks](SMTP_QUALIFICATION.md) enabled. All five verifier tests passed. This exercise changes process-local settings. It does not establish a simultaneous stop across workers or actual provider delivery.
+
 ## Hold a due schedule during the audience check
 
 A due worker can spend time verifying the approved audience. If dispatch pause or restore review becomes active during that work, the worker checks again before changing the schedule to `sending`. Leave the schedule in place while reviewing permissions. This check does not recall work already submitted to a provider.
