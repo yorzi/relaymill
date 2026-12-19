@@ -163,9 +163,11 @@ class PasswordRecoveryTest < ActionDispatch::IntegrationTest
   end
 
   test "recovery actions count toward the identity submission limit" do
+    travel_to Time.current.change(sec: 58)
     12.times { request_code("unknown@example.test") }
     change("invalid")
     assert_response :too_many_requests
+    assert_equal "2", response.headers["Retry-After"]
     assert_no_enqueued_jobs
   end
 

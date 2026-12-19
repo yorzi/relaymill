@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261219-21 — Keep identity limit tests in one minute
+
+[Check the shared registration and recovery budget](../../RE_ENTRY.md#check-public-request-limits) under a controlled test clock. Both workflows require the expected wait header as well as a throttled response.
+
 ### WORK-20261219-20 — Explain block and withdrawal changes on stopped copies
 
 [Read the three additional counts](UPGRADE_DRILL.md#explain-changes-to-blocks-and-withdrawals) when comparing delivery details and suppression records together. Different write times still require review. A simultaneous decision change takes precedence.

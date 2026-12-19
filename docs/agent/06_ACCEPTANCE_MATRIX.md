@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S1 · FR-01 partial · identity submission limits | [Run the identity, password recovery and request limit tests](../../RE_ENTRY.md#check-public-request-limits). | PASS · LOCAL · WORK-20261219-21. Both shared-budget checks returned 429 with a two-second wait at second 58. Production settings unchanged. |
 | S3/S5 · FR-07-AC-02 and NFR-05 partial · suppression details | [Separate timestamps from decisions](../human/UPGRADE_DRILL.md#explain-changes-to-blocks-and-withdrawals). | PASS · LOCAL · WORK-20261219-20. Changes to a reason, target or withdrawal scope counted once even when write times also changed. A time difference alone kept dispatch paused. |
 | S3/S5 · FR-07-AC-02 and NFR-05 partial · offline suppression review | [Compare both withdrawal scopes and address blocks](../human/UPGRADE_DRILL.md#compare-withdrawals-and-address-blocks). | PASS · LOCAL · WORK-20261219-19. A repeated withdrawal and manual block were visible with unchanged attempt history. Mismatched rows held the switch, missing tables and broken references stopped the comparison. |
 | S3/S5 · FR-07-AC-02 and NFR-05 partial · changed delivery rows | [Explain delivery differences](../human/UPGRADE_DRILL.md#explain-changed-delivery-rows) without exposing row values. | PASS · LOCAL · WORK-20261219-18. Timestamp-only changes held the switch. Mixed fields, unpaired IDs, a held attempt and a simulated late receipt produced separate counts. |

@@ -167,6 +167,7 @@ class IdentityTest < ActionDispatch::IntegrationTest
   end
 
   test "open registration creates an ordinary account and limits repeated submissions" do
+    travel_to Time.current.change(sec: 58)
     ENV["REGISTRATION_OPEN"] = "true"
     submit "/registration", params: { email_address: "member@example.test", password: @password }
     assert_redirected_to "/"
@@ -176,6 +177,7 @@ class IdentityTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_content
     submit "/registration", params: { email_address: "other@example.test", password: @password }
     assert_response :too_many_requests
+    assert_equal "2", response.headers["Retry-After"]
     assert_equal 1, User.count
   end
   private

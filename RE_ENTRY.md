@@ -83,6 +83,10 @@ In a paired installation, use the operator account to follow the shortcuts from 
 
 ### Check public request limits
 
+For a repeatable check of the shared identity budget, run the three files below with `--seed 26481`. The registration and password recovery tests hold the test clock at second 58 of one minute. The next over-limit submission must return 429 with `Retry-After` equal to 2. The existing public request tests exercise the next minute separately.
+
+On 2026-12-19 one full run returned 303 on the last registration instead of 429. The same seed passed on a fresh run before this test change. Rack::Attack uses the current minute for its cache key. The previous test could cross a minute boundary, although the failed run did not record its exact request times. With the clock held, the three files passed 20 tests and 1,889 assertions. The full suite with test assets and `RELAYMILL_TEST_SMTP_DKIM=1` passed 466 tests and 10,004 assertions. Both runs used seed 26481 and had no skips. The application limits and registration settings are unchanged.
+
 Run `bin/rails test test/identity_test.rb test/password_recovery_test.rb test/public_request_limit_test.rb` with isolated test storage. The application uses Rack::Attack and Solid Cache. Default one-minute buckets are per client IP. Identity submissions share 12 requests, MCP operations share 120, tracking allows 240, unsubscribe page views and submissions have separate allowances of 240 each, and SES notifications share 600 across account IDs. A 429 includes the seconds until the next window in `Retry-After`.
 
 Check that exhausting views and tracking still permits a valid one-click withdrawal, another client remains independent, and the next minute admits requests. These are initial application limits. Rehearse expected peak traffic and check client IP attribution through the target proxy before enabling a live integration. Avoid caching a throttled response for other clients.
