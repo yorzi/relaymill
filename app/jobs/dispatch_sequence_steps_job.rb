@@ -14,6 +14,7 @@ class DispatchSequenceStepsJob < ApplicationJob
     SQL
     due.find_each(batch_size: 50) do |entry|
       Sequences::Dispatch.call(entry, step_id: entry.current_step_id)
+      break if Broadcasts.dispatch_paused?
     end
   end
 end

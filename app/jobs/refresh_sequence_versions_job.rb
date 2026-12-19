@@ -3,7 +3,9 @@ class RefreshSequenceVersionsJob < ApplicationJob
     return if Broadcasts.dispatch_paused?
 
     SequenceVersion.current.find_each do |version|
-      version.sequence.with_lock do
+      break if Broadcasts.dispatch_paused?
+
+      version.sequence.with_lock(requires_new: true) do
         version.reload
         next unless %w[pending approved].include?(version.status)
         if !version.matches?
@@ -18,7 +20,12 @@ class RefreshSequenceVersionsJob < ApplicationJob
               .update_all(status: "stopped", reason: "step_expired", updated_at: now)
           end
         end
+
+        # The period and the expiring entries belong to one refresh. Leave
+        # both for a fresh scan if a hold starts while the lock is held.
+        raise ActiveRecord::Rollback if Broadcasts.dispatch_paused?
       end
+      break if Broadcasts.dispatch_paused?
     end
   end
 end

@@ -33,6 +33,17 @@ A verified acceptance received late can advance the original step once if it and
 
 An explicit retry requires a supported SES rejection or an SMTP 450, 451 or 452 refusal. The internal `Ses::ReconcileRejection` adapter can match a retained typed SES SendEmail refusal against the sender, destination, attempt reference, configuration set, region and account. It records a receipt while preserving the inconclusive response. No operator or HTTP action can manufacture this evidence. There is no live provider lookup or guarantee of later evidence after a timeout. Unresolved attempts can remain on hold indefinitely.
 
+## Stop a recurring scan during a hold
+
+Use disposable test databases and the locked test dependencies. Run `bin/rails test test/recurring_hold_test.rb`. The fixture intercepts all sender requests and changes the hold in the running test process. In an installation, apply the intended settings to every worker. A hold cannot recall a request that already left the process.
+
+1. Make 51 sequence steps due. At the first intercepted request, pause dispatch and return HTTP 503. Two scans together should fetch only the first page and leave one unknown outcome. Withdraw the last reader while paused. After two more scans without the pause, expect 49 acceptances, the original unknown attempt and no step delivery for the withdrawn reader.
+2. Begin restore review during a two-hour advance of a one-hour period. The period and its open enrollment should keep their previous values. When review ends, the next scan should advance over both periods and stop the expired step without creating a delivery.
+3. Pause during the audience check of the first of two scheduled broadcasts. Leave both pending and stop before loading the next broadcast. After resuming, two scans should produce one claim per broadcast.
+4. Have the first of two synthetic order adapters start review. The second should first run on a new scan after review ends.
+
+WORK-20261219-23 · FR-04-AC-03, FR-07-AC-02 and NFR-05 partial · IMPLEMENTATION_BUG. Previously the sequence scan read a second page, the period change committed under review, and the other scans loaded another broadcast or called the next adapter. The worker now stops those scans and rolls back an interrupted refresh. On Cloud Linux amd64, Ruby 4.0.10, all four cases passed 83 assertions. The full suite passed 470 tests and 10,087 assertions with no skips. Five independent message checks passed. This exercise does not measure sustained load or verify a live sender.
+
 ## Recovery and checks
 
 Keep dispatch paused throughout [snapshot recovery](UPGRADE_DRILL.md#pause-scheduled-broadcasts-during-recovery). Preserve the primary database with the four sequence tables and the corresponding receipt, identity, permission and suppression records. A receipt processed while dispatch is paused can update its original delivery but cannot admit a member. A missing decision, changed version, changed consumed count or missing event needs reconciliation from an independent source. Never clear the counters to resume.

@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261219-23 — Stop recurring scans and roll back an interrupted sequence refresh
+
+[Pause each worker during its scan](SEQUENCES.md#stop-a-recurring-scan-during-a-hold). Check one unknown step, a withdrawal, pending schedules and the period boundary before resuming.
+
 ### WORK-20261219-22 — Check for withdrawals before a held schedule makes its first claim
 
 [Run the offline image checks](LOCAL_PREVIEW.md#check-for-a-withdrawal-before-the-first-delivery). Two builds matched. Adding suppressions detected a repeated topic unsubscribe that the delivery records alone could not show. Both hold settings preserved the snapshots.
