@@ -166,7 +166,101 @@ class McpAccessComparisonTest < Minitest::Test
     compare(0)
   end
 
+  def test_delivery_review_holds_matching_unconfirmed_and_waiting_marketing_rows
+    prepare_deliveries
+    edit(@source, <<~SQL)
+      UPDATE deliveries SET status = 'unknown' WHERE id = 1;
+      INSERT INTO deliveries (id, marketing, status, broadcast_id) VALUES (2, 1, 'claiming', 4), (3, 0, 'claiming', 4);
+    SQL
+    FileUtils.copy_file(@source, @review)
+    review(0)
+    result = delivery_review(1)
+    assert_includes result, "deliveries source_only=0 review_only=0 changed=0"
+    assert_includes result, "source_email awaiting_submission=1 unconfirmed=1"
+    assert_includes result, "review_email awaiting_submission=1 unconfirmed=1"
+    assert_includes result, "Keep dispatch paused"
+    assert_includes result, "Do not resend unconfirmed email"
+  end
+
+  def test_delivery_review_covers_settled_attempts_receipts_and_retries_with_matching_row_counts
+    prepare_deliveries
+    result = delivery_review(0)
+    assert_includes result, "review_email awaiting_submission=0 unconfirmed=0"
+    assert_includes result, "Keep dispatch paused"
+    edit(@source, <<~SQL)
+      UPDATE deliveries SET sequence_step_id = 5;
+      UPDATE delivery_attempts SET provider_message_id = 'private-marker-changed';
+      UPDATE delivery_receipts SET event = 'complained';
+    SQL
+    result = delivery_review(1)
+    %w[deliveries delivery_attempts delivery_receipts].each do |table|
+      assert_includes result, "#{table} source_only=0 review_only=0 changed=1"
+    end
+    FileUtils.copy_file(@review, @source)
+    edit(@review, "UPDATE delivery_attempts SET unsubscribed_at = 'later'")
+    assert_includes delivery_review(1), "delivery_attempts source_only=0 review_only=0 changed=1"
+    edit(@source, <<~SQL)
+      DELETE FROM delivery_receipts;
+      INSERT INTO delivery_attempts (id, delivery_id, retry_of_id, authorized_by_id) VALUES (2, 1, 1, 9);
+    SQL
+    result = delivery_review(1)
+    assert_includes result, "delivery_attempts source_only=1 review_only=0 changed=1"
+    assert_includes result, "delivery_receipts source_only=0 review_only=1 changed=0"
+  end
+
+  def test_delivery_review_also_checks_access_sessions_and_unstarted_schedules
+    prepare_deliveries
+    edit(@review, <<~SQL)
+      UPDATE mcp_tokens SET revoked_at = 'later' WHERE id = 1;
+      INSERT INTO sessions VALUES (1);
+      UPDATE broadcast_approvals SET status = 'revoked';
+    SQL
+    result = delivery_review(1)
+    assert_includes result, "mcp_tokens source_only=0 review_only=0 changed=1"
+    assert_includes result, "review_sessions present=1"
+    assert_includes result, "scheduled_broadcasts source_only=1 review_only=0 changed=0"
+  end
+
+  def test_delivery_review_refuses_missing_history_and_orphan_receipts_without_partial_counts
+    prepare_review
+    delivery_review(2)
+    prepare_delivery_history
+    edit(@review, "PRAGMA foreign_keys=OFF; UPDATE delivery_receipts SET delivery_attempt_id = 99")
+    delivery_review(2)
+    edit(@source, "DROP TABLE delivery_receipts")
+    delivery_review(2)
+    review(0)
+  end
+
   private
+
+  def delivery_review(status)
+    compare(status, "--delivery-review", @source, @review)
+  end
+
+  def prepare_deliveries
+    prepare_review
+    prepare_delivery_history
+  end
+
+  def prepare_delivery_history
+    edit(@source, <<~SQL)
+      CREATE TABLE deliveries (id INTEGER PRIMARY KEY, workspace_id, broadcast_id, broadcast_approval_id,
+        channel_account_id, contact_id, channel_identity_id, address_version, channel_type, status, suppression_reason,
+        marketing, sequence_enrollment_id, sequence_version_id, sequence_step_id, created_at, updated_at);
+      CREATE TABLE delivery_attempts (id INTEGER PRIMARY KEY, delivery_id REFERENCES deliveries(id), reference,
+        topic_arn, provider_message_id, outcome, started_at, responded_at, rejection_code, retry_of_id, authorized_by_id,
+        unsubscribed_at);
+      CREATE TABLE delivery_receipts (id INTEGER PRIMARY KEY, delivery_attempt_id REFERENCES delivery_attempts(id),
+        notification_id, event, received_at);
+      INSERT INTO deliveries (id, marketing, status, sequence_enrollment_id, sequence_version_id, sequence_step_id)
+        VALUES (1, 1, 'delivered', 2, 3, 4);
+      INSERT INTO delivery_attempts (id, delivery_id, reference, outcome, provider_message_id)
+        VALUES (1, 1, 'private-marker', 'unknown', 'private-marker');
+      INSERT INTO delivery_receipts VALUES (1, 1, 'private-marker', 'delivered', 'later');
+    SQL
+    FileUtils.copy_file(@source, @review)
+  end
 
   def review(status)
     compare(status, "--restore-review", @source, @review)

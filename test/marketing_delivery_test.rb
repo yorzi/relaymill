@@ -638,6 +638,52 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     refute @delivery.retryable?
   end
 
+  test "a stopped review distinguishes a pending claim from a held attempt and later feedback" do
+    bootstrap = InstanceBootstrap.create!(id: 1, operator: @user, expires_at: 1.minute.ago)
+    prepare_delivery
+    stub_request(:post, ENDPOINT).to_return_json(body: { MessageId: "unexpected" })
+    Dir.mktmpdir do |dir|
+      capture = lambda do |name|
+        path = File.join(dir, name)
+        Delivery.connection_pool.with_connection { |db| db.raw_connection.execute("VACUUM INTO ?", [ path ]) }
+        path
+      end
+      waiting = capture.call("waiting")
+      hold_at_attempt(after_commit: true) { submit }
+      @attempt = @delivery.delivery_attempts.sole
+      held = capture.call("held")
+      review = lambda do |source, restored|
+        out, err, status = Open3.capture3(RbConfig.ruby, Rails.root.join("bin/compare-mcp-access").to_s,
+          "--delivery-review", source, restored)
+        assert_equal 1, status.exitstatus
+        assert_empty err
+        assert_includes out, "Keep dispatch paused"
+        [ @attempt.reference, @identity.address, @attempt.topic_arn, @attempt.address_digest ].each do |value|
+          refute_includes out, value
+        end
+        out
+      end
+      first = review.call(held, waiting)
+      assert_includes first, "source_email awaiting_submission=0 unconfirmed=1"
+      assert_includes first, "review_email awaiting_submission=1 unconfirmed=0"
+      assert_includes first, "delivery_attempts source_only=1 review_only=0 changed=0"
+      with_certificate do
+        post_notification(receipt("Delivery"))
+        assert_response :no_content
+      end
+      assert_equal "unknown", @attempt.reload.outcome
+      assert_equal "delivered", @delivery.reload.status
+      settled = review.call(capture.call("settled"), held)
+      assert_includes settled, "source_email awaiting_submission=0 unconfirmed=0"
+      assert_includes settled, "review_email awaiting_submission=0 unconfirmed=1"
+      assert_includes settled, "delivery_receipts source_only=1 review_only=0 changed=0"
+      assert_includes settled, "delivery_attempts source_only=0 review_only=0 changed=1"
+    end
+    assert_not_requested :post, ENDPOINT
+  ensure
+    bootstrap&.destroy!
+  end
+
   test "restore review holds a due schedule even without a separate pause" do
     prior = ENV.delete("RELAYMILL_PAUSE_DISPATCH")
     review = ENV["RELAYMILL_RESTORE_REVIEW"]

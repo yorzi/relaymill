@@ -188,9 +188,37 @@ The usual five access checks still run. Two additional rows cover risks that sur
 
 Exit 1 means at least one access difference, a retained session or a schedule difference. A broadcast waiting only on the review side may already have started on the source, or the reviewer may have withdrawn approval. Keep the hold and check the approval and delivery history on both copies. Exit 2 means the comparison could not finish. No partial counts are valid.
 
-Exit 0 can still include waiting broadcasts. Review each entry in the workspace guide before a separate decision to resume. Revoking application access leaves an existing schedule in place. Check started work, audience and permission changes, follow-up sequences, jobs, receipts and events after the cutoff separately. No output from this command authorizes sending.
+Exit 0 can still include waiting broadcasts. Review each entry in the workspace guide before a separate decision to resume. Revoking application access leaves an existing schedule in place. [Compare started email](#compare-started-email-before-switching). Check audience and permission changes, follow-up sequences, jobs, receipts and events after the cutoff separately. No output from this command authorizes sending.
 
 To reproduce, run `bundle exec ruby test/mcp_access_comparison_test.rb`, then `bundle exec bin/test-mcp-host --concurrent` and `bundle exec bin/test-mcp-host --team-browser` with the locked browser dependencies. On 2026-12-19 the nine comparison tests passed with 253 assertions. Both isolated host runs stopped their listeners before checking three pairs each. After application revocation the raw copy held sign-ins. Clearing only the disposable copy left the same approved schedule. The separate reviewer's cancellation then exposed one schedule waiting only on the older copy. The original schedule and sign-ins remained intact. Both log audits passed, with zero jobs, deliveries or attempts. The full test run with the locked message verifier and `RELAYMILL_TEST_SMTP_DKIM=1` passed 433 tests and 9,222 assertions with no skips.
+
+### Compare started email before switching
+
+A schedule leaves the waiting list when processing starts. A restored copy may still contain email ready to submit, even when access and scheduled broadcasts match. Keep workers stopped and outbound traffic isolated. Use the [same stopped primary copies](#compare-access-metadata-before-switching-copies) before signing in to the restored copy.
+
+```sh
+bundle exec bin/compare-mcp-access --delivery-review "$SOURCE_PRIMARY" "$REVIEW_PRIMARY"
+```
+
+This mode includes `--restore-review`. It also reads delivery, attempt and receipt history in ID order. Allow time for both histories and their foreign key checks. Only aggregate counts leave the comparison.
+
+| Result | What to review |
+|---|---|
+| `deliveries` | Workspace, broadcast approval or sequence step, sender, contact and identity references, address version, status, suppression and times |
+| `delivery_attempts` | Delivery and retry links, authorization, attempt and provider references, route, response, rejection and withdrawal times |
+| `delivery_receipts` | Attempt, event reference, event type and receipt time |
+| `source_email` and `review_email` | Current marketing delivery counts on each copy, across broadcasts and sequences. A later receipt can settle an unknown response. A retry does not add another delivery. |
+
+**Exit 1 holds the switch** for any selected difference, a restored session, or either count below on either copy. Identical copies can still require review.
+
+- `awaiting_submission` counts claims. A worker may submit them after resumption. A claim on the restored copy may already have a recorded attempt on the source. Reconcile both histories and the cutoff first.
+- `unconfirmed` counts deliveries whose current result is unknown. Preserve the attempts and compare provider activity and late receipts. Do not resend, clear rows or turn an unknown result back into a claim.
+
+Exit 2 means the comparison failed. Discard incomplete output. Older tools may lack this mode. Use a verified checkout that supports it. Exit 0 only clears the selected checks. Review matching schedules, sequence enrollments, permission changes, suppressions, credentials, queues and events beyond both snapshots separately. The tool never resumes dispatch or repairs history.
+
+**Reproduce with synthetic data.** Run `bundle exec ruby test/mcp_access_comparison_test.rb` and `bundle exec bin/rails test test/marketing_delivery_test.rb -i /stopped_review/` in fresh test storage. Require the older copy to have one pending claim, the next one unconfirmed delivery and the final one a signed delivery receipt despite the original unknown response. No submission reaches the transport.
+
+On 2026-12-19 the standalone checks passed 14 tests and 370 assertions, including equal totals with changed history, an orphan receipt and unchanged input files. The Rails scenario passed 47 assertions. For the full suite, install the locked frontend and message verifier dependencies, build test Tailwind and run `RAILS_ENV=test bundle exec bin/vite build --mode test`. The first run omitted the Vite build and page requests failed. With those assets in a fresh copy, `RELAYMILL_TEST_SMTP_DKIM=1 bundle exec bin/rails test` passed 455 tests and 9,622 assertions with no skips. All five verifier tests passed. This is a source check with simulated feedback.
 
 ### Run the comparison in an offline image
 

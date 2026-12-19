@@ -20,6 +20,17 @@ class McpAccessComparison
     oauth_access_grants: NATIVE
   }.freeze
 
+  # Opaque provider and event references stay inside the comparison.
+  # No message bodies, addresses, unsubscribe tokens or credentials.
+  DELIVERY_COLUMNS = {
+    deliveries: %w[workspace_id broadcast_id broadcast_approval_id channel_account_id contact_id
+                   channel_identity_id address_version channel_type status suppression_reason marketing
+                   sequence_enrollment_id sequence_version_id sequence_step_id created_at updated_at],
+    delivery_attempts: %w[delivery_id reference topic_arn provider_message_id outcome started_at
+                          responded_at rejection_code retry_of_id authorized_by_id unsubscribed_at],
+    delivery_receipts: %w[delivery_attempt_id notification_id event received_at]
+  }.freeze
+
   # Match the workspace guide's approved schedules. Once dispatch has
   # started, the attempt history needs its own review before any restart.
   SCHEDULES = <<~SQL.freeze
@@ -29,8 +40,9 @@ class McpAccessComparison
     WHERE a.status = 'approved' AND a.schedule_state = 'scheduled' ORDER BY a.id
   SQL
 
-  def initialize(source, review, restore_review: false)
-    @restore_review = restore_review
+  def initialize(source, review, mode:)
+    @delivery_review = mode == "--delivery-review"
+    @restore_review = @delivery_review || mode == "--restore-review"
     @paths = [ source, review ].map { |name| File.expand_path(name) }
   end
 
@@ -42,7 +54,8 @@ class McpAccessComparison
       snapshot(@paths.last) do |review|
         raise Invalid unless operator(source) == operator(review)
 
-        rows = COLUMNS.to_h do |table, fields|
+        selected = @delivery_review ? COLUMNS.merge(DELIVERY_COLUMNS) : COLUMNS
+        rows = selected.to_h do |table, fields|
           # Reapplying a revocation changes its timestamp. Compare the
           # decision itself, including expired and currently hidden grants.
           columns = fields.map { |name| name == "revoked_at" ? "revoked_at IS NOT NULL" : name }
@@ -52,6 +65,10 @@ class McpAccessComparison
         if @restore_review
           rows[:review_sessions] = { present: review.get_first_value("SELECT COUNT(*) FROM sessions") }
           rows[:scheduled_broadcasts] = compare_rows(source, review, SCHEDULES, schedules: true)
+        end
+        if @delivery_review
+          rows[:source_email] = outstanding(source)
+          rows[:review_email] = outstanding(review)
         end
         rows
       end
@@ -82,7 +99,13 @@ class McpAccessComparison
       tables = db.execute("SELECT name FROM sqlite_schema WHERE type = 'table'").flatten
       required = %w[users instance_bootstraps] + COLUMNS.keys.map(&:to_s)
       required.concat(%w[sessions broadcasts broadcast_approvals]) if @restore_review
+      required.concat(DELIVERY_COLUMNS.keys.map(&:to_s)) if @delivery_review
       raise Invalid unless (required - tables).empty?
+      if @delivery_review
+        DELIVERY_COLUMNS.each_key do |table|
+          raise Invalid if db.get_first_row("PRAGMA foreign_key_check(#{table})")
+        end
+      end
 
       yield db
     end
@@ -97,6 +120,16 @@ class McpAccessComparison
     raise Invalid unless row && row.first.is_a?(Integer) && row.last.is_a?(String) && !row.last.empty?
 
     row
+  end
+
+  # Match the report's current delivery status. A later receipt can settle
+  # an unknown response, and retries must not count the same delivery twice.
+  def outstanding(db)
+    counts = db.execute(<<~SQL).to_h
+      SELECT status, COUNT(*) FROM deliveries
+      WHERE marketing = 1 AND status IN ('claiming', 'unknown') GROUP BY status
+    SQL
+    { awaiting_submission: counts.fetch("claiming", 0), unconfirmed: counts.fetch("unknown", 0) }
   end
 
   def compare_rows(source, review, sql, schedules: false)
@@ -133,15 +166,14 @@ class McpAccessComparison
   end
 end
 
-restore_review = ARGV.first == "--restore-review"
-ARGV.shift if restore_review
+mode = ARGV.shift if %w[--restore-review --delivery-review].include?(ARGV.first)
 unless ARGV.size == 2
-  warn "Usage: bin/compare-mcp-access [--restore-review] SOURCE_PRIMARY REVIEW_PRIMARY"
+  warn "Usage: bin/compare-mcp-access [--restore-review | --delivery-review] SOURCE_PRIMARY REVIEW_PRIMARY"
   exit 2
 end
 
 begin
-  report = McpAccessComparison.new(*ARGV, restore_review:).compare
+  report = McpAccessComparison.new(*ARGV, mode:).compare
 rescue McpAccessComparison::Invalid, SQLite3::Exception, SystemCallError, ArgumentError, URI::Error
   warn "Cannot compare these snapshots. Check the stopped primary copies, origin and schema. Keep dispatch paused."
   exit 2
@@ -152,7 +184,11 @@ end
 changed = report.values.any? do |counts|
   counts.except(:source_total, :review_total).values.any?(&:positive?)
 end
-if restore_review
+case mode
+when "--delivery-review"
+  puts changed ? "Review differences, restored sessions or outstanding email before switching." : "No selected differences, restored sessions, waiting claims or unconfirmed results."
+  puts "Keep dispatch paused. Do not resend unconfirmed email. Check schedules, sequences, provider activity and the cutoff separately."
+when "--restore-review"
   puts changed ? "Differences or restored sessions require review before switching." : "No selected differences or restored sessions."
   puts "Keep dispatch paused. Review each remaining schedule, started work, snapshot provenance and credentials separately."
 else

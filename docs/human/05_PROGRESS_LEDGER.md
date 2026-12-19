@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261219-14 — Compare started email on two stopped copies
+
+[Check delivery history before switching](UPGRADE_DRILL.md#compare-started-email-before-switching). The optional delivery review includes access, restored sessions and scheduled broadcasts. Pending claims and unconfirmed results hold the switch even on matching copies.
+
 ### WORK-20261219-13 — Explain earlier studio letter approvals before scheduling or retrying
 
 [Review a broadcast after a layout change](SES_QUALIFICATION.md#review-a-broadcast-after-a-layout-change). Keep the original refusal visible on refresh. Reading an earlier approval does not change the stored decision or grant new permissions.
