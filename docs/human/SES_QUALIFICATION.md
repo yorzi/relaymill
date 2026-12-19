@@ -63,6 +63,16 @@ The adapter requires three distinct Easy DKIM tokens, the SES signing zone and a
 
 Run `bin/rails test test/ses_preflight_test.rb`. Check pending identities, missing and repeated selectors, mismatched envelopes, timeouts and rotation with intercepted requests only.
 
+## Review a broadcast after a layout change
+
+When the submitted studio letter uses an earlier template revision, the review shows the submitted source and explains that the layout has changed. Open the draft to check the new preview. Verify the original deliveries before requesting fresh approval. Do not resend an unconfirmed message.
+
+The stored approval can still read **Approved** until the next eligibility check. Viewing the report does not supersede it. The old revision offers no scheduling or retry control. A reviewer with revocation rights can still revoke it. A scheduled report keeps its original attempts and rejection evidence when refreshed.
+
+Keep dispatch paused during a rollback. When the original approval is still active, restoring the earlier layout can make saved work eligible again. Review outstanding deliveries before switching versions. Have an authorized reviewer revoke the approval if the work should stop. A revocation cannot recall a message that already reached the sender.
+
+From prepared, disposable test storage, run `bin/rails test test/marketing_delivery_test.rb -i /earlier_layout/`. Exercise the pending and approved screens, then check the full and refreshed reports in both languages after a temporary refusal on loopback SMTP. Verify the unchanged-layout scheduling and retry controls as positive controls. Simulate the earlier revision again without dispatching. The saved schedule should still match before revocation. A plain text approval should match across both layout revisions. With the browser dependencies prepared, run `bundle exec bin/test-browser-s0 --marketing` and `bundle exec bin/test-browser-s0 --retry-delivery` for the ordinary paths.
+
 ## Check the studio letter at narrow widths
 
 **Upgrade check.** The template revision changes when the compiled layout changes. Before upgrading, review queued studio letters and active sequences. A claim approved with the previous layout cannot send the revised HTML. Review the new rendering and obtain fresh approval for affected work. Check enrollment and delivery history before scheduling again. Do not replay uncertain attempts.

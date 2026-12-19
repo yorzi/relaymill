@@ -7,16 +7,23 @@
       results: report.filter, after: report.after.nonzero?) %>
   <% end %>
   <div class="report-data">
-    <p><%= if @approval.schedule_state == "sending"
+    <% layout_changed = studio_layout_changed?(@approval) %>
+    <% if layout_changed %>
+      <p role="alert"><%= t("approval.layout_changed") %></p>
+    <% end %>
+    <p><%= if layout_changed && @approval.status == "approved" &&
+        (@approval.schedule_state == "scheduled" || report.current.fetch("claiming", 0).positive?)
+      t("delivery.layout_schedule")
+    elsif @approval.schedule_state == "sending"
       t("delivery.checked")
-    elsif @approval.status == "approved"
+    elsif @approval.status == "approved" && !layout_changed
       t("delivery.scheduled")
     else
       t("delivery.inactive")
     end %></p>
     <p><%= t("delivery.counts", blocked: report.current.fetch("suppressed", 0), claimed: report.current.fetch("claiming", 0)) %></p>
     <% if @approval.intent["marketing"] %>
-      <%= render "delivery_results", report: report %>
+      <%= render "delivery_results", report: report, layout_changed: layout_changed %>
     <% end %>
   </div>
 </section>

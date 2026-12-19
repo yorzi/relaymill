@@ -11,9 +11,10 @@
     <span role="status"><%= t("flow.#{@approval.status}") %></span>
     <span><%= t("reviews.request", number: @approval.id) %></span>
   </div>
-  <% changed = @approval.status == "superseded" || @preview == :changed %>
-  <% if changed %>
-    <p role="alert"><%= t("approval.changed") %></p>
+  <% layout_changed = studio_layout_changed?(@approval) %>
+  <% changed = layout_changed || @approval.status == "superseded" || @preview == :changed %>
+  <% if changed && !(layout_changed && @approval.schedule_state) %>
+    <p role="alert"><%= t(layout_changed ? "approval.layout_changed" : "approval.changed") %></p>
   <% end %>
   <% profile = @approval.intent["marketing"] %>
   <section class="approval-message" aria-labelledby="scope-title">
@@ -69,11 +70,11 @@
   <p><%= link_to t("reviews.title", locale: current_user.locale), workspace_reviews_path(@workspace,
     view: @approval.status == "pending" ? "pending" : "history"), lang: current_user.locale %></p>
   <% if @approval.status == "approved" %>
-    <% if Broadcasts.dispatch_paused? && @approval.intent["scheduled_at_iso8601"] && @approval.schedule_state.in?([nil, "scheduled"]) %>
+    <% if !layout_changed && Broadcasts.dispatch_paused? && @approval.intent["scheduled_at_iso8601"] && @approval.schedule_state.in?([nil, "scheduled"]) %>
       <p class="guide-warning" lang="<%= current_user.locale %>"><%= t("guide.hold", locale: current_user.locale) %></p>
     <% end %>
     <div class="review-actions">
-      <% if @approval.intent["scheduled_at_iso8601"] && !@approval.schedule_state && current_membership.role != "viewer" %>
+      <% if !layout_changed && @approval.intent["scheduled_at_iso8601"] && !@approval.schedule_state && current_membership.role != "viewer" %>
         <%= button_to t("approval.schedule"), schedule_workspace_broadcast_approval_path(@workspace, @broadcast, @approval), form: { data: { turbo: false } } %>
       <% end %>
       <%= button_to t("approval.check"), eligibility_workspace_broadcast_approval_path(@workspace, @broadcast, @approval), form: { data: { turbo: false } } %>

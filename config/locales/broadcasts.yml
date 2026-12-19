@@ -74,6 +74,7 @@ en:
     conflict: "This request no longer accepts that decision. Review the current submission."
   approval:
     title: "Broadcast approval"
+    layout_changed: "The studio letter layout has changed. Review the new preview and past results before requesting fresh approval. Do not resend messages with an unknown result."
     changed: "This is an earlier submission. The content, sender or audience has changed. Review a new request before approving."
     scope: "Sending scope"
     contacts:
@@ -156,6 +157,8 @@ en:
     checked: "Due-time checks completed"
     scheduled: "Scheduled"
     inactive: "Schedule inactive"
+    layout_schedule: "The original schedule is still saved. Rolling back to the approved layout could let pending deliveries proceed. Keep dispatch paused and review the approval before switching versions."
+    layout_retry: "This approval covers the old layout. Retry is unavailable."
     last_read: "Last read"
     refresh: "Refresh report"
     loading: "Loading records…"
@@ -324,6 +327,7 @@ zh-CN:
     conflict: "此审批单已无法执行该操作，请检查最新送审版本。"
   approval:
     title: "广播审批"
+    layout_changed: "邮件版式已变更。请先检查新版预览和原投递记录，再重新提审。结果待确认的邮件不要重发。"
     changed: "这是较早的送审版本。内容、发件人或受众已变更，请核对新的审批单后再决定。"
     scope: "发送范围"
     contacts:
@@ -404,6 +408,8 @@ zh-CN:
     checked: "到期检查已完成"
     scheduled: "已排期"
     inactive: "排期已失效"
+    layout_schedule: "原排期仍在。回退到批准时的版式后，待投递的邮件可能继续执行。请保持停发，切换版本前先核对是否需要撤回批准。"
+    layout_retry: "原审批仅适用于旧版式，无法重试。"
     last_read: "上次读取"
     refresh: "刷新报告"
     loading: "正在读取记录…"

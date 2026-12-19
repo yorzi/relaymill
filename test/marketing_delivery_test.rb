@@ -769,6 +769,95 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_suppressed
   end
 
+  test "an earlier layout keeps review and revocation available without offering a new schedule" do
+    @approval = BroadcastApproval.submit!(@broadcast, @user)
+    sign_in_for_report
+    stub_const(Broadcasts::StudioLetter, :REVISION, Digest::SHA256.hexdigest("new layout")) do
+      get @report_path
+      assert_select "[role=alert]", text: /letter layout has changed/
+      assert_select "form[action=?]", approve_workspace_broadcast_approval_path(@workspace, @broadcast, @approval), count: 0
+    end
+    assert_equal :ok, @approval.decide!(@user, "approved")
+    action = schedule_workspace_broadcast_approval_path(@workspace, @broadcast, @approval)
+    get @report_path
+    assert_select "form[action=?]", action
+    stub_const(Broadcasts::StudioLetter, :REVISION, Digest::SHA256.hexdigest("new layout")) do
+      @user.update!(locale: "zh-CN")
+      get @report_path
+      assert_select "[role=alert]", text: /邮件版式已变更/
+      assert_select "form[action=?]", action, count: 0
+      assert_select "form[action=?]", revoke_workspace_broadcast_approval_path(@workspace, @broadcast, @approval)
+      assert_equal "approved", @approval.reload.status
+      assert_nil @approval.schedule_state
+    end
+    assert_not_requested :post, ENDPOINT
+  end
+
+  test "an earlier layout keeps the refusal visible without offering a retry on refresh" do
+    use_smtp
+    prepare_delivery
+    LocalSmtp.new(@smtp, reply: :temporary).run { submit }
+    sign_in_for_report
+    get @report_path, params: { results: "failed" }
+    assert_select ".retry-delivery"
+    stub_const(Broadcasts::StudioLetter, :REVISION, Digest::SHA256.hexdigest("new layout")) do
+      { "en" => /letter layout has changed/, "zh-CN" => /邮件版式已变更/ }.each do |locale, warning|
+        @user.update!(locale:)
+        [ {}, { "X-RelayMill-Report" => "refresh" } ].each do |headers|
+          get @report_path, params: { results: "failed" }, headers: headers
+          assert_select "#delivery-report .report-data [role=alert]", text: warning
+          assert_select ".delivery-rows article p", text: /Retry is unavailable|无法重试/
+          assert_select ".attempt-history p", text: /SMTP-451/
+          assert_select ".retry-delivery", count: 0
+        end
+      end
+      assert_equal "approved", @approval.reload.status
+      assert_equal 1, @delivery.delivery_attempts.count
+    end
+  end
+
+  test "an earlier layout does not cancel a saved schedule on a read or make a rollback safe" do
+    @approval = schedule_broadcast
+    sign_in_for_report
+    with_dispatch_pause do
+      stub_const(Broadcasts::StudioLetter, :REVISION, Digest::SHA256.hexdigest("new layout")) do
+        refute @approval.matches_draft?
+        { "en" => /Rolling back/, "zh-CN" => /回退/ }.each do |locale, warning|
+          @user.update!(locale:)
+          get @report_path
+          assert_select ".guide-warning", count: 0
+          assert_select "#delivery-report .report-data p", text: warning
+          assert_select "form[action=?]", revoke_workspace_broadcast_approval_path(@workspace, @broadcast, @approval)
+        end
+      end
+      assert_equal "scheduled", @approval.reload.schedule_state
+      assert_equal "approved", @approval.status
+      assert @approval.matches_draft?
+      get @report_path
+      assert_select ".guide-warning"
+      assert_select "#delivery-report .report-data p", text: "已排期"
+      assert_equal :ok, @approval.revoke!(@user)
+      get @report_path
+      assert_select "#delivery-report .report-data p", text: "排期已失效"
+    end
+    assert_empty @broadcast.deliveries
+    assert_not_requested :post, ENDPOINT
+  end
+
+  test "an earlier layout revision has no effect on a plain text approval" do
+    @broadcast.update!(email_format: "plain_text")
+    @approval = schedule_broadcast
+    sign_in_for_report
+    stub_const(Broadcasts::StudioLetter, :REVISION, Digest::SHA256.hexdigest("new layout")) do
+      assert @approval.matches_draft?
+      get @report_path
+      assert_select "#delivery-report .report-data p", text: "Scheduled"
+      assert_select "#delivery-report [role=alert]", count: 0
+    end
+    assert_empty @broadcast.deliveries
+    assert_not_requested :post, ENDPOINT
+  end
+
   test "revised footer supersedes approval before the network boundary" do
     prepare_delivery
     @settings[:postal_address] = "45 Park Lane, River City"

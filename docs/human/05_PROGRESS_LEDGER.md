@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261219-13 — Explain earlier studio letter approvals before scheduling or retrying
+
+[Review a broadcast after a layout change](SES_QUALIFICATION.md#review-a-broadcast-after-a-layout-change). Keep the original refusal visible on refresh. Reading an earlier approval does not change the stored decision or grant new permissions.
+
 ### WORK-20261219-12 — Wrap long code and postal addresses in studio letters
 
 [Recheck email width and approvals across layout changes](SES_QUALIFICATION.md#check-the-studio-letter-at-narrow-widths). The original message text, indentation and opt-out target are preserved. Review pending studio letters before upgrading.
