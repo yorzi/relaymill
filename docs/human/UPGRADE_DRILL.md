@@ -262,6 +262,26 @@ Exit 1 still holds the switch. Missing tables or a broken foreign key stop the c
 
 On 2026-12-19, `bundle exec ruby test/mcp_access_comparison_test.rb` passed 18 tests and 510 assertions. A reason change, an address change and an all-topics withdrawal were detected with equal row counts. `bundle exec bin/rails test test/marketing_delivery_test.rb -i "/stopped_(suppression_)?review/"` passed two tests and 79 assertions. A repeated topic withdrawal and one manual block produced one source-only row in each table with unchanged delivery and attempt history. In fresh test storage with the [test assets](#compare-started-email-before-switching) and `RELAYMILL_TEST_SMTP_DKIM=1`, 464 tests and 9,929 assertions passed with no skips. All five message verifier tests passed. No provider was contacted.
 
+### Explain changes to blocks and withdrawals
+
+An import can write a new insertion time for a block. To distinguish a timing difference from a change to the recipient or reason, keep both copies paused and use the two options together. Use the [same isolated snapshots](#compare-withdrawals-and-address-blocks).
+
+```sh
+bundle exec bin/compare-mcp-access --delivery-review --explain-updates --include-suppressions "$SOURCE_PRIMARY" "$REVIEW_PRIMARY"
+```
+
+| Detail line | Compare with `changed` on |
+|---|---|
+| `address_block_updates` | `address_suppressions` |
+| `address_withdrawal_updates` | `suppressions` |
+| `contact_withdrawal_updates` | `contact_topic_opt_outs` |
+
+Each pair of counts sums to the changed rows with matching IDs in its table. `timestamps_only` means only creation or update times differ. Check the backup window and the write history. `decision_changed` means a workspace, channel, address digest, contact, topic or reason differs, even if a timestamp also changed. Preserve both copies and check the withdrawal or block against the original evidence.
+
+A missing row has no matching ID. Always read `source_only` and `review_only` on the original line as well. Older tools may omit the detail lines. An absent line gives no evidence about the underlying changes. **Exit 1 still holds the switch**, including when only timestamps differ. No fields are rewritten and the report contains only counts.
+
+On 2026-12-19, `bundle exec ruby test/mcp_access_comparison_test.rb` passed 20 tests and 570 assertions. Tests covered time changes alone, a changed block reason, a different target, a wider withdrawal scope, unpaired IDs and a missing table. `bundle exec bin/rails test test/marketing_delivery_test.rb -i "/stopped_(suppression_)?review/"` passed two tests and 92 assertions. Changing insertion times on a disposable copy affected one address block and neither withdrawal scope. The first full run had one failure in the separate open registration request limit check. With the same code and seed 26481, a [fresh run](#compare-started-email-before-switching) passed 466 tests and 10,002 assertions with no skips. All five message verifier tests passed.
+
 ### Find started broadcasts in the paused workspace
 
 After the [offline comparison](#compare-started-email-before-switching), keep the restored instance isolated and dispatch paused. Use a fresh authorized sign-in. Open **Broadcast guide and help** in each workspace. The waiting schedule list can be empty even while messages from earlier broadcasts remain outstanding.

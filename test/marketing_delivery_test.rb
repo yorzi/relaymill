@@ -661,6 +661,19 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
       assert_equal 1, status.exitstatus
       assert_includes out, "delivery_attempts source_only=0 review_only=0 changed=0"
       assert_includes out, "source_email awaiting_submission=1 unconfirmed=0"
+      # Recreate only the insertion times on an isolated copy.
+      replayed = stopped_snapshot(dir, "replayed")
+      SQLite3::Database.open(replayed) do |db|
+        db.execute("UPDATE address_suppressions SET created_at = '2001-01-01', updated_at = '2001-01-01'")
+      end
+      detail, err, result = Open3.capture3(*command, "--explain-updates", "--include-suppressions", later, replayed)
+      assert_equal 1, result.exitstatus
+      assert_empty err
+      assert_includes detail, "address_block_updates timestamps_only=1 decision_changed=0"
+      assert_includes detail, "address_withdrawal_updates timestamps_only=0 decision_changed=0"
+      assert_includes detail, "contact_withdrawal_updates timestamps_only=0 decision_changed=0"
+      assert_includes detail, "Keep dispatch paused"
+      refute_includes detail, @identity.address_digest
       [ @identity.address, @identity.address_digest, dir ].each { |value| refute_includes out, value }
     end
   ensure

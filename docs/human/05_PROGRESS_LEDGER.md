@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261219-20 — Explain block and withdrawal changes on stopped copies
+
+[Read the three additional counts](UPGRADE_DRILL.md#explain-changes-to-blocks-and-withdrawals) when comparing delivery details and suppression records together. Different write times still require review. A simultaneous decision change takes precedence.
+
 ### WORK-20261219-19 — Compare withdrawals on stopped primary copies
 
 [Check address blocks and both withdrawal scopes](UPGRADE_DRILL.md#compare-withdrawals-and-address-blocks) before resuming delivery. The optional check retains the hold on either side and reports aggregate differences without printing addresses, digests, contacts or topics.

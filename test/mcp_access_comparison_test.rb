@@ -265,6 +265,52 @@ class McpAccessComparisonTest < Minitest::Test
     assert_includes result, "deliveries source_only=0 review_only=0 changed=0"
   end
 
+  def test_suppression_details_hold_time_changes_and_distinguish_changed_decisions
+    prepare_deliveries
+    prepare_suppressions
+    edit(@review, <<~SQL)
+      UPDATE address_suppressions SET created_at = 'new', updated_at = 'new';
+      UPDATE suppressions SET updated_at = 'new';
+      UPDATE contact_topic_opt_outs SET created_at = 'new';
+    SQL
+    refute_includes suppression_review(1), "timestamps_only"
+    refute_includes update_details(0), "timestamps_only"
+    result = suppression_details(1)
+    assert_includes result, "Keep dispatch paused"
+    %w[address_block_updates address_withdrawal_updates contact_withdrawal_updates].each do |label|
+      assert_includes result.lines(chomp: true), "#{label} timestamps_only=1 decision_changed=0"
+    end
+    edit(@review, <<~SQL)
+      UPDATE address_suppressions SET reason = 'manual';
+      UPDATE suppressions SET address_digest = 'private-marker-changed';
+      UPDATE contact_topic_opt_outs SET topic = '*';
+    SQL
+    result = suppression_details(1)
+    %w[address_block_updates address_withdrawal_updates contact_withdrawal_updates].each do |label|
+      assert_includes result.lines(chomp: true), "#{label} timestamps_only=0 decision_changed=1"
+    end
+    edit(@review, "DROP TABLE address_suppressions")
+    suppression_details(2)
+  end
+
+  def test_suppression_details_count_paired_rows_once_and_honor_unpaired_ids
+    prepare_deliveries
+    prepare_suppressions
+    edit(@source, <<~SQL)
+      INSERT INTO address_suppressions VALUES (2, 1, 'email', 'private-marker-2', 'complaint', 'a', 'b');
+      INSERT INTO address_suppressions VALUES (3, 1, 'email', 'private-marker-3', 'manual', 'a', 'b');
+    SQL
+    FileUtils.copy_file(@source, @review)
+    edit(@review, <<~SQL)
+      UPDATE address_suppressions SET id = 4 WHERE id = 2;
+      UPDATE address_suppressions SET updated_at = 'later';
+      UPDATE address_suppressions SET workspace_id = 2 WHERE id = 3;
+    SQL
+    result = suppression_details(1)
+    assert_includes result, "address_suppressions source_only=1 review_only=1 changed=2"
+    assert_includes result, "address_block_updates timestamps_only=1 decision_changed=1"
+  end
+
   def test_suppression_review_covers_unpaired_rows_and_refuses_broken_history
     prepare_deliveries
     prepare_suppressions
@@ -308,6 +354,10 @@ class McpAccessComparisonTest < Minitest::Test
   end
 
   private
+
+  def suppression_details(status)
+    compare(status, "--delivery-review", "--explain-updates", "--include-suppressions", @source, @review)
+  end
 
   def suppression_review(status)
     compare(status, "--delivery-review", "--include-suppressions", @source, @review)

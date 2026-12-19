@@ -39,6 +39,13 @@ class McpAccessComparison
     contact_topic_opt_outs: %w[workspace_id contact_id channel_type topic created_at updated_at]
   }.freeze
 
+  UPDATE_LABELS = {
+    deliveries: :delivery_updates,
+    address_suppressions: :address_block_updates,
+    suppressions: :address_withdrawal_updates,
+    contact_topic_opt_outs: :contact_withdrawal_updates
+  }.freeze
+
   # Match the workspace guide's approved schedules. Once dispatch has
   # started, the attempt history needs its own review before any restart.
   SCHEDULES = <<~SQL.freeze
@@ -65,20 +72,28 @@ class McpAccessComparison
         raise Invalid unless operator(source) == operator(review)
 
         selected = @delivery_review ? COLUMNS.merge(@history) : COLUMNS
-        updates = { updated_at_only: 0, status_changed: 0, other_changed: 0 } if @explain_updates
+        updates = {}
         rows = selected.to_h do |table, fields|
           # Reapplying a revocation changes its timestamp. Compare the
           # decision itself, including expired and currently hidden grants.
           columns = fields.map { |name| name == "revoked_at" ? "revoked_at IS NOT NULL" : name }
           sql = "SELECT id, #{columns.join(", ")} FROM #{table} ORDER BY id"
-          [ table, compare_rows(source, review, sql, updates: table == :deliveries ? updates : nil) ]
+          if @explain_updates && UPDATE_LABELS.key?(table)
+            counts = updates[UPDATE_LABELS.fetch(table)] = update_counts(table)
+            summary = compare_rows(source, review, sql) do |left, right|
+              counts[update_kind(table, fields, left, right)] += 1
+            end
+          else
+            summary = compare_rows(source, review, sql)
+          end
+          [ table, summary ]
         end
         if @restore_review
           rows[:review_sessions] = { present: review.get_first_value("SELECT COUNT(*) FROM sessions") }
           rows[:scheduled_broadcasts] = compare_rows(source, review, SCHEDULES, schedules: true)
         end
         if @delivery_review
-          rows[:delivery_updates] = updates if updates
+          rows.merge!(updates)
           rows[:source_email] = outstanding(source)
           rows[:review_email] = outstanding(review)
         end
@@ -144,24 +159,33 @@ class McpAccessComparison
     { awaiting_submission: counts.fetch("claiming", 0), unconfirmed: counts.fetch("unknown", 0) }
   end
 
-  def compare_rows(source, review, sql, schedules: false, updates: nil)
+  def compare_rows(source, review, sql, schedules: false, &)
     source.prepare(sql) do |left|
-      review.prepare(sql) { |right| differences(left.execute, right.execute, schedules:, updates:) }
+      review.prepare(sql) { |right| differences(left.execute, right.execute, schedules:, &) }
     end
   end
 
-  # Both rows have the same id in position zero. Classify each changed
-  # delivery once, without releasing the hold or printing any field values.
-  def update_kind(left, right)
-    fields = DELIVERY_COLUMNS.fetch(:deliveries)
+  def update_counts(table)
+    return { updated_at_only: 0, status_changed: 0, other_changed: 0 } if table == :deliveries
+
+    { timestamps_only: 0, decision_changed: 0 }
+  end
+
+  # The rows share an id in position zero. An imported block can carry
+  # new insertion times. Never let a time difference hide a changed scope.
+  def update_kind(table, fields, left, right)
     changed = fields.each_with_index.filter_map { |name, i| name if left[i + 1] != right[i + 1] }
+    if SUPPRESSION_COLUMNS.key?(table)
+      return (changed - %w[created_at updated_at]).empty? ? :timestamps_only : :decision_changed
+    end
+
     return :updated_at_only if changed == [ "updated_at" ]
     return :status_changed if changed.include?("status")
 
     :other_changed
   end
 
-  def differences(source, review, schedules:, updates:)
+  def differences(source, review, schedules:)
     paired = 0
     counts = { source_only: 0, review_only: 0, changed: 0 }
     left = source.next
@@ -178,7 +202,7 @@ class McpAccessComparison
         paired += 1
         if left != right
           counts[:changed] += 1
-          updates[update_kind(left, right)] += 1 if updates
+          yield left, right if block_given?
         end
         left = source.next
         right = review.next
