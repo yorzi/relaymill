@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261219-18 — Explain changed delivery rows on stopped copies
+
+[Compare aggregate counts](UPGRADE_DRILL.md#explain-changed-delivery-rows) for changed status, update time alone and other fields. A difference in update time still holds the switch. Existing reports keep their format when the option is absent.
+
 ### WORK-20261219-17 — Find unresolved sequence email in a paused workspace
 
 [Open the recorded step](UPGRADE_DRILL.md#review-sequence-email-in-the-paused-workspace) even if its enrollment has stopped. The guide shows current claims and unconfirmed outcomes separately from broadcasts. The existing sequence review retains its role checks.

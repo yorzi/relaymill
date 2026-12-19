@@ -654,7 +654,7 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
       held = capture.call("held")
       review = lambda do |source, restored|
         out, err, status = Open3.capture3(RbConfig.ruby, Rails.root.join("bin/compare-mcp-access").to_s,
-          "--delivery-review", source, restored)
+          "--delivery-review", "--explain-updates", source, restored)
         assert_equal 1, status.exitstatus
         assert_empty err
         assert_includes out, "Keep dispatch paused"
@@ -664,6 +664,7 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
         out
       end
       first = review.call(held, waiting)
+      assert_includes first, "delivery_updates updated_at_only=0 status_changed=1 other_changed=0"
       assert_includes first, "source_email awaiting_submission=0 unconfirmed=1"
       assert_includes first, "review_email awaiting_submission=1 unconfirmed=0"
       assert_includes first, "delivery_attempts source_only=1 review_only=0 changed=0"
@@ -674,6 +675,7 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
       assert_equal "unknown", @attempt.reload.outcome
       assert_equal "delivered", @delivery.reload.status
       settled = review.call(capture.call("settled"), held)
+      assert_includes settled, "delivery_updates updated_at_only=0 status_changed=1 other_changed=0"
       assert_includes settled, "source_email awaiting_submission=0 unconfirmed=0"
       assert_includes settled, "review_email awaiting_submission=0 unconfirmed=1"
       assert_includes settled, "delivery_receipts source_only=1 review_only=0 changed=0"

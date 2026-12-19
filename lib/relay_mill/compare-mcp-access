@@ -40,8 +40,9 @@ class McpAccessComparison
     WHERE a.status = 'approved' AND a.schedule_state = 'scheduled' ORDER BY a.id
   SQL
 
-  def initialize(source, review, mode:)
+  def initialize(source, review, mode:, explain_updates:)
     @delivery_review = mode == "--delivery-review"
+    @explain_updates = @delivery_review && explain_updates
     @restore_review = @delivery_review || mode == "--restore-review"
     @paths = [ source, review ].map { |name| File.expand_path(name) }
   end
@@ -55,18 +56,20 @@ class McpAccessComparison
         raise Invalid unless operator(source) == operator(review)
 
         selected = @delivery_review ? COLUMNS.merge(DELIVERY_COLUMNS) : COLUMNS
+        updates = { updated_at_only: 0, status_changed: 0, other_changed: 0 } if @explain_updates
         rows = selected.to_h do |table, fields|
           # Reapplying a revocation changes its timestamp. Compare the
           # decision itself, including expired and currently hidden grants.
           columns = fields.map { |name| name == "revoked_at" ? "revoked_at IS NOT NULL" : name }
           sql = "SELECT id, #{columns.join(", ")} FROM #{table} ORDER BY id"
-          [ table, compare_rows(source, review, sql) ]
+          [ table, compare_rows(source, review, sql, updates: table == :deliveries ? updates : nil) ]
         end
         if @restore_review
           rows[:review_sessions] = { present: review.get_first_value("SELECT COUNT(*) FROM sessions") }
           rows[:scheduled_broadcasts] = compare_rows(source, review, SCHEDULES, schedules: true)
         end
         if @delivery_review
+          rows[:delivery_updates] = updates if updates
           rows[:source_email] = outstanding(source)
           rows[:review_email] = outstanding(review)
         end
@@ -132,13 +135,24 @@ class McpAccessComparison
     { awaiting_submission: counts.fetch("claiming", 0), unconfirmed: counts.fetch("unknown", 0) }
   end
 
-  def compare_rows(source, review, sql, schedules: false)
+  def compare_rows(source, review, sql, schedules: false, updates: nil)
     source.prepare(sql) do |left|
-      review.prepare(sql) { |right| differences(left.execute, right.execute, schedules:) }
+      review.prepare(sql) { |right| differences(left.execute, right.execute, schedules:, updates:) }
     end
   end
 
-  def differences(source, review, schedules:)
+  # Both rows have the same id in position zero. Classify each changed
+  # delivery once, without releasing the hold or printing any field values.
+  def update_kind(left, right)
+    fields = DELIVERY_COLUMNS.fetch(:deliveries)
+    changed = fields.each_with_index.filter_map { |name, i| name if left[i + 1] != right[i + 1] }
+    return :updated_at_only if changed == [ "updated_at" ]
+    return :status_changed if changed.include?("status")
+
+    :other_changed
+  end
+
+  def differences(source, review, schedules:, updates:)
     paired = 0
     counts = { source_only: 0, review_only: 0, changed: 0 }
     left = source.next
@@ -153,7 +167,10 @@ class McpAccessComparison
         right = review.next
       else
         paired += 1
-        counts[:changed] += 1 unless left == right
+        if left != right
+          counts[:changed] += 1
+          updates[update_kind(left, right)] += 1 if updates
+        end
         left = source.next
         right = review.next
       end
@@ -167,13 +184,15 @@ class McpAccessComparison
 end
 
 mode = ARGV.shift if %w[--restore-review --delivery-review].include?(ARGV.first)
+explain_updates = mode == "--delivery-review" && ARGV.first == "--explain-updates"
+ARGV.shift if explain_updates
 unless ARGV.size == 2
-  warn "Usage: bin/compare-mcp-access [--restore-review | --delivery-review] SOURCE_PRIMARY REVIEW_PRIMARY"
+  warn "Usage: bin/compare-mcp-access [--restore-review | --delivery-review [--explain-updates]] SOURCE_PRIMARY REVIEW_PRIMARY"
   exit 2
 end
 
 begin
-  report = McpAccessComparison.new(*ARGV, mode:).compare
+  report = McpAccessComparison.new(*ARGV, mode:, explain_updates:).compare
 rescue McpAccessComparison::Invalid, SQLite3::Exception, SystemCallError, ArgumentError, URI::Error
   warn "Cannot compare these snapshots. Check the stopped primary copies, origin and schema. Keep dispatch paused."
   exit 2

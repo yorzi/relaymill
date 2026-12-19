@@ -208,6 +208,44 @@ class McpAccessComparisonTest < Minitest::Test
     assert_includes result, "delivery_receipts source_only=0 review_only=1 changed=0"
   end
 
+  def test_update_details_keep_timestamp_only_differences_on_hold
+    prepare_deliveries
+    edit(@source, "UPDATE deliveries SET updated_at = 'private-marker-first'")
+    FileUtils.copy_file(@source, @review)
+    refute_includes delivery_review(0), "delivery_updates"
+    assert_includes update_details(0), "delivery_updates updated_at_only=0 status_changed=0 other_changed=0"
+    edit(@review, "UPDATE deliveries SET updated_at = 'private-marker-later'")
+    assert_includes delivery_review(1), "deliveries source_only=0 review_only=0 changed=1"
+    result = update_details(1)
+    assert_includes result, "deliveries source_only=0 review_only=0 changed=1"
+    assert_includes result, "delivery_updates updated_at_only=1 status_changed=0 other_changed=0"
+    assert_includes result, "Keep dispatch paused"
+    assert_includes result, "Do not resend unconfirmed email"
+  end
+
+  def test_update_details_partition_common_rows_and_exclude_unpaired_ids
+    prepare_deliveries
+    edit(@source, <<~SQL)
+      INSERT INTO deliveries (id, status) VALUES (2, 'delivered'), (4, 'delivered'), (6, 'delivered');
+      UPDATE deliveries SET updated_at = 'first';
+    SQL
+    FileUtils.copy_file(@source, @review)
+    edit(@review, <<~SQL)
+      DELETE FROM deliveries WHERE id = 2;
+      INSERT INTO deliveries (id, status) VALUES (3, 'delivered');
+      UPDATE deliveries SET updated_at = 'private-marker-later';
+      UPDATE deliveries SET status = 'complained', suppression_reason = 'private-marker' WHERE id = 4;
+      UPDATE deliveries SET sequence_step_id = 23 WHERE id = 6;
+    SQL
+    result = update_details(1)
+    assert_includes result, "deliveries source_only=1 review_only=1 changed=3"
+    assert_includes result, "delivery_updates updated_at_only=1 status_changed=1 other_changed=1"
+    edit(@review, "UPDATE deliveries SET created_at = 'private-marker-earlier' WHERE id = 1")
+    assert_includes update_details(1), "delivery_updates updated_at_only=0 status_changed=1 other_changed=2"
+    edit(@review, "DROP TABLE delivery_receipts")
+    update_details(2)
+  end
+
   def test_delivery_review_also_checks_access_sessions_and_unstarted_schedules
     prepare_deliveries
     edit(@review, <<~SQL)
@@ -233,6 +271,10 @@ class McpAccessComparisonTest < Minitest::Test
   end
 
   private
+
+  def update_details(status)
+    compare(status, "--delivery-review", "--explain-updates", @source, @review)
+  end
 
   def delivery_review(status)
     compare(status, "--delivery-review", @source, @review)

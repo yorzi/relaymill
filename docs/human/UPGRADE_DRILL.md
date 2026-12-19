@@ -220,6 +220,26 @@ Exit 2 means the comparison failed. Discard incomplete output. Older tools may l
 
 On 2026-12-19 the standalone checks passed 14 tests and 370 assertions, including equal totals with changed history, an orphan receipt and unchanged input files. The Rails scenario passed 47 assertions. For the full suite, install the locked frontend and message verifier dependencies, build test Tailwind and run `RAILS_ENV=test bundle exec bin/vite build --mode test`. The first run omitted the Vite build and page requests failed. With those assets in a fresh copy, `RELAYMILL_TEST_SMTP_DKIM=1 bundle exec bin/rails test` passed 455 tests and 9,622 assertions with no skips. All five verifier tests passed. This is a source check with simulated feedback.
 
+### Explain changed delivery rows
+
+When the [delivery comparison](#compare-started-email-before-switching) reports changed rows, rerun it with the same stopped snapshots and a checkout that supports `--explain-updates`. Keep both copies isolated and dispatch paused.
+
+```sh
+bundle exec bin/compare-mcp-access --delivery-review --explain-updates "$SOURCE_PRIMARY" "$REVIEW_PRIMARY"
+```
+
+Read `delivery_updates` beside `deliveries`. Its three counts add up to `changed`. Each counts matching IDs once. Rows present in only one copy stay in `source_only` or `review_only`.
+
+| Count | Meaning |
+|---|---|
+| `updated_at_only` | Only `updated_at` differs among the selected delivery fields. Check the timing and origin of both writes. |
+| `status_changed` | The delivery status differs. Other fields may have changed too. Check the attempt, receipt and provider history before acting. |
+| `other_changed` | The status matches and another selected field differs, such as the sequence step or creation time. The update time may also differ. |
+
+An update time alone still requires review and returns **exit 1**. The counts cannot establish that the same event was applied twice. Review attempts, receipts and outstanding email separately, even when all three counts are zero. Never resend an unconfirmed attempt. Exit 2 means the check failed. Use no partial results. Omitting the extra option retains the original output.
+
+On 2026-12-19, `bundle exec ruby test/mcp_access_comparison_test.rb` passed 16 tests and 434 assertions. A timestamp change alone held the switch. A mix of three changed rows and two unpaired IDs separated all three categories without reporting the values. `bundle exec bin/rails test test/marketing_delivery_test.rb -i /stopped_review/` passed 51 assertions. The held attempt and subsequent simulated delivery receipt each changed the delivery status. No request reached the provider. In fresh test storage with the [test assets](#compare-started-email-before-switching) and `RELAYMILL_TEST_SMTP_DKIM=1`, 461 tests and 9,825 assertions passed with no skips. All five message verifier tests passed.
+
 ### Find started broadcasts in the paused workspace
 
 After the [offline comparison](#compare-started-email-before-switching), keep the restored instance isolated and dispatch paused. Use a fresh authorized sign-in. Open **Broadcast guide and help** in each workspace. The waiting schedule list can be empty even while messages from earlier broadcasts remain outstanding.
