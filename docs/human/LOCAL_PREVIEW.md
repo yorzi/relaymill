@@ -155,6 +155,31 @@ The helper verifies a private snapshot of the input. It retains the eight system
 
 Check the independent archive digest before loading. Use the [disposable installation check](#test-the-archive-on-a-disposable-docker-engine) with the corresponding source version. Test the upgrade separately. The new image does not modify the old tag or migrate a running instance.
 
+### Check for a withdrawal before the first delivery
+
+A pending broadcast can have identical delivery history on two copies even after a reader unsubscribes. Before switching, [include suppressions in the comparison](UPGRADE_DRILL.md#compare-withdrawals-and-address-blocks) and keep dispatch paused while you reconcile any missing withdrawals.
+
+[Rebuild twice](#rebuild-with-retained-linux-dependencies) at the revision below. Both private Linux amd64 builds on 2026-12-19 matched byte for byte. The installer, 322 committed runtime files, 23 generated public files and the Docker and OCI digests passed verification. The rebuild refused a changed dependency input, the wrong base and an existing output.
+
+| Item | Private build |
+|---|---|
+| Core revision | `e2bf07c8282b54f638ce127d113c9d353c94d548` |
+| Archive SHA-256 | `bc33b725d5994351d83950e9fa303d6f0789f71c59cf74d327a851caeacf837f` |
+| Application image | `sha256:57e544ecb5f74523b5d3fcd2eb18c55986e849a3de43d4ba526ac917bf9b94da` |
+| Proxy image | `sha256:5813f7eb9b94fac4970f9f576695fe1ed1d53d41586fd3eaa350caf7c4627d9c` |
+
+Load the verified application image locally. From a checkout containing WORK-20261219-22, set `APP_IMAGE_ID` to the full application image ID and run the following checks. They use synthetic stores with networking disabled, a read-only root and no host installation mounted.
+
+```sh
+ruby test/upgrade/packaged_schedule.rb "$APP_IMAGE_ID"
+ruby test/upgrade/packaged_schedule.rb "$APP_IMAGE_ID" --withdrawal-review
+ruby test/upgrade/packaged_schedule.rb "$APP_IMAGE_ID" --delivery-review
+```
+
+The middle command takes a standalone snapshot after the schedule stops, records the same topic withdrawal twice in another process, then takes a second snapshot after that process exits. The image's `--delivery-review` alone returned 0. Adding `--explain-updates --include-suppressions` returned 1 for one address withdrawal and one contact withdrawal missing from the older copy. Neither was counted as an update to an existing row. Both copies retained their checksums.
+
+Dispatch pause and restore review both passed. On reopening only the synthetic fixture, the withdrawn reader was skipped, one other claim remained and no attempt was made. The separate [interrupted submission check](#compare-delivery-history-inside-a-disconnected-image) still detected an unconfirmed attempt. No provider was contacted. The temporary containers were removed and image and volume inventories returned to their original state. This does not qualify a live cutover.
+
 ### Compare delivery history inside a disconnected image
 
 Use a clean checkout of the revision below for [both independent builds](#rebuild-with-retained-linux-dependencies). On 2026-12-19 both Linux amd64 builds produced identical archives. The installer, 321 committed runtime files, 23 generated public files and Docker and OCI digests matched. Changed dependency inputs, an incorrect base archive and a pre-existing output were refused.

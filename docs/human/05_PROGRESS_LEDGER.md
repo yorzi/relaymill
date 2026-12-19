@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261219-22 — Check for withdrawals before a held schedule makes its first claim
+
+[Run the offline image checks](LOCAL_PREVIEW.md#check-for-a-withdrawal-before-the-first-delivery). Two builds matched. Adding suppressions detected a repeated topic unsubscribe that the delivery records alone could not show. Both hold settings preserved the snapshots.
+
 ### WORK-20261219-21 — Keep identity limit tests in one minute
 
 [Check the shared registration and recovery budget](../../RE_ENTRY.md#check-public-request-limits) under a controlled test clock. Both workflows require the expected wait header as well as a throttled response.

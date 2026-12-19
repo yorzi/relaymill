@@ -3,9 +3,12 @@
 # Only the optional submission probe runs a worker, with the sender replaced.
 phase, flag, mode = ARGV
 delivery_review = mode == "delivery"
+withdrawal_review = mode == "withdrawal"
+mode = "schedule" if withdrawal_review
 mode = "submission" if delivery_review
 raise unless %w[schedule submission].include?(mode) && %w[RELAYMILL_PAUSE_DISPATCH RELAYMILL_RESTORE_REVIEW].include?(flag)
-raise unless %w[hold reopen].include?(phase) || (mode == "submission" && %w[insert commit review].include?(phase))
+raise unless %w[hold reopen].include?(phase) || (withdrawal_review && phase == "withdraw") ||
+  (mode == "submission" && %w[insert commit review].include?(phase))
 raise unless ENV["RAILS_ENV"] == "production" && Dir.pwd == "/rails" && __dir__ == "/tmp/schedule-check" &&
   File.realpath(ENV.fetch("RELAYMILL_STORAGE_DIR")) == "#{__dir__}/stores" &&
   ENV["RELAYMILL_KEY_FILE"] == "#{__dir__}/instance.keys" && ENV["RELAYMILL_PAUSE_DISPATCH"] == "1"
@@ -29,7 +32,7 @@ if phase == "hold"
   raise if Workspace.exists? || User.exists?
   editor = User.create!(email_address: "editor@example.test", password: SecureRandom.hex(20))
   reviewer = User.create!(email_address: "reviewer@example.test", password: SecureRandom.hex(20))
-  InstanceBootstrap.create!(id: 1, operator: editor, expires_at: Time.current) if delivery_review
+  InstanceBootstrap.create!(id: 1, operator: editor, expires_at: Time.current) if delivery_review || withdrawal_review
   workspace = Workspace.create!(name: "Schedule rehearsal")
   workspace.memberships.create!(user: editor, role: "editor")
   workspace.memberships.create!(user: reviewer, role: "viewer", approver: true)
@@ -55,7 +58,13 @@ if phase == "hold"
   hold = ->(event) { ENV[flag] = "1" if event.payload[:name] == "MarketingPermission Pluck" }
   ActiveSupport::Notifications.subscribed(hold, "sql.active_record") { DispatchScheduledBroadcastsJob.perform_now }
   raise unless Broadcasts.dispatch_paused? && approval.reload.schedule_state == "scheduled" && Delivery.none?
-  TopicUnsubscribe.record!(TopicUnsubscribe.resolve(TopicUnsubscribe.issue(readers.first, topic: "letters")))
+  TopicUnsubscribe.record!(TopicUnsubscribe.resolve(TopicUnsubscribe.issue(readers.first, topic: "letters"))) unless withdrawal_review
+elsif phase == "withdraw"
+  raise unless Delivery.none? && Suppression.none? && ContactTopicOptOut.none?
+  reader = ChannelIdentity.find(BroadcastApproval.sole.snapshot.first.fetch(1))
+  target = TopicUnsubscribe.resolve(TopicUnsubscribe.issue(reader, topic: "letters"))
+  2.times { TopicUnsubscribe.record!(target) }
+  raise unless Broadcasts.dispatch_paused? && Delivery.none? && Suppression.one? && ContactTopicOptOut.one?
 elsif phase == "reopen"
   DispatchScheduledBroadcastsJob.perform_now
   approval = BroadcastApproval.sole
@@ -69,6 +78,6 @@ elsif phase == "reopen"
 else
   SubmissionHold.check(phase, flag)
 end
-raise if %w[hold reopen insert].include?(phase) && DeliveryAttempt.exists?
+raise if %w[hold withdraw reopen insert].include?(phase) && DeliveryAttempt.exists?
 raise if SolidQueue::Job.exists?
 puts "PASS #{phase}"

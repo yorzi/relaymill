@@ -1,0 +1,47 @@
+# frozen_string_literal: true
+
+require "digest"
+require "open3"
+require "sqlite3"
+
+# Snapshot the same pending schedule on either side of a topic unsubscribe.
+# Each Rails process has already exited. Only the second copy has a withdrawal.
+phase = ARGV.fetch(0)
+raise unless %w[hold withdraw].include?(phase) && Dir.pwd == "/rails" && __dir__ == "/tmp/schedule-check"
+raise unless ENV["RELAYMILL_PAUSE_DISPATCH"] == "1" && ENV["RELAYMILL_STORAGE_DIR"] == "#{__dir__}/stores"
+
+older = "#{__dir__}/before.sqlite3"
+newer = "#{__dir__}/after.sqlite3"
+SQLite3::Database.open("#{__dir__}/stores/production_primary.sqlite3", readonly: true) do |db|
+  db.execute("VACUUM INTO ?", [ phase == "hold" ? older : newer ])
+end
+
+if phase == "withdraw"
+  tool = "/rails/lib/relay_mill/compare-mcp-access"
+  raise unless File.executable?(tool) && !File.symlink?(tool)
+
+  fingerprints = -> { [ newer, older ].map { |path| Digest::SHA256.file(path).hexdigest } }
+  before = fingerprints.call
+  compare = lambda do |*flags|
+    out, err, status = Open3.capture3(RbConfig.ruby, tool, "--delivery-review", *flags, newer, older)
+    raise unless err.empty? && out.include?("Keep dispatch paused") && fingerprints.call == before
+
+    [ status.exitstatus, out.lines(chomp: true) ]
+  end
+
+  code, ordinary = compare.call
+  raise unless code == 0 && ordinary.include?("deliveries source_only=0 review_only=0 changed=0")
+
+  code, extended = compare.call("--explain-updates", "--include-suppressions")
+  expected = [
+    "deliveries source_only=0 review_only=0 changed=0",
+    "delivery_attempts source_only=0 review_only=0 changed=0",
+    "address_suppressions source_only=0 review_only=0 changed=0",
+    "suppressions source_only=1 review_only=0 changed=0",
+    "contact_topic_opt_outs source_only=1 review_only=0 changed=0",
+    "address_withdrawal_updates timestamps_only=0 decision_changed=0",
+    "contact_withdrawal_updates timestamps_only=0 decision_changed=0"
+  ]
+  raise unless code == 1 && (expected - extended).empty?
+end
+puts "PASS #{phase}"
