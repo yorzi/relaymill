@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S0/S1/S3/S5 · FR-06-AC-01/02, FR-07-AC-02 and NFR-05 partial · offline restore review | [Verify the kit and run both holds](../human/LOCAL_PREVIEW.md#check-restored-navigation-and-withdrawals-in-the-offline-image). | WORK-20261220-07 · A viewer found the same schedule in both languages. The bundled tool distinguished contact and address withdrawals in either order. The private restart retained the stores. |
 | S0/S1/S3/S5 · FR-06-AC-01/02, FR-07-AC-02 and NFR-05 partial · restored navigation | [Review access, schedules and earlier deliveries](../human/UPGRADE_DRILL.md#review-access-and-outstanding-work-together). | WORK-20261220-06 · A viewer with no tokens could return to the same workspace. A lone hidden grant stayed hidden. Keyboard checks reached both report types in English and Chinese. |
 | S3/S5 · FR-07-AC-02 and NFR-05 partial · withdrawal scopes after replay | [Check exact targets in both directions](../human/UPGRADE_DRILL.md#compare-withdrawal-scopes-after-replay). | WORK-20261220-05 · Synthetic imports with reassigned row IDs exposed a later contact and address withdrawal. An unchanged target with a new block reason was counted separately. Dispatch stayed on hold. |
 | S3/S5 · FR-07-AC-02 and NFR-05 partial · local kit | [Verify the archive and loaded image](../human/LOCAL_PREVIEW.md#verify-the-paused-local-kit). | PASS · LOCAL · WORK-20261220-04. Two matching builds, six disconnected checks, three HTTPS checks and sign-in after restart. |

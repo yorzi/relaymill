@@ -3,7 +3,8 @@
 # Only the optional submission probe runs a worker, with the sender replaced.
 phase, flag, mode = ARGV
 delivery_review = mode == "delivery"
-consent_review = mode == "consent"
+scope_review = mode == "scopes"
+consent_review = scope_review || mode == "consent"
 withdrawal_review = consent_review || mode == "withdrawal"
 mode = "schedule" if withdrawal_review
 mode = "submission" if delivery_review
@@ -30,10 +31,45 @@ if mode == "submission"
   SubmissionHold.configure(ChannelAccount.sole) unless phase == "hold"
 end
 
+# Use an ordinary sign-in in the disconnected image. The viewer has no
+# personal grants, but the workspace already has an approved schedule.
+def check_access(workspace, reviewer, password, approval, reviewing)
+  require "action_dispatch/testing/integration"
+
+  client = ActionDispatch::Integration::Session.new(Rails.application)
+  client.host! "localhost"
+  client.https!
+  csrf = -> { Nokogiri::HTML5(client.response.body).at_css("meta[name=csrf-token]")["content"] }
+  client.get "/session/new"
+  client.post "/session", params: { email_address: reviewer.email_address, password:, authenticity_token: csrf.call }
+  raise unless client.response.redirect? && Session.sole.user_id == reviewer.id
+
+  paths = Rails.application.routes.url_helpers
+  guide = paths.workspace_guide_path(workspace)
+  access = paths.workspace_mcp_tokens_path(workspace)
+  schedule = paths.workspace_broadcast_approval_path(workspace, approval.broadcast_id, approval)
+  %w[en zh-CN].each do |language|
+    client.get guide, params: { locale: language }
+    page = Nokogiri::HTML5(client.response.body)
+    raise unless client.response.successful? && page.at_css("main")["lang"] == language
+    raise unless page.css("#scheduled-broadcasts li a").map { |link| link["href"] } == [ schedule ]
+    links = page.css("#restore-checks a").map { |link| link["href"] }
+    raise unless links == (reviewing ? [ "#{access}#restore-grants" ] : [])
+  end
+  client.get access
+  page = Nokogiri::HTML5(client.response.body)
+  raise unless client.response.successful? && page.css("#restore-grants").one? == reviewing
+  links = page.css("#schedule-reminder a").map { |link| link["href"] }
+  raise unless links == (reviewing ? [ "#{guide}#scheduled-broadcasts" ] : [])
+  client.delete "/session", params: { authenticity_token: csrf.call }
+  raise unless client.response.redirect? && Session.none? && McpToken.none? && approval.reload.schedule_state == "scheduled"
+end
+
 if phase == "hold"
   raise if Workspace.exists? || User.exists?
   editor = User.create!(email_address: "editor@example.test", password: SecureRandom.hex(20))
-  reviewer = User.create!(email_address: "reviewer@example.test", password: SecureRandom.hex(20))
+  password = SecureRandom.hex(20)
+  reviewer = User.create!(email_address: "reviewer@example.test", password:)
   InstanceBootstrap.create!(id: 1, operator: editor, expires_at: Time.current) if delivery_review || withdrawal_review
   workspace = Workspace.create!(name: "Schedule rehearsal")
   workspace.memberships.create!(user: editor, role: "editor")
@@ -64,6 +100,7 @@ if phase == "hold"
   hold = ->(event) { ENV[flag] = "1" if event.payload[:name] == "MarketingPermission Pluck" }
   ActiveSupport::Notifications.subscribed(hold, "sql.active_record") { DispatchScheduledBroadcastsJob.perform_now }
   raise unless Broadcasts.dispatch_paused? && approval.reload.schedule_state == "scheduled" && Delivery.none?
+  check_access(workspace, reviewer, password, approval, flag == "RELAYMILL_RESTORE_REVIEW") if scope_review
   TopicUnsubscribe.record!(TopicUnsubscribe.resolve(TopicUnsubscribe.issue(readers.first, topic: "letters"))) unless withdrawal_review
 elsif phase == "revoke"
   consent = TrackingConsent.sole

@@ -4,12 +4,12 @@ require "securerandom"
 require_relative "packaged"
 
 # Use a separate container per hold. Each phase reopens the same four stores.
-unless ARGV.size == 1 || (ARGV.size == 2 && %w[--submission --delivery-review --withdrawal-review --consent-review].include?(ARGV.last))
-  abort "Usage: ruby test/upgrade/packaged_schedule.rb IMAGE_ID [--submission | --delivery-review | --withdrawal-review | --consent-review]"
+unless ARGV.size == 1 || (ARGV.size == 2 && %w[--submission --delivery-review --withdrawal-review --consent-review --scope-review].include?(ARGV.last))
+  abort "Usage: ruby test/upgrade/packaged_schedule.rb IMAGE_ID [--submission | --delivery-review | --withdrawal-review | --consent-review | --scope-review]"
 end
 image, option = ARGV
 mode = { nil => "schedule", "--submission" => "submission", "--delivery-review" => "delivery",
-  "--withdrawal-review" => "withdrawal", "--consent-review" => "consent" }.fetch(option)
+  "--withdrawal-review" => "withdrawal", "--consent-review" => "consent", "--scope-review" => "scopes" }.fetch(option)
 platform = PackagedUpgrade.platform(image)
 script = <<~'SH'
   umask 077
@@ -19,7 +19,7 @@ script = <<~'SH'
   export HOME=/tmp RELAYMILL_KEY_FILE="$root/instance.keys" RELAYMILL_STORAGE_DIR="$root/stores"
   phases="hold reopen"
   case "$2" in
-    consent) phases="hold revoke withdraw reopen" ;;
+    consent|scopes) phases="hold revoke withdraw reopen" ;;
     withdrawal) phases="hold withdraw reopen" ;;
     submission|delivery) phases="$phases insert commit review" ;;
   esac
@@ -27,8 +27,8 @@ script = <<~'SH'
     bin/rails db:prepare > "$root/prepare.log" 2>&1 || exit 11
     bundle exec ruby "$root/probe.rb" "$phase" "$1" "$2" > "$root/check.log" 2>&1 || { echo "$phase"; exit 12; }
     grep -qx "PASS $phase" "$root/check.log" || exit 13
-    if { [ "$2" = withdrawal ] || [ "$2" = consent ]; } && [ "$phase" != reopen ]; then
-      bundle exec ruby "$root/withdrawal_review.rb" "$phase" > "$root/comparison.log" 2>&1 || exit 15
+    if { [ "$2" = withdrawal ] || [ "$2" = consent ] || [ "$2" = scopes ]; } && [ "$phase" != reopen ]; then
+      bundle exec ruby "$root/withdrawal_review.rb" "$phase" "$2" > "$root/comparison.log" 2>&1 || exit 15
       grep -qx "PASS $phase" "$root/comparison.log" || exit 15
     fi
     if [ "$2" = delivery ] && { [ "$phase" = insert ] || [ "$phase" = review ]; }; then
@@ -50,7 +50,9 @@ SH
     15 => "withdrawal comparison" }.fetch(status.exitstatus, "container")
   stage = output.strip if status.exitstatus == 12 && %w[hold revoke withdraw reopen insert commit review].include?(output.strip)
   abort "Packaged schedule check failed for #{flag} (#{stage})" unless status.success? && output.empty?
-  if mode == "consent"
+  if mode == "scopes"
+    puts "PASS #{platform} #{flag} checked the restored access link and compared both withdrawal scopes in each direction"
+  elsif mode == "consent"
     puts "PASS #{platform} #{flag} image distinguished tracking revocation from topic withdrawal before the first claim"
   elsif mode == "withdrawal"
     puts "PASS #{platform} #{flag} image detected address and contact withdrawals before the first claim"

@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261220-07 — Rebuild the offline kit and verify restored schedules and withdrawals
+
+[Run the disconnected checks and local restart](LOCAL_PREVIEW.md#check-restored-navigation-and-withdrawals-in-the-offline-image). The same scheduled broadcast remained visible under both holds. A tracking change alone left withdrawal scopes unchanged. The later topic withdrawal appeared once on each affected scope.
+
 ### WORK-20261220-06 — Keep waiting schedules reachable during restore review
 
 [Follow the review links](UPGRADE_DRILL.md#review-access-and-outstanding-work-together) even when no scheduling grant appears. The guide links to this member's access warning and the workspace's outstanding broadcast and sequence reports. Reviewing them leaves approval and delivery state intact.

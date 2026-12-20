@@ -22,8 +22,9 @@ unless phase == "hold"
 
   fingerprints = -> { [ newer, older ].map { |path| Digest::SHA256.file(path).hexdigest } }
   before = fingerprints.call
-  compare = lambda do |*flags|
-    out, err, status = Open3.capture3(RbConfig.ruby, tool, "--delivery-review", *flags, newer, older)
+  compare = lambda do |*flags, reverse: false|
+    files = reverse ? [ older, newer ] : [ newer, older ]
+    out, err, status = Open3.capture3(RbConfig.ruby, tool, "--delivery-review", *flags, *files)
     raise unless err.empty? && out.include?("Keep dispatch paused") && fingerprints.call == before
 
     [ status.exitstatus, out.lines(chomp: true) ]
@@ -31,6 +32,18 @@ unless phase == "hold"
 
   code, ordinary = compare.call
   raise unless code == 0 && ordinary.include?("deliveries source_only=0 review_only=0 changed=0")
+
+  if ARGV[1] == "scopes"
+    [ false, true ].each do |reverse|
+      code, scopes = compare.call("--include-suppressions", "--compare-scopes", reverse:)
+      extra = phase == "withdraw" ? 1 : 0
+      raise unless code == extra && scopes.include?("address_block_scopes source_only=0 review_only=0 reason_changed=0")
+      counts = reverse ? "source_only=0 review_only=#{extra}" : "source_only=#{extra} review_only=0"
+      %w[address_withdrawal_scopes contact_withdrawal_scopes].each do |key|
+        raise unless scopes.include?("#{key} #{counts}")
+      end
+    end
+  end
 
   code, extended = compare.call("--explain-updates", "--include-suppressions")
   if phase == "revoke"

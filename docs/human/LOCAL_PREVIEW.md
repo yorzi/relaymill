@@ -163,6 +163,30 @@ The helper verifies a private snapshot of the input. It retains the eight system
 
 Check the independent archive digest before loading. Use the [disposable installation check](#test-the-archive-on-a-disposable-docker-engine) with the corresponding source version. Test the upgrade separately. The new image does not modify the old tag or migrate a running instance.
 
+### Check restored navigation and withdrawals in the offline image
+
+[Rebuild twice](#rebuild-with-retained-linux-dependencies) on Linux amd64. Verify the digest for this revision before unpacking the archive into a private directory. Both builds on 2026-12-20 produced identical archives. The installer, Docker and OCI metadata, 322 committed files and 23 generated public files passed the comparison.
+
+| Item | Private build |
+|---|---|
+| Core revision | `c569aa8693d4511e1f2039a3128254d069d568a3` |
+| Archive SHA-256 | `f4ce518817a7d3a9d627fd4a52ff7a817d9efc40e5500cf2238d4c6855e494eb` |
+| Application image | `sha256:051dabe3e1e14bdb1530766f717d5145a90b61e7cf917fde34e4aa8b6aeebc2b` |
+| Proxy image | `sha256:5813f7eb9b94fac4970f9f576695fe1ed1d53d41586fd3eaa350caf7c4627d9c` |
+
+Load the verified images on the local Docker engine. Run `./install.sh --check` from the extracted kit before initialization. In a checkout containing WORK-20261220-07, set `APP_IMAGE_ID` to the complete application image ID above. Run both checks without any existing data.
+
+```sh
+ruby test/upgrade/packaged_schedule.rb "$APP_IMAGE_ID" --scope-review
+ruby test/upgrade/packaged_schedule.rb "$APP_IMAGE_ID" --delivery-review
+```
+
+Each command runs once per hold in separate containers with no network or host data. In the first check a viewer signs in without personal tokens. The same approved broadcast remains visible in English and Chinese under either hold. Only [restore review](UPGRADE_DRILL.md#review-access-and-outstanding-work-together) adds the access warning and the link back to the schedule. The viewer signs out before any comparison.
+
+The packaged tool checks [withdrawal scopes in both directions](UPGRADE_DRILL.md#compare-withdrawal-scopes-after-replay). Revoking tracking changes no withdrawal target. Withdrawing from a topic twice leaves one address and one contact decision on the later copy. Reversing the inputs reverses the counts. Both files retain their original digests. Only the synthetic fixture resumes the schedule, suppresses the first reader and leaves one unsubmitted claim with no attempt. The separate delivery check retains one unconfirmed attempt after a restart.
+
+All four checks passed. The [local installation exercise](#verify-the-paused-local-kit) used a fresh loopback project and the same archive. Its three health checks returned 200 after 225, 266 and 321 seconds. Web and worker stayed paused. Both browser visits verified the local certificate. The original stores survived restart, a missing or substituted primary prevented startup and no message was sent. The temporary service and data were removed. These times measure local health checks with preloaded images. A clean host installation and public HTTPS remain unverified.
+
 ### Verify the paused local kit
 
 [Build twice](#rebuild-with-retained-linux-dependencies) from the revision below. Check the digest before unpacking into a fresh private directory. Run `test/preview-dispatch.sh` in the source checkout. To check the packaged Compose file, copy that test into a new `test` directory at the root of the unpacked kit and run it there too. Load the verified images into an idle test engine and run `./install.sh --check` from the kit.
