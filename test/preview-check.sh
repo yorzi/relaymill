@@ -54,6 +54,7 @@ refuses() {
 }
 ./install.sh --check >result
 grep -q 'configuration checked' result
+grep -q 'Dispatch paused on web and worker' result
 grep -q 'port 8443,' result
 for port in 1024 18443 65535; do
   RELAYMILL_LOCAL_PORT=$port ./install.sh --check >result

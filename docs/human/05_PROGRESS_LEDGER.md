@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261220-03 — Keep the local preview paused through a restart
+
+[Check the resolved configuration and running services](LOCAL_PREVIEW.md#check-the-local-dispatch-pause). A new shell and an explicit zero both leave local web and worker paused. The encrypted contact survived reinstallation.
+
 ### WORK-20261220-02 — Reopen a held schedule after separate consent changes in the image
 
 [Rebuild and compare the stopped snapshots](LOCAL_PREVIEW.md#distinguish-tracking-revocation-from-a-topic-withdrawal). Revoking tracking and opting out of a topic affected separate readers. Neither comparison changed the copies.

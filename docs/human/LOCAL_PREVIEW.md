@@ -23,7 +23,7 @@ On an existing preview the check also compares the key fingerprint and checks fo
 ./install.sh --status
 ```
 
-Only Caddy publishes a host port, on 127.0.0.1. The Rails host listens on a shared Unix socket. Web and Solid Queue use an internal Docker network. This build runs in the Rails production environment with four local SQLite stores and a separate worker. It excludes local credentials and developer files from the build context. The preview has no public DNS or outbound provider setup.
+Only Caddy publishes a host port, on 127.0.0.1. The Rails host listens on a shared Unix socket. Web and Solid Queue use an internal Docker network. This build runs in the Rails production environment with four local SQLite stores and a separate worker. It excludes local credentials and developer files from the build context. The preview has no public DNS or outbound provider setup. [Both services keep dispatch paused](#check-the-local-dispatch-pause) when you repeat the install.
 
 1. Check for a successful health response. Caddy issues a local certificate for localhost. The script validates it against the exported local CA without changing your system trust settings. You can repeat the check from the repository root.
 
@@ -33,8 +33,16 @@ Only Caddy publishes a host port, on 127.0.0.1. The Rails host listens on a shar
 
 2. Use a dedicated browser profile that trusts this instance's local CA. Open `https://localhost:8443/bootstrap/new`. The installer leaves the one-time credential in the private file `storage/local-preview/bootstrap`. Read it privately and use it within 15 minutes. Rerun the local installer to replace an expired, unused credential. Never paste the file into an issue.
 3. Supply a synthetic email address, a unique password of at least 12 characters and a workspace name. The bootstrap page closes after first use. First-operator access does not grant broadcast approval rights.
-4. Open **Contacts**, add a synthetic email contact, then rerun the installer and sign in. The first workspace and encrypted address should still be readable. The installer restarts the local services, so finish edits before rerunning it.
+4. Check for **Dispatch is paused** in the workspace. Open **Contacts**, add a synthetic email contact, then rerun the installer in the same directory and sign in. Check the pause again. The first workspace and encrypted address should still be readable. The installer restarts the local services, so finish edits before rerunning it.
 5. Stop the services with `./install.sh --stop`. This retains the local data and keys. Store a protected copy of `storage/local-preview/instance.keys` separately from backups. Missing keys or a changed key fingerprint with existing data stop the installer. Restore the matching material before retrying. The fingerprint detects accidental mismatches and is not a signed backup manifest.
+
+## Check the local dispatch pause
+
+The local Compose file sets `RELAYMILL_PAUSE_DISPATCH` to `1` for both web and worker. Starting from a source checkout used to default to `0` while a packaged trial forced a pause. A fresh shell could therefore change how the two processes handled due work. The local trial now keeps the pause even when a shell or Compose environment supplies zero. This setting is specific to this local Compose file. It does not change other deployments, cancel saved schedules or stop a process already running on an older configuration.
+
+Run `test/preview-dispatch.sh` with Docker Compose and Node. This reads the rendered configuration and checks both processes, the internal network and the single loopback listener. It starts no containers. Run `test/preview-check.sh` for the installer checks. For a live check on a disposable trial, use `test/local-preview.sh`. It checks both running processes on first start and again after reopening. If the workspace lacks the pause notice, stop with `./install.sh --stop` and verify the checkout before continuing.
+
+WORK-20261220-03 · Linux amd64, Compose 2.40.3. The original source configuration failed the unset case. The updated file passed with the variable unset, empty, zero and one. Source `--check` made no stores. A first run on Docker VFS passed initialization but hit a storage or quota error when the installer tried to mount an empty marker on reinstall. A successful configuration check does not guarantee room for another container. After making more space, the full check started again in a new directory. The updated kit files ran against the previously verified local application image `sha256:70749d7de268268fc45cd1691360399e88109df90401512dc27e27eb41f7c824` with an isolated Compose project and a shell value of zero. Local HTTPS returned 200 after 168 seconds on first start, 233 seconds on reinstall and 263 seconds when reopening from a stop. Timing began inside the installer after project checks and excluded loading the images and signing in. The browser saved and reopened the encrypted test contact. Both processes remained paused and no deliveries appeared. Port, directory and disk failure checks retained the live instance. Missing and substituted primary stores stopped the reinstall. The temporary project was removed. This run reused images and did not measure a clean build or public VPS.
 
 ## Check directory sharing before a start
 

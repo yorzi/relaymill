@@ -25,7 +25,16 @@ unlink "$root/instance.keys"
 unlink "$root/data/.instance"
 echo 'Missing and mismatched keys were rejected before startup.'
 trap './install.sh --stop' EXIT
+check_dispatch_pause() {
+  for service in web worker; do
+    docker compose --project-name relaymill-local --file compose.yaml exec -T "$service" \
+      sh -c 'test "$RELAYMILL_PAUSE_DISPATCH" = 1'
+  done
+  echo 'Verified dispatch pause on web and worker.'
+}
+export LOCAL_UID="$(id -u)" LOCAL_GID="$(id -g)" RELAYMILL_LOCAL_PORT="${RELAYMILL_LOCAL_PORT-8443}"
 ./install.sh --local
+check_dispatch_pause
 node test/local-preview.mjs --initialize
 key_digest=$(openssl dgst -sha256 "$root/instance.keys")
 running=$(docker ps -q --filter label=com.docker.compose.project=relaymill-local | sort)
@@ -101,8 +110,8 @@ unlink "$root/check"
 echo 'Missing and substituted primary stores held before preparation. Original primary restored.'
 ./install.sh --local
 test "$key_digest" = "$(openssl dgst -sha256 "$root/instance.keys")"
+check_dispatch_pause
 node test/local-preview.mjs --resume
-export LOCAL_UID="$(id -u)" LOCAL_GID="$(id -g)" RELAYMILL_LOCAL_PORT="${RELAYMILL_LOCAL_PORT-8443}"
 published=$(docker compose --project-name relaymill-local --file compose.yaml port proxy 8443)
 [ "$published" = "127.0.0.1:$RELAYMILL_LOCAL_PORT" ] || { echo 'Unexpected preview binding.' >&2; exit 1; }
 if [ -f deploy/local/images ]; then
@@ -111,11 +120,8 @@ if [ -f deploy/local/images ]; then
     expected=$(sed -n '1p' deploy/local/images)
     if [ "$service" = proxy ]; then expected=$(sed -n '2p' deploy/local/images); fi
     [ "$(docker inspect --format '{{.Image}}' "$container")" = "$expected" ] || exit 1
-    if [ "$service" != proxy ]; then
-      docker exec "$container" sh -c 'test "$RELAYMILL_PAUSE_DISPATCH" = 1'
-    fi
   done
-  echo 'Verified both loaded image IDs and dispatch pause on web and worker.'
+  echo 'Verified both loaded image IDs.'
 fi
 docker compose --project-name relaymill-local --file compose.yaml exec -T web bin/rails runner '
   raise unless Contact.sole.encrypted_attribute?(:email) && Contact.sole.email == "winter-reader@example.test"

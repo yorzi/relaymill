@@ -79,7 +79,6 @@ if [ -f deploy/local/images ]; then
       ! read -r extra || fail 'Invalid local image list.'
   } < deploy/local/images
   export RELAYMILL_LOCAL_WEB_IMAGE RELAYMILL_LOCAL_PROXY_IMAGE
-  export RELAYMILL_PAUSE_DISPATCH=1
   for image in "$RELAYMILL_LOCAL_WEB_IMAGE" "$RELAYMILL_LOCAL_PROXY_IMAGE"; do
     [ "${#image}" -eq 71 ] && printf '%s\n' "$image" | grep -Eq '^sha256:[a-f0-9]{64}$' ||
       fail 'Provide both local images as full sha256 IDs.'
@@ -126,9 +125,10 @@ if [ "$prebuilt" = true ]; then
       fail 'Load both preview images into this local Docker engine first.'
     [ "$actual" = "$image ${engine##* }" ] || fail 'Local image ID or architecture mismatch.'
   done
-  printf 'Both local image IDs and platforms verified. Build and pull skipped. Dispatch paused.\n'
+  printf 'Both local image IDs and platforms verified. Build and pull skipped.\n'
 fi
 compose config --quiet || fail 'Compose configuration validation failed.'
+printf 'Local preview configuration: Dispatch paused on web and worker.\n'
 if [ "$mode" = --check ]; then
   [ ! -e "$root/.installing" ] || fail 'Another local install is in progress.'
   check_existing_state

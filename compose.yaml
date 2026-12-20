@@ -4,7 +4,8 @@ x-core: &core
   user: "${LOCAL_UID:?Run ./install.sh}:${LOCAL_GID:?Run ./install.sh}"
   environment:
     RELAYMILL_KEY_FILE: /run/secrets/instance_keys
-    RELAYMILL_PAUSE_DISPATCH: "${RELAYMILL_PAUSE_DISPATCH-0}"
+    # A local trial must also stay paused on restart from a fresh shell.
+    RELAYMILL_PAUSE_DISPATCH: "1"
     HOME: /tmp
   secrets:
     - instance_keys
