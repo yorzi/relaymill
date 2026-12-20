@@ -4,19 +4,19 @@ require "digest"
 require "open3"
 require "sqlite3"
 
-# Snapshot the same pending schedule on either side of a topic unsubscribe.
-# Each Rails process has already exited. Only the second copy has a withdrawal.
+# Each Rails process has exited. Compare each later snapshot with the
+# original schedule before a tracking revocation or topic withdrawal.
 phase = ARGV.fetch(0)
-raise unless %w[hold withdraw].include?(phase) && Dir.pwd == "/rails" && __dir__ == "/tmp/schedule-check"
+raise unless %w[hold revoke withdraw].include?(phase) && Dir.pwd == "/rails" && __dir__ == "/tmp/schedule-check"
 raise unless ENV["RELAYMILL_PAUSE_DISPATCH"] == "1" && ENV["RELAYMILL_STORAGE_DIR"] == "#{__dir__}/stores"
 
 older = "#{__dir__}/before.sqlite3"
-newer = "#{__dir__}/after.sqlite3"
+newer = "#{__dir__}/#{phase}.sqlite3"
 SQLite3::Database.open("#{__dir__}/stores/production_primary.sqlite3", readonly: true) do |db|
   db.execute("VACUUM INTO ?", [ phase == "hold" ? older : newer ])
 end
 
-if phase == "withdraw"
+unless phase == "hold"
   tool = "/rails/lib/relay_mill/compare-mcp-access"
   raise unless File.executable?(tool) && !File.symlink?(tool)
 
@@ -33,15 +33,28 @@ if phase == "withdraw"
   raise unless code == 0 && ordinary.include?("deliveries source_only=0 review_only=0 changed=0")
 
   code, extended = compare.call("--explain-updates", "--include-suppressions")
-  expected = [
-    "deliveries source_only=0 review_only=0 changed=0",
-    "delivery_attempts source_only=0 review_only=0 changed=0",
-    "address_suppressions source_only=0 review_only=0 changed=0",
-    "suppressions source_only=1 review_only=0 changed=0",
-    "contact_topic_opt_outs source_only=1 review_only=0 changed=0",
-    "address_withdrawal_updates timestamps_only=0 decision_changed=0",
-    "contact_withdrawal_updates timestamps_only=0 decision_changed=0"
-  ]
-  raise unless code == 1 && (expected - extended).empty?
+  if phase == "revoke"
+    raise unless code == 0 && extended.include?("suppressions source_only=0 review_only=0 changed=0")
+    code, details = compare.call("--explain-updates", "--include-suppressions", "--include-consents")
+    expected = [
+      "channel_identities source_only=0 review_only=0 changed=0",
+      "marketing_permissions source_only=0 review_only=0 changed=0",
+      "tracking_consents source_only=0 review_only=0 changed=1",
+      "consent_updates timestamps_only=0 decision_changed=1",
+      "contact_deletions source_only=0 review_only=0 changed=0"
+    ]
+    raise unless code == 1 && (expected - details).empty?
+  else
+    expected = [
+      "deliveries source_only=0 review_only=0 changed=0",
+      "delivery_attempts source_only=0 review_only=0 changed=0",
+      "address_suppressions source_only=0 review_only=0 changed=0",
+      "suppressions source_only=1 review_only=0 changed=0",
+      "contact_topic_opt_outs source_only=1 review_only=0 changed=0",
+      "address_withdrawal_updates timestamps_only=0 decision_changed=0",
+      "contact_withdrawal_updates timestamps_only=0 decision_changed=0"
+    ]
+    raise unless code == 1 && (expected - extended).empty?
+  end
 end
 puts "PASS #{phase}"

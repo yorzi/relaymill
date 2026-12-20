@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261220-02 — Reopen a held schedule after separate consent changes in the image
+
+[Rebuild and compare the stopped snapshots](LOCAL_PREVIEW.md#distinguish-tracking-revocation-from-a-topic-withdrawal). Revoking tracking and opting out of a topic affected separate readers. Neither comparison changed the copies.
+
 ### WORK-20261220-01 — Compare recipient consent and deletions on stopped copies
 
 [Include consent metadata with withdrawals](UPGRADE_DRILL.md#compare-recipient-consent-after-a-snapshot). A tracking revocation alone held the switch. The command reports counts and leaves both snapshots intact.

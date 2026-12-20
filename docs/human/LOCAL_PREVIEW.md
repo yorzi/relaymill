@@ -155,6 +155,29 @@ The helper verifies a private snapshot of the input. It retains the eight system
 
 Check the independent archive digest before loading. Use the [disposable installation check](#test-the-archive-on-a-disposable-docker-engine) with the corresponding source version. Test the upgrade separately. The new image does not modify the old tag or migrate a running instance.
 
+### Distinguish tracking revocation from a topic withdrawal
+
+[Rebuild twice with the pinned dependencies](#rebuild-with-retained-linux-dependencies) on Linux amd64. The two private builds on 2026-12-20 matched byte for byte. The comparison verified the installer, Docker and OCI digests, 322 committed files and 23 generated public files.
+
+| Item | Private build |
+|---|---|
+| Core revision | `1cb5c60597e2f9bc8a163e07a635c728899b9159` |
+| Archive SHA-256 | `dedf8918f486df8e0d2cad13ac712af5837946f7072e2af0c7a4cd2e4c7184c1` |
+| Application image | `sha256:70749d7de268268fc45cd1691360399e88109df90401512dc27e27eb41f7c824` |
+| Proxy image | `sha256:5813f7eb9b94fac4970f9f576695fe1ed1d53d41586fd3eaa350caf7c4627d9c` |
+
+Load the verified archive on a local engine. From a checkout containing WORK-20261220-02, use the application image ID above for `APP_IMAGE_ID`. Each command runs with networking disabled and no mounted data.
+
+```sh
+ruby test/upgrade/packaged_schedule.rb "$APP_IMAGE_ID" --consent-review
+ruby test/upgrade/packaged_schedule.rb "$APP_IMAGE_ID" --withdrawal-review
+ruby test/upgrade/packaged_schedule.rb "$APP_IMAGE_ID" --delivery-review
+```
+
+The first command stops a scheduled broadcast before the first claim. The second reader withdraws tracking permission twice. The [consent check](UPGRADE_DRILL.md#compare-recipient-consent-after-a-snapshot) reports one changed decision and holds the switch. A withdrawals-only check still returns 0. The first reader then opts out of the topic twice. The image detects one address and one contact withdrawal. Each comparison preserves both stopped snapshots.
+
+Both hold settings passed. Only the disposable fixture resumes the schedule. It skips the first reader and records a pending claim for the second, whose separate topic permission remains. Tracking stays revoked. No attempt or queued job appears. The independent withdrawal and interrupted attempt checks also passed. A Cloud interruption stopped the first withdrawal run after one hold. The repeated check completed both holds on the same verified image. Keep real restores paused and reconcile the source cutoff separately.
+
 ### Check for a withdrawal before the first delivery
 
 A pending broadcast can have identical delivery history on two copies even after a reader unsubscribes. Before switching, [include suppressions in the comparison](UPGRADE_DRILL.md#compare-withdrawals-and-address-blocks) and keep dispatch paused while you reconcile any missing withdrawals.

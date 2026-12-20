@@ -3,11 +3,13 @@
 # Only the optional submission probe runs a worker, with the sender replaced.
 phase, flag, mode = ARGV
 delivery_review = mode == "delivery"
-withdrawal_review = mode == "withdrawal"
+consent_review = mode == "consent"
+withdrawal_review = consent_review || mode == "withdrawal"
 mode = "schedule" if withdrawal_review
 mode = "submission" if delivery_review
 raise unless %w[schedule submission].include?(mode) && %w[RELAYMILL_PAUSE_DISPATCH RELAYMILL_RESTORE_REVIEW].include?(flag)
 raise unless %w[hold reopen].include?(phase) || (withdrawal_review && phase == "withdraw") ||
+  (consent_review && phase == "revoke") ||
   (mode == "submission" && %w[insert commit review].include?(phase))
 raise unless ENV["RAILS_ENV"] == "production" && Dir.pwd == "/rails" && __dir__ == "/tmp/schedule-check" &&
   File.realpath(ENV.fetch("RELAYMILL_STORAGE_DIR")) == "#{__dir__}/stores" &&
@@ -50,6 +52,10 @@ if phase == "hold"
     draft.add_recipient!(contact_id: contact.id, identity_id: identity.id)
     identity
   end
+  if consent_review
+    TrackingConsent.create!(marketing_permission: readers.last.marketing_permissions.sole, recorded_by: editor,
+      source: "Synthetic tracking", granted_at: 1.hour.ago, retain_until: 1.day.from_now)
+  end
   approval = BroadcastApproval.submit!(draft, editor)
   raise "Approval failed" unless approval.decide!(reviewer, "approved") == :ok
   raise "Scheduling failed" unless Broadcasts::Schedule.new(approval).register!(editor) == :ok
@@ -59,6 +65,11 @@ if phase == "hold"
   ActiveSupport::Notifications.subscribed(hold, "sql.active_record") { DispatchScheduledBroadcastsJob.perform_now }
   raise unless Broadcasts.dispatch_paused? && approval.reload.schedule_state == "scheduled" && Delivery.none?
   TopicUnsubscribe.record!(TopicUnsubscribe.resolve(TopicUnsubscribe.issue(readers.first, topic: "letters"))) unless withdrawal_review
+elsif phase == "revoke"
+  consent = TrackingConsent.sole
+  2.times { consent.revoke!(InstanceBootstrap.sole.operator) }
+  raise unless consent.reload.revoked_at && MarketingPermission.count == 2
+  raise unless Broadcasts.dispatch_paused? && Delivery.none? && Suppression.none? && ContactTopicOptOut.none?
 elsif phase == "withdraw"
   raise unless Delivery.none? && Suppression.none? && ContactTopicOptOut.none?
   reader = ChannelIdentity.find(BroadcastApproval.sole.snapshot.first.fetch(1))
@@ -66,6 +77,9 @@ elsif phase == "withdraw"
   2.times { TopicUnsubscribe.record!(target) }
   raise unless Broadcasts.dispatch_paused? && Delivery.none? && Suppression.one? && ContactTopicOptOut.one?
 elsif phase == "reopen"
+  if consent_review
+    raise unless TrackingConsent.sole.revoked_at && TrackingConsent.active_at(Time.current).none? && MarketingPermission.count == 2
+  end
   DispatchScheduledBroadcastsJob.perform_now
   approval = BroadcastApproval.sole
   raise unless approval.schedule_state == "scheduled" && Delivery.none?
@@ -78,6 +92,6 @@ elsif phase == "reopen"
 else
   SubmissionHold.check(phase, flag)
 end
-raise if %w[hold withdraw reopen insert].include?(phase) && DeliveryAttempt.exists?
+raise if %w[hold revoke withdraw reopen insert].include?(phase) && DeliveryAttempt.exists?
 raise if SolidQueue::Job.exists?
 puts "PASS #{phase}"
