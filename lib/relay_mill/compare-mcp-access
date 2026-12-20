@@ -39,11 +39,24 @@ class McpAccessComparison
     contact_topic_opt_outs: %w[workspace_id contact_id channel_type topic created_at updated_at]
   }.freeze
 
+  # A changed subscription, replacement address or revoked tracking grant
+  # may leave no withdrawal or attempt. Do not read addresses or source text.
+  CONSENT_COLUMNS = {
+    channel_identities: %w[workspace_id contact_id channel_type address_digest address_version subscribed created_at updated_at],
+    marketing_permissions: %w[channel_identity_id address_version topic granted_at recorded_by_id created_at updated_at],
+    tracking_consents: %w[marketing_permission_id recorded_by_id revoked_by_id reference granted_at retain_until
+                          revoked_at created_at updated_at],
+    contact_deletions: %w[workspace_id contact_id fingerprint deleted_at]
+  }.freeze
+
   UPDATE_LABELS = {
     deliveries: :delivery_updates,
     address_suppressions: :address_block_updates,
     suppressions: :address_withdrawal_updates,
-    contact_topic_opt_outs: :contact_withdrawal_updates
+    contact_topic_opt_outs: :contact_withdrawal_updates,
+    channel_identities: :identity_updates,
+    marketing_permissions: :permission_updates,
+    tracking_consents: :consent_updates
   }.freeze
 
   # Match the workspace guide's approved schedules. Once dispatch has
@@ -55,10 +68,11 @@ class McpAccessComparison
     WHERE a.status = 'approved' AND a.schedule_state = 'scheduled' ORDER BY a.id
   SQL
 
-  def initialize(source, review, mode:, explain_updates:, include_suppressions:)
+  def initialize(source, review, mode:, explain_updates:, include_suppressions:, include_consents:)
     @delivery_review = mode == "--delivery-review"
     @explain_updates = @delivery_review && explain_updates
     @history = include_suppressions ? DELIVERY_COLUMNS.merge(SUPPRESSION_COLUMNS) : DELIVERY_COLUMNS
+    @history = @history.merge(CONSENT_COLUMNS) if include_consents
     @restore_review = @delivery_review || mode == "--restore-review"
     @paths = [ source, review ].map { |name| File.expand_path(name) }
   end
@@ -75,8 +89,11 @@ class McpAccessComparison
         updates = {}
         rows = selected.to_h do |table, fields|
           # Reapplying a revocation changes its timestamp. Compare the
-          # decision itself, including expired and currently hidden grants.
-          columns = fields.map { |name| name == "revoked_at" ? "revoked_at IS NOT NULL" : name }
+          # access decision itself, including expired and hidden grants.
+          # Tracking revocation times instead bound a consent interval.
+          columns = fields.map do |name|
+            name == "revoked_at" && COLUMNS.key?(table) ? "revoked_at IS NOT NULL" : name
+          end
           sql = "SELECT id, #{columns.join(", ")} FROM #{table} ORDER BY id"
           if @explain_updates && UPDATE_LABELS.key?(table)
             counts = updates[UPDATE_LABELS.fetch(table)] = update_counts(table)
@@ -175,7 +192,7 @@ class McpAccessComparison
   # new insertion times. Never let a time difference hide a changed scope.
   def update_kind(table, fields, left, right)
     changed = fields.each_with_index.filter_map { |name, i| name if left[i + 1] != right[i + 1] }
-    if SUPPRESSION_COLUMNS.key?(table)
+    if SUPPRESSION_COLUMNS.key?(table) || CONSENT_COLUMNS.key?(table)
       return (changed - %w[created_at updated_at]).empty? ? :timestamps_only : :decision_changed
     end
 
@@ -221,14 +238,16 @@ explain_updates = mode == "--delivery-review" && ARGV.first == "--explain-update
 ARGV.shift if explain_updates
 include_suppressions = mode == "--delivery-review" && ARGV.first == "--include-suppressions"
 ARGV.shift if include_suppressions
+include_consents = include_suppressions && ARGV.first == "--include-consents"
+ARGV.shift if include_consents
 unless ARGV.size == 2
   warn "Usage: bin/compare-mcp-access [--restore-review | --delivery-review [--explain-updates] " \
-       "[--include-suppressions]] SOURCE_PRIMARY REVIEW_PRIMARY"
+       "[--include-suppressions [--include-consents]]] SOURCE_PRIMARY REVIEW_PRIMARY"
   exit 2
 end
 
 begin
-  report = McpAccessComparison.new(*ARGV, mode:, explain_updates:, include_suppressions:).compare
+  report = McpAccessComparison.new(*ARGV, mode:, explain_updates:, include_suppressions:, include_consents:).compare
 rescue McpAccessComparison::Invalid, SQLite3::Exception, SystemCallError, ArgumentError, URI::Error
   warn "Cannot compare these snapshots. Check the stopped primary copies, origin and schema. Keep dispatch paused."
   exit 2

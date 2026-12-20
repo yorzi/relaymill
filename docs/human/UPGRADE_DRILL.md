@@ -282,6 +282,29 @@ A missing row has no matching ID. Always read `source_only` and `review_only` on
 
 On 2026-12-19, `bundle exec ruby test/mcp_access_comparison_test.rb` passed 20 tests and 570 assertions. Tests covered time changes alone, a changed block reason, a different target, a wider withdrawal scope, unpaired IDs and a missing table. `bundle exec bin/rails test test/marketing_delivery_test.rb -i "/stopped_(suppression_)?review/"` passed two tests and 92 assertions. Changing insertion times on a disposable copy affected one address block and neither withdrawal scope. The first full run had one failure in the separate open registration request limit check. With the same code and seed 26481, a [fresh run](#compare-started-email-before-switching) passed 466 tests and 10,002 assertions with no skips. All five message verifier tests passed.
 
+### Compare recipient consent after a snapshot
+
+A reader can revoke tracking without creating a new delivery or an opt-out. An address change can also leave the old permission in place for the earlier address version. On two [stopped primary copies](#compare-access-metadata-before-switching-copies), put the last trusted source first. Include withdrawals as well as consent.
+
+```sh
+bundle exec bin/compare-mcp-access --delivery-review --explain-updates --include-suppressions --include-consents "$SOURCE_PRIMARY" "$REVIEW_PRIMARY"
+```
+
+| Additional line | Check on the original records |
+|---|---|
+| `channel_identities` | Workspace, contact, channel, address digest, address version and subscription flag |
+| `marketing_permissions` | Identity, address version, topic, grant time and person recording it |
+| `tracking_consents` | Permission, reference, grant and retention dates, revocation time and people recording or revoking it |
+| `contact_deletions` | Workspace, contact, deletion fingerprint and deletion time |
+
+The command compares all workspaces by row ID. It prints counts without addresses, topics, identities, fingerprints or references. In particular, a source-only deletion with a review-only identity can indicate that the old copy would restore someone who has since been removed. Preserve both copies and verify the deletion against the original evidence before correcting the restored data.
+
+`--explain-updates` adds `identity_updates`, `permission_updates` and `consent_updates`. Only changes limited to creation and update timestamps count as `timestamps_only`. A grant, retention or revocation date affects the evidence and counts as `decision_changed`. Check unpaired IDs separately. All changes, including time differences, keep the switch on hold with exit 1. Missing tables and broken foreign keys stop the check with exit 2 and no counts.
+
+**Keep dispatch paused even on exit 0.** This comparison does not authorize a send, restore a permission or erase a contact. It skips the encrypted address and consent source text. Check those separately, along with consent expiry at the intended switch time, interaction retention, contact profiles, sequences, provider records and changes after the last snapshot. Matching copies cannot reveal a change missing from both.
+
+On 2026-12-20, `bundle exec ruby test/mcp_access_comparison_test.rb` passed 24 tests and 683 assertions. `bundle exec bin/rails test test/marketing_delivery_test.rb -i "/stopped_(consent_|suppression_)?review/"` passed three tests and 154 assertions on fresh test storage. With no delivery or withdrawal change, the withdrawal check alone returned 0 after a tracking revocation. Including consents returned 1. A later copy also exposed an address change, a new permission, a missing identity and a deletion. No provider call or cutover. The [full test run](#compare-started-email-before-switching) with SMTP qualification enabled passed 475 tests and 10,262 assertions with no skips. All five message verifier tests passed.
+
 ### Find started broadcasts in the paused workspace
 
 After the [offline comparison](#compare-started-email-before-switching), keep the restored instance isolated and dispatch paused. Use a fresh authorized sign-in. Open **Broadcast guide and help** in each workspace. The waiting schedule list can be empty even while messages from earlier broadcasts remain outstanding.

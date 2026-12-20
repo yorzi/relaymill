@@ -329,6 +329,77 @@ class McpAccessComparisonTest < Minitest::Test
     delivery_review(0)
   end
 
+  def test_consent_review_catches_subscription_and_tracking_changes_without_a_withdrawal
+    prepare_consents
+    consent_review(0)
+    edit(@source, "UPDATE channel_identities SET subscribed = 0; UPDATE tracking_consents SET revoked_by_id = 1, revoked_at = 'later'")
+    refute_includes suppression_details(0), "channel_identities"
+    result = consent_review(1, explain: false)
+    assert_includes result, "channel_identities source_only=0 review_only=0 changed=1"
+    assert_includes result, "tracking_consents source_only=0 review_only=0 changed=1"
+    assert_includes result, "marketing_permissions source_only=0 review_only=0 changed=0"
+    assert_includes result, "Keep dispatch paused"
+    refute_includes result, "consent_updates"
+    edit(@review, "UPDATE channel_identities SET subscribed = 0; UPDATE tracking_consents SET revoked_by_id = 1, revoked_at = 'earlier'")
+    # A different time changes the interval in which tracking was permitted.
+    assert_includes consent_review(1), "consent_updates timestamps_only=0 decision_changed=1"
+  end
+
+  def test_consent_details_separate_record_times_from_grant_and_retention_dates
+    prepare_consents
+    edit(@review, <<~SQL)
+      UPDATE channel_identities SET updated_at = 'later';
+      UPDATE marketing_permissions SET created_at = 'later';
+      UPDATE tracking_consents SET updated_at = 'later';
+    SQL
+    result = consent_review(1)
+    %w[identity_updates permission_updates consent_updates].each do |label|
+      assert_includes result, "#{label} timestamps_only=1 decision_changed=0"
+    end
+    edit(@review, <<~SQL)
+      UPDATE channel_identities SET address_digest = 'changed', address_version = 2;
+      UPDATE marketing_permissions SET granted_at = 'earlier';
+      UPDATE tracking_consents SET retain_until = 'later';
+    SQL
+    result = consent_review(1)
+    %w[identity_updates permission_updates consent_updates].each do |label|
+      assert_includes result, "#{label} timestamps_only=0 decision_changed=1"
+    end
+  end
+
+  def test_consent_review_checks_topic_version_evidence_and_missing_ids_in_both_directions
+    prepare_consents
+    edit(@source, <<~SQL)
+      UPDATE marketing_permissions SET topic = 'other';
+      INSERT INTO marketing_permissions SELECT 2, 1, 2, topic, granted_at, recorded_by_id, created_at, updated_at FROM marketing_permissions;
+      UPDATE contact_deletions SET fingerprint = 'changed';
+    SQL
+    result = consent_review(1)
+    assert_includes result, "marketing_permissions source_only=1 review_only=0 changed=1"
+    assert_includes result, "permission_updates timestamps_only=0 decision_changed=1"
+    assert_includes result, "contact_deletions source_only=0 review_only=0 changed=1"
+    edit(@review, "UPDATE marketing_permissions SET topic = 'other', address_version = 3; DELETE FROM contact_deletions")
+    edit(@source, "DELETE FROM tracking_consents")
+    result = consent_review(1)
+    assert_includes result, "marketing_permissions source_only=1 review_only=0 changed=1"
+    assert_includes result, "tracking_consents source_only=0 review_only=1 changed=0"
+    assert_includes result, "contact_deletions source_only=1 review_only=0 changed=0"
+  end
+
+  def test_consent_review_requires_suppressions_complete_schema_and_intact_references
+    prepare_consents
+    out, err, result = Open3.capture3(RbConfig.ruby, COMMAND, "--delivery-review", "--include-consents", @source, @review)
+    assert_equal 2, result.exitstatus
+    assert_empty out
+    assert_includes err, "Usage:"
+    edit(@review, "PRAGMA foreign_keys=OFF; UPDATE tracking_consents SET marketing_permission_id = 99")
+    consent_review(2)
+    FileUtils.copy_file(@source, @review)
+    edit(@source, "DROP TABLE contact_deletions")
+    consent_review(2)
+    suppression_review(0)
+  end
+
   def test_delivery_review_also_checks_access_sessions_and_unstarted_schedules
     prepare_deliveries
     edit(@review, <<~SQL)
@@ -354,6 +425,31 @@ class McpAccessComparisonTest < Minitest::Test
   end
 
   private
+
+  def consent_review(status, explain: true)
+    flags = explain ? [ "--explain-updates" ] : []
+    compare(status, "--delivery-review", *flags, "--include-suppressions", "--include-consents", @source, @review)
+  end
+
+  def prepare_consents
+    prepare_deliveries
+    prepare_suppressions
+    # No address or evidence text columns in the comparison fixtures.
+    edit(@source, <<~SQL)
+      CREATE TABLE channel_identities (id INTEGER PRIMARY KEY, workspace_id, contact_id REFERENCES contacts(id),
+        channel_type, address_digest, address_version, subscribed, created_at, updated_at);
+      CREATE TABLE marketing_permissions (id INTEGER PRIMARY KEY, channel_identity_id REFERENCES channel_identities(id),
+        address_version, topic, granted_at, recorded_by_id, created_at, updated_at);
+      CREATE TABLE tracking_consents (id INTEGER PRIMARY KEY, marketing_permission_id REFERENCES marketing_permissions(id),
+        recorded_by_id, revoked_by_id, reference, granted_at, retain_until, revoked_at, created_at, updated_at);
+      CREATE TABLE contact_deletions (id INTEGER PRIMARY KEY, workspace_id, contact_id, fingerprint, deleted_at);
+      INSERT INTO channel_identities VALUES (1, 1, 1, 'email', 'private-marker', 1, 1, 'a', 'b');
+      INSERT INTO marketing_permissions VALUES (1, 1, 1, 'private-marker-topic', 'b', 1, 'a', 'b');
+      INSERT INTO tracking_consents VALUES (1, 1, 1, NULL, 'private-marker-reference', 'a', 'c', NULL, 'a', 'b');
+      INSERT INTO contact_deletions VALUES (1, 1, 2, 'private-marker-fingerprint', 'b');
+    SQL
+    FileUtils.copy_file(@source, @review)
+  end
 
   def suppression_details(status)
     compare(status, "--delivery-review", "--explain-updates", "--include-suppressions", @source, @review)

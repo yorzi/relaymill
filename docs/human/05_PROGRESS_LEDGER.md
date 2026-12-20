@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261220-01 — Compare recipient consent and deletions on stopped copies
+
+[Include consent metadata with withdrawals](UPGRADE_DRILL.md#compare-recipient-consent-after-a-snapshot). A tracking revocation alone held the switch. The command reports counts and leaves both snapshots intact.
+
 ### WORK-20261219-23 — Stop recurring scans and roll back an interrupted sequence refresh
 
 [Pause each worker during its scan](SEQUENCES.md#stop-a-recurring-scan-during-a-hold). Check one unknown step, a withdrawal, pending schedules and the period boundary before resuming.

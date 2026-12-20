@@ -638,6 +638,53 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     refute @delivery.retryable?
   end
 
+  test "a stopped consent review detects a revoked tracking grant and a stale subscribed address before delivery" do
+    bootstrap = InstanceBootstrap.create!(id: 1, operator: @user, expires_at: 1.minute.ago)
+    consent = TrackingConsent.create!(marketing_permission: @identity.marketing_permissions.sole, recorded_by: @user,
+      granted_at: 1.hour.ago, retain_until: 1.day.from_now, source: "private-marker")
+    removed = @workspace.contacts.create!(email: "removed@example.test")
+    Dir.mktmpdir do |dir|
+      earlier = stopped_snapshot(dir, "earlier")
+      2.times { consent.revoke!(@user) }
+      revoked = stopped_snapshot(dir, "revoked")
+      command = [ RbConfig.ruby, Rails.root.join("bin/compare-mcp-access").to_s,
+        "--delivery-review", "--explain-updates", "--include-suppressions" ]
+      old, err, status = Open3.capture3(*command, revoked, earlier)
+      assert_empty err
+      assert_equal 0, status.exitstatus
+      refute_includes old, "tracking_consents"
+      check = lambda do |source|
+        out, err, result = Open3.capture3(*command, "--include-consents", source, earlier)
+        assert_equal 1, result.exitstatus
+        assert_empty err
+        assert_includes out, "Keep dispatch paused"
+        assert_includes out, "tracking_consents source_only=0 review_only=0 changed=1"
+        assert_includes out, "consent_updates timestamps_only=0 decision_changed=1"
+        assert_includes out, "deliveries source_only=0 review_only=0 changed=0"
+        [ @identity.address, @identity.address_digest, consent.reference, consent.source, dir ].each { |value| refute_includes out, value }
+        out
+      end
+      assert_includes check.call(revoked), "channel_identities source_only=0 review_only=0 changed=0"
+
+      @identity.update!(address: "replacement@example.test")
+      assert_not @identity.subscribed?
+      assert_equal :no_permission, @identity.recipient_status(topic: "notes", version: @identity.address_version)
+      @identity.marketing_permissions.create!(address_version: @identity.address_version, topic: "new",
+        granted_at: 1.hour.ago, source: "private-marker", recorded_by: @user)
+      removed.destroy!
+      report = check.call(stopped_snapshot(dir, "later"))
+      assert_includes report, "channel_identities source_only=0 review_only=1 changed=1"
+      assert_includes report, "identity_updates timestamps_only=0 decision_changed=1"
+      assert_includes report, "marketing_permissions source_only=1 review_only=0 changed=0"
+      assert_includes report, "contact_deletions source_only=1 review_only=0 changed=0"
+      refute_includes report, ContactDeletion.find_by!(workspace: @workspace, contact_id: removed.id).fingerprint
+      assert_not_requested :post, ENDPOINT
+    end
+  ensure
+    consent&.destroy!
+    bootstrap&.destroy!
+  end
+
   test "a stopped suppression review detects withdrawals without a delivery attempt" do
     bootstrap = InstanceBootstrap.create!(id: 1, operator: @user, expires_at: 1.minute.ago)
     prepare_delivery
