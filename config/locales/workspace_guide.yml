@@ -11,6 +11,11 @@ en:
     no_review: No approval rights
     paused: Dispatch is paused
     unpaused: Dispatch is not paused
+    restore_hold: Keep dispatch paused. OAuth grants are hidden during review. Revoking access leaves existing schedules in place. Check due broadcasts and earlier attempts before switching.
+    restore_checks: Restore checks
+    restore_access: Review my MCP access
+    restore_reports: Check broadcast deliveries
+    restore_steps: Check sequence email
     hold: Dispatch is paused here. You can still save a schedule. Due broadcasts may start when dispatch resumes. Leave the time blank for a trial. Check workers and saved schedules with the operator.
     empty: This workspace has no approved broadcasts waiting to start.
     live: Check the sender and get authorization before any test or live send. Leave the UTC time blank for a trial. A saved sender alone cannot confirm delivery.
@@ -72,6 +77,11 @@ zh-CN:
     no_review: 无审批权限
     paused: 已暂停投递
     unpaused: 未暂停投递
+    restore_hold: 请保持停发。恢复复核期间会隐藏 OAuth 授权。撤销授权不会取消已有排期。切换前请核对到期广播和之前的投递尝试。
+    restore_checks: 恢复核对
+    restore_access: 核对我的 MCP 访问权限
+    restore_reports: 核对广播投递
+    restore_steps: 核对序列邮件
     hold: 停发期间仍能保存排期。恢复投递后，到期的广播可能开始执行。试用时请留空排期，并与实例运营者核对后台任务和已有排期。
     empty: 本工作区暂无已审批且等待执行的广播。
     live: 测试和正式发送前都要核对发件人并取得授权。试用时请留空 UTC 排期。已保存发件人不代表投递成功。

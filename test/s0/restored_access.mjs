@@ -60,6 +60,20 @@ try {
     await page.locator("#schedule-reminder a").press("Enter")
     await page.locator("#scheduled-broadcasts").waitFor()
     assert.equal(new URL(page.url()).hash, "#scheduled-broadcasts")
+    const checks = page.locator("#restore-checks")
+    assert.equal(await checks.locator("a").count(), 1)
+    const accessLink = checks.getByRole("link", { name: locale === "en" ? "Review my MCP access" : "核对我的 MCP 访问权限" })
+    for (const width of [320, 360, 390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 820 })
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    }
+    await accessLink.press("Enter")
+    await warning.waitFor()
+    assert.equal(new URL(page.url()).hash, "#restore-grants")
+    assert(await warning.evaluate(node => node === document.activeElement))
+    await page.keyboard.press("Tab")
+    assert(await page.locator("#schedule-reminder a").evaluate(node => node === document.activeElement))
+    console.log("PASS", locale, "restore guide linked back to the access warning and schedule reminder")
     await page.goto(origin)
     console.log("PASS", title, "restored grant unavailable, copy-only revocation and waiting schedule link at five widths")
   }

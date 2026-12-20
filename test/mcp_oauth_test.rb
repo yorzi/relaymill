@@ -180,6 +180,31 @@ class McpOauthTest < ActionDispatch::IntegrationTest
     assert_empty Broadcast.all
   end
 
+  test "restore review keeps the schedule path without disclosing even a lone hidden grant" do
+    original = ENV["RELAYMILL_RESTORE_REVIEW"]
+    grant(scope: "mcp:write", broadcast_scheduling: "1")
+    obtain
+    native = McpToken.sole
+    ENV["RELAYMILL_RESTORE_REVIEW"] = "1"
+    operations = workspace_mcp_tokens_path(@editor.workspace)
+    %w[en zh-CN].each do |locale|
+      @user.update!(locale:)
+      get operations
+      assert_response :ok
+      assert_select "li .mcp-origin, button[aria-describedby=schedule-reminder]", count: 0
+      assert_select "#restore-grants[tabindex='-1']", count: 1
+      assert_select "#schedule-reminder a[href=?]", workspace_guide_path(@editor.workspace, anchor: "scheduled-broadcasts")
+      assert_select "bdi", count: 0
+      assert_not_includes response.body, native.token_digest
+      assert_not_includes response.body, @raw
+      assert_not_includes response.body, "Example &lt;script&gt;"
+      assert_nil native.reload.revoked_at
+      assert_not native.oauth_access_token.revoked?
+    end
+  ensure
+    ENV["RELAYMILL_RESTORE_REVIEW"] = original
+  end
+
   test "the member can revoke a suggestion-only app from the workspace before saving" do
     grant(scope: "mcp:write")
     obtain

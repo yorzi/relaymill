@@ -85,6 +85,9 @@
 .guide-status, .guide-warning { padding: 1rem 1.25rem; border-inline-start: .25rem solid #287457; background: #eff7f3; border-radius: .25rem; }
 .guide-warning { color: #753b10; background: #fff6e7; border-color: #b56623; }
 .workspace-guide .guide-warning p { color: inherit; }
+#restore-checks { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin-block: .6rem 0; }
+#restore-checks a { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: 600; text-underline-offset: .2em; }
+#restore-checks a:focus-visible, .workspace-guide section:focus-visible, #restore-grants:focus-visible { outline: 3px solid #17598a; outline-offset: 3px; }
 .workspace-guide ul li { padding: .4rem 0; border-bottom: 1px solid #d5dcd6; }
 .workspace-guide time { font-variant-numeric: tabular-nums; }
 .workspace-guide ol { list-style: decimal; padding-inline-start: 1.35rem; }

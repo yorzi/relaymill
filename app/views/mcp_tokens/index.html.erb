@@ -29,9 +29,9 @@
   <% end %>
   <h2><%= t("mcp_access.active") %></h2>
   <% if reviewing %>
-    <p id="restore-grants" class="profile-impact"><%= t("mcp_access.restore_grants") %></p>
+    <p id="restore-grants" class="profile-impact" tabindex="-1"><%= t("mcp_access.restore_grants") %></p>
   <% end %>
-  <% if !schedule_revoked && @tokens.any?(&:broadcast_scheduling?) %>
+  <% if !schedule_revoked && (reviewing || @tokens.any?(&:broadcast_scheduling?)) %>
     <p><%= render "schedule_reminder" %></p>
   <% end %>
   <% if @tokens.empty? %>

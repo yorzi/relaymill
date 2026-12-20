@@ -7,6 +7,8 @@
 <% role = t("guide.roles.#{current_membership.role}") %>
 <% review = t(current_membership.approver? ? "guide.reviewer" : "guide.no_review") %>
 <% state = t(@paused ? "guide.paused" : "guide.unpaused") %>
+<% show_reports = @paused && (@started.any? || @pages[:deliveries_before]) %>
+<% show_steps = @paused && (@steps.any? || @pages[:steps_before]) %>
 <main class="workspace-guide" lang="<%= I18n.locale %>">
   <header>
     <%= link_to t("guide.home"), root_path %>
@@ -17,7 +19,20 @@
   <p class="guide-role"><%= role %> · <%= review %></p>
   <section id="scheduled-broadcasts" tabindex="-1" class="<%= @paused ? "guide-warning" : "guide-status" %>">
     <h2><%= state %></h2>
-    <p><%= t(@paused ? "guide.hold" : "guide.live") %></p>
+    <% if ENV["RELAYMILL_RESTORE_REVIEW"] == "1" %>
+      <p><%= t("guide.restore_hold") %></p>
+      <nav id="restore-checks" aria-label="<%= t("guide.restore_checks") %>" data-turbo="false">
+        <%= link_to t("guide.restore_access"), workspace_mcp_tokens_path(@workspace, anchor: "restore-grants") %>
+        <% if show_reports %>
+          <%= link_to t("guide.restore_reports"), "#started-broadcasts" %>
+        <% end %>
+        <% if show_steps %>
+          <%= link_to t("guide.restore_steps"), "#sequence-deliveries" %>
+        <% end %>
+      </nav>
+    <% else %>
+      <p><%= t(@paused ? "guide.hold" : "guide.live") %></p>
+    <% end %>
     <% if @scheduled.any? || params.key?(:before) %>
       <h3><%= t("guide.scheduled") %></h3>
       <ul>
@@ -36,8 +51,8 @@
       <p><strong><%= t("guide.empty") %></strong></p>
     <% end %>
   </section>
-  <%= render "outstanding" if @paused && (@started.any? || @pages[:deliveries_before]) %>
-  <%= render "sequence_deliveries" if @paused && (@steps.any? || @pages[:steps_before]) %>
+  <%= render "outstanding" if show_reports %>
+  <%= render "sequence_deliveries" if show_steps %>
   <section>
     <h2><%= t("guide.first") %></h2>
     <ol>

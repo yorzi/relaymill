@@ -329,6 +329,28 @@ The command compares all workspaces by row ID. It prints counts without addresse
 
 On 2026-12-20, `bundle exec ruby test/mcp_access_comparison_test.rb` passed 24 tests and 683 assertions. `bundle exec bin/rails test test/marketing_delivery_test.rb -i "/stopped_(consent_|suppression_)?review/"` passed three tests and 154 assertions on fresh test storage. With no delivery or withdrawal change, the withdrawal check alone returned 0 after a tracking revocation. Including consents returned 1. A later copy also exposed an address change, a new permission, a missing identity and a deletion. No provider call or cutover. The [full test run](#compare-started-email-before-switching) with SMTP qualification enabled passed 475 tests and 10,262 assertions with no skips. All five message verifier tests passed.
 
+### Review access and outstanding work together
+
+After the [offline comparison](#compare-access-metadata-before-switching-copies), keep both dispatch and outbound connections blocked. Sign in to the isolated review copy with a fresh session. Open **Broadcast guide and help** (广播操作与帮助) in each workspace.
+
+1. Choose **Review my MCP access** (核对我的 MCP 访问权限). The link focuses the warning about hidden OAuth grants. An empty personal list cannot establish that all grants were revoked. Compare later changes with the original instance. Leave the creation form alone.
+2. Press Tab, then Enter on **Review broadcasts waiting to start** (查看等待执行的广播). This opens the latest schedules in the same workspace, even for a viewer without a token. Access and the return trip use the account language. Check approvals and UTC times. Revocation leaves existing schedules in place.
+3. Even if the schedule list is empty, follow **Check broadcast deliveries** (核对广播投递) or **Check sequence email** (核对序列邮件) when shown. Each shortcut stays on the current guide page. Check the [broadcast reports](#find-started-broadcasts-in-the-paused-workspace) and the original sequence attempts. A stopped sequence may still have an unconfirmed submission. Do not resend it.
+
+WORK-20261220-06 · FR-06-AC-01/02, FR-07-AC-02 and NFR-05 partial · IMPLEMENTATION_BUG. The schedule link disappeared during review when no visible personal grant allowed scheduling. A reviewer could miss work that survived the snapshot. The link now depends on review mode even if the only grant is hidden. The shortcut reveals no grant details and grants no permissions. A regular pause keeps the existing guidance.
+
+Use [isolated storage and built test assets](../../RE_ENTRY.md). Run the following with synthetic accounts.
+
+```sh
+bundle exec bin/rails test test/workspace_guide_test.rb test/mcp_oauth_test.rb -i "/restore.*(path|grant|link|schedule|checks)|revoking scheduling/"
+for mode in restored-access held-steps held-steps-zh held-broadcasts workspace-guide
+do
+  bundle exec bin/test-browser-s0 "--$mode" || exit 1
+done
+```
+
+Two regression checks failed before the fix. All four focused tests then passed with 131 assertions. Chromium checked English and Chinese, including five widths from 320 to 1280 px for restored access, keyboard focus on the stopped step and preservation of the older broadcast page. The ordinary pause still showed the trial instructions. The full source suite with `RELAYMILL_TEST_SMTP_DKIM=1` passed 481 tests and 10,479 assertions with no skips. All five message verifier tests passed. These results cover source only.
+
 ### Find started broadcasts in the paused workspace
 
 After the [offline comparison](#compare-started-email-before-switching), keep the restored instance isolated and dispatch paused. Use a fresh authorized sign-in. Open **Broadcast guide and help** in each workspace. The waiting schedule list can be empty even while messages from earlier broadcasts remain outstanding.

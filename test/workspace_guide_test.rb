@@ -232,6 +232,46 @@ class WorkspaceGuideTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "restore checks link to this member and only the reports available in this workspace" do
+    original = ENV["RELAYMILL_RESTORE_REVIEW"]
+    ENV["RELAYMILL_RESTORE_REVIEW"] = "1"
+    @member.update!(role: "viewer")
+    HeldBroadcasts.seed(@other, @user)
+    tokens = workspace_mcp_tokens_path(@workspace)
+    get tokens
+    assert_select "#schedule-reminder a[href=?]", "#{@guide}#scheduled-broadcasts"
+    assert_select "li .mcp-origin", count: 0
+    get @guide
+    assert_select "#restore-checks a", count: 1
+    assert_select "#restore-checks a[href=?]", "#{tokens}#restore-grants"
+    assert_select "#scheduled-broadcasts strong", text: /no approved broadcasts/
+    request = HeldBroadcasts.seed(@workspace, @user).sole
+    waiting = scheduled(@workspace)
+    assert_no_difference [ "Delivery.count", "DeliveryAttempt.count", "SolidQueue::Job.count", "McpToken.count" ] do
+      get @guide, params: { locale: "zh-CN" }
+      assert_equal "no-store", response.headers["Cache-Control"]
+      assert_select "#restore-checks a", count: 2
+      assert_select "#restore-checks a[href=?]", "#{tokens}#restore-grants", text: "核对我的 MCP 访问权限"
+      assert_select "#restore-checks a[href='#started-broadcasts']", text: "核对广播投递"
+      assert_select "#scheduled-broadcasts a[href=?]", path(waiting)
+      assert_select "#started-broadcasts a[href=?]", "#{path(request)}?results=unconfirmed#delivery-report"
+      assert_select "form, button, #sequence-deliveries", count: 0
+      assert_no_match(/example\.test|Private|synthetic/, response.body)
+      assert_equal "scheduled", waiting.reload.schedule_state
+      get @guide, params: { deliveries_before: request.id }
+      assert_select "#restore-checks a[href='#started-broadcasts']"
+      assert_select "#started-broadcasts a", text: "Latest delivery reports"
+      ENV.delete("RELAYMILL_RESTORE_REVIEW")
+      get @guide
+      assert_select "#restore-checks", count: 0
+      assert_select "#started-broadcasts li", count: 1
+      get tokens
+      assert_select "#schedule-reminder", count: 0
+    end
+  ensure
+    ENV["RELAYMILL_RESTORE_REVIEW"] = original
+  end
+
   test "the review list pages only current scheduled approvals without changing delivery state" do
     approvals = Array.new(11) { scheduled(@workspace) }
     scheduled(@other)

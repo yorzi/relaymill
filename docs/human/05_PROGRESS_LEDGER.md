@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261220-06 — Keep waiting schedules reachable during restore review
+
+[Follow the review links](UPGRADE_DRILL.md#review-access-and-outstanding-work-together) even when no scheduling grant appears. The guide links to this member's access warning and the workspace's outstanding broadcast and sequence reports. Reviewing them leaves approval and delivery state intact.
+
 ### WORK-20261220-05 — Distinguish later withdrawals from reassigned row IDs
 
 [Compare stopped copies by address and contact](UPGRADE_DRILL.md#compare-withdrawal-scopes-after-replay). The optional report shows which side lacks a decision and checks block reasons on matching targets. Row differences still hold the switch.

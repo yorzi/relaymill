@@ -162,6 +162,8 @@ On 2026-12-18 two checks failed before the changes. The focused suite passed wit
 
 Use **MCP access** in the workspace you are reviewing. During restore review, a personal token can still read counts and, if permitted, suggest drafts. The list hides native OAuth grants and the server refuses their requests. Personal grants for submission or scheduling appear as unavailable. Revoking a token on this copy affects only this copy. To remove access on the original instance, use the original instance's MCP page. [Check existing schedules separately](#check-saved-schedules-after-revoking-access).
 
+During review you can [return to waiting schedules and outstanding delivery reports](UPGRADE_DRILL.md#review-access-and-outstanding-work-together) even when your list is empty. Check each workspace separately.
+
 A dispatch pause alone leaves native access available when configured. Before ending review, [check for later revocations and role changes](UPGRADE_DRILL.md#check-oauth-decisions-after-a-snapshot). An unexpired grant in the snapshot can become usable again when review ends.
 
 On 2026-12-18 the first check found no distinction between the two kinds of access in the warning. With the updated English and Chinese text, 70 focused tests passed with 1,713 assertions. The full suite passed 421 tests with 8,841 assertions. The OAuth integration test verified rejection of tool listing, counts and suggestions with the native credential during review. The personal token retained only counts and suggestions. With the dispatch pause still set, both retained their original five methods after review. Chromium passed `--restored-access`, `--assistant` and `--mcp-consent`.
