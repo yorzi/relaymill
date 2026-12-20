@@ -163,6 +163,25 @@ The helper verifies a private snapshot of the input. It retains the eight system
 
 Check the independent archive digest before loading. Use the [disposable installation check](#test-the-archive-on-a-disposable-docker-engine) with the corresponding source version. Test the upgrade separately. The new image does not modify the old tag or migrate a running instance.
 
+### Verify the paused local kit
+
+[Build twice](#rebuild-with-retained-linux-dependencies) from the revision below. Check the digest before unpacking into a fresh private directory. Run `test/preview-dispatch.sh` in the source checkout. To check the packaged Compose file, copy that test into a new `test` directory at the root of the unpacked kit and run it there too. Load the verified images into an idle test engine and run `./install.sh --check` from the kit.
+
+| Item | Linux amd64 · 2026-12-20 |
+|---|---|
+| Core revision | `6bb87c24d66815d4ef485b8cbc128e34fcff58fa` |
+| Archive SHA-256 | `d1e6b11de2251d2faed5d141d3413eec89e4b44099798db5fcbb1487aa9bbaa4` |
+| Application image | `sha256:e91a4b9b31e4a434d14cd47d38d7ffd6a8f2a8a9674a5a8d44a5aa26f7cd090a` |
+| Proxy image | `sha256:5813f7eb9b94fac4970f9f576695fe1ed1d53d41586fd3eaa350caf7c4627d9c` |
+
+WORK-20261220-04 · The two builds matched byte for byte. Verification covered 322 committed files, 23 generated files, both image formats and the installer. The extracted Compose file kept web and worker paused in all four environment cases. The read-only preflight matched both loaded image IDs without creating preview storage or starting a service.
+
+Run the [three stopped-copy comparisons](#distinguish-tracking-revocation-from-a-topic-withdrawal) with this application image ID. All six disconnected checks passed. They covered the operator pause and recovery review separately.
+
+For the [live restart check](#check-the-local-dispatch-pause), run `test/packaged-preview.sh "$ARCHIVE" "$SHA256"` on an isolated Docker engine with no previous preview or project volumes. The first installation attempt stopped at a test wrapper project name mismatch before creating storage. After correcting the wrapper, the installer ran from a fresh extraction with the same digest. This run used an isolated Compose project name and the same `test/local-preview.sh` driver. With a shell setting of zero, web and worker both reported a pause on first start and after reopening. Chromium read the original encrypted contact on the second sign-in. Bootstrap stayed closed. No deliveries were created.
+
+The three local HTTPS checks returned 200 after 193, 191 and 237 seconds for first start, reinstall and reopening. These times exclude image loading and browser setup. Port and storage errors kept the running preview intact. A missing or substituted primary stopped preparation. The disposable project was removed and the Docker inventory matched the original. A clean VPS and public HTTPS still require separate checks.
+
 ### Distinguish tracking revocation from a topic withdrawal
 
 [Rebuild twice with the pinned dependencies](#rebuild-with-retained-linux-dependencies) on Linux amd64. The two private builds on 2026-12-20 matched byte for byte. The comparison verified the installer, Docker and OCI digests, 322 committed files and 23 generated public files.

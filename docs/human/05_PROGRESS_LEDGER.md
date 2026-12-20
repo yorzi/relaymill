@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261220-04 — Rebuild the paused trial kit and check the loaded image
+
+[Compare two packages and verify dispatch holds](LOCAL_PREVIEW.md#verify-the-paused-local-kit). All six disconnected comparisons passed. The browser reopened the original contact after installation from this archive. Web and worker stayed paused.
+
 ### WORK-20261220-03 — Keep the local preview paused through a restart
 
 [Check the resolved configuration and running services](LOCAL_PREVIEW.md#check-the-local-dispatch-pause). A new shell and an explicit zero both leave local web and worker paused. The encrypted contact survived reinstallation.
