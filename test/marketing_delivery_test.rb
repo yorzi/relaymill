@@ -685,6 +685,44 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     bootstrap&.destroy!
   end
 
+  test "a stopped scope review finds the later topic even when the replay reused both original ids" do
+    bootstrap = InstanceBootstrap.create!(id: 1, operator: @user, expires_at: 1.minute.ago)
+    Dir.mktmpdir do |dir|
+      withdraw = lambda do |topic|
+        target = TopicUnsubscribe.resolve(TopicUnsubscribe.issue(@identity, topic:))
+        2.times { TopicUnsubscribe.record!(target) }
+      end
+      withdraw.call("notes")
+      earlier = stopped_snapshot(dir, "earlier")
+      withdraw.call("workshops")
+      later = stopped_snapshot(dir, "later")
+      SQLite3::Database.open(earlier) do |db|
+        SQLite3::Database.open(later, readonly: true) do |current|
+          %w[contact_topic_opt_outs suppressions].each do |table|
+            id = current.get_first_value("SELECT id FROM #{table} WHERE topic = 'workshops'")
+            db.execute("UPDATE #{table} SET id = ? WHERE topic = 'notes'", [ id ])
+          end
+        end
+      end
+      hashes = -> { [ earlier, later ].map { |path| Digest::SHA256.file(path).hexdigest } }
+      before = hashes.call
+      out, err, result = Open3.capture3(RbConfig.ruby, Rails.root.join("bin/compare-mcp-access").to_s,
+        "--delivery-review", "--explain-updates", "--include-suppressions", "--include-consents", "--compare-scopes", earlier, later)
+      assert_equal 1, result.exitstatus
+      assert_empty err
+      assert_equal before, hashes.call
+      assert_includes out, "suppressions source_only=0 review_only=1 changed=1"
+      assert_includes out, "address_withdrawal_scopes source_only=0 review_only=1"
+      assert_includes out, "contact_withdrawal_scopes source_only=0 review_only=1"
+      assert_includes out, "address_block_scopes source_only=0 review_only=0 reason_changed=0"
+      assert_includes out, "Keep dispatch paused"
+      [ @identity.address, @identity.address_digest, "notes", "workshops", dir ].each { |value| refute_includes out, value }
+      assert_not_requested :post, ENDPOINT
+    end
+  ensure
+    bootstrap&.destroy!
+  end
+
   test "a stopped suppression review detects withdrawals without a delivery attempt" do
     bootstrap = InstanceBootstrap.create!(id: 1, operator: @user, expires_at: 1.minute.ago)
     prepare_delivery

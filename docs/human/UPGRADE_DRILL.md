@@ -282,6 +282,30 @@ A missing row has no matching ID. Always read `source_only` and `review_only` on
 
 On 2026-12-19, `bundle exec ruby test/mcp_access_comparison_test.rb` passed 20 tests and 570 assertions. Tests covered time changes alone, a changed block reason, a different target, a wider withdrawal scope, unpaired IDs and a missing table. `bundle exec bin/rails test test/marketing_delivery_test.rb -i "/stopped_(suppression_)?review/"` passed two tests and 92 assertions. Changing insertion times on a disposable copy affected one address block and neither withdrawal scope. The first full run had one failure in the separate open registration request limit check. With the same code and seed 26481, a [fresh run](#compare-started-email-before-switching) passed 466 tests and 10,002 assertions with no skips. All five message verifier tests passed.
 
+### Compare withdrawal scopes after replay
+
+Keep both [stopped primary snapshots](#compare-access-metadata-before-switching-copies). Record which one you put first. The older application may have the later withdrawal. Use a checkout that supports `--compare-scopes` and place it last, after `--include-suppressions` and optional `--include-consents`.
+
+```sh
+bundle exec bin/compare-mcp-access --delivery-review --explain-updates --include-suppressions --include-consents --compare-scopes "$SOURCE_PRIMARY" "$REVIEW_PRIMARY"
+```
+
+Read the three additional lines alongside [the original row counts](#explain-changes-to-blocks-and-withdrawals). Each comparison includes the workspace and channel. These counts ignore row IDs and insertion times.
+
+| Line | What must match |
+|---|---|
+| `address_block_scopes` | Address digest. For matched targets, `reason_changed` counts differences in the reason. |
+| `address_withdrawal_scopes` | Address digest and exact topic |
+| `contact_withdrawal_scopes` | Contact ID and exact topic |
+
+`source_only` counts decisions missing from the second copy. `review_only` counts decisions missing from the first. If both withdrawal lines show `review_only=1`, the second copy has one extra record of each kind. One unsubscribe can create both. The counts alone cannot link the records, date them or identify a person. An all-topics withdrawal and a specific topic remain separate even when both block the same email.
+
+If IDs changed on replay, the original rows can differ while the scopes match. **Exit 1 still holds the switch.** Preserve both histories, check the source of each difference and reconcile on a separate isolated copy. Never remove a withdrawal to make a comparison pass. Check the result against the latest trusted source and check again for later changes. Investigate any unconfirmed attempt without resending.
+
+Repeated scope keys or incomplete scope values stop the check with exit 2 and no counts. Exit 0 covers only the selected comparisons. It cannot confirm events absent from both snapshots or authorize sending.
+
+On 2026-12-20, `bundle exec ruby test/mcp_access_comparison_test.rb` passed 27 tests and 794 assertions. `bundle exec bin/rails test test/marketing_delivery_test.rb -i "/stopped_(consent_|scope_|suppression_)?review/"` passed four tests and 179 assertions on fresh stores. Both directions identified a later withdrawal despite reused IDs. Reassigning IDs alone left the scope counts at zero and held the switch. Snapshot hashes remained unchanged. The [full test run](#compare-started-email-before-switching) with SMTP qualification enabled passed 479 tests and 10,398 assertions with no skips. All five message verifier tests passed.
+
 ### Compare recipient consent after a snapshot
 
 A reader can revoke tracking without creating a new delivery or an opt-out. An address change can also leave the old permission in place for the earlier address version. On two [stopped primary copies](#compare-access-metadata-before-switching-copies), put the last trusted source first. Include withdrawals as well as consent.

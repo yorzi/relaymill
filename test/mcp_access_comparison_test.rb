@@ -329,6 +329,75 @@ class McpAccessComparisonTest < Minitest::Test
     delivery_review(0)
   end
 
+  def test_scope_review_distinguishes_reassigned_ids_from_a_later_withdrawal
+    prepare_deliveries
+    prepare_suppressions
+    refute_includes suppression_details(0), "_scopes "
+    assert_includes scope_review(0), "address_block_scopes source_only=0 review_only=0 reason_changed=0"
+    edit(@review, <<~SQL)
+      UPDATE address_suppressions SET id = 12;
+      UPDATE suppressions SET id = 42, updated_at = 'new';
+      UPDATE contact_topic_opt_outs SET id = 7;
+    SQL
+    same = scope_review(1)
+    assert_includes same, "suppressions source_only=1 review_only=1 changed=0"
+    assert_includes same, "address_block_scopes source_only=0 review_only=0 reason_changed=0"
+    assert_includes same, "Keep dispatch paused"
+    edit(@review, <<~SQL)
+      INSERT INTO suppressions VALUES (1, 1, 'email', 'private-marker', '*', 'a', 'b');
+      INSERT INTO contact_topic_opt_outs VALUES (1, 1, 1, 'email', '*', 'a', 'b');
+    SQL
+    later = scope_review(1)
+    earlier = scope_review(1, @review, @source)
+    %w[address contact].each do |type|
+      assert_includes same, "#{type}_withdrawal_scopes source_only=0 review_only=0"
+      assert_includes later, "#{type}_withdrawal_scopes source_only=0 review_only=1"
+      assert_includes earlier, "#{type}_withdrawal_scopes source_only=1 review_only=0"
+    end
+  end
+
+  def test_scope_review_checks_targets_across_workspaces_channels_and_reasons
+    prepare_consents
+    edit(@source, <<~SQL)
+      INSERT INTO address_suppressions VALUES (2, 1, 'email', 'private-marker-2', 'manual', 'a', 'b');
+      INSERT INTO contacts VALUES (10);
+      INSERT INTO contact_topic_opt_outs VALUES (2, 1, 10, 'email', 'private-marker-topic', 'a', 'b');
+    SQL
+    FileUtils.copy_file(@source, @review)
+    edit(@review, <<~SQL)
+      UPDATE address_suppressions SET id = 10, reason = 'complaint' WHERE id = 1;
+      UPDATE address_suppressions SET address_digest = 'private-marker-3' WHERE id = 2;
+      UPDATE suppressions SET channel_type = 'sms';
+      UPDATE contact_topic_opt_outs SET workspace_id = 2 WHERE id = 1;
+    SQL
+    out = compare(1, "--delivery-review", "--explain-updates", "--include-suppressions",
+      "--include-consents", "--compare-scopes", @source, @review)
+    assert_includes out, "address_block_scopes source_only=1 review_only=1 reason_changed=1"
+    assert_includes out, "address_withdrawal_scopes source_only=1 review_only=1"
+    assert_includes out, "contact_withdrawal_scopes source_only=1 review_only=1"
+    assert_includes out, "tracking_consents source_only=0 review_only=0 changed=0"
+  end
+
+  def test_scope_review_refuses_ambiguous_or_incomplete_decisions_without_counts
+    prepare_deliveries
+    prepare_suppressions
+    out, err, result = Open3.capture3(RbConfig.ruby, COMMAND, "--delivery-review", "--compare-scopes", @source, @review)
+    assert_equal 2, result.exitstatus
+    assert_empty out
+    assert_includes err, "Usage:"
+    [
+      "INSERT INTO address_suppressions VALUES (2, 1, 'email', 'private-marker', 'manual', 'a', 'b')",
+      "INSERT INTO suppressions SELECT 2, workspace_id, channel_type, address_digest, topic, 'a', 'b' FROM suppressions",
+      "UPDATE contact_topic_opt_outs SET topic = NULL",
+      "UPDATE suppressions SET workspace_id = 'private-marker'",
+      "UPDATE address_suppressions SET reason = ''"
+    ].each do |sql|
+      FileUtils.copy_file(@source, @review)
+      edit(@review, sql)
+      scope_review(2)
+    end
+  end
+
   def test_consent_review_catches_subscription_and_tracking_changes_without_a_withdrawal
     prepare_consents
     consent_review(0)
@@ -449,6 +518,10 @@ class McpAccessComparisonTest < Minitest::Test
       INSERT INTO contact_deletions VALUES (1, 1, 2, 'private-marker-fingerprint', 'b');
     SQL
     FileUtils.copy_file(@source, @review)
+  end
+
+  def scope_review(status, source = @source, review = @review)
+    compare(status, "--delivery-review", "--include-suppressions", "--compare-scopes", source, review)
   end
 
   def suppression_details(status)

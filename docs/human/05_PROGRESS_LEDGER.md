@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261220-05 — Distinguish later withdrawals from reassigned row IDs
+
+[Compare stopped copies by address and contact](UPGRADE_DRILL.md#compare-withdrawal-scopes-after-replay). The optional report shows which side lacks a decision and checks block reasons on matching targets. Row differences still hold the switch.
+
 ### WORK-20261220-04 — Rebuild the paused trial kit and check the loaded image
 
 [Compare two packages and verify dispatch holds](LOCAL_PREVIEW.md#verify-the-paused-local-kit). All six disconnected comparisons passed. The browser reopened the original contact after installation from this archive. Web and worker stayed paused.

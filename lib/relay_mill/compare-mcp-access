@@ -39,6 +39,19 @@ class McpAccessComparison
     contact_topic_opt_outs: %w[workspace_id contact_id channel_type topic created_at updated_at]
   }.freeze
 
+  # Use the same key order as the three unique indexes. A block's
+  # reason is evidence about a target, not part of its identity.
+  SCOPE_KEYS = {
+    address_suppressions: %w[workspace_id channel_type address_digest],
+    suppressions: %w[workspace_id channel_type address_digest topic],
+    contact_topic_opt_outs: %w[workspace_id contact_id channel_type topic]
+  }.freeze
+  SCOPE_LABELS = {
+    address_suppressions: :address_block_scopes,
+    suppressions: :address_withdrawal_scopes,
+    contact_topic_opt_outs: :contact_withdrawal_scopes
+  }.freeze
+
   # A changed subscription, replacement address or revoked tracking grant
   # may leave no withdrawal or attempt. Do not read addresses or source text.
   CONSENT_COLUMNS = {
@@ -68,7 +81,8 @@ class McpAccessComparison
     WHERE a.status = 'approved' AND a.schedule_state = 'scheduled' ORDER BY a.id
   SQL
 
-  def initialize(source, review, mode:, explain_updates:, include_suppressions:, include_consents:)
+  def initialize(source, review, mode:, explain_updates:, include_suppressions:, include_consents:, compare_scopes:)
+    @compare_scopes = compare_scopes
     @delivery_review = mode == "--delivery-review"
     @explain_updates = @delivery_review && explain_updates
     @history = include_suppressions ? DELIVERY_COLUMNS.merge(SUPPRESSION_COLUMNS) : DELIVERY_COLUMNS
@@ -111,6 +125,11 @@ class McpAccessComparison
         end
         if @delivery_review
           rows.merge!(updates)
+          if @compare_scopes
+            SCOPE_KEYS.each do |table, keys|
+              rows[SCOPE_LABELS.fetch(table)] = compare_scopes(source, review, table, keys)
+            end
+          end
           rows[:source_email] = outstanding(source)
           rows[:review_email] = outstanding(review)
         end
@@ -139,6 +158,7 @@ class McpAccessComparison
     flags = SQLite3::Constants::Open::READONLY | SQLite3::Constants::Open::URI
     SQLite3::Database.open("file:#{escaped}?mode=ro&immutable=1", flags: flags) do |db|
       db.execute("PRAGMA trusted_schema=OFF")
+      db.execute("PRAGMA temp_store=MEMORY") if @compare_scopes
       db.execute("PRAGMA query_only=ON")
       tables = db.execute("SELECT name FROM sqlite_schema WHERE type = 'table'").flatten
       required = %w[users instance_bootstraps] + COLUMNS.keys.map(&:to_s)
@@ -182,6 +202,45 @@ class McpAccessComparison
     end
   end
 
+  # Adapt the sorted scope stream to the same [key, ...] layout as the
+  # ID comparison. Refuse ambiguous targets before printing any counts.
+  class ScopeRows
+    def initialize(rows, keys)
+      @rows = rows
+      @keys = keys
+    end
+
+    def next
+      row = @rows.next
+      return unless row
+
+      row.each_with_index do |value, i|
+        if %w[workspace_id contact_id].include?(@keys[i])
+          raise Invalid unless value.is_a?(Integer)
+        else
+          raise Invalid unless value.is_a?(String) && !value.empty? && value.valid_encoding?
+        end
+      end
+      key = row.take(@keys.length)
+      raise Invalid if @previous && (@previous <=> key) != -1
+
+      @previous = key
+      [ key, *row.drop(@keys.length) ]
+    end
+  end
+
+  def compare_scopes(source, review, table, keys)
+    columns = keys.join(", ")
+    block = table == :address_suppressions
+    sql = "SELECT #{columns}#{', reason' if block} FROM #{table} ORDER BY #{columns}"
+    counts = source.prepare(sql) do |left|
+      review.prepare(sql) do |right|
+        differences(ScopeRows.new(left.execute, keys), ScopeRows.new(right.execute, keys), schedules: false)
+      end
+    end
+    block ? counts.transform_keys(changed: :reason_changed) : counts.except(:changed)
+  end
+
   def update_counts(table)
     return { updated_at_only: 0, status_changed: 0, other_changed: 0 } if table == :deliveries
 
@@ -202,6 +261,13 @@ class McpAccessComparison
     :other_changed
   end
 
+  def row_order(left, right)
+    return 1 unless left
+    return -1 unless right
+
+    (left.first <=> right.first) || raise(Invalid)
+  end
+
   def differences(source, review, schedules:)
     paired = 0
     counts = { source_only: 0, review_only: 0, changed: 0 }
@@ -209,10 +275,11 @@ class McpAccessComparison
     right = review.next
     while left || right
       raise Invalid if schedules && (left&.include?(nil) || right&.include?(nil))
-      if !right || (left && left.first < right.first)
+      case row_order(left, right)
+      when -1
         counts[:source_only] += 1
         left = source.next
-      elsif !left || right.first < left.first
+      when 1
         counts[:review_only] += 1
         right = review.next
       else
@@ -240,14 +307,16 @@ include_suppressions = mode == "--delivery-review" && ARGV.first == "--include-s
 ARGV.shift if include_suppressions
 include_consents = include_suppressions && ARGV.first == "--include-consents"
 ARGV.shift if include_consents
+compare_scopes = include_suppressions && ARGV.first == "--compare-scopes"
+ARGV.shift if compare_scopes
 unless ARGV.size == 2
   warn "Usage: bin/compare-mcp-access [--restore-review | --delivery-review [--explain-updates] " \
-       "[--include-suppressions [--include-consents]]] SOURCE_PRIMARY REVIEW_PRIMARY"
+       "[--include-suppressions [--include-consents] [--compare-scopes]]] SOURCE_PRIMARY REVIEW_PRIMARY"
   exit 2
 end
 
 begin
-  report = McpAccessComparison.new(*ARGV, mode:, explain_updates:, include_suppressions:, include_consents:).compare
+  report = McpAccessComparison.new(*ARGV, mode:, explain_updates:, include_suppressions:, include_consents:, compare_scopes:).compare
 rescue McpAccessComparison::Invalid, SQLite3::Exception, SystemCallError, ArgumentError, URI::Error
   warn "Cannot compare these snapshots. Check the stopped primary copies, origin and schema. Keep dispatch paused."
   exit 2
