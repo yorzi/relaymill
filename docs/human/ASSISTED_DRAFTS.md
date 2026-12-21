@@ -225,6 +225,8 @@ Use a private Linux Docker engine, Node 24 and the Playwright Chromium installat
 
 WORK-20261221-07 reproduced retained choices in [the earlier image](LOCAL_PREVIEW.md#check-cache-policy-with-an-approved-schedule) at `61213ce317ab`. The image from `88e660bb0816` passed both paths. The two boots deliberately use fresh temporary credentials. This checks how the packaged interface and server interpret the same choices. A continuous browser session with an independent desktop client remains unverified.
 
+WORK-20261221-09 repeated both image checks after separating the container setup from the consent assertions. The earlier page kept both operations. Both languages passed on `88e660bb0816`. The container probe still checks the storage directory, key file, dispatch pause and local origin before loading the application. The reusable assertions require a paused production build and an empty installation. Use the command above on disposable storage only. For the [direct SDK callback](#follow-an-sdk-redirect-through-chromium), use the source checkout.
+
 ### Check native OAuth with the host tools
 
 The protected resource is the exact issuer plus `/mcp`. Its bearer challenge links to `/.well-known/oauth-protected-resource/mcp`. Follow the advertised authorization server to `/.well-known/oauth-authorization-server`. Both documents require the configured origin. Keep the origin unset on other installations. The test profile accepts an IPv4 loopback client with no client secret. No third-party desktop integration or managed redirect service has been qualified.

@@ -25,6 +25,7 @@ module PackagedConsent
   def self.boot(image, platform, phase, extra = {})
     files = {
       "probe.rb" => File.binread(File.join(__dir__, "consent_workspace.rb")),
+      "consent_check.rb" => File.binread(File.join(__dir__, "consent_check.rb")),
       "instance.keys" => Array.new(4) { SecureRandom.hex(32) }.join("\n") + "\n"
     }.merge(extra)
     output, _, status = PackagedUpgrade.isolated(image, platform, SCRIPT, PackagedUpgrade.pack_files(files), "consent", phase)

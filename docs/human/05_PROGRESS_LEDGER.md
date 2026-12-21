@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261221-09 — Separate the offline consent checks from container setup
+
+[Repeat the image comparison](ASSISTED_DRAFTS.md#verify-workspace-choices-in-the-offline-image) using the same entry point. The probe checks its environment before loading Rails. Chromium receives stripped pages and public assets and returns the selected form values.
+
 ### WORK-20261221-08 — Change workspaces during a native SDK request
 
 [Follow the browser back to the Python listener](ASSISTED_DRAFTS.md#follow-an-sdk-redirect-through-chromium). Three isolated runs verified the selected workspace, four tools, role changes and reconciliation of a later revocation on an isolated copy. The earlier page kept both choices.

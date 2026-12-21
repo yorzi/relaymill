@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S0/S1 · FR-06-AC-01/02 and NFR-05 partial · offline consent fixture | [Repeat both image checks](../human/ASSISTED_DRAFTS.md#verify-workspace-choices-in-the-offline-image) with setup separate from the assertions. | WORK-20261221-09. The earlier image retained the selections. The updated image passed both language paths, workspace checks and revocations with dispatch paused. |
 | S0/S1 · FR-06-AC-01/02 and NFR-05 partial · SDK callback | [Switch workspaces before returning to the Python SDK](../human/ASSISTED_DRAFTS.md#follow-an-sdk-redirect-through-chromium). | WORK-20261221-08. Three source runs cleared both choices, allowed submission alone in Gallery and denied access to Studio. External desktop clients remain unverified. |
 | S0/S1 · FR-06-AC-01/02, FR-10 and NFR-05 partial · packaged consent | [Compare both workspace choices using the compiled assets](../human/ASSISTED_DRAFTS.md#verify-workspace-choices-in-the-offline-image). | WORK-20261221-07. The earlier image retained both choices. The new image cleared them. Two fresh grants matched their selected tools and workspace before revocation. |
 | S0/S5 · FR-15 and NFR-05 partial · compiled preview files | [Check the packaged asset references](../human/LOCAL_PREVIEW.md#check-the-compiled-files-before-opening-an-offline-preview). | WORK-20261221-06. Both builds matched. Four incomplete samples were refused. Local installation checks and both schedule holds passed. |
