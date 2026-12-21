@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S0/S1 · FR-06-AC-01/02, FR-10 and NFR-05 partial · packaged consent | [Compare both workspace choices using the compiled assets](../human/ASSISTED_DRAFTS.md#verify-workspace-choices-in-the-offline-image). | WORK-20261221-07. The earlier image retained both choices. The new image cleared them. Two fresh grants matched their selected tools and workspace before revocation. |
 | S0/S5 · FR-15 and NFR-05 partial · compiled preview files | [Check the packaged asset references](../human/LOCAL_PREVIEW.md#check-the-compiled-files-before-opening-an-offline-preview). | WORK-20261221-06. Both builds matched. Four incomplete samples were refused. Local installation checks and both schedule holds passed. |
 | S0/S1 · FR-06-AC-01/02, FR-10 and NFR-05 partial · workspace selection | [Switch workspaces before allowing a native app](../human/ASSISTED_DRAFTS.md#change-workspaces-before-allowing-access). | WORK-20261221-05. Both optional operations cleared on selection changes in English and Chinese. A subsequent submission-only grant had four tools. Existing grants and the protocol are unchanged. |
 | S0/S1/S3 · FR-06-AC-01/02 and NFR-05 partial · access list | [Check HTTP storage on both paths](../human/UPGRADE_DRILL.md#check-cache-control-on-the-access-page) including the restore review. | WORK-20261221-02. The list used `no-store` for both account languages. The empty list and a changed role were also checked. |

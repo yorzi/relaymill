@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261221-07 — Verify workspace choices using the packaged consent form
+
+[Exercise the compiled application in offline Chromium](ASSISTED_DRAFTS.md#verify-workspace-choices-in-the-offline-image) and apply its form choices to fresh native requests. Both grants were limited to the selected workspace and operation. Both were revoked.
+
 ### WORK-20261221-06 — Verify compiled files referenced by each offline preview
 
 [Check both manifests against the packaged files](LOCAL_PREVIEW.md#check-the-compiled-files-before-opening-an-offline-preview). Independent builds matched. Repeat the local installation, guide and schedule checks with the recorded application image.
