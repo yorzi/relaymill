@@ -8,6 +8,7 @@ en:
     limits: Access lasts 15 minutes in one workspace. Only a person can approve a broadcast in RelayMill. You can revoke access under MCP access.
     workspace: Workspace
     choose: Choose a workspace
+    reset_choices: Changing the workspace cleared the optional permissions. Choose them again if needed.
     unavailable: Your current roles do not allow these permissions in any workspace.
     deny: Deny
     allow: Allow for 15 minutes
@@ -21,6 +22,7 @@ zh-CN:
     limits: 访问仅限所选工作区，15 分钟后到期。广播只能由获授权的人员在站内审批。你可以在「MCP 访问」中撤销授权。
     workspace: 工作区
     choose: 选择工作区
+    reset_choices: 切换工作区后，已清除可选权限。如有需要，请重新勾选。
     unavailable: 你在所有工作区的当前角色均不允许这些权限。
     deny: 拒绝
     allow: 允许访问 15 分钟

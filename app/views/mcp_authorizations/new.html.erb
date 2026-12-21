@@ -18,8 +18,12 @@
     <% if @memberships.any? %>
       <%= f.label :membership_id, t("mcp_consent.workspace") %>
       <%= f.select :membership_id, @memberships.map { |m| ["#{m.workspace.name} (ID #{m.workspace_id})", m.id] },
-                   { include_blank: t("mcp_consent.choose") }, required: true, aria: { describedby: "access-limits" } %>
+                   { include_blank: t("mcp_consent.choose") }, required: true, aria: { describedby: "access-limits" },
+                   data: { mcp_access_target: "workspace" } %>
       <% if @write %>
+        <div id="workspace-change" role="status">
+          <p class="profile-impact" data-mcp-access-target="resetNotice" hidden><%= t("mcp_consent.reset_choices") %></p>
+        </div>
         <%= render "mcp_tokens/broadcast_choices", form: f, submission: @read, personal: false %>
       <% end %>
       <%= render "mcp_tokens/tool_preview", read: @read, write: @write, operations: true %>

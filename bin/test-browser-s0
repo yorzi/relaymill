@@ -55,6 +55,9 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
     InstanceBootstrap.claim!(token: InstanceBootstrap.issue!, email_address: "operator@example.test",
       password: ENV.fetch("RELAYMILL_BROWSER_PASSWORD"), workspace_name: "Workspace")
   end
+  if ARGV == [ "--mcp-consent" ]
+    Workspace.create!(name: "Gallery").memberships.create!(user: User.sole, role: "editor")
+  end
   if ARGV == [ "--restored-access" ]
     # Model an existing personal grant in the temporary database before review starts.
     McpToken.issue!(Membership.sole, writable: true, broadcast_submission: true, broadcast_scheduling: true)
@@ -427,7 +430,8 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
   if ARGV == [ "--mcp-consent" ]
     abort "Unexpected consent results" unless Doorkeeper::Application.count == 1 && Doorkeeper::AccessGrant.count == 1 &&
       Doorkeeper::AccessGrant.sole.revoked? && Doorkeeper::AccessToken.sole.revoked? && McpToken.active.none? &&
-      Broadcast.none? && Delivery.none? && BroadcastApproval.none? && DraftProposal.count == 1 && DraftProposal.sole.confirmed_at.nil?
+      Broadcast.none? && Delivery.none? && BroadcastApproval.none? && DraftProposal.count == 1 && DraftProposal.sole.confirmed_at.nil? &&
+      DraftProposal.sole.workspace_id == Workspace.find_by!(name: "Workspace").id
   end
   if assistant_request
     WebMock.assert_requested(assistant_request, times: 1)

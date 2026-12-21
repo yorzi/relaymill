@@ -202,6 +202,19 @@ For the local protocol check, use `GET /oauth/authorize` with the public client 
 
 Run `bin/rails test test/mcp_consent_test.rb test/mcp_registration_test.rb test/log_privacy_test.rb test/identity_test.rb` with private test storage, then `bundle exec bin/test-browser-s0 --mcp-consent` with compiled assets and Chromium. The browser starts a second loopback listener on a temporary port, signs in, denies in English, grants in Chinese and checks four widths. Optional `RELAYMILL_SCREENSHOT_DIR` records only the synthetic consent screens. Never copy callback URLs or browser state into logs or support messages.
 
+### Change workspaces before allowing access
+
+Choose the workspace first. With JavaScript enabled, changing the workspace on the native consent page clears any checked email operations. The tool list updates immediately. If you still need submission or scheduling in the new workspace, select each one again. Returning to the first workspace leaves both unchecked. Always check the workspace and the selected operations before allowing access. Changing the selection does not revoke an existing grant.
+
+In the isolated test checkout, build the assets with `RAILS_ENV=test bin/rails tailwindcss:build` and `RAILS_ENV=test bin/vite build`, then run `bundle exec bin/test-browser-s0 --mcp-consent`. The temporary operator belongs to two workspaces.
+
+1. With both base scopes, select the first workspace and check both operations. Expand **Tools for this selection** and confirm five tools.
+2. Move to the other workspace with the keyboard. Verify the reset message, two unchecked boxes and two base tools. Select scheduling alone. The message should clear and the preview should show three tools.
+3. Move back to the first workspace. Check that both options cleared again. Select submission, return to the blank choice and check the base tools. No change should submit the form. In a write-only request the preview should return to one tool.
+4. Deny in English. In Chinese select only submission in the first workspace. Verify the callback, the four available tools and revocation. Keep callback URLs and one-time values out of diagnostics.
+
+WORK-20261221-05 passed in Chromium with both languages and widths of 320, 390, 768 and 1280 pixels. The original page retained the selections. The new page cleared them in both directions. The personal token and restored access checks passed separately. The local SDK exercised five personal and seven native grants with twelve role changes and revocations. The focused suite passed 68 tests and 1,702 assertions. The first browser run lacked the Tailwind build. The first Rails run lacked the [offline mail verifier dependencies](SMTP_QUALIFICATION.md#check-synthetic-dkim-on-loopback-smtp) in the temporary checkout. After adding them, the five verifier tests and 16 SMTP tests passed. A fresh Rails run with seed `26481` and offline SMTP checks enabled passed 482 tests and 10,532 assertions with no skips. Independent desktop clients remain unverified.
+
 ### Check native OAuth with the host tools
 
 The protected resource is the exact issuer plus `/mcp`. Its bearer challenge links to `/.well-known/oauth-protected-resource/mcp`. Follow the advertised authorization server to `/.well-known/oauth-authorization-server`. Both documents require the configured origin. Keep the origin unset on other installations. The test profile accepts an IPv4 loopback client with no client secret. No third-party desktop integration or managed redirect service has been qualified.

@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261221-05 — Clear optional email operations when the consent workspace changes
+
+[Check the two-workspace flow in both languages](ASSISTED_DRAFTS.md#change-workspaces-before-allowing-access). The preview returns to the requested base tools, and the member can choose submission and scheduling independently for the new workspace.
+
 ### WORK-20261221-04 — Verify cache policy while returning to an approved schedule
 
 [Check the guide, access list and waiting delivery](LOCAL_PREVIEW.md#check-cache-policy-with-an-approved-schedule) on the rebuilt image. The older control failed the storage check. The updated image preserved the viewer's account language, the schedule and both withdrawal scopes under each hold.

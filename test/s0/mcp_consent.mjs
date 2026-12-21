@@ -63,6 +63,11 @@ try {
     if (requested === "mcp:write") {
       await boxes.press("Space")
       await checkToolPreview(page, "en", [name, schedule])
+      const workspace = page.getByRole("combobox")
+      await workspace.press("ArrowDown")
+      assert(!await boxes.isChecked())
+      await checkToolPreview(page, "en", [name])
+      assert.match(await page.locator("#workspace-change").innerText(), /choose.*again/i)
     }
   }
   await page.goto(authorize)
@@ -99,6 +104,37 @@ try {
     await checkToolPreview(page, locale, [...base, schedule])
     await choices.last().press("Space")
     await checkToolPreview(page, locale, base)
+    step = locale + " change workspace before consent"
+    assert.equal(await select.locator("option").count(), 3)
+    await select.press("ArrowDown")
+    const first = await select.inputValue()
+    assert(first)
+    for (const box of [choices.first(), choices.last()]) await box.press("Space")
+    await checkToolPreview(page, locale, [...base, ...submission, schedule])
+    await select.press("ArrowDown")
+    const second = await select.inputValue()
+    assert(second && second !== first)
+    step = locale + " clear optional choices after changing workspaces"
+    assert.equal(await page.locator("input:checked").count(), 0)
+    await checkToolPreview(page, locale, base)
+    const notice = page.locator("#workspace-change")
+    assert.equal(await notice.getAttribute("role"), "status")
+    assert.match(await notice.innerText(), locale === "en" ? /choose.*again/i : /重新勾选/)
+    await choices.last().press("Space")
+    assert.equal((await notice.innerText()).trim(), "")
+    await checkToolPreview(page, locale, [...base, schedule])
+    await select.press("ArrowUp")
+    assert.equal(await select.inputValue(), first)
+    assert.equal(await page.locator("input:checked").count(), 0)
+    await checkToolPreview(page, locale, base)
+    await choices.first().press("Space")
+    await select.press("ArrowUp")
+    assert.equal(await select.inputValue(), "")
+    assert.equal(await page.locator("input:checked").count(), 0)
+    await checkToolPreview(page, locale, base)
+    assert.equal(received, undefined)
+    console.log("PASS", locale, "workspace changes cleared both optional choices and refreshed the tool list locally")
+    step = locale + " consent decision"
     await select.focus()
     if (locale === "zh-CN") {
       await select.press("ArrowDown")
@@ -129,6 +165,7 @@ try {
       await page.goto(origin)
       await page.getByRole("button", { name: "简体中文" }).press("Enter")
       await page.getByRole("link", { name: "MCP 访问" }).waitFor()
+      received = undefined
       await page.goto(authorize)
     } else {
       assert(received.has("code") && !received.has("error"))

@@ -60,6 +60,9 @@ class McpConsentTest < ActionDispatch::IntegrationTest
         assert_select ".mcp-tool-preview [name]", count: 0
         assert_select ".mcp-tool-preview dd", count: expected.size
         assert_select ".mcp-choices input[checked]", count: 0
+        assert_select 'select[data-mcp-access-target="workspace"]', count: 1
+        assert_select '#workspace-change[role="status"] [data-mcp-access-target="resetNotice"][hidden]',
+          count: scope.include?("mcp:write") ? 1 : 0
       end
       @editor.update!(role: "viewer")
       get mcp_authorization_path, params: @fields

@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S0/S1 · FR-06-AC-01/02, FR-10 and NFR-05 partial · workspace selection | [Switch workspaces before allowing a native app](../human/ASSISTED_DRAFTS.md#change-workspaces-before-allowing-access). | WORK-20261221-05. Both optional operations cleared on selection changes in English and Chinese. A subsequent submission-only grant had four tools. Existing grants and the protocol are unchanged. |
 | S0/S1/S3 · FR-06-AC-01/02 and NFR-05 partial · access list | [Check HTTP storage on both paths](../human/UPGRADE_DRILL.md#check-cache-control-on-the-access-page) including the restore review. | WORK-20261221-02. The list used `no-store` for both account languages. The empty list and a changed role were also checked. |
 | S0/S1/S3/S5 · FR-06-AC-01/02, FR-07-AC-02 and NFR-05 partial · scheduled access review | [Follow the schedule and compare both withdrawal scopes](../human/LOCAL_PREVIEW.md#check-cache-policy-with-an-approved-schedule). | WORK-20261221-04. The older image failed the storage requirement. The updated image passed both holds with the original schedule intact. |
 | S0/S1/S3/S5 · FR-06-AC-01/02 and NFR-05 partial · offline guide language | [Reopen the local stores and follow the access and schedule links](../human/LOCAL_PREVIEW.md#verify-the-guide-language-after-reopening-the-image). | WORK-20261221-03. Two matching Linux amd64 builds. Both accounts returned to their saved language under restore review, with no new grants or jobs. |
