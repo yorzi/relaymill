@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261221-04 — Verify cache policy while returning to an approved schedule
+
+[Check the guide, access list and waiting delivery](LOCAL_PREVIEW.md#check-cache-policy-with-an-approved-schedule) on the rebuilt image. The older control failed the storage check. The updated image preserved the viewer's account language, the schedule and both withdrawal scopes under each hold.
+
 ### WORK-20261221-03 — Check the guide in a reopened offline image
 
 [Compare both builds and repeat the language switch](LOCAL_PREVIEW.md#verify-the-guide-language-after-reopening-the-image). Two synthetic accounts followed the links to access review and back to schedules after a second database preparation. The original account languages persisted under both holds.

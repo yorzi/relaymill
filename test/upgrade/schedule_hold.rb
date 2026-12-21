@@ -48,19 +48,34 @@ def check_access(workspace, reviewer, password, approval, reviewing)
   guide = paths.workspace_guide_path(workspace)
   access = paths.workspace_mcp_tokens_path(workspace)
   schedule = paths.workspace_broadcast_approval_path(workspace, approval.broadcast_id, approval)
-  %w[en zh-CN].each do |language|
-    client.get guide, params: { locale: language }
-    page = Nokogiri::HTML5(client.response.body)
-    raise unless client.response.successful? && page.at_css("main")["lang"] == language
+  account = reviewer.locale
+  read = lambda do |path, **query|
+    client.get path, params: query
+    raise unless client.response.successful?
+    exit 16 unless client.response.headers["Cache-Control"] == "no-store"
+    Nokogiri::HTML5(client.response.body)
+  end
+  check_guide = lambda do |page, language|
+    raise unless page.at_css("main")["lang"] == language
     raise unless page.css("#scheduled-broadcasts li a").map { |link| link["href"] } == [ schedule ]
     links = page.css("#restore-checks a").map { |link| link["href"] }
     raise unless links == (reviewing ? [ "#{access}#restore-grants" ] : [])
   end
-  client.get access
-  page = Nokogiri::HTML5(client.response.body)
-  raise unless client.response.successful? && page.css("#restore-grants").one? == reviewing
+  %w[en zh-CN].each do |language|
+    guide_page = read.call(guide, locale: language)
+    check_guide.call(guide_page, language)
+    raise unless guide_page.css("#guide-language").size == (language == account ? 0 : 1)
+  end
+  page = read.call(access)
+  raise unless page.at_css("html")["lang"] == account && page.css("#restore-grants").one? == reviewing
   links = page.css("#schedule-reminder a").map { |link| link["href"] }
   raise unless links == (reviewing ? [ "#{guide}#scheduled-broadcasts" ] : [])
+  if reviewing
+    returned = read.call(links.sole.split("#").first)
+    check_guide.call(returned, account)
+    raise if returned.at_css("#guide-language")
+  end
+  raise unless reviewer.reload.locale == account
   client.delete "/session", params: { authenticity_token: csrf.call }
   raise unless client.response.redirect? && Session.none? && McpToken.none? && approval.reload.schedule_state == "scheduled"
 end

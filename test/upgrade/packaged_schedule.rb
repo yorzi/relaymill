@@ -25,7 +25,12 @@ script = <<~'SH'
   esac
   for phase in $phases; do
     bin/rails db:prepare > "$root/prepare.log" 2>&1 || exit 11
-    bundle exec ruby "$root/probe.rb" "$phase" "$1" "$2" > "$root/check.log" 2>&1 || { echo "$phase"; exit 12; }
+    bundle exec ruby "$root/probe.rb" "$phase" "$1" "$2" > "$root/check.log" 2>&1 || {
+      result=$?
+      if [ "$result" = 16 ]; then exit 16; fi
+      echo "$phase"
+      exit 12
+    }
     grep -qx "PASS $phase" "$root/check.log" || exit 13
     if { [ "$2" = withdrawal ] || [ "$2" = consent ] || [ "$2" = scopes ]; } && [ "$phase" != reopen ]; then
       bundle exec ruby "$root/withdrawal_review.rb" "$phase" "$2" > "$root/comparison.log" 2>&1 || exit 15
@@ -49,9 +54,11 @@ SH
   stage = { 11 => "prepare", 12 => "probe", 13 => "result", 14 => "delivery comparison",
     15 => "withdrawal comparison" }.fetch(status.exitstatus, "container")
   stage = output.strip if status.exitstatus == 12 && %w[hold revoke withdraw reopen insert commit review].include?(output.strip)
+  stage = "guide or access list allowed storage" if mode == "scopes" && status.exitstatus == 16
   abort "Packaged schedule check failed for #{flag} (#{stage})" unless status.success? && output.empty?
   if mode == "scopes"
     puts "PASS #{platform} #{flag} checked the restored access link and compared both withdrawal scopes in each direction"
+    puts "PASS #{platform} #{flag} guide and access list prohibited storage and kept the scheduled broadcast"
   elsif mode == "consent"
     puts "PASS #{platform} #{flag} image distinguished tracking revocation from topic withdrawal before the first claim"
   elsif mode == "withdrawal"

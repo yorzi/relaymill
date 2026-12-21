@@ -163,6 +163,29 @@ The helper verifies a private snapshot of the input. It retains the eight system
 
 Check the independent archive digest before loading. Use the [disposable installation check](#test-the-archive-on-a-disposable-docker-engine) with the corresponding source version. Test the upgrade separately. The new image does not modify the old tag or migrate a running instance.
 
+### Check cache policy with an approved schedule
+
+[Rebuild the offline kit twice](#rebuild-with-retained-linux-dependencies). Check both archives and image IDs against the independent values below before loading the images into a local Docker engine. Extract the kit in a private directory and run `./install.sh --check`. From a source checkout containing WORK-20261221-04, set `APP_IMAGE_ID` to the full application image ID and run the following.
+
+```sh
+ruby test/upgrade/packaged_guide.rb "$APP_IMAGE_ID"
+ruby test/upgrade/packaged_schedule.rb "$APP_IMAGE_ID" --scope-review
+ruby test/upgrade/packaged_schedule.rb "$APP_IMAGE_ID" --delivery-review
+```
+
+| Item | Linux amd64 build tested on 2026-12-21 |
+|---|---|
+| Core revision | `61213ce317abaab202e6ed058a47bc05fc5bf014` |
+| Archive SHA-256 | `589185daeb335c72a0932a20d7c15ee4c816ee4d8f3ebe1be3a35c30ab763ccb` |
+| Application image | `sha256:ad27fde7a34f71ba3f334effa00ada067a71e62599b2d808ca898925f8cee873` |
+| Proxy image | `sha256:5813f7eb9b94fac4970f9f576695fe1ed1d53d41586fd3eaa350caf7c4627d9c` |
+
+Both archives matched. Checks covered 322 committed files, 23 generated files, Docker and OCI records, local preflight and Compose pause settings. Compared with `cf27c56e3521c17c85d3a4bd0463e21ec94ebcbd`, the installer, proxy and first eight layers were identical. The only changed application file was the access list controller. With that older image, the stricter scope check stopped at `guide or access list allowed storage`. Treat this as a failed storage check even when navigation works.
+
+The updated image passed all three commands using temporary stores and disconnected containers. Two synthetic accounts kept their languages on reopen. A viewer with approval rights checked the same scheduled broadcast in both languages. The guide and personal access list both returned `Cache-Control: no-store`. Under restore review the viewer followed the link back to the same schedule in the account language. Signing out left no session or grant.
+
+The schedule checks ran separately under operator pause and restore review. They compared contact and address withdrawals in both directions and distinguished a waiting claim from an unconfirmed attempt after restart. Keep dispatch paused while reviewing an unconfirmed result. These checks did not contact a provider or move data to another host.
+
 ### Verify the guide language after reopening the image
 
 [Build twice with the retained dependencies](#rebuild-with-retained-linux-dependencies) from the revision below. Compare both archives with the recorded digest before loading either. Use a local Linux amd64 Docker engine. In the extracted directory, run `./install.sh --check`. In a Core checkout containing WORK-20261221-03, run the probe with the full application image ID.
@@ -185,6 +208,8 @@ The same probe stopped at reopen on the previous image. [Separate HTTP checks](U
 The disconnected probe uses two synthetic accounts and temporary stores. It first checks the guide under operator pause. A fresh Rails process reopens the same stores under restore review with the operator pause switch unset. Each account can read the guide in the other language. The access page and the link back to schedules use the account language. Both accounts keep their preferences and the grant list and job queue stay empty. For delivery reports and keyboard navigation, use the [separate browser check](UPGRADE_DRILL.md#check-the-language-before-leaving-the-guide). This run used local stores without importing a backup or contacting a delivery provider. A separate source regression at the same revision passed 482 tests and 10526 assertions with seed `26481`.
 
 ### Check restored navigation and withdrawals in the offline image
+
+For the historical navigation check below, use the test scripts at `61213ce317abaab202e6ed058a47bc05fc5bf014`. [The later scope check](#check-cache-policy-with-an-approved-schedule) also requires the storage policy and temporary language hint. Its result must be recorded separately.
 
 [Rebuild twice](#rebuild-with-retained-linux-dependencies) on Linux amd64. Verify the digest for this revision before unpacking the archive into a private directory. Both builds on 2026-12-20 produced identical archives. The installer, Docker and OCI metadata, 322 committed files and 23 generated public files passed the comparison.
 
