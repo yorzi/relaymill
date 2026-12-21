@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261221-03 — Check the guide in a reopened offline image
+
+[Compare both builds and repeat the language switch](LOCAL_PREVIEW.md#verify-the-guide-language-after-reopening-the-image). Two synthetic accounts followed the links to access review and back to schedules after a second database preparation. The original account languages persisted under both holds.
+
 ### WORK-20261221-02 — Prevent HTTP storage of the MCP access list
 
 [Open access from the workspace and the restored guide](UPGRADE_DRILL.md#check-cache-control-on-the-access-page). The page now sends `no-store` for each account, including after role changes. Both browser paths passed in two languages. Token issuance and operation choices were unchanged.

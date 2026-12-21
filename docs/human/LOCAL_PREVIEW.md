@@ -163,6 +163,27 @@ The helper verifies a private snapshot of the input. It retains the eight system
 
 Check the independent archive digest before loading. Use the [disposable installation check](#test-the-archive-on-a-disposable-docker-engine) with the corresponding source version. Test the upgrade separately. The new image does not modify the old tag or migrate a running instance.
 
+### Verify the guide language after reopening the image
+
+[Build twice with the retained dependencies](#rebuild-with-retained-linux-dependencies) from the revision below. Compare both archives with the recorded digest before loading either. Use a local Linux amd64 Docker engine. In the extracted directory, run `./install.sh --check`. In a Core checkout containing WORK-20261221-03, run the probe with the full application image ID.
+
+```sh
+ruby test/upgrade/packaged_guide.rb "$APP_IMAGE_ID"
+```
+
+| Item | Private build tested on 2026-12-21 |
+|---|---|
+| Core revision | `5198a87e4f35ad25e24d6f5095556fae10159593` |
+| Archive SHA-256 | `b6e3edccd477fb6c43393cdd6d26ffffeba2efedcc87bd3e2b15ad3b5c91af30` |
+| Application image | `sha256:9ba2da1704358bb720d82402b259303d1f3cafe0fdbb08d2e474696f0068f580` |
+| Proxy image | `sha256:5813f7eb9b94fac4970f9f576695fe1ed1d53d41586fd3eaa350caf7c4627d9c` |
+
+Both archives matched byte for byte. The checks covered 322 committed files, 23 generated files, the installer, the Docker and OCI records and the Compose pause settings. Compared with `cf27c56e3521c17c85d3a4bd0463e21ec94ebcbd`, the installer, proxy and first eight layers matched. The only application file that changed was `app/controllers/mcp_tokens_controller.rb`.
+
+The same probe stopped at reopen on the previous image. [Separate HTTP checks](UPGRADE_DRILL.md#check-cache-control-on-the-access-page) confirmed the different access list policy. On this image the guide and access list both returned `no-store`.
+
+The disconnected probe uses two synthetic accounts and temporary stores. It first checks the guide under operator pause. A fresh Rails process reopens the same stores under restore review with the operator pause switch unset. Each account can read the guide in the other language. The access page and the link back to schedules use the account language. Both accounts keep their preferences and the grant list and job queue stay empty. For delivery reports and keyboard navigation, use the [separate browser check](UPGRADE_DRILL.md#check-the-language-before-leaving-the-guide). This run used local stores without importing a backup or contacting a delivery provider. A separate source regression at the same revision passed 482 tests and 10526 assertions with seed `26481`.
+
 ### Check restored navigation and withdrawals in the offline image
 
 [Rebuild twice](#rebuild-with-retained-linux-dependencies) on Linux amd64. Verify the digest for this revision before unpacking the archive into a private directory. Both builds on 2026-12-20 produced identical archives. The installer, Docker and OCI metadata, 322 committed files and 23 generated public files passed the comparison.
