@@ -34,6 +34,7 @@ module McpPythonFixture
     if callback
       puts "PASS Python SDK native OAuth, two default tools, workspace isolation and one suggestion"
     else
+      puts "PASS cleared both optional operations on the way from Studio to Gallery"
       puts "PASS Python SDK and Chromium, direct loopback callback, submission only, isolated suggestions"
       puts "PASS same client across role changes, viewer counts only, submission restored, separate personal grant"
     end

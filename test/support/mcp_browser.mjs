@@ -78,15 +78,29 @@ try {
     await page.getByText("Local Python SDK", { exact: true }).waitFor()
     const select = page.getByLabel("Workspace", { exact: true })
     assert.equal(await select.inputValue(), "")
-    await select.selectOption({ label: "Gallery (ID " + workspace + ")" })
+    const submit = page.locator("input[name=broadcast_submission]")
+    const schedule = page.locator("input[name=broadcast_scheduling]")
+    const defaults = ["workspace_summary", "suggest_email_draft"]
+    const withSubmission = [...defaults, "preview_broadcast_approval", "request_broadcast_approval"]
     assert.equal(await page.getByRole("checkbox").count(), 2)
     assert.equal(await page.locator("input:checked").count(), 0)
-    const defaults = ["workspace_summary", "suggest_email_draft"]
     await checkToolPreview(page, "en", defaults)
-    await page.locator("input[name=broadcast_submission]").press("Space")
-    await checkToolPreview(page, "en", [...defaults, "preview_broadcast_approval", "request_broadcast_approval"])
-    assert(await page.locator("input[name=broadcast_submission]").isChecked())
-    assert(!await page.locator("input[name=broadcast_scheduling]").isChecked())
+
+    // Change the destination during this SDK request, before the single callback.
+    const studio = select.locator("option").filter({ hasText: /^Studio \(ID \d+\)$/ })
+    await select.selectOption({ label: await studio.innerText() })
+    await submit.press("Space")
+    await schedule.press("Space")
+    await checkToolPreview(page, "en", [...withSubmission, "schedule_broadcast"])
+    await select.selectOption({ label: "Gallery (ID " + workspace + ")" })
+    assert(!await submit.isChecked() && !await schedule.isChecked())
+    await checkToolPreview(page, "en", defaults)
+    const notice = page.locator("#workspace-change")
+    assert.match(await notice.innerText(), /choose them again/i)
+    await submit.press("Space")
+    assert.equal((await notice.innerText()).trim(), "")
+    await checkToolPreview(page, "en", withSubmission)
+    assert(await submit.isChecked() && !await schedule.isChecked())
     await page.getByRole("button", { name: "Allow for 15 minutes" }).press("Enter")
     await page.getByText("Returned", { exact: true }).waitFor()
   }

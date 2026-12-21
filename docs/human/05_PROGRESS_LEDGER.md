@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261221-08 — Change workspaces during a native SDK request
+
+[Follow the browser back to the Python listener](ASSISTED_DRAFTS.md#follow-an-sdk-redirect-through-chromium). Three isolated runs verified the selected workspace, four tools, role changes and reconciliation of a later revocation on an isolated copy. The earlier page kept both choices.
+
 ### WORK-20261221-07 — Verify workspace choices using the packaged consent form
 
 [Exercise the compiled application in offline Chromium](ASSISTED_DRAFTS.md#verify-workspace-choices-in-the-offline-image) and apply its form choices to fresh native requests. Both grants were limited to the selected workspace and operation. Both were revoked.
