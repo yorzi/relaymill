@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import io
 import json
+from contextlib import contextmanager
 from pathlib import Path
 import runpy
 import subprocess
@@ -57,13 +58,78 @@ def verify_images(path, revision):
         return ids
 
 
+def verify_assets(propshaft, vite, sizes):
+    def included(prefix, name):
+        check(isinstance(name, str) and sizes.get(prefix + name, 0) > 0, "Missing or empty compiled asset.")
+
+    check(isinstance(propshaft, dict) and {"tailwind.css", "unsubscribe.css"} <= propshaft.keys(),
+          "Missing layout stylesheet.")
+    for asset in propshaft.values():
+        check(isinstance(asset, dict), "Invalid Propshaft record.")
+        included("public/assets/", asset.get("digested_path"))
+
+    entry = "entrypoints/application.js"
+    check(isinstance(vite, dict) and isinstance(vite.get(entry), dict) and vite[entry].get("isEntry") is True,
+          "Missing Vite application entry.")
+    for chunk in vite.values():
+        check(isinstance(chunk, dict), "Invalid Vite record.")
+        included("public/vite/", chunk.get("file"))
+        for group in ("css", "assets", "imports", "dynamicImports"):
+            values = chunk.get(group, [])
+            check(isinstance(values, list), "Invalid Vite references.")
+            for value in values:
+                if group in ("imports", "dynamicImports"):
+                    # Vite records imports by manifest key, including keys outside the source tree.
+                    check(isinstance(value, str) and value in vite, "Missing Vite import.")
+                else:
+                    included("public/vite/", value)
+
+
+def asset_refusals():
+    styles = {"tailwind.css": {"digested_path": "main.css"}, "unsubscribe.css": {"digested_path": "opt-out.css"}}
+    entry = "entrypoints/application.js"
+    chunks = {entry: {"isEntry": True, "file": "app.js", "dynamicImports": ["feature"]},
+              "feature": {"file": "feature.js", "css": ["feature.css"], "assets": ["icon.svg"]}}
+    sizes = {name: 1 for name in ("public/assets/main.css", "public/assets/opt-out.css", "public/vite/app.js",
+                                  "public/vite/feature.js", "public/vite/feature.css", "public/vite/icon.svg")}
+    verify_assets(styles, chunks, sizes)
+    for name in sizes:
+        missing = sizes.copy()
+        del missing[name]
+        for changed in (missing, {**sizes, name: 0}):
+            with expect_refusal("Missing or empty compiled asset."):
+                verify_assets(styles, chunks, changed)
+    for kind in ("imports", "dynamicImports"):
+        with expect_refusal("Missing Vite import."):
+            verify_assets(styles, {entry: {"isEntry": True, "file": "app.js", kind: ["missing"]}}, sizes)
+    with expect_refusal("Missing Vite application entry."):
+        verify_assets(styles, {"feature": chunks["feature"]}, sizes)
+    with expect_refusal("Missing layout stylesheet."):
+        verify_assets({"tailwind.css": styles["tailwind.css"]}, chunks, sizes)
+    print("PASS missing and empty asset files and unresolved manifest references refused")
+
+
+@contextmanager
+def expect_refusal(reason):
+    try:
+        yield
+    except SystemExit as error:
+        check(str(error) == reason, "Unexpected refusal.")
+    else:
+        raise SystemExit("Incomplete compiled assets accepted.")
+
+
 def verify_runtime(tree, revision):
-    names = {m.name.removeprefix("rails/") for m in tree if m.isfile()}
+    sizes = {m.name.removeprefix("rails/"): m.size for m in tree if m.isfile()}
+    names = set(sizes)
     for directory in ("storage", "tmp", "tmp/pids", "log"):
         item = tree.getmember("rails/" + directory)
         check(item.isdir() and item.uid == item.gid == 1000, "Wrong writable directory.")
     for manifest in ("public/assets/.manifest.json", "public/vite/.vite/manifest.json"):
         check(manifest in names, "Missing assets.")
+    propshaft = json.load(tree.extractfile("rails/public/assets/.manifest.json"))
+    vite = json.load(tree.extractfile("rails/public/vite/.vite/manifest.json"))
+    verify_assets(propshaft, vite, sizes)
     sources = build["source_files"](revision)
     for path, mode in sources.items():
         item = tree.getmember("rails/" + path)
@@ -72,6 +138,7 @@ def verify_runtime(tree, revision):
         names.remove(path)
     check(all(p.startswith(("public/assets/", "public/vite/")) for p in names), "Unexpected runtime file.")
     print("PASS", len(sources), "committed files and", len(names), "generated public files")
+    print("PASS packaged files satisfy the Propshaft and Vite manifests")
 
 
 def refusals():
@@ -100,6 +167,7 @@ def main():
     parser.add_argument("second", type=Path)
     args = parser.parse_args()
     refusals()
+    asset_refusals()
     check(not args.first.samefile(args.second), "Supply two separate builds.")
     with args.first.open("rb") as first, args.second.open("rb") as second:
         check(hashlib.file_digest(first, "sha256").digest() == hashlib.file_digest(second, "sha256").digest(),

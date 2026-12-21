@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261221-06 — Verify compiled files referenced by each offline preview
+
+[Check both manifests against the packaged files](LOCAL_PREVIEW.md#check-the-compiled-files-before-opening-an-offline-preview). Independent builds matched. Repeat the local installation, guide and schedule checks with the recorded application image.
+
 ### WORK-20261221-05 — Clear optional email operations when the consent workspace changes
 
 [Check the two-workspace flow in both languages](ASSISTED_DRAFTS.md#change-workspaces-before-allowing-access). The preview returns to the requested base tools, and the member can choose submission and scheduling independently for the new workspace.

@@ -163,6 +163,25 @@ The helper verifies a private snapshot of the input. It retains the eight system
 
 Check the independent archive digest before loading. Use the [disposable installation check](#test-the-archive-on-a-disposable-docker-engine) with the corresponding source version. Test the upgrade separately. The new image does not modify the old tag or migrate a running instance.
 
+### Check the compiled files before opening an offline preview
+
+Follow [the two-build procedure](#rebuild-with-retained-linux-dependencies) and run `python3 test/rebuild-preview.py "$OUT/first.tar.gz" "$OUT/second.tar.gz"` from a checkout containing WORK-20261221-06. Use two independent builds from the same committed revision. Check the expected revision and archive digest separately before loading an image.
+
+The verifier now reads both asset manifests inside the packaged application layer. It requires the application entry, both layout stylesheets, a nonempty file for each listed asset and a manifest record for each static or dynamic import. If a check fails, keep the working instance paused and retain its original files. Repeat the build from the pinned inputs. Copying a script from a different release can leave the manifest pointing to a missing file.
+
+| Item | Linux amd64 check on 2026-12-21 UTC |
+|---|---|
+| Core revision | `88e660bb0816e5adadfd21f2e9104c9b4f5d5b26` |
+| Archive SHA-256 | `edfc7cab416f06ac609bc334ac3de777a88295a9f506197ec71e164c8c3212e6` |
+| Application image | `sha256:20edb0d1d7fe795d61983007128dc25043035cdf710fe7b6523a26391f798719` |
+| Proxy image | `sha256:5813f7eb9b94fac4970f9f576695fe1ed1d53d41586fd3eaa350caf7c4627d9c` |
+
+The original verifier accepted four synthetic layers that each omitted one output. The updated verifier refused all four. Regression checks also covered zero-byte files, missing import records and missing layout or application entries. Two independent builds matched byte for byte. Two reconstructed copies matched the same recorded digest and passed the updated verifier.
+
+Compared with [the earlier image](#check-cache-policy-with-an-approved-schedule), both layers contained 322 committed files and 23 generated files. The installer, proxy and first eight layers were identical. The three changed source files were the consent form, its translations and the workspace selection controller. The Vite manifest, entry script and source map changed with them.
+
+Run `./install.sh --check` in the extracted kit and use the [guide and schedule checks](#check-cache-policy-with-an-approved-schedule) with this application image ID. Preflight left no storage directory. The guide reopened in both languages. Under both dispatch holds the access list and guide prohibited storage, both withdrawal scopes were checked in each direction and a waiting claim remained distinct from an unconfirmed attempt. These checks used disconnected containers and local synthetic stores. They do not cover public HTTPS or real delivery.
+
 ### Check cache policy with an approved schedule
 
 [Rebuild the offline kit twice](#rebuild-with-retained-linux-dependencies). Check both archives and image IDs against the independent values below before loading the images into a local Docker engine. Extract the kit in a private directory and run `./install.sh --check`. From a source checkout containing WORK-20261221-04, set `APP_IMAGE_ID` to the full application image ID and run the following.
