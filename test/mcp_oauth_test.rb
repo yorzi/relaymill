@@ -136,11 +136,13 @@ class McpOauthTest < ActionDispatch::IntegrationTest
     assert_equal %w[schedule_broadcast suggest_email_draft workspace_summary], result(rpc("tools/list"))["tools"].pluck("name").sort
     get workspace_mcp_tokens_path(@editor.workspace)
     assert_select "li strong", text: /Suggest drafts$/
+    assert_equal "no-store", response.headers["Cache-Control"]
     assert_equal %w[suggest_email_draft schedule_broadcast], css_select("li .mcp-tools dt").map(&:text)
     @editor.update!(role: "viewer")
     get workspace_mcp_tokens_path(@editor.workspace)
     assert_select "li .mcp-tools dt", count: 0
     assert_select "li .mcp-tools summary", "Available tools (0)"
+    assert_equal "no-store", response.headers["Cache-Control"]
     @editor.update!(role: "editor")
     get workspace_mcp_tokens_path(@editor.workspace)
     assert_select "li strong", text: /only/, count: 0

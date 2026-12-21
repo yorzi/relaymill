@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261221-02 — Prevent HTTP storage of the MCP access list
+
+[Open access from the workspace and the restored guide](UPGRADE_DRILL.md#check-cache-control-on-the-access-page). The page now sends `no-store` for each account, including after role changes. Both browser paths passed in two languages. Token issuance and operation choices were unchanged.
+
 ### WORK-20261221-01 — Explain which language opens after a temporary guide switch
 
 [Check the notice and keyboard return](UPGRADE_DRILL.md#check-the-language-before-leaving-the-guide). Access checks and delivery reports still use the saved account language. The guide identifies it when the temporary choice differs.

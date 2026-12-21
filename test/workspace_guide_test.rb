@@ -201,6 +201,7 @@ class WorkspaceGuideTest < ActionDispatch::IntegrationTest
         report = css_select('#started-broadcasts a[href*="results=unconfirmed"]').first["href"]
         get access.split("#").first
         assert_select "html[lang=?] #restore-grants", account
+        assert_equal "no-store", response.headers["Cache-Control"]
         get css_select("#schedule-reminder a").sole["href"].split("#").first
         assert_select "main.workspace-guide[lang=?]", account
         assert_select "#guide-language", count: 0

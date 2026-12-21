@@ -329,6 +329,19 @@ The command compares all workspaces by row ID. It prints counts without addresse
 
 On 2026-12-20, `bundle exec ruby test/mcp_access_comparison_test.rb` passed 24 tests and 683 assertions. `bundle exec bin/rails test test/marketing_delivery_test.rb -i "/stopped_(consent_|suppression_)?review/"` passed three tests and 154 assertions on fresh test storage. With no delivery or withdrawal change, the withdrawal check alone returned 0 after a tracking revocation. Including consents returned 1. A later copy also exposed an address change, a new permission, a missing identity and a deletion. No provider call or cutover. The [full test run](#compare-started-email-before-switching) with SMTP qualification enabled passed 475 tests and 10,262 assertions with no skips. All five message verifier tests passed.
 
+### Check cache control on the access page
+
+The MCP access list shows the current member’s grants and available operations. Open it from the workspace, then follow the review link from the guide on a restored copy. Each successful GET should return `Cache-Control: no-store`. This applies to an empty list as well. Revocation and changes to the member’s role still require separate checks.
+
+On a disposable test copy with prepared databases, assets and Chromium, run the following checks.
+
+```sh
+bundle exec bin/rails test test/workspace_guide_test.rb test/identity_test.rb test/broadcast_approval_access_test.rb test/broadcast_approval_test.rb test/mcp_oauth_test.rb
+bundle exec bin/test-browser-s0 --restored-access
+```
+
+WORK-20261221-02 · 2026-12-21. The first checks on `cf27c56` found `max-age=0, private, must-revalidate` for the list. The page already opted out of Turbo snapshots. With HTTP storage disabled on the list too, 78 tests and 1616 assertions passed. Chromium verified all four responses from the workspace and the guide in English and Simplified Chinese, then followed the schedule reminder. The checks used synthetic accounts on loopback. Earlier images keep their original headers.
+
 ### Check the language before leaving the guide
 
 The guide can display a different language for one visit. Look under its title before following a review link. The access warning, return to schedules and delivery reports use the [saved account language](../../RE_ENTRY.md#change-the-workspace-language). To change that preference, go back to the workspace home page. The change applies across workspaces.

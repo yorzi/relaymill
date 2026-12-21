@@ -15,6 +15,14 @@ try {
     return route.abort()
   })
   const link = name => page.getByRole("link", { name, exact: true })
+  const openAccess = async target => {
+    const url = new URL(await target.getAttribute("href"), origin)
+    url.hash = ""
+    assert.equal(url.origin, origin)
+    const [response] = await Promise.all([page.waitForResponse(url.href), target.press("Enter")])
+    assert.equal(response.status(), 200)
+    assert.equal(await response.headerValue("cache-control"), "no-store")
+  }
   await page.goto(origin)
   await page.getByLabel("Email", { exact: true }).fill("operator@example.test")
   await page.getByLabel("Password", { exact: true }).fill(process.env.RELAYMILL_BROWSER_PASSWORD)
@@ -25,7 +33,7 @@ try {
     ["MCP 访问", "令牌权限", "在这里撤销令牌只对当前副本生效。", "已授权，当前不可用", "恢复副本"]
   ]) {
     if (title === "MCP 访问") await page.getByRole("button", { name: "简体中文", exact: true }).press("Enter")
-    await link(title).press("Enter")
+    await openAccess(link(title))
     await page.getByRole("heading", { name: title, exact: true }).waitFor()
     await page.locator(".restore-review").getByText(review, { exact: true }).waitFor()
     const access = page.getByLabel(label, { exact: true })
@@ -77,7 +85,7 @@ try {
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     }
     const other = locale === "en" ? "核对我的 MCP 访问权限" : "Review my MCP access"
-    await checks.getByRole("link", { name: other, exact: true }).press("Enter")
+    await openAccess(checks.getByRole("link", { name: other, exact: true }))
     await warning.waitFor()
     assert.equal(new URL(page.url()).hash, "#restore-grants")
     assert.equal(await page.locator("html").getAttribute("lang"), locale)
@@ -90,7 +98,7 @@ try {
     assert.equal(await language.count(), 0)
     assert(await accessLink.isVisible())
     console.log("PASS", locale, "temporary guide language identified the account language at 320, 360 and 1280 px")
-    console.log("PASS", locale, "restore guide linked back to the access warning and schedule reminder")
+    console.log("PASS", locale, "access responses used no-store from home and guide, then returned to schedules")
     await page.goto(origin)
     console.log("PASS", title, "restored grant unavailable, copy-only revocation and waiting schedule link at five widths")
   }

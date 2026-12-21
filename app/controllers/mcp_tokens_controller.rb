@@ -3,6 +3,7 @@ class McpTokensController < ApplicationController
   around_action :use_member_language
 
   def index
+    no_store
     @tokens = McpToken.active.where(membership: current_membership).preload(:membership, oauth_access_token: :application).order(id: :desc)
   end
 
