@@ -329,6 +329,21 @@ The command compares all workspaces by row ID. It prints counts without addresse
 
 On 2026-12-20, `bundle exec ruby test/mcp_access_comparison_test.rb` passed 24 tests and 683 assertions. `bundle exec bin/rails test test/marketing_delivery_test.rb -i "/stopped_(consent_|suppression_)?review/"` passed three tests and 154 assertions on fresh test storage. With no delivery or withdrawal change, the withdrawal check alone returned 0 after a tracking revocation. Including consents returned 1. A later copy also exposed an address change, a new permission, a missing identity and a deletion. No provider call or cutover. The [full test run](#compare-started-email-before-switching) with SMTP qualification enabled passed 475 tests and 10,262 assertions with no skips. All five message verifier tests passed.
 
+### Check the language before leaving the guide
+
+The guide can display a different language for one visit. Look under its title before following a review link. The access warning, return to schedules and delivery reports use the [saved account language](../../RE_ENTRY.md#change-the-workspace-language). To change that preference, go back to the workspace home page. The change applies across workspaces.
+
+On an isolated test copy with built assets, run the three exercises below. Use synthetic data and leave dispatch paused. From the restore guide, choose the other language. Check the note, follow the access link, then press Tab and Enter to return to the schedule list. The note should disappear. On an older page of paused broadcasts, switch languages and check both the page position and the language of the delivery report.
+
+```sh
+for mode in restored-access workspace-guide held-broadcasts
+do
+  bundle exec bin/test-browser-s0 "--$mode" || exit 1
+done
+```
+
+WORK-20261221-01 · FR-06-AC-01/02, FR-07-AC-02 and NFR-05 partial. Chromium on Linux checked both language directions at 320, 360 and 1280 px, the keyboard return path and both delivery filters. Switching the guide left the account preference unchanged. The focused Rails tests passed 78 tests and 1,612 assertions. Three SMTP tests errored in the first full run because the optional verifier dependencies were missing. After installing the locked dependencies, all five [verifier checks](SMTP_QUALIFICATION.md#check-synthetic-dkim-on-loopback-smtp) and three loopback SMTP checks passed. With test assets, fresh isolated storage and `RELAYMILL_TEST_SMTP_DKIM=1`, `bin/rails test --seed 26481` passed 482 tests and 10,522 assertions without skips. These results cover the source checkout. Previously built archives retain their original interface.
+
 ### Review access and outstanding work together
 
 After the [offline comparison](#compare-access-metadata-before-switching-copies), keep both dispatch and outbound connections blocked. Sign in to the isolated review copy with a fresh session. Open **Broadcast guide and help** (广播操作与帮助) in each workspace.

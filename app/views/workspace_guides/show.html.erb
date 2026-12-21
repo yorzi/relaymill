@@ -16,6 +16,9 @@
       workspace_guide_path(@workspace, **@pages, locale: alternate), lang: alternate, hreflang: alternate %>
   </header>
   <h1><%= t("guide.title") %></h1>
+  <% if current_user.locale != I18n.locale.to_s %>
+    <p id="guide-language"><%= t("guide.temporary_language") %></p>
+  <% end %>
   <p class="guide-role"><%= role %> · <%= review %></p>
   <section id="scheduled-broadcasts" tabindex="-1" class="<%= @paused ? "guide-warning" : "guide-status" %>">
     <h2><%= state %></h2>

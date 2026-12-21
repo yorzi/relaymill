@@ -143,9 +143,9 @@ Run `bin/rails test test/workspace_reviews_test.rb test/workspace_guide_test.rb 
 
 ### Change the workspace language
 
-On the workspace home page, choose **简体中文** or **English** beside **Sign out**. This saves the language for your account across workspaces, even before you join one. Check the workspace name, your role and your separate review permission before opening a task. To visit another workspace, use **Switch workspace** below the task links. Changing the language inside the broadcast guide affects only that visit. Some destinations still use English.
+On the workspace home page, choose **简体中文** or **English** beside **Sign out**. This saves the language for your account across workspaces, even before you join one. Check the workspace name, your role and your separate review permission before opening a task. To visit another workspace, use **Switch workspace** below the task links. Changing the language inside the broadcast guide affects only that visit. When it differs from your account language, a note below the title tells you which language to expect on access checks and delivery reports. Some destinations still use English.
 
-在工作区首页选择「退出登录」旁的「English」或「简体中文」，即可保存个人语言偏好。尚未加入工作区时也可设置。进入工作区后，请先核对名称、角色和审批权限。要进入其他工作区，请在任务列表下方选择「切换工作区」。在「广播操作与帮助」内切换语言只影响本次阅读。部分页面仍使用英文。
+在工作区首页选择「退出登录」旁的「English」或「简体中文」，即可保存个人语言偏好。尚未加入工作区时也可设置。进入工作区后，请先核对名称、角色和审批权限。要进入其他工作区，请在任务列表下方选择「切换工作区」。在「广播操作与帮助」内切换语言只影响本次阅读。如果所选语言与账号语言不同，标题下方会提示核对权限和查看投递报告时使用的语言。部分页面仍使用英文。
 
 Run `bin/rails test test/workspace_guide_test.rb test/identity_test.rb` against isolated test storage. After building the assets, run `bundle exec bin/test-browser-s0 --workspace-guide`, then repeat with `--first-broadcast` and `--contacts-zh`. The invited reviewer chooses Chinese by keyboard before the fixture grants membership. The author stays in English. Only the fixture assigns approval rights. The delivery request is intercepted locally.
 
@@ -296,6 +296,8 @@ bin/test-storage-s0
 bin/test-upgrade
 bundle exec bin/test-browser-s0
 ```
+
+If you set `RELAYMILL_TEST_SMTP_DKIM=1`, install the [separate offline verifier dependencies](docs/human/SMTP_QUALIFICATION.md#check-synthetic-dkim-on-loopback-smtp) in this checkout before running the Rails suite.
 
 On a relocated Ruby installation, verify the loaded JSON implementation before running approval tests. A standard library directory placed first in `RUBYLIB` can load JSON 2.18.3 even when Bundler selected 3.2.0. Correct the runtime load path if this check fails. Build Vite assets before running the browser-facing Rails tests. The test host does not build a missing manifest automatically.
 

@@ -3,6 +3,7 @@ en:
     start: Choose a workspace or create one below. If you expected an existing workspace, ask its administrator to check your membership.
     home: Back to workspace
     title: Broadcast guide and help
+    temporary_language: This guide is temporarily in English. Access checks and delivery reports use your account language, Simplified Chinese. You can change it on the workspace home page.
     roles:
       admin: Administrator
       editor: Editor
@@ -69,6 +70,7 @@ zh-CN:
     start: 请先选择已有工作区或在下方新建。如果找不到原有工作区，请联系管理员核对成员身份。
     home: 返回工作区
     title: 广播操作与帮助
+    temporary_language: 本次仅将指南切换为简体中文。核对权限和查看投递报告时会使用账号语言（英语）。你可以在工作区首页更改账号语言。
     roles:
       admin: 管理员
       editor: 编辑

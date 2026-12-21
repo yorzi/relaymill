@@ -186,6 +186,37 @@ class WorkspaceGuideTest < ActionDispatch::IntegrationTest
     assert_select "p", text: /Do not resend/
   end
 
+  test "a temporary guide language identifies the account language before reviewing access or mail" do
+    original = ENV["RELAYMILL_RESTORE_REVIEW"]
+    ENV["RELAYMILL_RESTORE_REVIEW"] = "1"
+    HeldBroadcasts.seed(@workspace, @user)
+    assert_no_difference [ "Delivery.count", "DeliveryAttempt.count", "SolidQueue::Job.count", "McpToken.count" ] do
+      { "en" => [ "zh-CN", /账号语言（英语）/ ], "zh-CN" => [ "en", /account language, Simplified Chinese/ ] }.each do |account, (temporary, hint)|
+        @user.update!(locale: account)
+        get @guide, params: { locale: temporary, message: "not-for-display" }
+        assert_response :success
+        assert_select "main[lang=?] #guide-language", temporary, text: hint
+        assert_no_match(/not-for-display/, response.body)
+        access = css_select("#restore-checks a").first["href"]
+        report = css_select('#started-broadcasts a[href*="results=unconfirmed"]').first["href"]
+        get access.split("#").first
+        assert_select "html[lang=?] #restore-grants", account
+        get css_select("#schedule-reminder a").sole["href"].split("#").first
+        assert_select "main.workspace-guide[lang=?]", account
+        assert_select "#guide-language", count: 0
+        get report.split("#").first
+        assert_select "#delivery-report[lang=?] details[open]", account
+        assert_equal account, @user.reload.locale
+        [ account, "unsupported", nil ].each do |locale|
+          get @guide, params: { locale: }
+          assert_select "#guide-language", count: 0
+        end
+      end
+    end
+  ensure
+    ENV["RELAYMILL_RESTORE_REVIEW"] = original
+  end
+
   test "viewer advice respects separate approval rights and editor instructions avoid admin actions" do
     ENV["RELAYMILL_PAUSE_DISPATCH"] = "0"
     @member.update!(role: "viewer", approver: true)

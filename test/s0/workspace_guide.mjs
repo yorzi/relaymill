@@ -30,6 +30,12 @@ try {
   const heading = name => page.getByRole("heading", { name, exact: true }).waitFor()
   const check = async (locale, help, note) => {
     await page.locator("html[lang='" + locale + "'] main.workspace-guide").waitFor()
+    const notice = page.locator("#guide-language")
+    if (locale === "zh-CN") {
+      assert.match(await notice.innerText(), /账号语言（英语）/)
+    } else {
+      assert.equal(await notice.count(), 0)
+    }
     const summary = page.getByText(help, { exact: true })
     await summary.press("Enter")
     const draft = page.locator("#guide-note")

@@ -27,6 +27,7 @@ try {
     await target.press("Enter")
     const report = page.locator("#delivery-report details[open]")
     await report.waitFor()
+    assert.equal(await page.locator("#delivery-report").getAttribute("lang"), "en")
     assert.equal(new URL(page.url()).searchParams.get("results"), results)
     assert.equal(new URL(page.url()).hash, "#delivery-report")
     assert.equal(await report.locator("article").count(), total)
@@ -48,6 +49,7 @@ try {
   await link("Latest delivery reports").waitFor()
   await link("简体中文").press("Enter")
   await started.getByText(/不要重发/).waitFor()
+  assert.match(await page.locator("#guide-language").innerText(), /账号语言（英语）/)
   const query = new URL(page.url()).search
   assert(new URLSearchParams(query).has("deliveries_before"))
   await checks.getByRole("link", { name: "核对广播投递" }).press("Enter")

@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261221-01 — Explain which language opens after a temporary guide switch
+
+[Check the notice and keyboard return](UPGRADE_DRILL.md#check-the-language-before-leaving-the-guide). Access checks and delivery reports still use the saved account language. The guide identifies it when the temporary choice differs.
+
 ### WORK-20261220-07 — Rebuild the offline kit and verify restored schedules and withdrawals
 
 [Run the disconnected checks and local restart](LOCAL_PREVIEW.md#check-restored-navigation-and-withdrawals-in-the-offline-image). The same scheduled broadcast remained visible under both holds. A tracking change alone left withdrawal scopes unchanged. The later topic withdrawal appeared once on each affected scope.
