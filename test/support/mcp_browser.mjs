@@ -3,7 +3,12 @@ import { readFileSync } from "node:fs"
 import { chromium } from "playwright"
 import { checkToolPreview } from "./mcp_tool_preview.mjs"
 
-async function reviewAccess(page, origin, role) {
+const tools = {
+  submit: ["preview_broadcast_approval", "request_broadcast_approval"],
+  schedule: ["schedule_broadcast"]
+}
+
+async function reviewAccess(page, origin, role, operation) {
   assert(["viewer", "editor"].includes(role))
   const open = async (name, methods, source) => {
     await page.getByRole("link", { name: "MCP access", exact: true }).press("Enter")
@@ -23,20 +28,23 @@ async function reviewAccess(page, origin, role) {
   await page.getByRole("button", { name: "Gallery", exact: true }).press("Enter")
   await page.getByRole("heading", { name: "Gallery", exact: true }).waitFor()
   const methods = ["workspace_summary"]
-  if (role === "editor") methods.push("suggest_email_draft", "preview_broadcast_approval", "request_broadcast_approval")
+  if (role === "editor") methods.push("suggest_email_draft", ...tools[operation])
   await open("Gallery", methods, /OAuth · Local Python SDK · Issued /)
   await checkToolPreview(page, "en", ["workspace_summary"])
   const choices = page.getByRole("checkbox")
   assert.equal(await choices.count(), role === "viewer" ? 0 : 2)
   if (role === "editor") {
     await page.getByLabel("Token access").selectOption("write")
-    await choices.first().press("Space")
+    const field = operation === "schedule" ? "broadcast_scheduling" : "broadcast_submission"
+    await page.locator(`input[name=${field}]`).press("Space")
     await checkToolPreview(page, "en", methods)
   }
   assert.equal(await page.locator("li bdi").innerText(), "Local Python SDK")
-  assert.equal(await page.locator("li .unavailable").count(), role === "viewer" ? 1 : 0)
-  assert.equal(await page.locator("li .granted").count(), role === "viewer" ? 0 : 1)
-  assert.equal(await page.locator("li .not-granted").count(), 1)
+  const operations = page.locator("li .mcp-operations")
+  assert.deepEqual(await operations.locator("dt").allInnerTexts(), ["Submit for review", "Schedule"])
+  const status = role === "viewer" ? "unavailable" : "granted"
+  assert.deepEqual(await operations.locator("dd").evaluateAll(items => items.map(item => item.className)),
+    operation === "schedule" ? ["not-granted", status] : [status, "not-granted"])
 }
 
 function checkCallback(origin, url) {
@@ -77,7 +85,8 @@ function launchOptions(origin, pins) {
 // screenshots or request diagnostics may include a consent URL or callback.
 let browser
 try {
-  const [origin, url, workspace, email, password, role, ...pins] = JSON.parse(readFileSync(0, "utf8"))
+  const [origin, url, workspace, email, password, role, operation, ...pins] = JSON.parse(readFileSync(0, "utf8"))
+  assert(["submit", "schedule"].includes(operation))
   const options = launchOptions(origin, pins)
   assert(role ? url === null : typeof url === "string")
   const receiver = role ? null : checkCallback(origin, url)
@@ -94,7 +103,7 @@ try {
   await page.getByLabel("Password").fill(password)
   await page.getByRole("button", { name: "Sign in" }).press("Enter")
   if (role) {
-    await reviewAccess(page, origin, role)
+    await reviewAccess(page, origin, role, operation)
   } else {
     await page.getByRole("heading", { name: "Review MCP access" }).waitFor()
     assert.equal(await page.locator("main code").innerText(), new URL(receiver).origin)
@@ -104,7 +113,6 @@ try {
     const submit = page.locator("input[name=broadcast_submission]")
     const schedule = page.locator("input[name=broadcast_scheduling]")
     const defaults = ["workspace_summary", "suggest_email_draft"]
-    const withSubmission = [...defaults, "preview_broadcast_approval", "request_broadcast_approval"]
     assert.equal(await page.getByRole("checkbox").count(), 2)
     assert.equal(await page.locator("input:checked").count(), 0)
     await checkToolPreview(page, "en", defaults)
@@ -114,16 +122,17 @@ try {
     await select.selectOption({ label: await studio.innerText() })
     await submit.press("Space")
     await schedule.press("Space")
-    await checkToolPreview(page, "en", [...withSubmission, "schedule_broadcast"])
+    await checkToolPreview(page, "en", [...defaults, ...tools.submit, ...tools.schedule])
     await select.selectOption({ label: "Gallery (ID " + workspace + ")" })
     assert(!await submit.isChecked() && !await schedule.isChecked())
     await checkToolPreview(page, "en", defaults)
     const notice = page.locator("#workspace-change")
     assert.match(await notice.innerText(), /choose them again/i)
-    await submit.press("Space")
+    await (operation === "schedule" ? schedule : submit).press("Space")
     assert.equal((await notice.innerText()).trim(), "")
-    await checkToolPreview(page, "en", withSubmission)
-    assert(await submit.isChecked() && !await schedule.isChecked())
+    await checkToolPreview(page, "en", [...defaults, ...tools[operation]])
+    assert.equal(await submit.isChecked(), operation === "submit")
+    assert.equal(await schedule.isChecked(), operation === "schedule")
     await page.getByRole("button", { name: "Allow for 15 minutes" }).press("Enter")
     await page.getByText("Returned", { exact: true }).waitFor()
   }

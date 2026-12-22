@@ -1,4 +1,4 @@
-"""Optional official MCP Python client for bin/test-mcp-host --python and --python-browser."""
+"""Optional official MCP Python client for the bin/test-mcp-host Python checks."""
 
 import asyncio
 import json
@@ -49,16 +49,18 @@ def packaged_tls(origin, callback, certificates):
 
 
 async def exercise(pipe):
-    origin, callback, selected, other, *certificates = json.loads(pipe.readline())
+    origin, callback, selected, other, operation, *certificates = json.loads(pipe.readline())
     verify = True
     if certificates:
         verify = packaged_tls(origin, callback, certificates)
     elif not re.fullmatch(r"http://127\.0\.0\.1:[0-9]+", origin):
         raise ValueError("Expected a loopback host")
     if callback:
+        assert operation is None
         await connect(pipe, origin, callback, selected, other)
         return
 
+    assert operation in ("submit", "schedule")
     # Keep the listener in the SDK process. A browser completes the redirect
     # on a second ephemeral loopback port without a callback bridge.
     returned = asyncio.get_running_loop().create_future()
@@ -85,10 +87,11 @@ async def exercise(pipe):
 
     async with await asyncio.start_server(accept, "127.0.0.1", 0, limit=8192) as server:
         port = server.sockets[0].getsockname()[1]
-        await connect(pipe, origin, f"http://127.0.0.1:{port}/return", selected, other, returned, verify=verify)
+        await connect(pipe, origin, f"http://127.0.0.1:{port}/return", selected, other, returned,
+                      operation=operation, verify=verify)
 
 
-async def connect(pipe, origin, callback, selected, other, returned=None, *, verify=True):
+async def connect(pipe, origin, callback, selected, other, returned=None, *, operation=None, verify=True):
     resource = origin + "/mcp"
 
     async def local_only(request):
@@ -132,7 +135,9 @@ async def connect(pipe, origin, callback, selected, other, returned=None, *, ver
                 tools = await session.list_tools()
                 defaults = ["suggest_email_draft", "workspace_summary"]
                 expected = defaults.copy()
-                if returned is not None:
+                if operation == "schedule":
+                    expected.append("schedule_broadcast")
+                elif operation == "submit":
                     expected.extend(["preview_broadcast_approval", "request_broadcast_approval"])
                 assert sorted(tool.name for tool in tools.tools) == sorted(expected)
                 counts = await session.call_tool("workspace_summary", {"workspace_id": selected})

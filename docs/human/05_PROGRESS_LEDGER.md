@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261222-04 — Verify scheduling alone in a native SDK session
+
+[Compare both choices through consent, role changes and revocation](ASSISTED_DRAFTS.md#check-scheduling-alone-in-one-sdk-session). Repeat [both choices in the packaged application](ASSISTED_DRAFTS.md#check-scheduling-through-the-packaged-proxy) with dispatch paused. The test never calls the scheduling tool.
+
 ### WORK-20261222-03 — Check the packaged access message after reopening the preview
 
 [Compare the two builds and repeat the access check](LOCAL_PREVIEW.md#check-the-connection-instructions-after-a-restart). The original operator could still sign in and the setup route remained closed.

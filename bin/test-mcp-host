@@ -5,11 +5,12 @@
 require "tmpdir"
 require "securerandom"
 
-abort "Usage: bin/test-mcp-host [--grants | --schedules | --concurrent | --team-browser | --python | --python-browser]" unless ARGV.empty? ||
-  (ARGV.one? && %w[--grants --schedules --concurrent --team-browser --python --python-browser].include?(ARGV.first))
+browser_choices = { "--python-browser" => :submit, "--python-browser-schedule" => :schedule }
+modes = %w[--grants --schedules --concurrent --team-browser --python] + browser_choices.keys
+abort "Usage: bin/test-mcp-host [#{modes.join(' | ')}]" unless ARGV.empty? || (ARGV.one? && modes.include?(ARGV.first))
 grants = ARGV.first == "--grants"
 schedules = ARGV.first == "--schedules"
-python_browser = ARGV.first == "--python-browser"
+python_browser = browser_choices[ARGV.first]
 python = python_browser || ARGV.first == "--python"
 team_browser = ARGV.first == "--team-browser"
 concurrent = %w[--concurrent --team-browser].include?(ARGV.shift)
@@ -152,10 +153,10 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
     elsif python
       phase = "Python SDK"
       require_relative "../test/support/mcp_python_fixture"
-      McpPythonFixture.exercise!(origin, callback, second, first, password:) do |url|
+      McpPythonFixture.exercise!(origin, callback, second, first, password:, operation: python_browser) do |url|
         if python_browser
           phase = "Chromium consent and Python callback"
-          McpPythonFixture.browser!(origin, second, password, url:)
+          McpPythonFixture.browser!(origin, second, password, url:, operation: python_browser)
         else
           consent.call(url)
           result
@@ -188,9 +189,13 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
       raise unless requests == [ [ "GET", 302 ], [ "GET", 200 ], [ "POST", 303 ] ]
       raise unless observed.count([ "POST", "/oauth/register", 201 ]) == 1 &&
         observed.count([ "POST", "/oauth/token", 200 ]) == 1
-      issued = McpToken.active.find_by!(membership: second)
-      raise unless issued.oauth_access_token.expires_in == 900
-      raise unless issued.broadcast_allowed?(:submit) && !issued.broadcast_allowed?(:schedule) && SolidQueue::Job.none?
+      issued = McpToken.active.where(membership: second).sole
+      raise unless issued.oauth_access_token.expires_in == 900 && SolidQueue::Job.none?
+      [ Doorkeeper::AccessGrant.sole, issued.oauth_access_token, issued ].each do |record|
+        raise unless record.membership_id == second.id && record.workspace_id == second.workspace_id &&
+          record.broadcast_submission? == (python_browser == :submit) &&
+          record.broadcast_scheduling? == (python_browser == :schedule)
+      end
     end
 
     server.stop(true)
@@ -216,6 +221,12 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
       phase = "isolated restoration review"
       require_relative "../test/support/mcp_restore_probe"
       McpRestoreProbe.verify!(dir, second.id)
+      if python_browser
+        retained = McpToken.active.sole
+        raise unless retained.membership_id == first.id && retained.read_allowed? && retained.write_allowed? &&
+          !retained.broadcast_allowed?(:submit) && !retained.broadcast_allowed?(:schedule)
+        raise unless Broadcast.none? && BroadcastApproval.none? && Delivery.none? && DeliveryAttempt.none? && SolidQueue::Job.none?
+      end
       TestLogAudit.verify!
       puts "PASS official SDK, two memberships, bearer and OAuth, exact tools, isolated suggestions and no approvals or sends"
     end

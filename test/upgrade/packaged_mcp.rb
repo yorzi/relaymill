@@ -34,7 +34,10 @@ class PackagedMcp
     @web, @proxy = web, proxy
   end
 
-  def run
+  def run(operation: :submit)
+    raise ArgumentError, "Choose one optional operation" unless %i[submit schedule].include?(operation)
+
+    @operation = operation
     @stage = "setup"
     @volume = docker("volume", "create", "--driver", "local", "--opt", "type=tmpfs",
       "--opt", "device=tmpfs", "--opt", "o=mode=1777")
@@ -63,7 +66,8 @@ class PackagedMcp
       cleanup
     end
     puts "PASS #{@platform} packaged discovery, registration, Chromium consent and direct SDK callback over loopback"
-    puts "PASS submission only in Gallery, one suggestion, live role changes and revocation with a separate personal grant"
+    choice = @operation == :schedule ? "scheduling" : "submission"
+    puts "PASS #{choice} only in Gallery, one suggestion, live role changes and revocation with a separate personal grant"
     puts "PASS dispatch paused, no approvals, jobs, attempts or deliveries"
   end
 
@@ -124,7 +128,7 @@ class PackagedMcp
       @commands.binmode
       @commands.write(payload)
       @password = SecureRandom.hex(24)
-      @commands.puts JSON.generate([ EMAIL, @password ])
+      @commands.puts JSON.generate([ EMAIL, @password, @operation ])
       @members = JSON.parse(receive(@events, seconds: 180))
       raise unless @members.is_a?(Array) && @members.uniq.size == 2 && @members.size == 2 &&
         @members.all? { |id| id.is_a?(Integer) && id.positive? }
@@ -174,9 +178,9 @@ class PackagedMcp
     end
 
     def run_client
-      McpLocalClient.with_sdk(@origin, nil, *@members, ca: @ca) do |client, url|
+      McpLocalClient.with_sdk(@origin, nil, *@members, ca: @ca, operation: @operation) do |client, url|
         @stage = "consent"
-        McpLocalClient.browser!(@origin, @members.first, EMAIL, @password, url:, pin: @pin)
+        McpLocalClient.browser!(@origin, @members.first, EMAIL, @password, url:, pin: @pin, operation: @operation)
         @stage = "exchange"
         raise unless receive(client) == "ready"
 
@@ -186,7 +190,7 @@ class PackagedMcp
           raise unless receive(@events) == role
           client.puts role
           raise unless receive(client) == role
-          McpLocalClient.browser!(@origin, @members.first, EMAIL, @password, role:, pin: @pin)
+          McpLocalClient.browser!(@origin, @members.first, EMAIL, @password, role:, pin: @pin, operation: @operation)
         end
       end
     end
@@ -208,6 +212,9 @@ class PackagedMcp
 end
 
 if $PROGRAM_NAME == __FILE__
-  abort "Usage: ruby test/upgrade/packaged_mcp.rb CORE_IMAGE_ID PROXY_IMAGE_ID" unless ARGV.size == 2
-  PackagedMcp.new(*ARGV).run
+  operation = ARGV.first == "--schedule" ? :schedule : :submit
+  ARGV.shift if operation == :schedule
+  abort "Usage: ruby test/upgrade/packaged_mcp.rb [--schedule] CORE_IMAGE_ID PROXY_IMAGE_ID" unless
+    ARGV.size == 2 && ARGV.uniq.size == 2 && ARGV.all? { |id| id.match?(/\Asha256:[a-f0-9]{64}\z/) }
+  PackagedMcp.new(*ARGV).run(operation:)
 end

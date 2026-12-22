@@ -7,12 +7,19 @@ STDERR.reopen(File::NULL, "w")
 control = IO.for_fd(3, "w")
 control.sync = true
 
-def check_role(member, role)
+def check_choice(record, operation)
+  raise unless record.broadcast_submission? == (operation == "submit") &&
+    record.broadcast_scheduling? == (operation == "schedule")
+end
+
+def check_role(member, role, operation)
   grant = McpToken.active.where(membership: member).sole
+  check_choice(grant, operation)
   editor = role == "editor"
   raise unless grant.oauth_access_token_id && grant.membership.role == role && grant.read_allowed? &&
     grant.workspace_id == member.workspace_id && grant.user_id == member.user_id &&
-    grant.write_allowed? == editor && grant.broadcast_allowed?(:submit) == editor && !grant.broadcast_allowed?(:schedule)
+    grant.write_allowed? == editor && grant.broadcast_allowed?(:submit) == (editor && operation == "submit") &&
+    grant.broadcast_allowed?(:schedule) == (editor && operation == "schedule")
   grant
 end
 
@@ -25,7 +32,7 @@ def check_protocol(requests)
     [ "GET", "/oauth/authorize", 200 ], [ "POST", "/oauth/authorize", 303 ], [ "POST", "/oauth/token", 200 ] ]
 end
 
-def check_exchange(origin, member, grant)
+def check_exchange(origin, member, grant, operation)
   client = Doorkeeper::Application.sole
   code = Doorkeeper::AccessGrant.sole
   access = Doorkeeper::AccessToken.sole
@@ -33,13 +40,14 @@ def check_exchange(origin, member, grant)
   raise unless code.revoked? && code.code_challenge_method == "S256" && code.redirect_uri == client.redirect_uri
   raise unless access.expires_in == 900 && access.accessible? && access == grant.oauth_access_token
   [ code, access ].each do |record|
+    check_choice(record, operation)
     raise unless record.application_id == client.id && record.resource_owner_id == member.user_id &&
       record.membership_id == member.id && record.workspace_id == member.workspace_id &&
-      record.resource == "#{origin}/mcp" && record.broadcast_submission? && !record.broadcast_scheduling?
+      record.resource == "#{origin}/mcp"
   end
   proposal = DraftProposal.sole
   raise unless proposal.membership == member && proposal.workspace_id == member.workspace_id &&
-    proposal.mcp_token == grant && proposal.source == "mcp" && proposal.request_id == "winter"
+    proposal.mcp_token == grant && proposal.source == "mcp" && proposal.request_id == "winter" && !proposal.confirmed_at
 end
 
 begin
@@ -70,12 +78,14 @@ begin
   raise unless STDIN.stat.pipe? || STDIN.stat.socket?
   line = STDIN.gets(256)
   raise unless line&.end_with?("\n")
-  pair = JSON.parse(line)
-  raise unless pair.is_a?(Array) && pair.length == 2 && pair.first == "studio@example.test" &&
-    pair.last.is_a?(String) && pair.last.match?(/\A[a-f0-9]{48}\z/)
+  settings = JSON.parse(line)
+  raise unless settings.is_a?(Array) && settings.length == 3
+  email, password, operation = settings
+  raise unless email == "studio@example.test" && password.is_a?(String) && password.match?(/\A[a-f0-9]{48}\z/) &&
+    %w[submit schedule].include?(operation)
   InstanceBootstrap.claim!(token: InstanceBootstrap.issue!, email_address: "operator@example.test",
     password: SecureRandom.hex(24), workspace_name: "Studio")
-  user = User.create!(email_address: pair.first, password: pair.last)
+  user = User.create!(email_address: email, password:)
   studio = Workspace.sole.memberships.create!(user:, role: "editor")
   gallery = Workspace.create!(name: "Gallery").memberships.create!(user:, role: "editor")
   raise if [ studio, gallery ].any? { |member| member.workspace_id == member.id }
@@ -100,11 +110,11 @@ begin
 
     phase = "consent"
     raise unless STDIN.gets(16) == "viewer\n"
-    grant = check_role(gallery, "editor")
+    grant = check_role(gallery, "editor", operation)
     %w[viewer editor].zip(%w[editor finish]).each do |role, command|
       phase = role
       gallery.update!(role:)
-      raise unless check_role(gallery, role) == grant
+      raise unless check_role(gallery, role, operation) == grant
       offset = requests.length
       control.puts role
       raise unless STDIN.gets(16) == "#{command}\n"
@@ -121,11 +131,13 @@ begin
 
   phase = "exchange"
   check_protocol(requests)
-  check_exchange(origin, gallery, grant)
+  check_exchange(origin, gallery, grant, operation)
   phase = "revocation"
   grant.revoke!
   raise unless grant.reload.revoked_at && grant.oauth_access_token.revoked? && McpToken.count == 2 &&
     McpToken.active.sole == original && McpToken.authenticate(personal) == original && original.membership == studio
+  raise unless original.reload.read_allowed? && original.write_allowed? &&
+    !original.broadcast_allowed?(:submit) && !original.broadcast_allowed?(:schedule)
   raise unless Broadcasts.dispatch_paused? && Broadcast.none? && BroadcastApproval.none? &&
     Delivery.none? && DeliveryAttempt.none? && SolidQueue::Job.none?
   control.puts "ok"

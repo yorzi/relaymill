@@ -258,6 +258,19 @@ The check creates a fresh database, keys and socket in memory. The application h
 
 WORK-20261222-01 passed twice on Linux amd64 using the application from `88e660bb0816` and its original proxy. The source checks `bundle exec bin/test-mcp-host --python` and `bundle exec bin/test-mcp-host --python-browser` also passed with the shared client. This exercise uses a test process inside the image and an official Python SDK. Independent desktop clients and production endpoints remain unverified.
 
+### Check scheduling through the packaged proxy
+
+Use the [same local proxy and browser setup](#complete-one-sdk-callback-through-the-packaged-proxy). Start each command with fresh test storage. Use all test files from this checkout together. The client and the in-image server exchange the requested choice through a private pipe.
+
+```sh
+ruby test/upgrade/packaged_mcp.rb "$web" "$proxy"
+ruby test/upgrade/packaged_mcp.rb --schedule "$web" "$proxy"
+```
+
+The first command checks submission alone. The second checks [scheduling alone](#check-scheduling-alone-in-one-sdk-session). Require one registration and exchange per run. Compare the selected operation on the code, OAuth grant and local record. Verify the same operation returns after the role change and the other operation stays unavailable. The SDK only reads counts and suggests a draft. Keep the application disconnected and dispatch paused.
+
+WORK-20261222-04 used the Linux amd64 application from `f97d993148da` and its matching proxy. Two submission-only runs with the earlier test checkout `bc5f62f0809a` passed. Both commands above passed with the updated test files on the same image. Each run left one unconfirmed suggestion in the chosen workspace. The personal grant survived application revocation. No approval, job, attempt or delivery was created. Temporary containers, socket volumes and networks were removed. This checks the packaged application with the Python SDK and Chromium on loopback.
+
 ### Check native OAuth with the host tools
 
 The protected resource is the exact issuer plus `/mcp`. Its bearer challenge links to `/.well-known/oauth-protected-resource/mcp`. Follow the advertised authorization server to `/.well-known/oauth-authorization-server`. Both documents require the configured origin. Keep the origin unset on other installations. The test profile accepts an IPv4 loopback client with no client secret. No third-party desktop integration or managed redirect service has been qualified.
@@ -295,6 +308,16 @@ Use the [Python client environment](#check-a-second-sdk-with-native-oauth) with 
 On 2026-12-17 three fresh Linux amd64 runs passed using Python 3.12.14 and MCP 1.29.0. The Rails log check covered four generated values in three categories each time. The in-process Python check, Ruby SDK, scheduling and concurrent checks also passed. This verifies a native SDK using Chromium. Third-party desktop applications and a deployed issuer still need separate checks.
 
 WORK-20261221-08 repeated this check on 2026-12-21 with the same SDK and Python versions. The earlier application passed when the browser went straight to Gallery. It kept both Studio selections after a switch and failed the new check. Three fresh runs with the updated application passed through discovery, a single registration and exchange, the direct callback, role changes and the isolated restoration check. Each log check covered four synthetic values in three categories. The separate in-process Python flow still listed only the two default tools. This check uses the source checkout. The [offline image check](#verify-workspace-choices-in-the-offline-image) uses separate boots.
+
+### Check scheduling alone in one SDK session
+
+Use the same [test host, Chromium and Python SDK](#follow-an-sdk-redirect-through-chromium) with empty storage. Run `bundle exec bin/test-mcp-host --python-browser-schedule` twice. Start a fresh process for each run. Repeat with `--python-browser` to check submission alone.
+
+Choose both operations in Studio, switch to Gallery and confirm both checkboxes clear. Choose only scheduling in Gallery. Compare the preview, the authorization code record, the 15-minute access grant and the local record for that membership. The SDK should list `workspace_summary`, `suggest_email_draft` and `schedule_broadcast`. Neither submission tool should appear. Use only counts and synthetic suggestions. Do not schedule a message.
+
+Keep the same session open through the [two role changes](#follow-a-role-change-in-the-same-sdk-session). As a viewer, check that scheduling is temporarily unavailable and submission remains ungranted. The access page should show counts alone. The SDK still advertises its two default names for compatibility. After restoring the editor role, check the three original tools. Revoke the Gallery application. The personal Studio grant should still allow counts and suggestions without either optional permission. Compare the stopped copy before and after that revocation.
+
+WORK-20261222-04 passed on 2026-12-22 in Cloud on Linux amd64. The earlier CLI rejected the new flag before boot. Two scheduling-only runs and one submission-only run passed with Chromium and Python MCP 1.29.0. Each used a single registration and exchange, checked four synthetic log values in three categories and left no approvals, broadcasts, attempts, jobs or deliveries. The Python and Ruby defaults and all twelve grant combinations also passed. The first Rails run inherited a global dispatch pause that hid the form in two material-source tests. With the suite controlling its own holds and external requests intercepted, all 91 MCP, draft and log checks passed with 2,493 assertions. The browser checks kept dispatch paused throughout. See [the packaged check](#check-scheduling-through-the-packaged-proxy) for the application image. Independent desktop applications remain unverified.
 
 ### Follow a role change in the same SDK session
 
