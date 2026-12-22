@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S0/S1 · FR-06-AC-01/02 and NFR-05 partial · packaged instructions | [Open the access page before and after a restart](../human/LOCAL_PREVIEW.md#check-the-connection-instructions-after-a-restart). | WORK-20261222-03. Two identical builds and both visits passed with OAuth off and dispatch paused. |
 | S0/S1 · FR-06-AC-01/02 and NFR-05 partial · connection instructions | [Check sign-in availability against discovery](../human/ASSISTED_DRAFTS.md#check-the-connection-instructions). | WORK-20261222-02. The page omitted the message before the change. Both languages passed with the issuer unset, matched, mismatched and during restore review. |
 | S0/S1 · FR-06-AC-01/02 and NFR-05 partial · continuous callback | [Run one authorization through the packaged proxy](../human/ASSISTED_DRAFTS.md#complete-one-sdk-callback-through-the-packaged-proxy). | WORK-20261222-01. Two loopback HTTPS runs kept one registration, direct Chromium callback, S256 exchange and linked revocation per run. No dispatch or independent desktop client. |
 | S0/S1 · FR-06-AC-01/02 and NFR-05 partial · offline consent fixture | [Repeat both image checks](../human/ASSISTED_DRAFTS.md#verify-workspace-choices-in-the-offline-image) with setup separate from the assertions. | WORK-20261221-09. The earlier image retained the selections. The updated image passed both language paths, workspace checks and revocations with dispatch paused. |

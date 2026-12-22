@@ -163,6 +163,22 @@ The helper verifies a private snapshot of the input. It retains the eight system
 
 Check the independent archive digest before loading. Use the [disposable installation check](#test-the-archive-on-a-disposable-docker-engine) with the corresponding source version. Test the upgrade separately. The new image does not modify the old tag or migrate a running instance.
 
+### Check the connection instructions after a restart
+
+[Rebuild the kit twice](#rebuild-with-retained-linux-dependencies) on Linux amd64 and [verify the two archives](#check-the-compiled-files-before-opening-an-offline-preview). The following values identify the build checked on 2026-12-22 UTC.
+
+| Item | Value |
+|---|---|
+| Core revision | `f97d993148dae51131a01210ae48f5f78c4dd313` |
+| Archive SHA-256 | `8bf3ec455f00669f4597032a3c9018a447bb647d5003e5ffc1271fa1c73bcc0b` |
+| Application image | `sha256:a73f64bd1e148b87150cf56368abcc62499b8d5874f42b0934356882559cf735` |
+| Proxy image | `sha256:5813f7eb9b94fac4970f9f576695fe1ed1d53d41586fd3eaa350caf7c4627d9c` |
+
+1. Use a disposable extraction with its own data and a free loopback port. Leave dispatch paused and OAuth disabled. Sign in with a synthetic operator and check the [connection instructions](ASSISTED_DRAFTS.md#choose-how-to-connect) in **MCP access**. The page should explain that OAuth is off. No personal token is required for this check.
+2. Save a synthetic contact. Stop and reopen the same directory on the same port. Sign in again, check the contact, confirm that setup has closed and repeat the access check. Stop the preview.
+
+WORK-20261222-03 passed both visits on loopback HTTPS. The two archives matched byte for byte. The verifier checked 322 committed files and 23 generated files. Compared with [the previous build](#check-the-compiled-files-before-opening-an-offline-preview), only the access helper, token page and translations changed in the application layer. Installer files, the proxy, eight dependency layers and the Vite and Propshaft outputs matched. This check covers the disabled state. It does not certify a production identity provider or desktop client.
+
 ### Check the compiled files before opening an offline preview
 
 Follow [the two-build procedure](#rebuild-with-retained-linux-dependencies) and run `python3 test/rebuild-preview.py "$OUT/first.tar.gz" "$OUT/second.tar.gz"` from a checkout containing WORK-20261221-06. Use two independent builds from the same committed revision. Check the expected revision and archive digest separately before loading an image.

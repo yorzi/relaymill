@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261222-03 — Check the packaged access message after reopening the preview
+
+[Compare the two builds and repeat the access check](LOCAL_PREVIEW.md#check-the-connection-instructions-after-a-restart). The original operator could still sign in and the setup route remained closed.
+
 ### WORK-20261222-02 — Explain when to start OAuth or use a personal token
 
 [Choose the connection method](ASSISTED_DRAFTS.md#choose-how-to-connect) in the selected workspace. [Compare both languages with discovery and restore review](ASSISTED_DRAFTS.md#check-the-connection-instructions). Existing permissions and issuer settings are unchanged.
