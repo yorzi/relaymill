@@ -46,6 +46,7 @@ try {
     assert.equal(await page.locator(".mcp-operations").getByText(grant, { exact: true }).count(), 2)
     assert.equal(await access.inputValue(), "read")
     const locale = title === "MCP access" ? "en" : "zh-CN"
+    assert.equal(await page.locator("#mcp-native-access").count(), 0)
     const warning = page.locator("#restore-grants")
     assert(await warning.isVisible())
     assert.match(await warning.innerText(), locale === "en"

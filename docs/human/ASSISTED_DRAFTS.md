@@ -16,6 +16,19 @@ Read the groups and values. **Discard suggestion** keeps the current draft. **Us
 
 Run `bin/rails test test/segment_suggestion_test.rb test/segment_test.rb test/post_send_review_test.rb test/draft_proposals_test.rb`, then `bin/test-browser-s0 --segment-ai` and `bin/test-browser-s0 --segment-ai-zh` after building the test assets. The fixtures intercept both model providers and use synthetic records. This checks the request boundary, validation and review flow. Live interpretation quality, streaming and additional MCP tools are outside these checks.
 
+## Choose how to connect
+
+Open **MCP access** in the intended workspace. Check the workspace ID and the sign-in instructions before creating a token.
+
+| What the page says | What to do |
+|---|---|
+| OAuth is available | In a compatible app, [start the connection](#review-a-native-app-request), check its name and local callback address, and choose the workspace and permissions. Access lasts 15 minutes. Skip personal token creation. |
+| OAuth is off on this instance | If your app accepts a personal token, [create one for this workspace](#start-with-an-agent). It expires after 30 days. |
+| OAuth is unavailable at this address | Ask the operator for the correct address before starting a new authorization. You may still see existing grants. |
+| Restore review | [Check the restored copy](#review-mcp-access-on-a-restored-copy). OAuth is suspended and changes here affect only this copy. |
+
+A dispatch pause by itself leaves OAuth settings unchanged. The message describes whether the app can start authorization here. It does not test the client or the network.
+
 ## Start with an agent
 
 1. Update the locked bundle and run `bin/rails db:prepare`. Sign in, select the intended workspace, then open **MCP access**. Note the displayed workspace ID.
@@ -45,6 +58,12 @@ An administrator can select an OpenAI or Anthropic preset under **Model settings
 Only the originating member sees their pending suggestions. Review dates, names, claims and template fields. **Discard** closes a suggestion. **Save as draft** creates a broadcast once, records the member and confirmation time, and opens the editor. The new draft has no sender, audience, approval or schedule. Select these separately and follow the [approval flow](../../RE_ENTRY.md#schedule-an-approved-contact-broadcast). A revoked or expired writing token can no longer confirm a pending suggestion.
 
 ## Reproduce the checks
+
+### Check the connection instructions
+
+With the test assets built and the optional issuer unset, run `bundle exec bin/test-browser-s0` with `--assistant`, `--mcp-consent` and `--restored-access` separately. Compare the personal token instructions, active OAuth prompt and restore warning. Run the OAuth integration test in an isolated test database to compare each hint with protected resource discovery. No configured address should appear in the hint.
+
+WORK-20261222-02 reproduced a missing message before the change. The focused check passed 84 assertions across English and Chinese, including a different origin and a trailing slash. The six related suites passed 73 tests and 2,017 assertions. Chromium checked the disabled message in both languages, the active prompt during a Chinese consent flow and both restore warnings. These are source checks. Earlier images retain their original instructions.
 
 ### Review access in the workspace language
 

@@ -1,6 +1,9 @@
 en:
   mcp_access:
     connection: "Use a personal bearer token to connect your agent to %{endpoint}. The token works only in this workspace (ID %{id}) and expires in 30 days."
+    native_disabled: "OAuth is off on this instance. Use a personal token if your app supports one."
+    native_unavailable: "OAuth is unavailable at this address. Ask the instance operator for the correct address."
+    native_available: "For OAuth, start in a compatible app. Check its name and local callback address, then choose a workspace and review the permissions. Access lasts 15 minutes. You don’t need a personal token."
     limits: "Agents can read counts. With permission, they can also suggest drafts for you to review. Only you can save those suggestions as drafts. Agents cannot approve messages. Scheduled broadcasts can be sent by the worker."
     restore_limits: "Personal tokens can read counts and, with permission, suggest drafts. Native app access (OAuth) is unavailable during restore review. Agents cannot submit broadcasts for review or schedule them on this copy. Revoking a token here affects only this copy. To remove access on the original instance, revoke the token there."
     access: Token access
@@ -49,6 +52,9 @@ en:
 zh-CN:
   mcp_access:
     connection: "使用个人令牌将智能体连接到 %{endpoint}。令牌仅适用于当前工作区（ID %{id}），30 天后到期。"
+    native_disabled: 此实例未启用 OAuth。如果应用支持个人令牌，可以在下方创建。
+    native_unavailable: 当前地址无法使用 OAuth。请向实例管理员核对接入地址。
+    native_available: 使用 OAuth 时，请从兼容的应用发起连接。核对应用名和本机回调地址，再选择工作区并确认权限。授权有效期为 15 分钟，无需创建个人令牌。
     limits: 智能体可以查看数量。授权后还可以提出草稿建议，由你审核并保存为草稿。智能体不能审批或发送即时消息。已排期的广播可由后台任务投递。
     restore_limits: 个人令牌可以查看数量，授权后还可以提出草稿建议。恢复复核期间，原生应用授权（OAuth）不可用。在恢复副本中，智能体不能提审或排期。在这里撤销令牌只对当前副本生效。如需撤销原实例的访问权限，请在原实例上操作。
     access: 令牌权限

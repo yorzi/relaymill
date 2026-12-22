@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261222-02 — Explain when to start OAuth or use a personal token
+
+[Choose the connection method](ASSISTED_DRAFTS.md#choose-how-to-connect) in the selected workspace. [Compare both languages with discovery and restore review](ASSISTED_DRAFTS.md#check-the-connection-instructions). Existing permissions and issuer settings are unchanged.
+
 ### WORK-20261222-01 — Follow the same SDK authorization through the packaged proxy
 
 [Run the Python client and Chromium against the paired images](ASSISTED_DRAFTS.md#complete-one-sdk-callback-through-the-packaged-proxy). The selected workspace, permitted tools, role changes and revocation were checked in one disposable boot.

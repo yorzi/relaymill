@@ -207,6 +207,7 @@ try {
   await page.goto(origin)
   await page.getByRole("link", { name: "MCP 访问" }).press("Enter")
   await page.getByText("Studio Desktop · 本地工作台").waitFor()
+  assert.match(await page.locator("#mcp-native-access").innerText(), /本机回调地址.*15 分钟.*无需创建个人令牌/)
   await page.locator("li .mcp-operations").getByText(/提交给人工审批/).waitFor()
   assert.equal(await page.locator("li").getByText(/广播排期/).count(), 0)
   await page.getByText("可调用的工具（4）", { exact: true }).press("Enter")

@@ -58,6 +58,8 @@ try {
     assert.equal(await page.getByLabel(label).inputValue(), "read")
     assert.deepEqual(await personalTimes(page.locator("li"), locale), times)
     assert.equal(await page.locator("main code").count(), 0)
+    const hint = await page.locator("#mcp-native-access").innerText()
+    assert.match(hint, locale === "en" ? /OAuth is off on this instance/ : /此实例未启用 OAuth/)
     await expandTools(page.locator("li"), locale, scheduling)
     for (const width of [320, 768, 1280]) {
       await page.setViewportSize({ width, height: 844 })

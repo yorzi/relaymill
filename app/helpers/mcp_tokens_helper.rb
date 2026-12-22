@@ -1,4 +1,10 @@
 module McpTokensHelper
+  def native_mcp_access_hint
+    return t("mcp_access.native_disabled") if ENV["RELAYMILL_MCP_ORIGIN"].blank?
+
+    t(McpOauth.issuer(request) ? "mcp_access.native_available" : "mcp_access.native_unavailable")
+  end
+
   # Discovery keeps the original pair of tools for compatibility, even
   # when the token only has one of the corresponding scopes.
   def callable_mcp_tools(token)

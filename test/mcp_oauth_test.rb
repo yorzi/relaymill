@@ -15,6 +15,46 @@ class McpOauthTest < ActionDispatch::IntegrationTest
       body_markdown: "Winter workshop" }
   end
 
+  test "the access page offers native sign-in only at the configured address outside restore review" do
+    review = ENV.delete("RELAYMILL_RESTORE_REVIEW")
+    pause = ENV["RELAYMILL_PAUSE_DISPATCH"]
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = "1"
+    path = workspace_mcp_tokens_path(@editor.workspace)
+    other = "https://other.example.test"
+    assert_no_difference [ "McpToken.count", "Doorkeeper::Application.count", "Doorkeeper::AccessGrant.count" ] do
+      %w[en zh-CN].each do |locale|
+        @user.update!(locale:)
+        @editor.update!(role: "viewer") if locale == "zh-CN"
+        { ISSUER => :native_available, nil => :native_disabled, other => :native_unavailable,
+          "#{ISSUER}/" => :native_unavailable }.each do |origin, key|
+          ENV["RELAYMILL_MCP_ORIGIN"] = origin
+          get path
+          assert_response :ok
+          assert_includes response.headers["Cache-Control"], "no-store"
+          assert_select "#mcp-native-access", text: I18n.t!("mcp_access.#{key}", locale:), count: 1
+          assert_select "form[action=?] select[name=access]", path, count: 1
+          refute_includes response.body, other
+          get "/.well-known/oauth-protected-resource/mcp"
+          assert_response(origin == ISSUER ? :ok : :not_found)
+        end
+
+        ENV["RELAYMILL_MCP_ORIGIN"] = ISSUER
+        ENV["RELAYMILL_RESTORE_REVIEW"] = "1"
+        get path
+        assert_response :ok
+        assert_select "#mcp-native-access", count: 0
+        assert_select "#access-limits", text: I18n.t!("mcp_access.restore_limits", locale:)
+        assert_select "#restore-grants", count: 1
+        get "/.well-known/oauth-protected-resource/mcp"
+        assert_response :not_found
+        ENV.delete("RELAYMILL_RESTORE_REVIEW")
+      end
+    end
+  ensure
+    ENV["RELAYMILL_RESTORE_REVIEW"] = review
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = pause
+  end
+
   test "the MCP challenge discovers only the configured issuer, S256 and native endpoints" do
     reply = rpc("tools/list")
     assert_equal 401, reply.status

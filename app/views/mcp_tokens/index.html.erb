@@ -13,6 +13,9 @@
   <% end %>
   <p><%= t("mcp_access.connection", endpoint: "/mcp", id: @workspace.id) %></p>
   <% reviewing = ENV["RELAYMILL_RESTORE_REVIEW"] == "1" %>
+  <% unless reviewing %>
+    <p id="mcp-native-access" class="profile-context"><%= native_mcp_access_hint %></p>
+  <% end %>
   <p id="access-limits" class="profile-impact"><%= t(reviewing ? "mcp_access.restore_limits" : "mcp_access.limits") %></p>
   <%= form_with url: workspace_mcp_tokens_path(@workspace), data: { turbo: false, controller: "mcp-access", action: "change->mcp-access#sync pageshow@window->mcp-access#sync" } do |f| %>
     <% options = [[t("mcp_access.read"), "read"]] %>
