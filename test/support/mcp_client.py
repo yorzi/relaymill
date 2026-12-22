@@ -5,6 +5,7 @@ import json
 import logging
 import re
 import socket
+import ssl
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
@@ -31,9 +32,28 @@ class MemoryStore:
         self.client = client_info
 
 
+def packaged_tls(origin, callback, certificates):
+    # Add the preview CA to a new verifying context. The runtime may already
+    # trust platform roots. The SDK still owns the IPv4 callback listener.
+    match = re.fullmatch(r"https://localhost:([1-9][0-9]{3,4})", origin)
+    if not match or not 1024 <= int(match[1]) <= 65535 or callback is not None or len(certificates) != 1:
+        raise ValueError("Expected a local HTTPS issuer and a direct callback")
+    pem = certificates[0]
+    if not isinstance(pem, str) or not re.fullmatch(
+        r"-----BEGIN CERTIFICATE-----\r?\n[A-Za-z0-9+/=\r\n]+\r?\n-----END CERTIFICATE-----(?:\r?\n)?", pem
+    ):
+        raise ValueError("Expected one temporary certificate")
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.load_verify_locations(cadata=pem)
+    return context
+
+
 async def exercise(pipe):
-    origin, callback, selected, other = json.loads(pipe.readline())
-    if not re.fullmatch(r"http://127\.0\.0\.1:[0-9]+", origin):
+    origin, callback, selected, other, *certificates = json.loads(pipe.readline())
+    verify = True
+    if certificates:
+        verify = packaged_tls(origin, callback, certificates)
+    elif not re.fullmatch(r"http://127\.0\.0\.1:[0-9]+", origin):
         raise ValueError("Expected a loopback host")
     if callback:
         await connect(pipe, origin, callback, selected, other)
@@ -65,10 +85,10 @@ async def exercise(pipe):
 
     async with await asyncio.start_server(accept, "127.0.0.1", 0, limit=8192) as server:
         port = server.sockets[0].getsockname()[1]
-        await connect(pipe, origin, f"http://127.0.0.1:{port}/return", selected, other, returned)
+        await connect(pipe, origin, f"http://127.0.0.1:{port}/return", selected, other, returned, verify=verify)
 
 
-async def connect(pipe, origin, callback, selected, other, returned=None):
+async def connect(pipe, origin, callback, selected, other, returned=None, *, verify=True):
     resource = origin + "/mcp"
 
     async def local_only(request):
@@ -102,7 +122,7 @@ async def connect(pipe, origin, callback, selected, other, returned=None):
     store = MemoryStore()
     auth = OAuthClientProvider(resource, metadata, store, redirect, receive)
     async with httpx.AsyncClient(
-        auth=auth, trust_env=False, follow_redirects=False, event_hooks={"request": [local_only]}
+        auth=auth, verify=verify, trust_env=False, follow_redirects=False, event_hooks={"request": [local_only]}
     ) as client:
         async with streamable_http_client(resource, http_client=client) as (read, write, _):
             async with ClientSession(read, write) as session:

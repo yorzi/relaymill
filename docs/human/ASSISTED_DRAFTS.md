@@ -227,6 +227,18 @@ WORK-20261221-07 reproduced retained choices in [the earlier image](LOCAL_PREVIE
 
 WORK-20261221-09 repeated both image checks after separating the container setup from the consent assertions. The earlier page kept both operations. Both languages passed on `88e660bb0816`. The container probe still checks the storage directory, key file, dispatch pause and local origin before loading the application. The reusable assertions require a paused production build and an empty installation. Use the command above on disposable storage only. For the [direct SDK callback](#follow-an-sdk-redirect-through-chromium), use the source checkout.
 
+### Complete one SDK callback through the packaged proxy
+
+Use a disposable Linux Docker engine with the two full image IDs from the [verified offline build](#verify-workspace-choices-in-the-offline-image). Read them in application, proxy order from `deploy/local/images` in that kit. Install the [optional Python client](#check-a-second-sdk-with-native-oauth) and the locked Playwright with Chromium in a separate test checkout. Run `ruby test/upgrade/packaged_mcp.rb "$web" "$proxy"` from that checkout. Use ordinary Ruby outside the application bundle.
+
+The check creates a fresh database, keys and socket in memory. The application has no network. Its proxy uses the kit's Caddyfile and publishes only on IPv4 loopback. The test verifies the local issuer certificate before opening Chromium. The SDK uses the temporary CA and a second loopback port for its callback. No system trust changes are required. Existing previews remain stopped.
+
+1. Require one native registration, one sign-in, an explicit workspace choice, one S256 exchange and a 15-minute grant. The browser first selects both operations in Studio. It then changes to Gallery, verifies both choices cleared and selects submission alone.
+2. The SDK should refuse the other workspace and keep a single suggestion after two identical requests in Gallery. The same connected client and the access page must agree when the member changes to viewer and back to editor. Scheduling must stay unavailable.
+3. Check that revoking the Gallery grant preserves the separate personal token in Studio. Require paused dispatch with no approvals, jobs, attempts or deliveries. Check that the test containers, temporary socket volume and network have been removed.
+
+WORK-20261222-01 passed twice on Linux amd64 using the application from `88e660bb0816` and its original proxy. The source checks `bundle exec bin/test-mcp-host --python` and `bundle exec bin/test-mcp-host --python-browser` also passed with the shared client. This exercise uses a test process inside the image and an official Python SDK. Independent desktop clients and production endpoints remain unverified.
+
 ### Check native OAuth with the host tools
 
 The protected resource is the exact issuer plus `/mcp`. Its bearer challenge links to `/.well-known/oauth-protected-resource/mcp`. Follow the advertised authorization server to `/.well-known/oauth-authorization-server`. Both documents require the configured origin. Keep the origin unset on other installations. The test profile accepts an IPv4 loopback client with no client secret. No third-party desktop integration or managed redirect service has been qualified.

@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261222-01 — Follow the same SDK authorization through the packaged proxy
+
+[Run the Python client and Chromium against the paired images](ASSISTED_DRAFTS.md#complete-one-sdk-callback-through-the-packaged-proxy). The selected workspace, permitted tools, role changes and revocation were checked in one disposable boot.
+
 ### WORK-20261221-09 — Separate the offline consent checks from container setup
 
 [Repeat the image comparison](ASSISTED_DRAFTS.md#verify-workspace-choices-in-the-offline-image) using the same entry point. The probe checks its environment before loading Rails. Chromium receives stripped pages and public assets and returns the selected form values.
