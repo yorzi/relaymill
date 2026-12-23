@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261223-04 — Check the rendered email before requesting approval
+
+[Verify a fixed draft and a personalized audience](../../RE_ENTRY.md#check-email-content-before-submitting-for-approval). The web form explains how to repair the draft. MCP returns a generic refusal. A failed request keeps the previous review and its original freshness checks.
+
 ### WORK-20261223-03 — Check the rendered subject and message before offering a test copy
 
 [Review the content checks](../../RE_ENTRY.md#check-the-rendered-test-copy) and [repeat the operator preview](../../RE_ENTRY.md#review-a-test-copy-before-sending). Both previews and direct submissions explain how to correct the saved draft. The test prefix cannot supply a missing subject.

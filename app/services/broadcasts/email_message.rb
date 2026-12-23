@@ -6,12 +6,39 @@ module Broadcasts
     end
 
     def self.render(broadcast, identity)
-      subject = ContactText.new(broadcast.subject).render(identity)
-      if broadcast.email_format == "studio_letter"
-        letter = StudioLetter.render(broadcast.body_markdown, identity)
-        new(subject: subject, text: letter.text, html: letter.html)
-      else
-        new(subject: subject, text: ContactText.new(broadcast.body_markdown).render(identity), html: nil)
+      Template.new(broadcast).render(identity)
+    end
+
+    class Template
+      def initialize(broadcast)
+        @subject = ContactText.new(broadcast.subject)
+        @source = broadcast.body_markdown
+        @studio = broadcast.email_format == "studio_letter"
+      end
+
+      def fields
+        @subject.fields | body.fields
+      end
+
+      def render(identity)
+        subject = @subject.render(identity)
+        parts = @fixed_body || render_body(identity)
+        # Only reuse a body when the audience scan has checked its fields.
+        @fixed_body = parts if @body && @body.fields.empty?
+        EmailMessage.new(subject: subject, **parts)
+      end
+
+      private
+
+      def body
+        @body ||= ContactText.new(@source)
+      end
+
+      def render_body(identity)
+        return { text: body.render(identity), html: nil } unless @studio
+
+        letter = StudioLetter.render(@source, identity)
+        { text: letter.text, html: letter.html }
       end
     end
   end

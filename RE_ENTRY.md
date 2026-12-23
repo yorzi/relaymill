@@ -488,6 +488,22 @@ The application uses the compiled MJML layout checked into `app/email_templates`
 
 Run `bin/rails test test/broadcast_approval_access_test.rb test/broadcast_approval_test.rb`. The Chromium approval workflow switches preview identity, checks the resolved values and continues through review and scheduling. Set `RELAYMILL_SCREENSHOT_DIR` to capture the working pages. [Workspace, editor and email previews](docs/human/screenshots/email-preview/).
 
+#### Check email content before submitting for approval
+
+Save the draft and select an eligible audience. If a subject is blank or contains a control character after personalization, check both the title and any contact fields it uses. For a studio letter, add visible text to the message. A Markdown link definition alone leaves the plain-text version empty. Correct the saved draft before requesting approval again. A [test copy](#check-the-rendered-test-copy) uses a sample reader and cannot check every recipient.
+
+With disposable test storage, synthetic recipients and the [host assets](#run-the-host-checks), run the following checks.
+
+```sh
+bin/rails test test/broadcast_approval_test.rb test/broadcast_approval_access_test.rb test/mcp_broadcast_test.rb -i '/later_reader_can_invalidate|Chinese_submission_keeps|approval_preview_rejects_a_studio_letter|fixed_subject_with_a_tab|input_checks_cover_the_next_slice|studio_letter_without_a_body|shared_subject_never_reuses/' --seed 61248
+bin/rails test test/*test.rb --seed 61248
+bin/test-browser-s0 --approval
+```
+
+Try a tab in the second reader's name when the subject uses that field. The failed submission must leave the previous request intact. Its normal freshness checks still apply. Check that the 501 individualized messages match their readers across two batches. A fixed message needs one render. A personalized studio letter can take longer on a large list.
+
+On the web, request approval for the empty letter, check the hint and correct it in the same draft. The MCP preview returns only `review_unavailable` with no review digest. Expect no new approval, delivery, attempt or job on refusal. Existing approval records keep their original fingerprints, and the final delivery check still applies. Recheck queued drafts separately. This change only prevents new submissions.
+
 #### Check the rendered test copy
 
 A subject must contain text before the `[Test]` prefix is added. Remove tabs, line breaks and other control characters from the subject. In a studio letter, a Markdown link definition on its own produces an empty plain-text part. Add visible text, save the draft and reopen the test copy. A missing subject or empty message prevents a test even when the sender is ready. You can still edit the draft.

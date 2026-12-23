@@ -111,6 +111,17 @@ class McpBroadcastTest < ActiveSupport::TestCase
     end
   end
 
+  test "approval preview rejects a studio letter with only a link definition without exposing the draft" do
+    issue(submit: true)
+    @draft.update!(email_format: "studio_letter", subject: "Private headline",
+      body_markdown: "[draft]: https://example.test/private-story")
+    assert_no_activity do
+      response = preview
+      error "review_unavailable", response
+      refute_match(/Private headline|private-story|Alder|alder@example\.test|review_digest/, response.body)
+    end
+  end
+
   test "the digest binds sender, content, identity, actor grant and decision history" do
     issue(submit: true)
     version = payload(preview).fetch("review_digest")

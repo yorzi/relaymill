@@ -84,6 +84,23 @@ class BroadcastApprovalAccessTest < ActionDispatch::IntegrationTest
     assert_select "button", text: "批准广播", count: 0
   end
 
+  test "Chinese submission keeps an empty rendered letter editable until it has visible text" do
+    @member.user.update!(locale: "zh-CN")
+    @draft.update!(email_format: "studio_letter", body_markdown: "[draft]: https://example.test/story")
+    assert_no_difference [ "BroadcastApproval.count", "Delivery.count", "DeliveryAttempt.count" ] do
+      post workspace_broadcast_approvals_path(@workspace, @draft), params: { authenticity_token: @token }
+      assert_redirected_to workspace_broadcast_path(@workspace, @draft)
+      follow_redirect!
+      assert_select "[role=alert]", text: "纯文本邮件中没有正文。请在草稿中添加可见文字，再提交审批。"
+    end
+    assert_equal "draft", @draft.reload.status
+    @draft.update!(body_markdown: "阅读[本期内容](https://example.test/story)")
+    assert_difference "BroadcastApproval.count", 1 do
+      post workspace_broadcast_approvals_path(@workspace, @draft), params: { authenticity_token: @token }
+    end
+    assert_redirected_to workspace_broadcast_approval_path(@workspace, @draft, @draft.broadcast_approvals.current.sole)
+  end
+
   test "the permission page stops offering a broadcast once dispatch starts" do
     contact = @workspace.contacts.create!(email: "later@example.test")
     identity = contact.channel_identities.sole

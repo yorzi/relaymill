@@ -257,11 +257,64 @@ class BroadcastApprovalTest < ActiveSupport::TestCase
     assert_raises(BroadcastApproval::InvalidSubmission) { submit }
   end
 
+  test "a studio letter without a body keeps its HTML preview while the draft is incomplete" do
+    @draft.update!(email_format: "studio_letter", body_markdown: nil)
+    message = Broadcasts::EmailMessage.render(@draft, @first)
+    assert_predicate message.html, :present?
+    assert_equal :missing_text, message.content_error
+    assert_raises(BroadcastApproval::InvalidSubmission) { submit }
+  end
+
+  test "a shared subject never reuses a personalized studio letter for the next reader" do
+    second = add_reader("birch")
+    @draft.update!(email_format: "studio_letter", body_markdown: "## For {{ contact.name }}")
+    snapshot = Broadcasts::Audience.new(@draft).snapshot
+    messages = []
+    inputs = Broadcasts::Intent.input_digests(@draft, snapshot) { |message| messages << message }
+    assert_equal [ @first, second ].map { |reader| Broadcasts::EmailMessage.render(@draft, reader) }, messages
+    assert_includes messages.last.text, "birch"
+    assert_includes messages.last.html, "birch"
+    assert_equal submit.recipient_input_digests, inputs
+  end
+
+  test "a fixed subject with a tab stays editable and a corrected draft retains its original digest format" do
+    @draft.update!(subject: "Winter\tnotes")
+    assert_raises(BroadcastApproval::InvalidSubmission) { submit }
+    assert_empty @draft.broadcast_approvals
+    @draft.update!(subject: "Winter notes")
+    approval = submit
+    assert_equal({}, approval.recipient_input_digests)
+    assert_equal Broadcasts::Intent.digest({}), approval.intent.fetch("rendered_inputs_digest")
+    assert_predicate approval, :matches_draft?
+  end
+
+  test "a later reader can invalidate the rendered subject without replacing a pending review" do
+    second = add_reader("birch")
+    @draft.update!(subject: "Notes for {{ contact.name }}", email_format: "studio_letter")
+    original = submit
+    second.contact.update!(name: "Birch\tTree")
+    assert_no_difference [ "BroadcastApproval.count", "Delivery.count", "DeliveryAttempt.count" ] do
+      error = assert_raises(BroadcastApproval::InvalidSubmission) { submit }
+      assert_equal "A subject is empty or contains control characters. Check the subject and any contact fields it uses before submitting again.", error.message
+    end
+    assert_equal "pending", original.reload.status
+    refute original.matches_draft?
+    refute_predicate @draft.reload, :started?
+
+    second.contact.update!(name: "Birch Tree")
+    replacement = submit
+    refute_equal original.intent_digest, replacement.intent_digest
+    assert_equal "superseded", original.reload.status
+    assert_equal 2, replacement.snapshot.size
+  end
+
   test "input checks cover the next slice and preserve the exact contact and identity pair" do
     @draft.update!(subject: "Hi {{ contact.name }}", body_markdown: "{{ contact.locale }} {{ contact.email }}")
     readers = [ @first ] + Array.new(500) { |index| add_reader("sample#{index}") }
     snapshot = readers.map { |identity| [ identity.contact_id.to_s, identity.id.to_s, "1" ] }
-    inputs = Broadcasts::Intent.input_digests(@draft, snapshot)
+    messages = []
+    inputs = Broadcasts::Intent.input_digests(@draft, snapshot) { |message| messages << [ message.subject, message.text ] }
+    assert_equal readers.map { |reader| [ "Hi #{reader.contact.name}", "en #{reader.address}" ] }, messages
     assert_equal 501, inputs.size
     last = readers.last
     expected = Broadcasts::Intent.digest("name" => "sample499", "locale" => "en", "email_digest" => last.address_digest)

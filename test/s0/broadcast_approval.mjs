@@ -28,8 +28,10 @@ async function capture(page, file) {
 
 async function checkEmptyTestCopy(page) {
   await page.getByLabel("Sender", { exact: true }).selectOption({ label: "news@example.test" })
+  await page.getByLabel("Audience", { exact: true }).selectOption({ label: "Studio readers" })
   await page.getByLabel("Message body (Markdown)").fill("[draft]: https://example.test/story")
   await page.getByRole("button", { name: "Save draft details" }).click()
+  await page.getByRole("heading", { name: "Segment audience" }).waitFor()
   await page.getByRole("link", { name: "Preview saved email" }).click()
   await page.getByRole("link", { name: "Review my test copy" }).click()
   await page.getByText(/The plain-text preview is empty/).waitFor()
@@ -40,6 +42,10 @@ async function checkEmptyTestCopy(page) {
   assert.equal(await page.locator(".test-copy form").count(), 0)
   await page.getByRole("link", { name: /Back to broadcast/ }).click()
   await page.locator("html:not([data-turbo-preview])").getByLabel("Message body (Markdown)").waitFor()
+  await page.getByRole("button", { name: "Submit for approval" }).click()
+  await page.getByRole("alert").filter({ hasText: "The plain-text version is empty." }).waitFor()
+  assert.equal(await page.getByLabel("Message body (Markdown)").inputValue(), "[draft]: https://example.test/story")
+  await checkWidths(page)
 }
 
 async function checkMobileReview(page) {
@@ -138,6 +144,7 @@ try {
   await cue(19)
   await page.getByRole("button", { name: "Save draft details" }).click()
   await page.getByRole("heading", { name: "Segment audience" }).waitFor()
+  if (!marketing) await page.getByRole("alert").filter({ hasText: "The plain-text version is empty." }).waitFor({ state: "hidden" })
   if (!recording) await checkWidths(page)
   await capture(page, "editor.png")
   await cue(24, page.getByRole("link", { name: "Preview saved email" }))

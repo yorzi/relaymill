@@ -42,7 +42,10 @@ class BroadcastApproval < ApplicationRecord
     raise InvalidSubmission, I18n.t("broadcast_error.started") if broadcast.started?
 
     snapshot = Broadcasts::Audience.new(broadcast).snapshot
-    inputs = Broadcasts::Intent.input_digests(broadcast, snapshot)
+    inputs = Broadcasts::Intent.input_digests(broadcast, snapshot) do |message|
+      error = message.content_error
+      raise InvalidSubmission, I18n.t("broadcast_error.#{error}") if error
+    end
     intent = Broadcasts::Intent.fields(broadcast, snapshot, inputs)
     digest = Broadcasts::Intent.digest(intent)
     sender = broadcast.channel_account.sender_snapshot

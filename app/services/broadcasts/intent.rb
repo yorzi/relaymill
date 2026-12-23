@@ -16,9 +16,15 @@ module Broadcasts
     end
     private_class_method :check_numbers!
 
+    # Only a new review needs the rendered message. Reuse the fingerprint
+    # scan for personalized drafts and render a fixed message just once.
     def self.input_digests(broadcast, snapshot, previous: nil)
-      fields = [ broadcast.subject, broadcast.body_markdown ].flat_map { |source| ContactText.new(source).fields }.uniq
-      return {} if fields.empty?
+      template = EmailMessage::Template.new(broadcast)
+      fields = template.fields
+      if fields.empty?
+        yield template.render(nil) if block_given?
+        return {}
+      end
 
       contact_fields = fields - [ "email" ]
       include_email = fields.include?("email")
@@ -33,6 +39,7 @@ module Broadcasts
           inputs[contact_id] = fingerprint(identity, contact_fields, include_email, original) do
             identity&.recipient_status(topic: broadcast.topic, version: version.to_i) != :permission_recorded
           end
+          yield template.render(identity) if block_given?
         end
       end
       inputs
