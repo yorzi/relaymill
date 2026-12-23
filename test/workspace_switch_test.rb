@@ -56,6 +56,27 @@ class WorkspaceSwitchTest < ActionDispatch::IntegrationTest
     assert_equal "approved", approval.reload.status
   end
 
+  test "an acceptance link keeps its recipient filter after login and an explicit workspace switch" do
+    approval = HeldBroadcasts.seed(@target, @user).sole
+    delivery = approval.delivery_rows.order(:id).last
+    delivery.delivery_attempt.record_response!("provider_accepted", "accepted-1")
+    path = workspace_broadcast_approval_path(@target, approval.broadcast_id, approval, results: "accepted", after: 0)
+    get path
+    assert_redirected_to new_session_path
+    login
+    assert_redirected_to path
+    assert_no_difference %w[BroadcastApproval.count Delivery.count DeliveryAttempt.count SolidQueue::Job.count] do
+      values = confirmation(path)
+      refute_match(/Private issue|Private subject|Private reader|example\.test|Private content/, response.body)
+      post workspace_switch_path, params: values
+      assert_redirected_to path
+      follow_redirect!
+      assert_select "#delivery-report details[open] article", count: 1
+      assert_select "#delivery-report article h3", text: "Contact ##{delivery.contact_id} · Accepted by SES"
+      assert_select "#delivery-report .report-refresh a[href*='results=accepted']"
+    end
+  end
+
   test "guide and history links keep bounded filters and only the latest confirmation is valid" do
     @user.update!(locale: "zh-CN")
     login

@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261224-20 — Trace provider acceptance to individual recipients
+
+[Find recipients accepted at least once](SES_QUALIFICATION.md#find-every-recipient-accepted-at-least-once). SMTP and SES now use the same delivery records for the count and the list. Later receipts, retries and opt-outs stay visible. Signing in and confirming a workspace change preserves the filter. Passed 635 Rails tests with 13,952 assertions and three loopback Chromium flows. No external delivery.
+
 ### WORK-20261224-19 — Decline a native app request and reconnect explicitly
 
 [Retry from the same SDK process](ASSISTED_DRAFTS.md#decline-and-reconnect-in-one-sdk-process). On two fresh hosts the client kept its registration after denial and waited for a new user action. Only the second request exchanged a code. The grant allowed submission alone. Rechecked five other Python modes and four Ruby modes on loopback.

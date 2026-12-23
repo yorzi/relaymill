@@ -5,11 +5,12 @@ module Broadcasts
       "awaiting_feedback" => "provider_accepted",
       "failed" => "failed", "suppressed" => "suppressed" }.freeze
     RECEIPT_EVENTS = %w[delivered bounced complained].freeze
+    ATTEMPT_FILTERS = %w[accepted retried unsubscribed].freeze
     attr_reader :attempted, :first_attempt_at, :engagement, :current, :accepted, :unsubscribed, :receipts, :rows, :more, :filter, :after, :read_at
 
     def initialize(approval, filter: nil, after: nil, details: true, links: true, at: nil)
       @provider = approval.sender.fetch("provider")
-      @filter = filter if filters.key?(filter) || %w[retried unsubscribed].include?(filter) || (!smtp? && RECEIPT_EVENTS.include?(filter))
+      @filter = filter if filters.key?(filter) || ATTEMPT_FILTERS.include?(filter) || (!smtp? && RECEIPT_EVENTS.include?(filter))
       @after = after.to_s.to_i.clamp(0, 2**63 - 1)
       scope = approval.delivery_rows
       # Keep counts and details on one deferred snapshot so callbacks can commit.
@@ -23,8 +24,10 @@ module Broadcasts
           if approval.intent.dig("marketing", "track_engagement") == true && approval.intent["template_id"] == "studio_letter"
             @engagement = EngagementReport.new(attempts, read_at, links: links)
           end
-          @accepted = attempts.where.not(provider_message_id: nil).or(attempts.where(outcome: "provider_accepted"))
-            .distinct.count(:delivery_id)
+          # A later receipt changes the delivery status, but the original
+          # acceptance must remain visible in both the total and the list.
+          @acceptances = attempts.where.not(provider_message_id: nil).or(attempts.where(outcome: "provider_accepted"))
+          @accepted = @acceptances.distinct.count(:delivery_id)
           # A second retry must not add another recipient to the report.
           @retries = attempts.where.not(retry_of_id: nil)
           @retried = @retries.distinct.count(:delivery_id)
@@ -57,6 +60,7 @@ module Broadcasts
       choices = filters.filter_map do |key, status|
         [ key, current[status] ] if key != filter && current[status]
       end
+      choices << [ "accepted", accepted ] if accepted&.positive? && filter != "accepted"
       unless smtp?
         RECEIPT_EVENTS.each do |event|
           choices << [ event, receipts[event] ] if event != filter && receipts&.key?(event)
@@ -74,7 +78,9 @@ module Broadcasts
     end
 
     def load_page(scope)
-      if filter == "retried"
+      if filter == "accepted"
+        scope = scope.where(id: @acceptances.select(:delivery_id))
+      elsif filter == "retried"
         scope = scope.where(id: @retries.select(:delivery_id))
       elsif filter == "unsubscribed"
         scope = scope.where(id: @withdrawals.select(:delivery_id))

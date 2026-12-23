@@ -158,6 +158,14 @@ On a scheduled marketing approval, open **Recipient results**. **Show only uncon
 
 Rebuild the host assets as described in [the browser setup](../../RE_ENTRY.md) after switching revisions. Run `bin/rails test test/marketing_delivery_test.rb` and `bin/test-browser-s0 --marketing` with the local browser. Check the 360 px layout, the suppression and the single accepted row, open the filtered view and return to the full results. The test intercepts submissions. A server's acceptance of a message does not establish inbox placement.
 
+## Find every recipient accepted at least once
+
+Open the acceptance count in the broadcast summary or choose **Show recipients accepted at least once** under **Recipient results**. For SMTP, a positive response can count even without a message ID. For SES, a later complaint or delivery receipt changes the current result while the recipient stays on this list. A retry does not add a second row. Check the current result and the attempt history before drawing conclusions. Acceptance alone does not confirm delivery.
+
+Use **Show only accepted without feedback** for the narrower SES list. Refresh or return to the first filtered page to keep the same selection. If the link leads to another workspace, sign in and confirm the workspace before viewing recipients.
+
+On an isolated test instance run `bin/rails test test/marketing_delivery_test.rb test/workspace_switch_test.rb`. Check a page of 25 followed by one more accepted recipient, one unconfirmed submission excluded, and a sign-in followed by a workspace switch. With compiled test assets run `bin/test-browser-s0 --first-broadcast`, `--retry-delivery` and `--marketing` separately. Check both languages, the current receipt and opt-out, and one intercepted submission throughout the first broadcast flow.
+
 ## Find recipients by SES receipt
 
 Open the broadcast summary or **Recipient results** on the associated approval. Choose recipients with a delivery receipt, a hard bounce or a complaint. The heading for each recipient shows the current status. The attempt history shows when each event was first recorded. A contact whose mail server accepted the message and who later complained appears in both filtered lists. Never add the counts together to estimate audience size. Repeated events for one delivery do not create extra rows. The SMTP report has no SES receipt filters.

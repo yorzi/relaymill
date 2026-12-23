@@ -4,7 +4,7 @@ class WorkspaceLink < Data.define(:page, :ids, :filters)
   Route = Data.define(:keys, :filters, :path, :allowed)
   POSITIVE = ->(value) { value.is_a?(String) && /\A[1-9]\d{0,18}\z/.match?(value) && value.to_i < 2**63 }
   REPORT = Broadcasts::DeliveryReport
-  RESULTS = REPORT::FILTERS.keys + REPORT::RECEIPT_EVENTS + %w[retried unsubscribed]
+  RESULTS = REPORT::FILTERS.keys + REPORT::RECEIPT_EVENTS + REPORT::ATTEMPT_FILTERS
 
   def self.route(controller, action)
     helpers = Rails.application.routes.url_helpers

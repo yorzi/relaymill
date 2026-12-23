@@ -1659,6 +1659,11 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_equal 1, report.accepted
     assert_equal({ "delivered" => 1, "complained" => 1 }, report.receipts)
     assert_equal 2, report.rows.sole.delivery_attempts.size
+    assert_includes report.available_filters, [ "accepted", 1 ]
+    accepted = Broadcasts::DeliveryReport.new(@approval, filter: "accepted")
+    assert_equal "accepted", accepted.filter
+    assert_equal "complained", accepted.rows.sole.status
+    assert_equal 2, accepted.rows.sole.delivery_attempts.size
     assert_requested :post, ENDPOINT, times: 2
   end
 
@@ -1767,6 +1772,9 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     sign_in_for_report
     get @report_path
     assert_select "#delivery-report a", text: "Show only recipients with retries", count: 0
+    assert_select "#delivery-report a[href*='results=accepted']", count: 0
+    get @report_path, params: { results: "accepted" }
+    assert_select "#delivery-report article", count: 0
     get @report_path, params: { results: "retried" }
     assert_select "#delivery-report article", count: 0
     LocalSmtp.new(@smtp).run { assert retry_rejected }
@@ -1774,7 +1782,15 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     with_dispatch_pause do
       get workspace_broadcast_path(@workspace, @broadcast)
       assert_select "#delivery-summary a", text: "已重试 1 人"
+      assert_select "#delivery-summary a[href*='results=accepted']", text: "曾受理 1 人"
       get @report_path
+      accepted = css_select("#delivery-report a").find { |item| item.text == "只看曾获受理的收件人" }
+      assert accepted
+      get accepted["href"]
+      assert_select "#delivery-report p", text: /SMTP 曾受理.*受理不能证明送达/
+      assert_select "#delivery-report details[open] article", count: 1
+      assert_select "#delivery-report .attempt-history", count: 2
+      assert_select "#delivery-report .retry-delivery", count: 0
       link = css_select("#delivery-report a").find { |item| item.text == "只看已重试的收件人" }
       assert link
       get link["href"]
@@ -2242,6 +2258,40 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_select "#delivery-report article h3", text: /Contact ##{deliveries.fetch(size).contact_id} ·/
     assert_select "#delivery-report a", text: "More results", count: 0
     assert_requested :post, ENDPOINT, times: size + 2
+  end
+
+  test "acceptance follows the same recipients as the total across pages and excludes unknown submissions" do
+    size = Broadcasts::DeliveryReport::PAGE_SIZE
+    (size + 1).times { |index| add_sample(index) }
+    @approval = schedule_broadcast
+    DispatchScheduledBroadcastsJob.perform_now
+    deliveries = @broadcast.deliveries.order(:id).to_a
+    deliveries.each_with_index do |delivery, index|
+      attempt, = Broadcasts::SubmitDelivery.new(delivery).claim
+      attempt.record_response!("provider_accepted", "example-#{index}") unless index.zero?
+    end
+
+    sign_in_for_report
+    assert_no_difference [ "DeliveryAttempt.count", "DeliveryReceipt.count", "SolidQueue::Job.count" ] do
+      get workspace_broadcast_path(@workspace, @broadcast)
+      link = css_select("#delivery-summary a").find { |item| item.text == "#{size + 1} accepted at least once" }
+      assert link
+      get link["href"]
+      assert_response :success
+      assert_select "#delivery-report article", count: size
+      assert_select "#delivery-report article h3", text: /Contact ##{deliveries.first.contact_id} ·/, count: 0
+      assert_select "#delivery-report p", text: /#{size + 1} accepted by SES/
+      assert_select "#delivery-report p", text: /Acceptance does not confirm delivery/
+      more = css_select("#delivery-report a").find { |item| item.text == "More results" }
+      assert_includes more["href"], "results=accepted"
+      get more["href"]
+      assert_select "#delivery-report details[open] article", count: 1
+      assert_select "#delivery-report article h3", text: /Contact ##{deliveries.last.contact_id} ·/
+      assert_equal more["href"].delete_suffix("#delivery-report"), css_select("#delivery-report .report-refresh a").sole["href"]
+      first = css_select("#delivery-report a").find { |item| item.text == "First page of filtered results" }
+      assert_equal link["href"], first["href"]
+    end
+    assert_not_requested :post, ENDPOINT
   end
 
   test "delivery receipt pagination keeps its filter and counts each recipient once" do
