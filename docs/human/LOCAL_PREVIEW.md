@@ -163,6 +163,20 @@ The helper verifies a private snapshot of the input. It retains the eight system
 
 Check the independent archive digest before loading. Use the [disposable installation check](#test-the-archive-on-a-disposable-docker-engine) with the corresponding source version. Test the upgrade separately. The new image does not modify the old tag or migrate a running instance.
 
+### Verify the review controls build
+
+[Rebuild twice](#rebuild-with-retained-linux-dependencies) from the same clean revision and compare the following values before extracting the package. Compare the application and proxy separately. Keep the archive digest with your independent verification record.
+
+| Item | Linux amd64 build checked on 2026-12-23 UTC |
+|---|---|
+| Core revision | `b5e3fc223c66165367d54d0ef9d7ac44ffd58109` |
+| Archive SHA-256 | `be35c0fe42e08156f776a20181543decd0797b16ec38326085211536d3c766dd` |
+| Archive bytes | 181768445 |
+| Application image | `sha256:c27c7104e3c40a88adb22445b9a9dc946abf35bd4a07db177f9dff3cdfe336a0` |
+| Proxy image | `sha256:5813f7eb9b94fac4970f9f576695fe1ed1d53d41586fd3eaa350caf7c4627d9c` |
+
+Both isolated builds used Ruby 4.0.10, Node v24.22.3 and the retained dependency archive with SHA-256 `0c6e6feaa76c505e5b199b7d804d26b1f0d42afcfc208a963c59181f0b42c8fb`. The offline check verified the installer, Docker and OCI digests, 357 committed files and 23 generated public files, including the asset manifests. Both archives matched byte for byte. A separate reconstruction from the saved delta matched the archive digest. These results cover build integrity only. Verify [the controls](../../RE_ENTRY.md#check-the-review-controls) and [installation](#test-the-archive-on-a-disposable-docker-engine) separately.
+
 ### Verify the reference panel build
 
 [Rebuild twice](#rebuild-with-retained-linux-dependencies) at the revision below and compare the archive and both image IDs before loading the images. Use the [offline reference check](ASSISTED_DRAFTS.md#check-the-ids-in-the-offline-image) from the checkout containing WORK-20261223-02.
