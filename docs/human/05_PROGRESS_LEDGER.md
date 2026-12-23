@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261224-09 — Recheck Compose project ownership during local setup
+
+[Verify the original directory before continuing](LOCAL_PREVIEW.md#check-the-project-directory-during-reinstall). The installer checks again before changing a running preview, preparing stores, starting services and bootstrapping. Seven simulated installer groups and 22 host checks passed.
+
 ### WORK-20261224-08 — Respect browser language preferences on unsubscribe links
 
 [Check the reader’s language choice](../../RE_ENTRY.md#topic-unsubscribe-links). Weighted preferences select the supported language and the explicit switch still takes precedence. Chromium verified both confirmation steps. Passed 624 Rails tests with 13,636 assertions and no skips.

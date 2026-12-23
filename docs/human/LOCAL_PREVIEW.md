@@ -94,6 +94,14 @@ Run `bin/rails test test/workspace_guide_test.rb`. Verify both states in Chinese
 
 For a replayed review check the English sign-in page and the Chinese workspace at 320, 360, 390, 768 and 1280 CSS pixels. At the default text size, keep the checkpoint label together and the complete UTC time together. The time should move to the next line when the pair is too wide. Check that the page has no horizontal overflow and that the timestamp's `datetime` still matches the selected receipt. Check again after stopping and reopening the copy.
 
+## Check the project directory during reinstall
+
+Run only one installer at a time per Docker engine. The install lock belongs to the current directory. After a slow mount, store check or database preparation the installer checks which directory owns the Compose project again. If the owner changes or Docker cannot report it, stop and inspect the original checkout before retrying. Do not remove keys, volumes or the other checkout. The checks cannot lock the engine between commands.
+
+Run `test/preview-check.sh` in a disposable checkout. The Docker double changes the owner after a mount with no existing proxy, after a store check with the same proxy port, and after database preparation. Check that the first case creates no keys, the second never stops the running project and the third never starts services. A failed lookup must also stop the reinstall. An alias of the same directory remains valid.
+
+WORK-20261224-09 · Cloud Linux amd64. The previous installer reached the simulated startup failure after the mount changed ownership. The updated script passed seven groups under the system shell and with the driver in Bash POSIX mode. The 22 simulated host checks passed. No real engine or deployment.
+
 ## Check a busy address before first use
 
 On Linux with Python 3 run `test/preview-check.sh` in a disposable checkout. It uses a Docker double and holds an ephemeral loopback address without listening. Both preflight and start must refuse a collision before creating storage. An existing proxy on the same verified port passes. After release, check twice to confirm the probe did not keep the socket. The test also simulates denied socket access and an unavailable interpreter.

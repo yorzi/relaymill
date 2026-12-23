@@ -10,6 +10,20 @@ stamp=$root/data/.instance
 preparing=$root/.preparing
 compose() { docker compose --project-name relaymill-local --file compose.yaml "$@"; }
 fail() { printf '%s\n' "$1" >&2; exit 1; }
+# The install lock covers only this directory. Another checkout can use
+# the same Compose project during a slow build, mount or database check.
+check_project_owner() {
+  owners=$(docker ps -a --filter label=com.docker.compose.project=relaymill-local --format '{{.Label "com.docker.compose.project.working_dir"}}') ||
+    fail 'Cannot check which checkout owns relaymill-local. Check local Docker access.'
+  owners=$(printf '%s\n' "$owners" | sort -u)
+  # A previous Compose run may have recorded an alias, such as /var on
+  # macOS. Confirm that its absolute path resolves to this same directory.
+  case "$owners" in
+    '') ;;
+    /*) [ "$owners" -ef . ] || fail 'Another checkout owns relaymill-local.' ;;
+    *) fail 'Another checkout owns relaymill-local.' ;;
+  esac
+}
 check_available_port() {
   # Optional on Linux. Bind briefly without listening, connecting or
   # reserving the port. Compose still checks the final publication.
@@ -126,16 +140,7 @@ case "$endpoint" in
   unix://*) ;;
   *) fail 'Select a local Docker engine for this trial.' ;;
 esac
-owners=$(docker ps -a --filter label=com.docker.compose.project=relaymill-local --format '{{.Label "com.docker.compose.project.working_dir"}}') ||
-  fail 'Cannot check which checkout owns relaymill-local. Check local Docker access.'
-owners=$(printf '%s\n' "$owners" | sort -u)
-# A previous Compose run may have recorded an alias, such as /var on
-# macOS. Confirm that its absolute path resolves to this same directory.
-case "$owners" in
-  '') ;;
-  /*) [ "$owners" -ef . ] || fail 'Another checkout owns relaymill-local.' ;;
-  *) fail 'Another checkout owns relaymill-local.' ;;
-esac
+check_project_owner
 case "$mode" in
   --stop) compose down; exit ;;
   --status) compose ps; exit ;;
@@ -198,6 +203,7 @@ fi
 unset mount_error
 unlink "$probe"
 probe=
+check_project_owner
 if [ ! -f "$keys" ]; then
   mkdir -p "$root/data"
   # Only a first installation can enter this state. Clear it before any
@@ -214,9 +220,13 @@ if [ ! -f "$stamp" ]; then
 fi
 [ -f "$preparing" ] || verify_stores
 check_running_port
+check_project_owner
 compose down
+check_project_owner
 compose run --rm --no-deps --pull never web bin/rails db:prepare
+check_project_owner
 verify_stores
+check_project_owner
 if [ -f "$preparing" ]; then unlink "$preparing"; fi
 compose up -d --no-build --pull never web worker proxy
 attempt=0
@@ -227,6 +237,7 @@ until compose cp proxy:/data/caddy/pki/authorities/local/root.crt "$root/root.cr
   sleep 1
 done
 elapsed=$(($(date +%s)-start))
+check_project_owner
 compose exec -T web bin/rails runner '
   unless InstanceBootstrap.exists?(id: 1, token_digest: nil)
     File.open("tmp/bootstrap", "w", 0600) { |f| f.write(InstanceBootstrap.issue!) }

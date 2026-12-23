@@ -167,11 +167,22 @@ cat > docker <<'DOCKER'
 #!/bin/sh
 root=storage/local-preview
 case "$*" in
+  'ps -a --filter label=com.docker.compose.project=relaymill-local '*)
+    if [ -f changed ]; then
+      case "$PHASE" in
+        query-failed) exit 1 ;;
+        same-directory) echo "$PWD/alias" ;;
+        *) echo "$PWD/another" ;;
+      esac
+    else
+      exec ./inspect-only "$@"
+    fi ;;
   'run --rm --pull=never --network=none --read-only --cap-drop=ALL --entrypoint=test --mount '*)
     case "$*" in
       *'type=bind,'*'/storage/local-preview/.mount-'*'target=/tmp/relaymill-mount,readonly '*)
         set -- "$root"/.mount-*
         test "$#" -eq 1 && test -f "$1" && test ! -s "$1" || exit 1
+        if [ "$PHASE" = after-mount ]; then touch changed; fi
         case "$PHASE" in
           invisible) echo 'ENOSPC' ; echo 'private-diagnostic: mounts denied' >&2; exit 1 ;;
           storage) echo 'private-output'; echo "private-diagnostic: $TEST_FAILURE" >&2; exit 125 ;;
@@ -181,12 +192,16 @@ case "$*" in
   *' down') echo down >>actions ;;
   *' web bin/rails db:prepare')
     echo prepare >>actions
+    if [ "$PHASE" = after-prepare ]; then touch changed; fi
     for role in primary queue cache cable; do
       printf 'synthetic\n' >"$root/data/production_${role}.sqlite3"
       [ "$PHASE" != interrupted ] || { echo interrupted >&2; exit 1; }
     done ;;
   *' web bundle exec ruby lib/relay_mill/preview_stores.rb')
     echo verify >>actions
+    case "$PHASE" in
+      after-verify|same-directory|query-failed) touch changed ;;
+    esac
     [ "$PHASE" != damaged ] ;;
   *' up -d '*)
     [ ! -e "$root/.preparing" ] || exit 1
@@ -231,6 +246,10 @@ refuses 'Cannot create a preview marker' --local
 unlink mktemp
 if grep -Fq 'private-diagnostic' result; then exit 1; fi
 test ! -e actions && test ! -e "$root/.installing" && test ! -e "$root/instance.keys" || exit 1
+( PHASE=after-mount refuses 'Another checkout' --local )
+test ! -e actions && test ! -e "$root/.installing" && test ! -e "$root/instance.keys" || exit 1
+test -z "$(find "$root" -name '.mount-*')"
+unlink changed
 ( PHASE=interrupted refuses interrupted --local )
 [ -f "$root/.preparing" ] && [ -s "$root/data/production_primary.sqlite3" ]
 cp "$root/instance.keys" saved
@@ -260,6 +279,31 @@ test "$(cat actions)" = verify
 )
 : >actions
 echo 'PASS a running preview kept its selected port and keys. An explicit stop still worked.'
+# A second directory can start the same project while a probe or store check runs.
+(
+  export TEST_OWNER="$PWD" TEST_PROXY=abc123def456 TEST_BINDING=127.0.0.1:8443
+  for phase in after-verify query-failed; do
+    expected='Another checkout'
+    if [ "$phase" = query-failed ]; then expected='Cannot check which checkout'; fi
+    ( PHASE=$phase refuses "$expected" --local )
+    test "$(cat actions)" = verify
+    cmp saved "$root/instance.keys"
+    test ! -e "$root/.installing"
+    unlink changed
+    : >actions
+  done
+)
+( PHASE=after-prepare refuses 'Another checkout' --local )
+test "$(tr '\n' ' ' <actions)" = 'verify down prepare '
+unlink changed
+: >actions
+( PHASE=same-directory refuses startup-failure --local )
+test "$(tr '\n' ' ' <actions)" = 'verify down prepare verify up '
+cmp saved "$root/instance.keys"
+test ! -e "$root/.installing"
+unlink changed
+: >actions
+echo 'PASS changed project ownership after mount, verification or preparation, failed lookups and a same-directory alias'
 mv "$root/data" retained
 refuses 'Missing instance fingerprint' --check
 refuses 'Missing instance fingerprint' --local
