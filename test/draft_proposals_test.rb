@@ -252,13 +252,51 @@ class DraftProposalsTest < ActionDispatch::IntegrationTest
     post path, params: { authenticity_token: @csrf }
     assert_response :forbidden
     @member.update!(role: "editor")
-    proposal.mcp_token.update!(revoked_at: Time.current)
+    @user.update!(locale: "zh-CN")
+    proposal.mcp_token.revoke!
     post path, params: { authenticity_token: @csrf }
     assert_response :conflict
+    assert_includes response.headers["Cache-Control"], "no-store"
+    assert_select "[role=alert]", text: /未保存草稿/
+    assert_select "article h3", "December news"
+    assert_select "article p", text: /原 MCP 授权/
+    assert_select "article button", text: "保存为草稿", count: 0
+    assert_select "article button", text: "丢弃"
     assert_empty @workspace.broadcasts
     post discard_workspace_draft_proposal_path(@workspace, proposal), params: { authenticity_token: @csrf }
     assert_response :see_other
     assert proposal.reload.discarded_at
+  end
+
+  test "an expired grant leaves its suggestion readable without blocking other sources or a new grant" do
+    token = McpToken.authenticate(McpToken.issue!(@member, writable: true))
+    old = DraftProposal.suggest!(@member, source: "mcp", token:, **@args.except(:workspace_id))
+    get @suggestions
+    assert_select "article button", text: "Save as draft", count: 1
+    travel_to(token.expires_at, with_usec: true) do
+      replacement = McpToken.authenticate(McpToken.issue!(@member, writable: true))
+      fresh = DraftProposal.suggest!(@member, source: "mcp", token: replacement, **@args.except(:workspace_id))
+      manual = DraftProposal.suggest!(@member, source: "openai", **@args.except(:workspace_id, :request_id))
+      get @suggestions
+      assert_includes response.headers["Cache-Control"], "no-store"
+      assert_select "article h3", text: "December news", count: 3
+      assert_select "article button", text: "Discard", count: 3
+      assert_select "article button", text: "Save as draft", count: 2
+      assert_select "article p", text: /original MCP grant/, count: 1
+      assert_select "article form[action=?]", confirm_workspace_draft_proposal_path(@workspace, old), count: 0
+      [ fresh, manual ].each do |proposal|
+        assert_select "article form[action=?]", confirm_workspace_draft_proposal_path(@workspace, proposal)
+      end
+      post confirm_workspace_draft_proposal_path(@workspace, old), params: { authenticity_token: @csrf }
+      assert_response :conflict
+      assert_select "[role=alert]", text: /No draft was saved/
+      assert_select "article button", text: "Save as draft", count: 2
+      assert_empty @workspace.broadcasts
+      post confirm_workspace_draft_proposal_path(@workspace, fresh), params: { authenticity_token: @csrf }
+      assert_response :see_other
+      assert_equal @workspace.broadcasts.sole, fresh.reload.broadcast
+      assert_nil old.reload.confirmed_at
+    end
   end
 
   test "expiry, removal and a new membership do not grant access with an old credential" do

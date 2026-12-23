@@ -361,6 +361,11 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
     server.stop(true)
     ActiveRecord::Base.connection_handler.clear_all_connections!
   end
+  if ARGV == [ "--mcp-consent" ] && success
+    proposal = DraftProposal.sole
+    expected = "409 /workspaces/#{proposal.workspace_id}/draft_proposals/#{proposal.id}/confirm"
+    abort "Expected only the stale suggestion to fail" unless failed_requests.size == 1 && failed_requests.pop == expected
+  end
   if setup_request && success
     expected = "409 /workspaces/#{Workspace.sole.id}/ses_channel/test_email"
     abort "Expected only the stale SES form to fail" unless failed_requests.size == 1 && failed_requests.pop == expected
@@ -440,7 +445,8 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
   if ARGV == [ "--mcp-consent" ]
     abort "Unexpected consent results" unless Doorkeeper::Application.count == 1 && Doorkeeper::AccessGrant.count == 1 &&
       Doorkeeper::AccessGrant.sole.revoked? && Doorkeeper::AccessToken.sole.revoked? && McpToken.active.none? &&
-      Broadcast.none? && Delivery.none? && BroadcastApproval.none? && DraftProposal.count == 1 && DraftProposal.sole.confirmed_at.nil? &&
+      Broadcast.none? && Delivery.none? && BroadcastApproval.none? && DraftProposal.count == 1 &&
+      DraftProposal.sole.confirmed_at.nil? && DraftProposal.sole.discarded_at.nil? && DeliveryAttempt.none? && SolidQueue::Job.none? &&
       DraftProposal.sole.workspace_id == Workspace.find_by!(name: "Workspace").id
   end
   if assistant_request

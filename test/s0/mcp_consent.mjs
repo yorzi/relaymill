@@ -19,7 +19,8 @@ const receiver = createServer((req, res) => {
 const browser = await chromium.launch()
 let step = "registration"
 try {
-  const page = await browser.newPage()
+  const context = await browser.newContext()
+  const page = await context.newPage()
   page.setDefaultTimeout(8000)
   receiver.listen(0, "127.0.0.1")
   await once(receiver, "listening")
@@ -203,6 +204,15 @@ try {
   })
   assert(Number.isInteger(proposal.proposal_id))
   assert.equal((await tool("workspace_summary", {})).broadcasts, 0)
+  step = "suggestion before revocation"
+  const drafts = await context.newPage()
+  drafts.setDefaultTimeout(8000)
+  await drafts.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort())
+  await drafts.goto(origin)
+  await drafts.getByRole("link", { name: "草稿建议", exact: true }).press("Enter")
+  await drafts.getByRole("heading", { name: "冬季工作坊" }).waitFor()
+  const save = drafts.getByRole("button", { name: "保存为草稿" })
+  await save.waitFor()
   step = "member revocation"
   await page.goto(origin)
   await page.getByRole("link", { name: "MCP 访问" }).press("Enter")
@@ -221,6 +231,22 @@ try {
   console.log("PASS submission-only OAuth tool names fit four widths, scheduling absent")
   await page.getByRole("button", { name: /撤销令牌/ }).press("Enter")
   await page.getByText("你在此工作区暂无有效令牌。").waitFor()
+  step = "stale suggestion after revocation"
+  const conflict = drafts.waitForResponse(response => response.request().method() === "POST" && response.status() === 409)
+  await Promise.all([conflict, save.press("Enter")])
+  await drafts.getByRole("alert").filter({ hasText: "未保存草稿" }).waitFor()
+  for (const width of [320, 390, 768, 1280]) {
+    await drafts.setViewportSize({ width, height: 844 })
+    assert(await drafts.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  }
+  await drafts.goto(origin)
+  await drafts.getByRole("link", { name: "草稿建议", exact: true }).press("Enter")
+  await drafts.getByText(/原 MCP 授权/).waitFor()
+  await drafts.getByRole("heading", { name: "冬季工作坊" }).waitFor()
+  assert.equal(await save.count(), 0)
+  assert.equal(await drafts.getByRole("button", { name: "丢弃" }).count(), 1)
+  await drafts.close()
+  console.log("PASS stale save reported a conflict, revoked suggestion remained readable and discardable at four widths")
   console.log("PASS S256 exchange, counts, personal suggestion with no broadcast, and Chinese revocation")
   console.log("PASS all four consent previews in English and Chinese, no approval tool")
   console.log("PASS bilingual consent, login return, four widths and keyboard denial and approval")

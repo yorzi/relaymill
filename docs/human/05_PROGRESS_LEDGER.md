@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261224-14 — Explain why a pending suggestion can no longer be saved
+
+[Review suggestions after access changes](ASSISTED_DRAFTS.md#check-a-suggestion-after-access-changes). An expired or revoked MCP grant leaves its pending suggestions readable and discardable. Confirming from an old tab shows the current list with an explanation. Verified 629 tests, both drafting and consent in Chromium, and three Python SDK checks.
+
 ### WORK-20261224-13 — Report the retry recorded just before a dispatch hold
 
 [Review the original refusal and the new uncertain attempt](../../RE_ENTRY.md#authorize-one-retry). Broadcast and sequence reports now acknowledge the saved attempt when a hold prevents the provider call. A stale form cannot repeat it. Verified 628 tests and seven Chromium flows using synthetic accounts.

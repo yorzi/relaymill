@@ -39,7 +39,14 @@ class DraftProposalsController < ApplicationController
     draft = proposals.find(params[:id]).resolve!(current_membership, confirm: true)
     redirect_to workspace_broadcast_path(@workspace, draft), status: :see_other
   rescue DraftProposal::Unavailable
-    head :conflict
+    # resolve! reloads the member under lock. Never render private copy
+    # after an editor has lost access during confirmation.
+    return head :forbidden unless current_user.memberships.exists?(id: current_membership.id,
+      workspace: @workspace, role: %w[admin editor])
+
+    @confirmation_failed = true
+    load_suggestions
+    render :index, status: :conflict
   end
 
   def discard
@@ -60,6 +67,8 @@ class DraftProposalsController < ApplicationController
 
   def load_suggestions
     @proposals = proposals.where(discarded_at: nil, confirmed_at: nil).order(id: :desc).limit(20)
+    token_ids = @proposals.filter_map(&:mcp_token_id)
+    @writable_token_ids = DraftProposal.writable_tokens(current_membership).where(id: token_ids).pluck(:id)
     @setting = @workspace.llm_settings.find_by(active: true)
   end
 

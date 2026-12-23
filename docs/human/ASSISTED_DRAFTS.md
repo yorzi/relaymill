@@ -57,6 +57,14 @@ An administrator can select an OpenAI or Anthropic preset under **Model settings
 
 Only the originating member sees their pending suggestions. Review dates, names, claims and template fields. **Discard** closes a suggestion. **Save as draft** creates a broadcast once, records the member and confirmation time, and opens the editor. The new draft has no sender, audience, approval or schedule. Select these separately and follow the [approval flow](../../RE_ENTRY.md#schedule-an-approved-contact-broadcast). A revoked or expired writing token can no longer confirm a pending suggestion.
 
+### Check a suggestion after access changes
+
+If the original MCP grant expires or you revoke it, you can keep the suggestion for reference or discard it. To save a draft, ask the assistant to submit a new suggestion with an active writing grant. Review that new copy before saving. Renewing access leaves the original copy unavailable for saving.
+
+If a tab still offers **Save as draft**, the server checks again. On a conflict, read the alert and check the refreshed list before continuing. If another tab already saved the suggestion, look in broadcasts for the draft.
+
+Run `bin/rails test test/draft_proposals_test.rb` with isolated test storage. Check expiry at the exact boundary, a replacement grant using the same request ID and a model suggestion. Run `bundle exec bin/test-browser-s0 --mcp-consent` with test assets. Open the pending suggestion in another tab, revoke the app and try the original save button. Expect one conflict, a refreshed list and no broadcast. Reopen the list and check that the suggestion still offers **Discard**.
+
 ## Reproduce the checks
 
 ### Check the connection instructions

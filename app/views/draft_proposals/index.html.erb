@@ -6,6 +6,11 @@
 <main class="contact-detail" lang="<%= current_user.locale %>">
   <%= link_to @workspace.name, root_path %>
   <h1><%= chinese ? "草稿建议" : "Draft suggestions" %></h1>
+  <% if @confirmation_failed %>
+    <p role="alert" tabindex="-1" autofocus data-turbo-temporary>
+      <%= chinese ? "未保存草稿。建议的状态或权限已变化，请核对下方的最新列表。" : "No draft was saved. The suggestion or its permissions changed. Review the updated list below." %>
+    </p>
+  <% end %>
   <p><%= chinese ? "请核对名称、日期和事实。保存后只创建可编辑的草稿，不含收件人、发件人、排期或审批。" : "Check names, dates and claims. Saving creates an editable draft without recipients, sender, schedule or approval." %></p>
   <% RelayMill::Connectors::DraftSources.links(current_membership, current_user.locale).each do |entry| %>
     <%= link_to entry.label, entry.path %>
@@ -57,7 +62,13 @@
       <p><%= proposal.source %> · <%= proposal.topic %> · #<%= proposal.id %></p>
       <h3><%= proposal.subject %></h3>
       <p style="white-space:pre-wrap"><%= proposal.body_markdown %></p>
-      <%= button_to (chinese ? "保存为草稿" : "Save as draft"), confirm_workspace_draft_proposal_path(@workspace, proposal) %>
+      <% if proposal.source == "mcp" && !@writable_token_ids.include?(proposal.mcp_token_id) %>
+        <p class="guide-warning">
+          <%= chinese ? "原 MCP 授权当前不可用，无法保存这条建议。你可以保留或丢弃它。需要新建议时，请让助手通过有效授权重新提交。" : "The original MCP grant is unavailable. You can keep or discard this suggestion. To save a new one, ask your assistant to submit it with an active grant." %>
+        </p>
+      <% else %>
+        <%= button_to (chinese ? "保存为草稿" : "Save as draft"), confirm_workspace_draft_proposal_path(@workspace, proposal) %>
+      <% end %>
       <%= button_to (chinese ? "丢弃" : "Discard"), discard_workspace_draft_proposal_path(@workspace, proposal) %>
     </article>
   <% end %>
