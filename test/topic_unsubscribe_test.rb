@@ -21,6 +21,49 @@ class TopicUnsubscribeTest < ActionDispatch::IntegrationTest
     refute_includes response.body, @identity.address
   end
 
+  test "reader language follows supported preferences by weight and then request order without writing" do
+    preferences = {
+      "zh-CN;q=1.0,en;q=0.4" => "zh-CN",
+      "fr, zh-Hans-CN;q=0.9, en;q=0.5" => "zh-CN",
+      "en-US;q=0.1, ZH-hans;q=0.7" => "zh-CN",
+      "zh;q=0.5, en;q=0.5" => "zh-CN",
+      "zh-CN;q=0.2, en-GB;q=0.9" => "en",
+      "en;q=0.6, zh;q=0.6" => "en",
+      "zh;q=0" => "en",
+      "zh-Hans;Q=0, en-US;q=0.6" => "en",
+      "zh-CN;q=1.2,en" => "en",
+      "zh-Hant-TW, fr" => "en"
+    }
+    assert_no_difference([ "ContactTopicOptOut.count", "Suppression.count" ]) do
+      preferences.each do |header, locale|
+        get unsubscribe_path(token: @token), headers: { "Accept-Language" => header }
+        assert_response :success
+        assert_select "html[lang=?]", locale
+        assert_select "input[name=locale][value=?]", locale
+        assert_nil response.headers["Set-Cookie"]
+      end
+    end
+  end
+
+  test "reader language choice survives confirmation without changing the one-click scope" do
+    headers = { "Accept-Language" => "fr, zh-CN;q=0.9, en;q=0.1" }
+    get unsubscribe_path(token: @token, locale: "invalid"), headers: headers
+    assert_select "html[lang=zh-CN] h1", text: "退订这个主题？"
+    assert_no_difference("Suppression.count") do
+      get css_select("a[lang=en]").sole["href"], headers: headers
+      assert_select "html[lang=en] input[name=locale][value=en]"
+    end
+    assert_difference("Suppression.count", 1) do
+      2.times do
+        post unsubscribe_path, params: { token: @token, locale: "en", "List-Unsubscribe" => "One-Click" }, headers: headers
+        assert_select "html[lang=en] h1", text: "You’re unsubscribed"
+        assert_nil response.headers["Set-Cookie"]
+      end
+    end
+    assert_equal "product-updates", Suppression.for_identity(@identity).sole.topic
+    assert_not @identity.topic_opted_out?("events")
+  end
+
   test "one-click without cookies is idempotent and scoped to the original address, channel, topic and workspace" do
     second = add_identity(@workspace, "email", "other@example.test")
     slack = add_identity(@workspace, "slack", "reader@example.test")

@@ -25,8 +25,20 @@ class UnsubscribesController < ActionController::Base
   def use_reader_language(&action)
     # Choose the page language independently of the signed target and any operator session.
     locale = params[:locale].presence_in(%w[en zh-CN])
-    locale ||= request.headers["Accept-Language"].to_s.match?(/\Azh(?:-Hans)?(?:-CN)?(?:,|\z)/i) ? "zh-CN" : "en"
-    I18n.with_locale(locale, &action)
+    I18n.with_locale(locale || preferred_language, &action)
+  end
+
+  def preferred_language
+    # Rack keeps the reader's order, so equal weights favor the first match.
+    matches = Rack::Utils.q_values(request.accept_language.to_s.downcase(:ascii)).filter_map do |language, weight|
+      next unless weight.positive? && weight <= 1
+
+      case language
+      when /\Azh(?:-hans)?(?:-cn)?\z/ then [ "zh-CN", weight ]
+      when /\Aen(?:-[a-z0-9]{1,8})*\z/ then [ "en", weight ]
+      end
+    end
+    matches.max_by(&:last)&.first || "en"
   end
 
   def resolve_target

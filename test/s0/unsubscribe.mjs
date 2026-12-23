@@ -19,8 +19,24 @@ const browser = await chromium.launch()
 try {
   const context = await browser.newContext({ locale: "en-US", viewport: { width: 1040, height: 650 } })
   context.setDefaultTimeout(6500)
-  await context.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort())
+  // Chromium applies the context locale over extra headers. Override the
+  // language only for the first visit and the explicit language switch.
+  let weighted = true
+  await context.route("**/*", route => {
+    const request = route.request()
+    if (new URL(request.url()).origin !== origin) return route.abort()
+    if (!weighted) return route.continue()
+    return route.continue({ headers: { ...request.headers(), "accept-language": "fr, zh-Hans-CN;q=0.9, en;q=0.5" } })
+  })
   const page = await context.newPage()
+  await page.goto(link.href)
+  await page.getByRole("heading", { name: "退订这个主题？" }).waitFor()
+  assert.equal(await page.locator('input[name="locale"]').inputValue(), "zh-CN")
+  await page.getByRole("link", { name: "English" }).press("Enter")
+  await page.getByRole("heading", { name: "Unsubscribe from this topic?" }).waitFor()
+  assert.equal(await page.locator('input[name="locale"]').inputValue(), "en")
+  assert.deepEqual(await context.cookies(), [])
+  weighted = false
   await page.goto(link.href)
   await page.getByRole("heading", { name: "Unsubscribe from this topic?" }).waitFor()
   await page.getByText("product-updates", { exact: true }).waitFor()
