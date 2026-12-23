@@ -124,9 +124,20 @@ class BroadcastApproval < ApplicationRecord
     :changed
   end
 
+  def missing_independent_review?
+    status == "approved" && (!decided_by_id || !decided_at || submitted_by_id == decided_by_id)
+  end
+
   def requires_new_decision?
-    status == "approved" && (!decided_by_id || !decided_at || submitted_by_id == decided_by_id) &&
-      RelayMill::Reviews.separate_reviewer?(broadcast.workspace_id)
+    missing_independent_review? && RelayMill::Reviews.separate_reviewer?(broadcast.workspace_id)
+  end
+
+  # Display only. Read one rule for the page, never cache it for a decision.
+  def self.review_warnings(approvals, workspace_id)
+    missing = approvals.filter_map { |approval| approval.id if approval.missing_independent_review? }
+    return Set.new if missing.empty? || !RelayMill::Reviews.separate_reviewer?(workspace_id)
+
+    missing.to_set
   end
 
   def check_frozen_recipients!(only_contact_id: nil)

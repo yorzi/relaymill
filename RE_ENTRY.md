@@ -55,6 +55,14 @@ When this restriction applies, another designated member must decide. An earlier
 
 In isolated storage run `bin/rails test test/{broadcast_approval_access,broadcast_approval,mcp_broadcast,mcp_oauth,marketing_delivery,registry}_test.rb --seed 61275`. Check both policies, a failing rule, an already registered broadcast, an old claim, a refusal and an independent reviewer who loses access. Check the human-only decision boundary and both separate agent grants.
 
+### Recognize an approval without an independent reviewer
+
+When a workspace requires another reviewer, **Independent approval missing** flags an earlier approval by the author or a decision without a reviewer or decision time. Open **Email broadcasts** or **Approval requests → Review history**. The history keeps the recorded decision. Follow the request link to review the evidence. A scheduled broadcast cannot start under that decision. If a submission has already started, check the actual results, including any still awaiting confirmation. Do not resubmit an unknown result.
+
+工作区要求异人审批时，请在「邮件广播」或「审批请求 → 审批历史」查看「缺少独立审批」。旧单仍保留原批准记录。原排期不会执行，已开始的广播请先核对每次尝试和回执。结果未知时切勿重发。
+
+Use isolated storage and compiled test assets. Run `bin/rails test test/broadcast_index_test.rb test/workspace_reviews_test.rb test/broadcast_approval_access_test.rb`, then run `bin/test-browser-s0 --held-broadcasts-independent` and `bin/test-browser-s0 --held-broadcasts` separately. The first browser fixture enables the test rule after recording 11 approvals. Check history, open a broadcast by keyboard, refresh the summary and follow the original request at 360 px. Both fixtures check the paused guide at 360 and 1280 px. The approvals, attempts, delivery results and queue must remain unchanged.
+
 ### Check other channels while dispatch is paused
 
 Open the broadcast guide in the selected workspace. The waiting list covers email. When other channels supply recovery counts, review the records visible to your current membership. A channel can report approved scheduled and processing versions alongside unresolved deliveries. A registration history instead shows all recorded versions, including inactive ones, the subset without attempts and the number of unresolved attempts.

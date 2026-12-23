@@ -52,6 +52,48 @@ class WorkspaceReviewsTest < ActionDispatch::IntegrationTest
     assert_equal "pending", request.reload.status
   end
 
+  test "history and refresh keep the decision and results when independent approval is now required" do
+    active = HeldBroadcasts.seed(@workspace, @user).sole
+    scheduled = submit_request(status: "approved")
+    scheduled.update!(schedule_state: "scheduled", scheduled_by_id: @user.id)
+    submit_request(@other, status: "approved", name: "Other issue")
+    independent = submit_request(status: "approved")
+    reviewer = User.create!(email_address: "approver@example.test", password: SecureRandom.hex(16))
+    independent.update!(decided_by: reviewer, decided_at: Time.current)
+    calls = []
+    rules = RelayMill::ExtensionRegistry.new
+    rule = Object.new
+    target = @workspace.id
+    rule.define_singleton_method(:separate_reviewer?) { |id| calls << id; id == target }
+    rules.register(:review, rule)
+    stub_const(RelayMill::Reviews, :DecisionRules, rules) do
+      assert_no_difference %w[BroadcastApproval.count Delivery.count DeliveryAttempt.count SolidQueue::Job.count] do
+        get @index, params: { view: "history" }
+        assert_equal [ target ], calls
+        assert_select ".review-state span", text: "Approved", count: 3
+        assert_select ".review-state strong", text: /Independent approval missing/, count: 2
+        assert_select ".review-state strong", text: /Schedule will not run/, count: 1
+        assert_select "a[href=?]", workspace_broadcast_approval_path(@workspace, active.broadcast_id, active)
+        refute_match(/Other issue|example\.test|private body|private-sender|private-target/i, response.body)
+        @user.update!(locale: "zh-CN")
+        get @index, params: { view: "history" }
+        assert_select ".review-state strong", text: /缺少独立审批/, count: 2
+        assert_select ".review-state strong", text: /原排期不会执行/, count: 1
+        path = workspace_broadcast_path(@workspace, active.broadcast_id)
+        [ {}, { "X-RelayMill-Report" => "refresh" } ].each do |headers|
+          get path, headers: headers
+          assert_select "#broadcast-status", text: /缺少独立审批 · 等待确认/
+          assert_select "#broadcast-status", text: /发送中/, count: 0
+          assert_select "#broadcast-status a[href=?]", workspace_broadcast_approval_path(@workspace, active.broadcast_id, active)
+          assert_select '#delivery-summary[data-review-blocked="true"]'
+        end
+      end
+    end
+    get @index, params: { view: "history" }
+    assert_select ".review-state strong", count: 0
+    assert_equal "approved", active.reload.status
+  end
+
   test "inactive broadcast reminders are read only and scoped to the selected workspace and language" do
     stale = submit_request(status: "superseded")
     stale.update!(schedule_state: "scheduled", scheduled_by_id: @user.id)

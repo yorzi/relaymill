@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261224-21 — Explain why an earlier approval cannot authorize a broadcast
+
+[Check the broadcast list, history and refreshed summary](../../RE_ENTRY.md#recognize-an-approval-without-an-independent-reviewer). A missing independent decision now flags the original request when the workspace rule requires it. The page keeps the original decision and actual outcomes. Three focused tests passed 82 assertions, including a failed rule lookup and a page of 50. All 638 Rails tests with 14,034 assertions and five loopback Chromium flows passed. No change to approval rights or dispatch.
+
 ### WORK-20261224-20 — Trace provider acceptance to individual recipients
 
 [Find recipients accepted at least once](SES_QUALIFICATION.md#find-every-recipient-accepted-at-least-once). SMTP and SES now use the same delivery records for the count and the list. Later receipts, retries and opt-outs stay visible. Signing in and confirming a workspace change preserves the filter. Passed 635 Rails tests with 13,952 assertions and three loopback Chromium flows. No external delivery.

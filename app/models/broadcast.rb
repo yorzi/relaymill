@@ -36,15 +36,15 @@ class Broadcast < ApplicationRecord
   end
 
   # A submission is distinct from any later delivery, bounce or complaint.
-  def self.submission_status(approval, statuses)
+  def self.submission_status(approval, statuses, blocked: false)
     return "sending" unless approval.intent["marketing"]
 
-    marketing_submission_status(approval.status, statuses)
+    marketing_submission_status(approval.status, statuses, blocked:)
   end
 
-  def self.marketing_submission_status(decision, statuses)
+  def self.marketing_submission_status(decision, statuses, blocked: false)
     if statuses.empty? || statuses.include?("claiming")
-      return "sending" if decision == "approved"
+      return "sending" if decision == "approved" && !blocked
       return "stopped" unless statuses.include?("unknown")
     end
     return "awaiting_confirmation" if statuses.include?("unknown")

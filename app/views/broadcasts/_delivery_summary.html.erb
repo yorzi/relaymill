@@ -1,4 +1,4 @@
-<section id="delivery-summary" lang="<%= I18n.locale %>" class="delivery-summary" aria-labelledby="summary-heading" data-controller="report" data-approval-status="<%= approval.status %>">
+<section id="delivery-summary" lang="<%= I18n.locale %>" class="delivery-summary" aria-labelledby="summary-heading" data-controller="report" data-approval-status="<%= approval.status %>" data-review-blocked="<%= @review_warning.present? %>">
   <% marketing = approval.intent["marketing"] %>
   <h2 id="summary-heading"><%= marketing ? t("delivery.summary") : t("delivery.local") %></h2>
   <%= render "shared/report_refresh", report: report, path: workspace_broadcast_path(@workspace, @broadcast, after: @after) if marketing %>

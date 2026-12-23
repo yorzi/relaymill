@@ -1,5 +1,10 @@
 <% label = t("broadcast.states.#{status}") %>
 <% label = t("approval.local") if @dispatch && !@dispatch.intent["marketing"] %>
-<p id="broadcast-status"><%= t("broadcast.title") %> · <%= label %> · <%= @broadcast.topic %></p>
+<% label = t("reviews.inactive_schedule") if @review_warning && status == "scheduled" %>
+<p id="broadcast-status"><%= t("broadcast.title") %> · <% if @review_warning %><strong><%= t("review_policy.missing") %></strong> · <% end %><%= label %> · <%= @broadcast.topic %>
+  <% if @review_warning %>
+    <%= link_to t("reviews.request", number: @review_warning), workspace_broadcast_approval_path(@workspace, @broadcast, @review_warning) %>
+  <% end %>
+</p>
 <%= link_to t("broadcast.preview"), workspace_broadcast_preview_path(@workspace, @broadcast), class: "preview-link" %>
 <%= render "delivery_summary", approval: @dispatch, report: @summary if @dispatch %>

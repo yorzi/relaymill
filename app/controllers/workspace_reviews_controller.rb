@@ -24,7 +24,8 @@ class WorkspaceReviewsController < ApplicationController
 
     # Fetch only list metadata. The version-specific review page checks the submitted content again.
     rows = if @kind == "broadcasts"
-      broadcasts.select(:id, :broadcast_id, :status, :schedule_state, :created_at, "broadcasts.name AS item_name")
+      broadcasts.select(:id, :broadcast_id, :status, :schedule_state, :created_at,
+        :submitted_by_id, :decided_by_id, :decided_at, "broadcasts.name AS item_name")
     else
       sequences.select(:id, :sequence_id, :revision, :status, :created_at, :ends_at, "sequences.name AS item_name")
     end
@@ -38,6 +39,7 @@ class WorkspaceReviewsController < ApplicationController
     @requests = rows.order(id: :desc).limit(21).to_a
     @more = @requests.size > 20
     @requests.pop if @more
+    @review_warnings = BroadcastApproval.review_warnings(@requests, @workspace.id) if history
     @inactive_ids = inactive.where(id: @requests.map(&:id)).ids if history && !@inactive_only
   end
 end

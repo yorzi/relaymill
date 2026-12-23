@@ -1,8 +1,10 @@
 en:
   review_policy:
+    missing: Independent approval missing
     separate: You submitted this version. Ask another designated reviewer in this workspace to approve or reject it.
     previous: The recorded approval lacks a separate reviewer. Keep dispatch paused. Check earlier results and have a reviewer revoke the approval before resubmitting an unstarted broadcast.
 zh-CN:
   review_policy:
+    missing: 缺少独立审批
     separate: 此版本由你提交，请由本工作区另一位有审批权的成员批准或驳回。
     previous: 这份批准记录缺少独立审批人。请保持停发并核对已有结果。尚未开始的广播可由审批人撤回批准后重新提审。

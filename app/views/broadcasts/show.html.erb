@@ -53,7 +53,10 @@
   <section>
     <h2><%= t("broadcast.history") %></h2>
     <% @history.each do |approval| %>
-      <p><%= link_to "#{t("reviews.request", number: approval.id)} · #{t("flow.#{approval.status}")}", workspace_broadcast_approval_path(@workspace, @broadcast, approval) %></p>
+      <p>
+        <%= link_to "#{t("reviews.request", number: approval.id)} · #{t("flow.#{approval.status}")}", workspace_broadcast_approval_path(@workspace, @broadcast, approval) %>
+        <% if @review_warning == approval.id %><strong><%= t("review_policy.missing") %></strong><% end %>
+      </p>
     <% end %>
     <% if editable && @broadcast.channel_account&.diagnostic_only? %>
       <p><%= t("channel_tests.select_campaign_sender") %></p>

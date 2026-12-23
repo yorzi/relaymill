@@ -11,7 +11,7 @@ class BroadcastsController < ApplicationController
     @broadcasts = drafts.limit(51).to_a
     @more = @broadcasts.size > 50
     @broadcasts.pop if @more
-    @states = Broadcasts::ListStates.for(@broadcasts)
+    @states = Broadcasts::ListStates.for(@broadcasts, @workspace.id)
   end
 
   def show
@@ -25,7 +25,12 @@ class BroadcastsController < ApplicationController
       @audience = Broadcasts::Audience.new(@broadcast).segment_review
     end
     @summary = Broadcasts::DeliveryReport.new(@dispatch, details: false) if @dispatch
-    @broadcast_status = @summary ? Broadcast.submission_status(@dispatch, @summary.current.keys) : @broadcast.status
+    @review_warning = @dispatch.id if @dispatch&.requires_new_decision?
+    @broadcast_status = if @summary
+      Broadcast.submission_status(@dispatch, @summary.current.keys, blocked: @review_warning.present?)
+    else
+      @broadcast.status
+    end
     if @summary&.first_attempt_at && !@summary.current.key?("claiming")
       @review = Broadcasts::PostSendReview.new(current_membership, @dispatch, @summary)
     end
@@ -34,7 +39,9 @@ class BroadcastsController < ApplicationController
       return render partial: "delivery_header", locals: { status: @broadcast_status }
     end
 
-    @history = @broadcast.broadcast_approvals.select(:id, :status, :schedule_state).order(id: :desc).to_a
+    @history = @broadcast.broadcast_approvals.select(:id, :status, :schedule_state,
+      :submitted_by_id, :decided_by_id, :decided_at).order(id: :desc).to_a
+    @review_warning = BroadcastApproval.review_warnings(@history, @workspace.id).first unless @dispatch
     if @broadcast_status == "scheduled"
       @scheduled_approval_id = @history.find { |item| item.status == "approved" && item.schedule_state == "scheduled" }&.id
     end

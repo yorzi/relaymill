@@ -1,4 +1,5 @@
-<section id="delivery-report" lang="<%= I18n.locale %>" data-controller="report" data-approval-status="<%= @approval.status %>">
+<% policy_blocked = @approval.requires_new_decision? %>
+<section id="delivery-report" lang="<%= I18n.locale %>" data-controller="report" data-approval-status="<%= @approval.status %>" data-review-blocked="<%= policy_blocked %>">
   <h2><%= @approval.intent["marketing"] ? t("delivery.results") : t("delivery.prepare") %></h2>
   <% if flash[:retry_result] %><p role="status"><%= flash[:retry_result] %></p><% end %>
   <% report = Broadcasts::DeliveryReport.new(@approval, filter: params[:results], after: params[:after]) %>
@@ -11,7 +12,7 @@
     <% if layout_changed %>
       <p role="alert"><%= t("approval.layout_changed") %></p>
     <% end %>
-    <p><%= if @approval.requires_new_decision?
+    <p><%= if policy_blocked
       t("delivery.inactive")
     elsif layout_changed && @approval.status == "approved" &&
         (@approval.schedule_state == "scheduled" || report.current.fetch("claiming", 0).positive?)
