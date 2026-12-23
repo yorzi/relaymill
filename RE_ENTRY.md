@@ -243,7 +243,7 @@ Apply the primary migration. Run `bin/rails test test/review_events_test.rb test
 
 Check the reminder on the current workspace home page. Follow it to filtered broadcast history and open the original approval. Check whether its schedule is inactive or individual submissions need attention. Review each uncertain result before considering another message. Never resend to the full list to make up for a partial submission.
 
-The reminder covers only the latest decision for a broadcast. A revoked or superseded schedule appears if it did not run, or if that sending approval has pending, unknown, failed or skipped marketing deliveries. A new review or a revocation after all submissions were accepted must not generate this reminder. The counts are separate from pending review counts. The page makes no new decision, dispatch or notification and does not infer the cause of an old invalidation.
+The reminder covers only the latest review for a broadcast. It includes revoked and superseded approvals. When the workspace requires independent review, it also includes [earlier decisions missing that review](#recognize-an-approval-without-an-independent-reviewer). The original decision stays visible. In each case the schedule must be stopped or the exact dispatch must have pending, unknown, failed or skipped marketing deliveries. A newer review replaces the old reminder. Fully accepted submissions and unscheduled drafts are excluded. The counts are separate from pending review counts. The page makes no new decision, dispatch or notification and does not infer the cause of an old invalidation.
 
 With compiled test assets, synthetic fixtures and disposable storage, run the following checks.
 
@@ -253,6 +253,10 @@ bundle exec bin/test-browser-s0 --approval
 ```
 
 Check both languages, both pages of a 21-item history, another workspace, a viewer and the schedule editor. In the browser, follow the reminder back to the exact approval made inactive by a saved edit.
+
+Run `bundle exec bin/test-browser-s0 --held-broadcasts-independent` to follow the reminder by keyboard at 360 px. Check 11 incomplete broadcasts, open one and verify that the report has no retry action. Repeat with `--held-broadcasts` under the default rule. These records should produce no reminder. The workspace review tests cover two pages of 21 records, missing decision fields, a separate valid reviewer and one policy lookup per page.
+
+工作区要求异人审批后，从首页提醒进入「核对失效排期和未完成的提交」。原批准记录仍可查看。原排期不会执行时，先核对最新版审批。已经开始提交时，逐一核对收件人结果，切勿整批重发。
 
 ### Follow approval requests across accounts
 

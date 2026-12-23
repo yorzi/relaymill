@@ -59,9 +59,14 @@
           </div>
           <div class="review-state">
             <span><%= t("flow.#{item.status}") %></span>
+            <% inactive = @inactive_only || @inactive_ids&.include?(item.id) %>
             <% if @review_warnings&.include?(item.id) %>
-              <strong><%= t("review_policy.missing") %><% if item.schedule_state == "scheduled" %> · <%= t("reviews.inactive_schedule") %><% end %></strong>
-            <% elsif @inactive_only || @inactive_ids&.include?(item.id) %>
+              <strong><%= t("review_policy.missing") %>
+                <% if item.schedule_state == "scheduled" %> · <%= t("reviews.inactive_schedule") %>
+                <% elsif inactive %> · <%= t("reviews.check_results") %>
+                <% end %>
+              </strong>
+            <% elsif inactive %>
               <strong><%= t(item.schedule_state == "scheduled" ? "reviews.inactive_schedule" : "reviews.check_results") %></strong>
             <% end %>
             <% if @kind == "sequences" && item.ends_at && item.ends_at <= Time.current %>

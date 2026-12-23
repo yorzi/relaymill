@@ -28,11 +28,21 @@ class BroadcastApproval < ApplicationRecord
   # A decision can be withdrawn after every message was already accepted.
   # Show only the latest review, with either a stopped schedule or an
   # outstanding, failed or skipped recipient on that exact dispatch.
-  def self.inactive_schedules(workspace_id)
-    inactive = joins(:broadcast).where(broadcasts: { workspace_id: workspace_id }, status: %w[revoked superseded]).where(<<~SQL)
+  def self.inactive_schedules(workspace_id, separate: RelayMill::Reviews.separate_reviewer?(workspace_id))
+    latest = joins(:broadcast).where(broadcasts: { workspace_id: workspace_id }).where(<<~SQL)
       NOT EXISTS (SELECT 1 FROM broadcast_approvals newer
         WHERE newer.broadcast_id = broadcast_approvals.broadcast_id AND newer.id > broadcast_approvals.id)
     SQL
+    inactive = latest.where(status: %w[revoked superseded])
+    if separate
+      # SQL counterpart of missing_independent_review? for counts and pagination.
+      blocked = latest.where(status: "approved").where(<<~SQL)
+        broadcast_approvals.decided_at IS NULL OR broadcast_approvals.decided_by_id IS NULL
+        OR broadcast_approvals.decided_by_id = broadcast_approvals.submitted_by_id
+      SQL
+      inactive = inactive.or(blocked)
+    end
+
     unfinished = Delivery.where(workspace_id: workspace_id, marketing: true, status: %w[claiming unknown failed suppressed])
       .where("deliveries.broadcast_id = broadcast_approvals.broadcast_id AND deliveries.broadcast_approval_id = broadcast_approvals.id")
     inactive.where(schedule_state: "scheduled").or(inactive.where(schedule_state: "sending").where(unfinished.arel.exists))
@@ -133,11 +143,12 @@ class BroadcastApproval < ApplicationRecord
   end
 
   # Display only. Read one rule for the page, never cache it for a decision.
-  def self.review_warnings(approvals, workspace_id)
+  def self.review_warnings(approvals, workspace_id, separate: nil)
     missing = approvals.filter_map { |approval| approval.id if approval.missing_independent_review? }
-    return Set.new if missing.empty? || !RelayMill::Reviews.separate_reviewer?(workspace_id)
+    return Set.new if missing.empty?
 
-    missing.to_set
+    separate = RelayMill::Reviews.separate_reviewer?(workspace_id) if separate.nil?
+    separate ? missing.to_set : Set.new
   end
 
   def check_frozen_recipients!(only_contact_id: nil)

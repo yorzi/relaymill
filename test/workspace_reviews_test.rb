@@ -94,6 +94,61 @@ class WorkspaceReviewsTest < ActionDispatch::IntegrationTest
     assert_equal "approved", active.reload.status
   end
 
+  test "inactive reminders follow the current reviewer rule without replacing historical decisions" do
+    held, finished = HeldBroadcasts.seed(@workspace, @user, count: 2)
+    finished.broadcast.deliveries.update_all(status: "provider_accepted")
+    reviewer = User.create!(email_address: "reviewer@example.test", password: SecureRandom.hex(16))
+    schedule = lambda do |space, name, by, at|
+      request = submit_request(space, name: name, status: "approved")
+      request.update!(schedule_state: "scheduled", scheduled_by_id: @user.id, decided_by: by, decided_at: at)
+      request
+    end
+    missing = schedule.call(@workspace, "No reviewer", nil, Time.current)
+    schedule.call(@workspace, "No time", reviewer, nil)
+    18.times { schedule.call(@workspace, "Earlier decision", @user, Time.current) }
+    schedule.call(@other, "Another workspace", @user, Time.current)
+    schedule.call(@workspace, "Independent decision", reviewer, Time.current)
+    submit_request(status: "approved", name: "Unscheduled")
+    replaced = schedule.call(@workspace, "Already replaced", @user, Time.current)
+    replaced.update!(status: "superseded")
+    replaced.dup.update!(status: "approved", decided_by: reviewer)
+    @member.update!(role: "viewer")
+    calls = []
+    rules = RelayMill::ExtensionRegistry.new
+    rule = Object.new
+    target = @workspace.id
+    rule.define_singleton_method(:separate_reviewer?) { |id| calls << id; id == target }
+    rules.register(:review, rule)
+    assert_no_difference %w[BroadcastApproval.count Delivery.count DeliveryAttempt.count SolidQueue::Job.count] do
+      stub_const(RelayMill::Reviews, :DecisionRules, rules) do
+        { "en" => [ /Check 21 inactive/, /independent review/i, /Schedule will not run/, /Check recipient results/ ],
+          "zh-CN" => [ /核对 21 项/, /独立审批/, /原排期不会执行/, /请核对收件人结果/ ] }.each do |locale, (summary, hint, stopped, results)|
+          @user.update!(locale:)
+          calls.clear
+          get root_path
+          assert_select "#inactive-broadcasts a", text: summary
+          assert_equal [ target ], calls
+          get css_select("#inactive-broadcasts a").sole["href"]
+          assert_select "#inactive-filter", text: hint
+          assert_select ".review-state strong", text: stopped, count: 20
+          assert_select "a[href=?]", workspace_broadcast_approval_path(@workspace, missing.broadcast_id, missing)
+          refute_match(/Another workspace|Independent decision|Unscheduled|Already replaced|private-target/i, response.body)
+          get css_select(".review-pages a").sole["href"]
+          assert_select "li", count: 1
+          assert_select ".review-state strong", text: results
+          assert_select "a[href=?]", workspace_broadcast_approval_path(@workspace, held.broadcast_id, held)
+          assert_equal [ target ] * 3, calls
+        end
+      end
+      get root_path
+      assert_select "#inactive-broadcasts", count: 0
+      get @index, params: { view: "history", inactive: 1 }
+      assert_select "li", count: 0
+    end
+    assert_equal "approved", held.reload.status
+    assert_equal "scheduled", missing.reload.schedule_state
+  end
+
   test "inactive broadcast reminders are read only and scoped to the selected workspace and language" do
     stale = submit_request(status: "superseded")
     stale.update!(schedule_state: "scheduled", scheduled_by_id: @user.id)

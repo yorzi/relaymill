@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261224-22 — Include missing independent decisions in the workspace reminder
+
+[Follow the inactive schedule count to individual results](../../RE_ENTRY.md#find-inactive-email-schedules). The current reviewer rule now applies to home counts and filtered history for the latest stopped schedule or incomplete submission. A past decision and the pending queue stay unchanged. Nine workspace review tests passed 272 assertions. All 639 Rails tests with 14,081 assertions and four Chromium flows passed with synthetic data, including 11 results reachable by keyboard at 360 px. No provider traffic.
+
 ### WORK-20261224-21 — Explain why an earlier approval cannot authorize a broadcast
 
 [Check the broadcast list, history and refreshed summary](../../RE_ENTRY.md#recognize-an-approval-without-an-independent-reviewer). A missing independent decision now flags the original request when the workspace rule requires it. The page keeps the original decision and actual outcomes. Three focused tests passed 82 assertions, including a failed rule lookup and a page of 50. All 638 Rails tests with 14,034 assertions and five loopback Chromium flows passed. No change to approval rights or dispatch.

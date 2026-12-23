@@ -19,8 +19,11 @@ class WorkspaceReviewsController < ApplicationController
     @channels = summary.channels
     @needs_reviewer = current_membership.role == "admin" && !@workspace.memberships.exists?(approver: true)
 
-    inactive = BroadcastApproval.inactive_schedules(@workspace.id) if history
-    broadcasts = inactive if @inactive_only
+    if history
+      separate = RelayMill::Reviews.separate_reviewer?(@workspace.id)
+      inactive = BroadcastApproval.inactive_schedules(@workspace.id, separate:)
+      broadcasts = inactive if @inactive_only
+    end
 
     # Fetch only list metadata. The version-specific review page checks the submitted content again.
     rows = if @kind == "broadcasts"
@@ -39,7 +42,7 @@ class WorkspaceReviewsController < ApplicationController
     @requests = rows.order(id: :desc).limit(21).to_a
     @more = @requests.size > 20
     @requests.pop if @more
-    @review_warnings = BroadcastApproval.review_warnings(@requests, @workspace.id) if history
+    @review_warnings = BroadcastApproval.review_warnings(@requests, @workspace.id, separate:) if history
     @inactive_ids = inactive.where(id: @requests.map(&:id)).ids if history && !@inactive_only
   end
 end
