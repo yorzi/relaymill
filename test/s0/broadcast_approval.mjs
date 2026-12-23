@@ -26,6 +26,22 @@ async function capture(page, file) {
 }
 
 
+async function checkEmptyTestCopy(page) {
+  await page.getByLabel("Sender", { exact: true }).selectOption({ label: "news@example.test" })
+  await page.getByLabel("Message body (Markdown)").fill("[draft]: https://example.test/story")
+  await page.getByRole("button", { name: "Save draft details" }).click()
+  await page.getByRole("link", { name: "Preview saved email" }).click()
+  await page.getByRole("link", { name: "Review my test copy" }).click()
+  await page.getByText(/The plain-text preview is empty/).waitFor()
+  assert.equal(await page.getByRole("button", { name: "Send test to me" }).count(), 0)
+  await checkWidths(page)
+  await page.getByRole("link", { name: "Plain text", exact: true }).click()
+  await page.getByText(/The plain-text preview is empty/).waitFor()
+  assert.equal(await page.locator(".test-copy form").count(), 0)
+  await page.getByRole("link", { name: /Back to broadcast/ }).click()
+  await page.locator("html:not([data-turbo-preview])").getByLabel("Message body (Markdown)").waitFor()
+}
+
 async function checkMobileReview(page) {
   await checkWidths(page)
   await page.setViewportSize({ width: 360, height: 640 })
@@ -114,13 +130,14 @@ try {
   await page.getByLabel("Subject", { exact: true }).fill("December studio notes")
   await cue(12)
   await page.getByLabel("Email format", { exact: true }).selectOption("studio_letter")
+  if (!marketing) await checkEmptyTestCopy(page)
   await page.getByLabel("Message body (Markdown)").fill("## Hello {{ contact.name }},\n\nThe December edition includes the winter workshop timetable and new registration dates.\n\n- Winter workshops open on 14 December\n- Member registration opens on 16 December\n\nYour registration address is {{ contact.email }}.\n\nFieldwork Studio" + (retryCheck ? "\n\n[Workshop details](https://reader.example.test/dates)" : ""))
   await page.getByLabel("Sender", { exact: true }).selectOption({ label: "news@example.test" })
   await page.getByLabel("Scheduled time (UTC, optional)").fill(new Date(Date.now() - 60_000).toISOString().slice(0, 16))
   await page.getByLabel("Audience", { exact: true }).selectOption({ label: "Studio readers" })
   await cue(19)
   await page.getByRole("button", { name: "Save draft details" }).click()
-  await page.getByRole("link", { name: "Preview saved email" }).waitFor()
+  await page.getByRole("heading", { name: "Segment audience" }).waitFor()
   if (!recording) await checkWidths(page)
   await capture(page, "editor.png")
   await cue(24, page.getByRole("link", { name: "Preview saved email" }))

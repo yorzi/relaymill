@@ -196,6 +196,24 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_select ".test-copy button", count: 1
   end
 
+  test "a tab in the subject prevents an SES test copy" do
+    @broadcast.update!(email_format: "plain_text", subject: "Weekly\t{{ contact.name }}")
+    assert_incomplete_test_copy(:invalid_subject)
+  end
+
+  test "the test prefix cannot replace a missing subject" do
+    @broadcast.update!(subject: "")
+    assert_incomplete_test_copy(:invalid_subject)
+  end
+
+  test "a studio letter with only a link definition has no text for an SMTP test copy" do
+    use_smtp
+    @user.update!(locale: "zh-CN")
+    @broadcast.update!(body_markdown: "[draft]: https://example.test/story")
+    assert_predicate Broadcasts::TestCopy.new(@broadcast, @user).message.text, :blank?
+    assert_incomplete_test_copy(:missing_text)
+  end
+
   test "SES sends the exact operator preview, independent of contact selection and marketing state" do
     @settings[:tracking_enabled] = true
     @user.update!(locale: "zh-CN")
@@ -2284,6 +2302,28 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  def assert_incomplete_test_copy(reason)
+    TestLogAudit.watch(:operator_login, @user.email_address, @password)
+    sign_in_for_report
+    hint = I18n.t!("mail_preview.#{reason}", locale: @user.locale)
+    assert_no_difference TEST_COPY_COUNTS do
+      copy = Broadcasts::TestCopy.new(@broadcast, @user)
+      refute copy.ready?
+      assert_nil copy.revision
+      get workspace_broadcast_preview_path(@workspace, @broadcast, copy: "test")
+      assert_response :success
+      assert_select ".test-copy p", text: hint
+      assert_select ".test-copy button, .test-copy input[name=revision]", count: 0
+      post test_email_workspace_broadcast_preview_path(@workspace, @broadcast),
+        params: { authenticity_token: css_select("meta[name=csrf-token]").sole["content"], copy: "test" }
+      assert_response :see_other
+      follow_redirect!
+      assert_select "[role=alert]", text: hint
+      assert_select ".test-copy button", count: 0
+    end
+    assert_not_requested :post, ENDPOINT
+  end
 
   def add_sample(index)
     contact = @workspace.contacts.build(name: "Sample")

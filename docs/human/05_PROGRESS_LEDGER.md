@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261223-03 — Check the rendered subject and message before offering a test copy
+
+[Review the content checks](../../RE_ENTRY.md#check-the-rendered-test-copy) and [repeat the operator preview](../../RE_ENTRY.md#review-a-test-copy-before-sending). Both previews and direct submissions explain how to correct the saved draft. The test prefix cannot supply a missing subject.
+
 ### WORK-20261223-02 — Verify the saved broadcast IDs in the offline image
 
 [Compare the two Core builds](LOCAL_PREVIEW.md#verify-the-reference-panel-build) and [check both reference panels](ASSISTED_DRAFTS.md#check-the-ids-in-the-offline-image) in a disconnected container and offline Chromium. No user installation or credentials are required.

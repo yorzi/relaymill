@@ -488,6 +488,25 @@ The application uses the compiled MJML layout checked into `app/email_templates`
 
 Run `bin/rails test test/broadcast_approval_access_test.rb test/broadcast_approval_test.rb`. The Chromium approval workflow switches preview identity, checks the resolved values and continues through review and scheduling. Set `RELAYMILL_SCREENSHOT_DIR` to capture the working pages. [Workspace, editor and email previews](docs/human/screenshots/email-preview/).
 
+#### Check the rendered test copy
+
+A subject must contain text before the `[Test]` prefix is added. Remove tabs, line breaks and other control characters from the subject. In a studio letter, a Markdown link definition on its own produces an empty plain-text part. Add visible text, save the draft and reopen the test copy. A missing subject or empty message prevents a test even when the sender is ready. You can still edit the draft.
+
+Use disposable test storage and the [host assets](#run-the-host-checks). With synthetic data, run the following checks.
+
+```sh
+bin/rails test test/marketing_delivery_test.rb -i '/tab_in_the_subject|only_a_link_definition|test_prefix_cannot_replace/' --seed 61247
+bin/rails test test/diagnostic_sender_test.rb test/marketing_delivery_test.rb \
+  test/sequence_dispatch_test.rb test/sequence_test.rb \
+  test/smtp_channel_test.rb test/broadcast_approval_test.rb \
+  test/broadcast_approval_access_test.rb test/ses_setup_test_email_test.rb \
+  test/ses_channel_test.rb test/one_click_headers_test.rb \
+  test/topic_unsubscribe_test.rb test/log_privacy_test.rb --seed 61248
+bin/test-browser-s0 --approval
+```
+
+In English and Chinese, check the reason shown on the preview and after a direct submission. Expect no revision, no request to the sender and no marketing or queue changes. In the browser check, a link definition alone should leave both preview formats without a test form. After adding the message, verify the intercepted operator copy and continue to the original approval flow.
+
 ### Govern records in the active workspace
 
 Open **Administration** as a workspace administrator. The sidebar includes the current workspace, contacts, channel identities, broadcasts, deliveries, topic suppressions, address suppressions and broadcast approvals. The approval list follows workspace ownership through the broadcast. Record details show the declared operational fields. Addresses, credentials, approval payloads and recipient snapshots are excluded.

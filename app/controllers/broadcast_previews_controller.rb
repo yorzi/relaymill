@@ -31,7 +31,8 @@ class BroadcastPreviewsController < ApplicationController
     copy = Broadcasts::TestCopy.new(@broadcast, current_user)
     outcome = copy.deliver(revision: params[:revision])
     if %i[changed incomplete].include?(outcome)
-      redirect_to preview_path, status: :see_other, alert: t("mail_preview.#{outcome}")
+      alert = outcome == :incomplete ? copy.incomplete_message : t("mail_preview.changed")
+      redirect_to preview_path, status: :see_other, alert: alert
     else
       redirect_to preview_path, status: :see_other, notice: t("channel_tests.#{outcome}")
     end

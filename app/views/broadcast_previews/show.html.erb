@@ -76,7 +76,7 @@
             <% elsif @broadcast.channel_account && !@broadcast.channel_account.test_sender_available? %>
               <p><%= t("channel_tests.configuration") %></p>
             <% elsif !@test_copy.ready? %>
-              <p><%= t("mail_preview.incomplete") %></p>
+              <p><%= @test_copy.incomplete_message %></p>
             <% else %>
               <%= button_to t("mail_preview.submit"), test_email_workspace_broadcast_preview_path(@workspace, @broadcast),
                 params: options.merge(revision: @test_copy.revision) %>

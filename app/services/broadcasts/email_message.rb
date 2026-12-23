@@ -1,5 +1,10 @@
 module Broadcasts
   class EmailMessage < Data.define(:subject, :text, :html)
+    def content_error
+      return :invalid_subject if subject.blank? || subject.match?(/[[:cntrl:]]/)
+      :missing_text if text.blank?
+    end
+
     def self.render(broadcast, identity)
       subject = ContactText.new(broadcast.subject).render(identity)
       if broadcast.email_format == "studio_letter"

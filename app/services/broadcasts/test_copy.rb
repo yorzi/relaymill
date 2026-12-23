@@ -12,12 +12,18 @@ module Broadcasts
       reader = Contact.new(name: "Test reader", locale: user.locale)
       identity = reader.build_identity(channel_type: "email", address: user.email_address)
       rendered = EmailMessage.render(broadcast, identity)
+      # The test prefix must never turn an empty subject into a valid one.
+      @content_error = rendered.content_error
       @message = rendered.with(subject: "[Test] #{rendered.subject}")
     end
 
     def ready?
-      @account && @account.workspace_id == @broadcast.workspace_id && @account.draft_sender? && @account.test_sender_available? &&
-        @broadcast.subject.present? && @broadcast.body_markdown.present?
+      @content_error.nil? && @account && @account.workspace_id == @broadcast.workspace_id &&
+        @account.draft_sender? && @account.test_sender_available?
+    end
+
+    def incomplete_message
+      I18n.t("mail_preview.#{@content_error || :incomplete}")
     end
 
     def revision
