@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261223-24 — Align review actions and keyboard focus on broadcasts and sequences
+
+[Check the review controls](../../RE_ENTRY.md#check-the-review-controls). Six synthetic browser flows passed with the same UI and browser checks, including both languages and eleven native 200% layout checks on isolated static copies. Kept zoom diagnostics separate from the first-use output. The first Ruby run exposed two stale assertions. Updated the paused email heading and required the token receipt to explain future schedules, human confirmation and existing registrations. All 58 top-level Ruby test files then passed with seed 61278, 610 tests, 13368 assertions and no skips. The log check covered 309 synthetic values across 28 categories.
+
 ### WORK-20261223-23 — Enforce an optional independent broadcast reviewer policy
 
 [Check independent decisions](../../RE_ENTRY.md#verify-independent-broadcast-decisions) without changing the default reviewer rule. Preserve earlier evidence and the revocation path. Verified 210 tests with 4,462 assertions and the synthetic log check.

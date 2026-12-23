@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { chromium } from "playwright"
+import { checkApprovalReview, checkReviewStatus } from "./review_controls.mjs"
 
 const origin = process.env.RELAYMILL_BROWSER_ORIGIN
 assert.equal(new URL(origin).hostname, "127.0.0.1")
@@ -17,7 +18,7 @@ try {
   const role = (type, en, cn) => page.getByRole(type, { name: zh ? cn : en, exact: true })
   const approve = role("button", "Approve sequence", "批准序列")
   const submit = role("button", "Submit for approval", "提交审批")
-  const status = page.getByRole("status")
+  const status = page.locator(".approval-version [role=status]")
   await page.goto(origin)
   await page.getByLabel("Email", { exact: true }).fill("operator@example.test")
   await page.getByLabel("Password").fill(process.env.RELAYMILL_BROWSER_PASSWORD)
@@ -67,8 +68,11 @@ try {
   await page.reload()
   await approve.waitFor()
   assert.equal(await page.locator(".message-preview[open]").count(), 2)
-  await approve.click()
+  await checkApprovalReview(page)
+  await page.keyboard.press("Enter")
   await role("button", "Revoke approval", "撤回批准").waitFor()
+  await checkReviewStatus(page, "approved")
+  assert.equal(await page.locator(".review-actions button.review-danger").count(), 1)
   await role("link", "Revise latest version", "修改最新版本").click()
   await field("steps_0_body_markdown").fill("v2 copy")
   await page.locator("#replace").check()
@@ -87,6 +91,7 @@ try {
   await role("link", "Welcome · Studio · Version 1", "Welcome · Studio · 版本 1").click()
   await page.waitForURL(firstUrl)
   assert.match(await status.innerText(), /Superseded|已失效/)
+  await checkReviewStatus(page, "superseded")
   assert.equal(await approve.count(), 0)
   assert.match(await bodies.first().innerText(), /v1-0/)
   await page.goto(latest)
@@ -96,9 +101,10 @@ try {
   await approve.click()
   await role("button", "Revoke approval", "撤回批准").click()
   await page.getByText(zh ? /v2 · 已撤回/ : /v2 · Revoked/).waitFor()
+  await checkReviewStatus(page, "revoked")
   assert.deepEqual(errors, [])
   console.log("Chromium " + browser.version() + " " + (zh ? "zh-CN" : "en") +
-    " first body at " + y + "px, two previews, keyboard, zoom, approval, revision, pending and past requests, stale link, revocation")
+    " first body at " + y + "px, two previews, keyboard, 200% text, reflow, approval, revision, pending and past requests, stale link, revocation")
 } finally {
   await browser.close()
 }

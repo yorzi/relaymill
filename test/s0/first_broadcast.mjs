@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { createInterface } from "node:readline"
 import { chromium } from "playwright"
 import { tabTo, checkWidths, checkRefresh } from "./broadcast_checks.mjs"
+import { checkApprovalReview, checkReviewStatus, checkScheduleReview } from "./review_controls.mjs"
 
 const origin = process.env.RELAYMILL_BROWSER_ORIGIN
 const folder = process.env.RELAYMILL_SCREENSHOT_DIR
@@ -198,9 +199,11 @@ try {
   assert.equal((await preview.innerText()).trim(), "Hello Rowan!")
   assert((await preview.boundingBox()).y + 24 <= 640)
   await capture(reviewer, "approval-zh")
-  await tabTo(reviewer, reviewer.getByRole("button", { name: "批准广播", exact: true }))
+  await checkApprovalReview(reviewer)
+  assert.ok(await reviewer.getByRole("button", { name: "批准广播", exact: true }).evaluate(el => el === document.activeElement))
   await reviewer.keyboard.press("Enter")
   await seen(decision, "已批准")
+  await checkReviewStatus(reviewer, "approved")
   assert.equal(await reviewer.getByRole("button", { name: /安排发送|Schedule broadcast/ }).count(), 0)
   await link(reviewer, "审批请求").click()
   await seen(reviewer, "已批准")
@@ -237,6 +240,10 @@ try {
   await author.locator("html").evaluate(node => { node.style.fontSize = "200%" })
   assert(await author.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await author.locator("html").evaluate(node => { node.style.removeProperty("font-size") })
+  await checkScheduleReview(author)
+  await author.keyboard.press("Shift+Tab")
+  await author.keyboard.press("Shift+Tab")
+  assert.ok(await cancel.evaluate(el => el === document.activeElement && el.matches(":focus-visible")))
   await author.keyboard.press("Enter")
   await seen(author, "已批准")
   await checkpoint("cancel")

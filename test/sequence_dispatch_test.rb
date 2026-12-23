@@ -566,7 +566,7 @@ class SequenceDispatchTest < ActionDispatch::IntegrationTest
       get workspace_guide_path(@workspace)
       assert_response :success
       assert_equal "no-store", response.headers["Cache-Control"]
-      assert_select "#scheduled-broadcasts strong", text: /no approved broadcasts/
+      assert_select "#scheduled-broadcasts strong", text: /no approved email broadcasts/
       assert_select "#started-broadcasts", count: 0
       assert_select "#sequence-deliveries li", count: 1
       assert_select "#sequence-deliveries a[href=?]", target, text: /Step 1.*unconfirmed/i

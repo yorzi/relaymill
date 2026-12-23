@@ -5,6 +5,7 @@ import { mkdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { chromium } from "playwright"
 import { tabTo, checkWidths, checkRefresh } from "./broadcast_checks.mjs"
+import { checkApprovalReview, checkReviewStatus, checkScheduleReview } from "./review_controls.mjs"
 
 const origin = process.env.RELAYMILL_BROWSER_ORIGIN
 const retryCheck = process.argv.includes("--retry-delivery")
@@ -77,12 +78,8 @@ async function checkMobileReview(page) {
   assert.equal(await body.isVisible(), false)
   await page.keyboard.press("Space")
   assert.equal(await body.isVisible(), true)
-  await page.locator("html").evaluate(el => { el.style.fontSize = "200%" })
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-  assert.ok(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight))
-  await page.locator("html").evaluate(el => { el.style.removeProperty("font-size") })
-  assert.equal(await page.getByRole("status").innerText(), "Pending")
-  await tabTo(page, approve)
+  assert.equal(await page.locator(".approval-version [role=status]").innerText(), "Pending")
+  await checkApprovalReview(page)
   await page.keyboard.press("Enter")
 }
 
@@ -205,6 +202,10 @@ try {
     await checkMobileReview(page)
   }
   await page.getByText("Approved", { exact: true }).waitFor()
+  await checkReviewStatus(page, "approved")
+  assert.equal(await page.locator(".review-actions button.review-secondary").innerText(), "Check frozen recipients")
+  assert.equal(await page.locator(".review-actions button.review-primary").innerText(), "Schedule broadcast")
+  assert.equal(await page.locator(".review-actions button.review-danger").innerText(), "Revoke approval")
   if (!marketing) await checkScheduledEdit(page)
   const recipient = await browser.newPage()
   const url = new URL("/unsubscribe", origin)
@@ -223,6 +224,7 @@ try {
   await schedule.getByText(/Segment #/).waitFor()
   await schedule.getByText("1 eligible · 1 blocked").waitFor()
   await schedule.getByText("The approved time has arrived.").waitFor()
+  if (!recording) await checkScheduleReview(page)
   assert.equal(await schedule.getByRole("checkbox").isChecked(), false)
   await schedule.getByRole("checkbox").check()
   await schedule.getByRole("button", { name: "Confirm schedule" }).click()
@@ -433,7 +435,9 @@ async function checkScheduledEdit(page) {
   const review = page.getByRole("dialog", { name: "Confirm recipients" })
   await review.getByText(/Segment #/).waitFor()
   assert.equal(await review.getByRole("checkbox").count(), 0)
-  await button("Confirm schedule").click()
+  await checkScheduleReview(page)
+  assert.ok(await button("Confirm schedule").evaluate(el => el === document.activeElement))
+  await page.keyboard.press("Enter")
   await page.locator("#delivery-report").getByText("Scheduled", { exact: true }).waitFor()
   const approval = new URL(page.url()).pathname
   await page.getByRole("link", { name: title, exact: true }).click()
@@ -464,6 +468,7 @@ async function checkScheduledEdit(page) {
   assert.equal(await page.locator("#broadcast_subject").inputValue(), "Revised workshop notes")
   await page.locator(`a[href="${approval}"]`).filter({ hasText: "Superseded" }).click()
   await page.locator("#delivery-report").getByText("Schedule inactive", { exact: true }).waitFor()
+  await checkReviewStatus(page, "superseded")
   await page.goto(origin)
   await page.locator("#inactive-broadcasts a").click()
   await page.locator("#inactive-filter").waitFor()

@@ -3,7 +3,7 @@
   <%= link_to t("flow.title"), workspace_sequences_path(@workspace) %> · <%= @workspace.name %>
   <h1><%= @sequence.name %></h1>
   <div class="approval-version">
-    <span role="status">v<%= @version.revision %> · <%= t("flow.#{@version.status}") %></span>
+    <span role="status" data-review-status="<%= @version.status %>">v<%= @version.revision %> · <%= t("flow.#{@version.status}") %></span>
     <span><%= t("flow.cap", limit: @version.period_limit, hours: @version.period_hours) %></span>
   </div>
   <% if @changed || @expired %><p role="alert"><%= t(@changed ? "flow.changed" : "flow.expired") %></p><% end %>
@@ -47,7 +47,8 @@
       <% actions = @version.status == "approved" ? %w[revoked] : (@version.status == "pending" && !@changed && !@expired ? %w[approved rejected] : []) %>
       <div class="review-actions">
         <% actions.each do |action| %>
-          <%= button_to t("flow.do_#{action}"), decide_workspace_sequence_path(@workspace, @sequence, @version), params: { decision: action } %>
+          <%= button_to t("flow.do_#{action}"), decide_workspace_sequence_path(@workspace, @sequence, @version),
+            params: { decision: action }, class: (action == "approved" ? "review-primary" : "review-danger") %>
         <% end %>
       </div>
     <% end %>

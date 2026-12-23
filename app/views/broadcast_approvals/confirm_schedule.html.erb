@@ -32,7 +32,7 @@
           <%= t("schedule_review.acknowledge") %>
         </label>
       <% end %>
-      <%= form.button t("approval.confirm_schedule"), name: (@segment_id ? :confirm_segment : :confirm_all_contacts), value: "1" %>
+      <%= form.button t("approval.confirm_schedule"), name: (@segment_id ? :confirm_segment : :confirm_all_contacts), value: "1", class: "review-primary" %>
     <% end %>
   </dialog>
 </main>

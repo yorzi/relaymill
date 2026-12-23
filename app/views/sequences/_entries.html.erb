@@ -26,7 +26,8 @@
         <% if current_membership.role != "viewer" && %w[running paused].include?(entry.status) %>
           <div class="review-actions">
             <% [ entry.status == "paused" ? "resume" : "pause", "exit" ].each do |operation| %>
-              <%= button_to t("flow.#{operation}"), change_workspace_sequence_path(@workspace, @sequence, @version, entry), params: { operation: operation } %>
+              <%= button_to t("flow.#{operation}"), change_workspace_sequence_path(@workspace, @sequence, @version, entry),
+                params: { operation: operation }, class: (operation == "exit" ? "review-danger" : "review-primary") %>
             <% end %>
           </div>
         <% end %>

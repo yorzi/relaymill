@@ -9,7 +9,7 @@
   <h1><%= t("approval.title") %></h1>
   <%= link_to t("guide.title"), workspace_guide_path(@workspace), lang: current_user.locale %>
   <div class="approval-version">
-    <span role="status"><%= t("flow.#{@approval.status}") %></span>
+    <span role="status" data-review-status="<%= @approval.status %>"><%= t("flow.#{@approval.status}") %></span>
     <span><%= t("reviews.request", number: @approval.id) %></span>
   </div>
   <% layout_changed = studio_layout_changed?(@approval) %>
@@ -81,8 +81,8 @@
     <p class="guide-warning" role="alert"><%= t("review_policy.previous") %></p>
   <% elsif @approval.status == "pending" && current_membership.approver? && !changed %>
     <div class="review-actions">
-      <%= button_to t("approval.approve"), approve_workspace_broadcast_approval_path(@workspace, @broadcast, @approval) %>
-      <%= button_to t("approval.reject"), reject_workspace_broadcast_approval_path(@workspace, @broadcast, @approval) %>
+      <%= button_to t("approval.approve"), approve_workspace_broadcast_approval_path(@workspace, @broadcast, @approval), class: "review-primary" %>
+      <%= button_to t("approval.reject"), reject_workspace_broadcast_approval_path(@workspace, @broadcast, @approval), class: "review-danger" %>
     </div>
   <% end %>
   <p><%= link_to t("reviews.title", locale: current_user.locale), workspace_reviews_path(@workspace,
@@ -94,10 +94,10 @@
     <% can_schedule = !blocked && !layout_changed && @approval.intent["scheduled_at_iso8601"] && !@approval.schedule_state && current_membership.role != "viewer" %>
     <div class="review-actions">
       <% if can_schedule %>
-        <%= button_to t("approval.schedule"), schedule_workspace_broadcast_approval_path(@workspace, @broadcast, @approval), form: { data: { turbo: false } } %>
+        <%= button_to t("approval.schedule"), schedule_workspace_broadcast_approval_path(@workspace, @broadcast, @approval), class: "review-primary", form: { data: { turbo: false } } %>
       <% end %>
-      <%= button_to t("approval.check"), eligibility_workspace_broadcast_approval_path(@workspace, @broadcast, @approval), form: { data: { turbo: false } } unless blocked %>
-      <%= button_to t("flow.do_revoked"), revoke_workspace_broadcast_approval_path(@workspace, @broadcast, @approval) if current_membership.approver? %>
+      <%= button_to t("approval.check"), eligibility_workspace_broadcast_approval_path(@workspace, @broadcast, @approval), class: "review-secondary", form: { data: { turbo: false } } unless blocked %>
+      <%= button_to t("flow.do_revoked"), revoke_workspace_broadcast_approval_path(@workspace, @broadcast, @approval), class: "review-danger" if current_membership.approver? %>
     </div>
     <% if can_schedule && @approval.decided_by_id && @approval.decided_at && !@approval.revoked_at && @approval.snapshot.present? &&
           mcp_broadcast_granted?(:schedule) && @approval.matches_draft? %>

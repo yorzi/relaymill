@@ -269,7 +269,25 @@
   .segment-rule label { flex-basis: 100%; }
 }
 .contact-detail textarea { border: 1px solid #879a91; border-radius: .35rem; padding: .5rem; width: 100%; }
-.approval-review { overflow-wrap: anywhere; }
+.approval-review {
+  --review-primary: #165843;
+  --review-danger: #8d331e;
+  --review-pending: #714313;
+  --review-inactive: #445e53;
+  --review-focus: #17598a;
+  overflow-wrap: anywhere;
+}
+.approval-review :focus-visible { outline: 3px solid var(--review-focus); outline-offset: 3px; }
+.approval-review a { color: var(--review-focus); text-decoration: underline; text-underline-offset: .15em; }
+.approval-review .review-actions form { min-width: 0; max-width: 100%; }
+.approval-review button {
+  min-width: 0; max-width: 100%; min-height: 2.75rem;
+  white-space: normal; overflow-wrap: anywhere; font-weight: 600;
+}
+.approval-review button.review-primary, .schedule-review button { background: var(--review-primary); border-color: var(--review-primary); color: white; }
+.approval-review button.review-secondary { background: white; color: var(--review-primary); }
+.approval-review button.review-danger { background: white; color: var(--review-danger); }
+.approval-review button:disabled { background: #ebefed; color: #566760; border-color: #91ada2; cursor: not-allowed; }
 .sequence-page { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .sequence-page fieldset { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; padding: 1rem; border-radius: .65rem; background: #f1f7f4; margin-block: .8rem; min-width: 0; }
 .sequence-page legend { padding: .15rem .65rem; background: #165843; color: white; border-radius: .35rem; font-weight: 600; }
@@ -287,8 +305,6 @@
 .step-attempt { border-top: 1px solid #aac5b6; padding-block: .5rem; }
 .step-outcome input[type=submit] { max-width: 100%; white-space: normal; }
 .sequence-page .review-actions { margin-top: .85rem; }
-.sequence-page .review-actions form:first-child:not(:only-child) button { background: #165843; color: white; }
-.sequence-page .review-actions form:last-child button { color: #8d331e; border-color: #b68475; }
 .sequence-page .step-outcome + .review-actions form { margin-top: 0; }
 @media (max-width: 32rem) {
   main.sequence-page { padding: 1rem; }
@@ -296,7 +312,10 @@
 }
 .approval-review h1 { margin: .4rem 0; font-size: 1.65rem; }
 .approval-version { display: flex; align-items: baseline; flex-wrap: wrap; gap: .25rem 1rem; color: #445e53; }
-.approval-version [role=status] { font-weight: 650; color: #165843; }
+.approval-review [data-review-status] { font-weight: 650; color: var(--review-inactive); background: #eef1ef; border-inline-start-color: currentColor; }
+.approval-review [data-review-status=pending] { color: var(--review-pending); background: #fff5dc; }
+.approval-review [data-review-status=approved] { color: var(--review-primary); background: #eaf3ec; }
+.approval-review [data-review-status=rejected] { color: var(--review-danger); background: #fff4ed; }
 .approval-review [role=alert] { color: #89380e; margin-top: 1rem; }
 .approval-message .message-preview { margin-top: .85rem; border-top: 1px solid #d2ddd7; padding-top: .85rem; }
 .approval-message .message-preview h2 { margin: .7rem 0 .25rem; }
@@ -495,5 +514,4 @@
 .schedule-review .guide-warning, .schedule-review [role=alert] { margin-block: .8rem; }
 .schedule-review form { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; justify-content: space-between; margin: 1.15rem 0 0; }
 .schedule-review a, .schedule-review button { display: inline-flex; align-items: center; min-height: 2.75rem; }
-.schedule-review button { background: #155843; color: white; border: 0; padding-inline: 1rem; font-weight: 600; }
-.schedule-review :focus-visible { outline: 3px solid #167357; outline-offset: 3px; }
+.schedule-review button { padding-inline: 1rem; justify-content: center; }

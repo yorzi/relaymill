@@ -41,6 +41,12 @@ Verify the change, record its scope in the acceptance matrix and add one new pro
 
 Compare the full local and remote IDs. Expect equal tips and zero ahead and behind. A dry run cannot confirm a write. On rejection or an interrupted push, preserve the commit and report the error without credentials. Repeat the remote read, fetch and ancestry check first. If remote main already contains the commit, reconcile any newer work. Otherwise retry only after access is confirmed and the parent still matches. On divergence, review both sides and rerun the checks after reconciliation. Never force push. Git synchronization does not authorize a release.
 
+### Check the review controls
+
+On a pending review, read the status, then use Tab and Shift+Tab to check the focus ring and move between approval and rejection. Destructive actions have a distinct outline and a text label. On an approved broadcast, start the schedule check. Cancel receives focus first. If the approved time has arrived, check the separate acknowledgment before confirming. Inspect the state after revoking a sequence version.
+
+Run `bin/test-browser-s0` with each of `--first-broadcast`, `--marketing`, `--retry-delivery`, `--approval`, `--sequence` and `--sequence-zh` in a synthetic checkout. The shared checks exercise the live controls and reflow at 360, 768 and 1440 CSS pixels with normal and doubled text. They also check a 720 by 450 viewport. With full Chromium installed, set `RELAYMILL_TEST_ZOOM=1` to check native 200% page zoom in a fresh profile using only a sanitized static copy of each review panel and its styles. The zoom copy cannot submit decisions.
+
 ### Verify independent broadcast decisions
 
 Core retains the existing approval rule. A trusted host extension can require a separate reviewer through `RelayMill::Reviews::DecisionRules`. The rule receives the workspace ID. Only an explicit negative answer opts out. A failed policy read cannot give the author a second role. The policy is independent of notification availability and applies to broadcast decisions, including rejection. Sequence decisions retain their existing rules.

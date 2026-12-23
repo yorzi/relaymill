@@ -64,7 +64,11 @@ class DraftProposalsTest < ActionDispatch::IntegrationTest
       assert_select ".mcp-operations .not-granted", count: [ submit, schedule ].count(false)
       assert_select ".mcp-operations dd", text: /eligible count/, count: submit ? 1 : 0
       assert_select ".mcp-operations dd", text: /Schedule an approved/, count: schedule ? 1 : 0
-      assert_select ".mcp-issued p", text: /may start delivery/, count: schedule ? 1 : 0
+      assert_select ".mcp-issued .profile-impact", count: schedule ? 1 : 0
+      if schedule
+        assert_select ".mcp-issued .profile-impact", text: /only for a future time.*a person must confirm in the web app/
+        assert_select ".mcp-issued .profile-impact", text: /Revoking access does not cancel an existing schedule/
+      end
       assert_equal submit, token.broadcast_allowed?(:submit)
       assert_equal schedule, token.broadcast_allowed?(:schedule)
       assert_equal false, token.broadcast_allowed?(:approve)
