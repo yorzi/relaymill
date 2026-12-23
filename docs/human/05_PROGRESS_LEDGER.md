@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261224-13 — Report the retry recorded just before a dispatch hold
+
+[Review the original refusal and the new uncertain attempt](../../RE_ENTRY.md#authorize-one-retry). Broadcast and sequence reports now acknowledge the saved attempt when a hold prevents the provider call. A stale form cannot repeat it. Verified 628 tests and seven Chromium flows using synthetic accounts.
+
 ### WORK-20261224-12 — Keep verified email links working when measurement writes fail
 
 [Reproduce both SQLite failures](../../RE_ENTRY.md#review-email-engagement). A failed statistics transaction leaves verified destinations and pixel responses available. Invalid destinations remain blocked. Passed 626 Rails tests with 13,667 assertions and three Chromium flows.

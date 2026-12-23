@@ -405,19 +405,40 @@ class SequenceDispatchTest < ActionDispatch::IntegrationTest
     assert_not_requested :post, ENDPOINT
   end
 
+  test "a restore hold after retry commit reports the recorded attempt and keeps the step waiting" do
+    previous = ENV["RELAYMILL_RESTORE_REVIEW"]
+    original, path, input = retry_form
+    input[:confirm] = "1"
+    hold = lambda do |event|
+      next unless event.payload[:name] == "DeliveryAttempt Create"
+      ActiveRecord.after_all_transactions_commit { ENV["RELAYMILL_RESTORE_REVIEW"] = "1" }
+    end
+    ActiveSupport::Notifications.subscribed(hold, "sql.active_record") { post path, params: input }
+    assert Broadcasts.dispatch_paused?
+    assert_response :see_other
+    follow_redirect!
+    assert_equal "unknown", original.reload.status
+    assert_nil original.delivery_attempt.responded_at
+    assert_select "[data-state='wait_unknown']", count: 1
+    assert_select ".step-attempt", count: 2
+    assert_select ".retry-delivery", count: 0
+    assert_select "[role=status]", text: /One new attempt recorded/
+
+    ENV["RELAYMILL_RESTORE_REVIEW"] = previous
+    post path, params: input
+    follow_redirect!
+    assert_select "[role=status]", text: /No new attempt/
+    travel 1.hour
+    dispatch
+    assert_counts [ 0, 1, 1 ]
+    assert_equal 2, original.delivery_attempts.count
+    assert_equal 1, @a.reload.current_step.position
+  ensure
+    ENV["RELAYMILL_RESTORE_REVIEW"] = previous
+  end
+
   test "only a confirmed attempt in the current workspace has a single scoped retry action" do
-    start_three(response: :reject)
-    original = @a.deliveries.sole
-    get new_session_path
-    token = css_select('meta[name="csrf-token"]').sole["content"]
-    post session_path, params: { email_address: @user.email_address, password: @password, authenticity_token: token }
-    get review_workspace_sequence_path(@workspace, @sequence, @approval)
-    assert_response :success
-    assert_select ".retry-delivery", count: 1
-    assert_select "[data-state='wait_failed']", count: 1
-    token = css_select('meta[name="csrf-token"]').sole["content"]
-    input = { authenticity_token: token, attempt_id: original.delivery_attempt.id }
-    path = retry_delivery_workspace_sequence_path(@workspace, @sequence, @approval, @a, original)
+    original, path, input = retry_form
     post path, params: input
     assert_response :unprocessable_content
     input[:confirm] = "1"
@@ -678,6 +699,22 @@ class SequenceDispatchTest < ActionDispatch::IntegrationTest
     context.http_response.status_code = status
     context.http_response.headers["x-amzn-requestid"] = SecureRandom.uuid
     Aws::SESV2::Errors::MessageRejected.new(context, "Synthetic")
+  end
+
+  def retry_form
+    start_three(response: :reject)
+    original = @a.deliveries.sole
+    get new_session_path
+    token = css_select('meta[name="csrf-token"]').sole["content"]
+    post session_path, params: { email_address: @user.email_address, password: @password, authenticity_token: token }
+    get review_workspace_sequence_path(@workspace, @sequence, @approval)
+    assert_response :success
+    assert_select ".retry-delivery", count: 1
+    assert_select "[data-state='wait_failed']", count: 1
+    token = css_select('meta[name="csrf-token"]').sole["content"]
+    input = { authenticity_token: token, attempt_id: original.delivery_attempt.id }
+    path = retry_delivery_workspace_sequence_path(@workspace, @sequence, @approval, @a, original)
+    [ original, path, input ]
   end
 
   def dispatch

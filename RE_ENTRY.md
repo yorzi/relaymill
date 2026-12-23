@@ -584,6 +584,10 @@ Only typed SES refusals (`MessageRejected`, `SendingPausedException`, `TooManyRe
 
 One confirmation applies to the latest refused attempt only. A short transaction checks authority, the current approval, frozen recipient and address, current permission and suppressions. It commits a new uncertain attempt with the operator ID, time and preceding attempt before contacting the provider outside the transaction. No new audience or delivery is created. A stale form or a repeated worker cannot authorize another attempt. If this request loses its response, refresh the report. Keep all references together when reconciling with the provider.
 
+If dispatch pauses while you confirm a retry, check the attempt history. A hold before commit leaves the original refusal alone. A hold just after commit can show **One new attempt recorded** with an unconfirmed result even when the adapter never ran. The message confirms the saved record only. Keep that attempt on hold and check provider evidence. This also applies to a refused sequence step. The next step waits until the prior outcome is resolved.
+
+Run `bin/rails test test/marketing_delivery_test.rb test/sequence_dispatch_test.rb -n /after_retry_commit/` in isolation. Both tests pause after the database commit, refresh the result and submit the old form again. Expect two attempts for the original delivery and one intercepted provider call for the original refusal. Check the sequence history and its recovery view with `bin/test-browser-s0` using `--steps`, `--steps-zh`, `--held-steps` and `--held-steps-zh` separately.
+
 Run `bin/rails test test/marketing_delivery_test.rb test/delivery_retry_migration_test.rb` with isolated test storage, then `bin/test-browser-s0 --retry-delivery` after building assets. See [recovery limits](docs/human/UPGRADE_DRILL.md#preserve-attempt-history).
 
 ### Review delivery results

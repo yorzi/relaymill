@@ -741,6 +741,32 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_requested :post, ENDPOINT, times: 2
   end
 
+  test "a pause after retry commit reports the recorded attempt without calling the provider" do
+    reject_delivery
+    sign_in_for_report
+    get @report_path, params: { results: "failed" }
+    input = { delivery_id: @delivery.id, attempt_id: @attempt.id, confirm: "1",
+      authenticity_token: css_select('meta[name="csrf-token"]').sole["content"] }
+    path = retry_delivery_workspace_broadcast_approval_path(@workspace, @broadcast, @approval)
+
+    hold_at_attempt(after_commit: true) { post path, params: input }
+    assert_response :see_other
+    follow_redirect!
+    assert_equal "unknown", @delivery.reload.status
+    assert_equal @attempt.id, @delivery.delivery_attempt.retry_of_id
+    assert_nil @delivery.delivery_attempt.responded_at
+    assert_select "#delivery-report details[open] .attempt-history", count: 2
+    assert_select "#delivery-report .retry-delivery", count: 0
+    assert_select "#delivery-report [role=status]", text: /One new attempt recorded/
+
+    post path, params: input
+    follow_redirect!
+    assert_select "#delivery-report [role=status]", text: /No new attempt/
+    submit
+    assert_equal 2, @delivery.delivery_attempts.count
+    assert_requested :post, ENDPOINT, times: 1
+  end
+
   test "a hold after attempt commit prevents submission and never replays the uncertain attempt" do
     prepare_delivery
     stub_request(:post, ENDPOINT).to_return_json(body: { MessageId: "unexpected" })

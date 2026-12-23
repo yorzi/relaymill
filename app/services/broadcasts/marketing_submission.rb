@@ -7,8 +7,9 @@ module Broadcasts
 
       attempt, account, payload = submission
       sender = RelayMill::Senders::Registry.fetch(account.provider)
-      # A hold after commit must not dispatch or reopen a durable unknown.
-      return if Broadcasts.dispatch_paused?
+      # The operator's retry was recorded even if a hold now prevents
+      # dispatch. Keep the unknown outcome and never reopen the claim.
+      return attempt if Broadcasts.dispatch_paused?
 
       result, message_id, rejection = sender.submit_marketing(account: account, payload: payload)
       attempt.record_response!(result, message_id, rejection_code: rejection)
