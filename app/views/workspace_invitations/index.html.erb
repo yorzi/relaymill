@@ -1,0 +1,44 @@
+<% turbo_exempts_page_from_cache %>
+<% content_for :page_language, I18n.locale.to_s %>
+<% content_for :page_title, "#{t("invitations.open")} · RelayMill" %>
+<main class="contact-detail settings-panel" lang="<%= I18n.locale %>">
+  <%= link_to t("workspace_members.open"), workspace_members_path(@workspace) %>
+  <h1 class="my-3 leading-tight"><%= t("invitations.open") %></h1>
+  <% if flash[:notice] %><p role="status" tabindex="-1" autofocus><%= flash[:notice] %></p><% end %>
+  <p><%= t("invitations.scope", workspace: @workspace.name) %></p>
+  <% if @recovering %>
+    <p class="profile-impact"><%= t("invitations.recovering") %></p>
+  <% else %>
+    <%= form_with url: workspace_invitations_path(@workspace), data: { turbo: false } do |form| %>
+      <%= form.label :email_address, t("invitations.email") %>
+      <%= form.email_field :email_address, required: true, maxlength: 320, autocomplete: "off" %>
+      <%= form.label :role, t("invitations.role") %>
+      <%= form.select :role, WorkspaceInvitation::ROLES.map { |role| [t("workspace_members.roles.#{role}"), role] },
+            {}, aria: { describedby: "role-guide" } %>
+      <p id="role-guide"><%= t("invitations.policy") %></p>
+      <%= form.submit t("invitations.issue") %>
+    <% end %>
+  <% end %>
+  <h2 class="mt-6"><%= t("invitations.pending") %></h2>
+  <% if @invitations.empty? %><p><%= t("invitations.empty") %></p><% end %>
+  <% @invitations.each do |invite| %>
+    <section>
+      <h3><bdi><%= invite.email_address %></bdi></h3>
+      <p><%= t("workspace_members.roles.#{invite.role}") %> · <%= t("invitations.expiry", time: invite.expires_at.utc.to_fs(:db)) %></p>
+      <details>
+        <summary class="min-h-11 cursor-pointer py-2.5 underline"><%= t("invitations.revoke") %></summary>
+        <%= button_to t("invitations.confirm", email: invite.email_address),
+              workspace_invitation_path(@workspace, invite, before: @before), method: :delete, form: { data: { turbo: false } },
+              class: "min-h-11 bg-[#87341e] px-4 text-white wrap-anywhere" %>
+      </details>
+    </section>
+  <% end %>
+  <nav class="settings-links" aria-label="<%= t("invitations.pending") %>">
+    <% if @more %>
+      <%= link_to t("invitations.older"), workspace_invitations_path(@workspace, before: @invitations.last.id) %>
+    <% end %>
+    <% if @before %>
+      <%= link_to t("invitations.latest"), workspace_invitations_path(@workspace) %>
+    <% end %>
+  </nav>
+</main>

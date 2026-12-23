@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_000400) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_000100) do
   create_table "address_suppressions", force: :cascade do |t|
     t.integer "workspace_id", null: false
     t.string "channel_type", null: false
@@ -333,6 +333,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_000400) do
     t.boolean "approver", default: false, null: false
     t.index ["user_id", "workspace_id"], name: "index_memberships_on_user_id_and_workspace_id", unique: true
     t.index ["user_id"], name: "index_memberships_on_user_id"
+    t.index ["workspace_id", "id"], name: "index_memberships_on_workspace_id_and_id", unique: true
     t.index ["workspace_id", "user_id", "id"], name: "index_memberships_on_workspace_id_and_user_id_and_id", unique: true
     t.index ["workspace_id"], name: "index_memberships_on_workspace_id"
     t.check_constraint "role IN ('admin','editor','viewer')"
@@ -866,6 +867,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_000400) do
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
   end
 
+  create_table "workspace_invitations", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.integer "issuer_membership_id", null: false
+    t.text "email_address", null: false
+    t.string "role", null: false
+    t.string "token_digest", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "used_at"
+    t.datetime "revoked_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["token_digest"], name: "index_workspace_invitations_on_token_digest", unique: true
+    t.index ["workspace_id", "expires_at"], name: "index_workspace_invitations_on_workspace_id_and_expires_at", where: "used_at IS NULL AND revoked_at IS NULL"
+    t.index ["workspace_id", "issuer_membership_id"], name: "idx_on_workspace_id_issuer_membership_id_d3e62bba82"
+    t.check_constraint "role IN ('viewer', 'editor')"
+    t.check_constraint "used_at IS NULL OR revoked_at IS NULL"
+  end
+
   create_table "workspaces", force: :cascade do |t|
     t.string "name", null: false
     t.datetime "created_at", null: false
@@ -958,4 +977,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_000400) do
   add_foreign_key "tracking_consents", "marketing_permissions", on_delete: :cascade
   add_foreign_key "tracking_consents", "users", column: "recorded_by_id"
   add_foreign_key "tracking_consents", "users", column: "revoked_by_id"
+  add_foreign_key "workspace_invitations", "memberships", column: ["workspace_id", "issuer_membership_id"], primary_key: ["workspace_id", "id"], on_delete: :cascade
+  add_foreign_key "workspace_invitations", "workspaces", on_delete: :cascade
 end

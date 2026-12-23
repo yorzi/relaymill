@@ -90,6 +90,19 @@ class PreviewStoresTest < ActiveSupport::TestCase
         File.unlink(File.join(volume, "prior"))
         retain.call
         assert_equal 17, db.get_first_value("SELECT id FROM sessions")
+
+        # A database from a newer host also has invitations. Keep the source unchanged.
+        db.execute("CREATE TABLE workspace_invitations (used_at text, revoked_at text, updated_at text)")
+        db.execute("INSERT INTO workspace_invitations VALUES (NULL,NULL,NULL),('used',NULL,NULL),(NULL,'prior',NULL)")
+        newer = File.join(volume, "newer")
+        Dir.mkdir(newer)
+        RelayMill::PreviewStores.retain_review!(@directory, newer)
+        assert_equal 2, db.get_first_value("SELECT COUNT(*) FROM workspace_invitations WHERE revoked_at IS NULL")
+        SQLite3::Database.open(File.join(newer, "review", "production_primary.sqlite3")) do |copy|
+          assert_equal 0, copy.get_first_value("SELECT COUNT(*) FROM workspace_invitations WHERE used_at IS NULL AND revoked_at IS NULL")
+          assert_equal 1, copy.get_first_value("SELECT COUNT(*) FROM workspace_invitations WHERE used_at = 'used' AND revoked_at IS NULL")
+          assert_equal 1, copy.get_first_value("SELECT COUNT(*) FROM workspace_invitations WHERE revoked_at = 'prior'")
+        end
       end
       review = File.join(volume, "review")
       RelayMill::PreviewStores.verify_recovery!(review)

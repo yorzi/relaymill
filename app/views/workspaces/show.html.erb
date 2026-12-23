@@ -16,6 +16,9 @@
     <% end %>
   </header>
   <h1><%= workspace&.name || t("workspace_home.title") %></h1>
+  <% if flash[:notice] %>
+    <p role="status" tabindex="-1" autofocus data-turbo-temporary><%= flash[:notice] %></p>
+  <% end %>
   <% if workspace %>
     <p class="home-role"><%= t("guide.roles.#{current_membership.role}") %> · <%= t(current_membership.approver? ? "guide.reviewer" : "guide.no_review") %></p>
     <% paused = Broadcasts.dispatch_paused? %>
@@ -82,6 +85,7 @@
     </section>
   <% end %>
   <% unless workspace %><p class="home-start"><%= t("guide.start") %></p><% end %>
+  <%= link_to t("invitations.join"), new_workspace_join_path(locale: I18n.locale), class: "inline-flex min-h-11 items-center" %>
   <%= form_with url: workspaces_path, class: "home-create" do |form| %>
     <%= form.label :name, t("workspace_home.name") %>
     <%= form.text_field :name, required: true %>

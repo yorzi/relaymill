@@ -2,7 +2,7 @@ require "webmock"
 require_relative "sequence_fixture"
 
 # Only the browser test process can reach these checkpoints over its private pipe.
-# Joining the workspace and marketing settings still need fixtures. Approval rights use the UI.
+# Only the sender profile needs a fixture. Membership and approval rights use the UI.
 class FirstBroadcast
   include SequenceFixture
 
@@ -35,7 +35,7 @@ class FirstBroadcast
       pipe.sync = true
       pipe.puts JSON.generate(token: @bootstrap, invitation: ENV.fetch("INVITE_CODES"))
       checkpoint(pipe, "channel") { configure_channel }
-      checkpoint(pipe, "reviewer") { add_viewer }
+      checkpoint(pipe, "reviewer") { verify_viewer }
       checkpoint(pipe, "cancel") do
         approval = BroadcastApproval.sole
         raise unless @workspace.memberships.where(approver: true).pluck(:user_id, :role) == [ [ @reviewer.id, "viewer" ] ]
@@ -96,13 +96,15 @@ class FirstBroadcast
     } }
   end
 
-  def add_viewer
+  def verify_viewer
     @reviewer = User.find_by!(email_address: "reviewer@example.test")
-    raise unless @reviewer.memberships.empty? && !@reviewer.instance_operator? &&
+    raise unless @reviewer.memberships.sole.role == "viewer" && !@reviewer.instance_operator? &&
       BroadcastApproval.sole.status == "pending" && Delivery.none?
 
     raise "Unexpected account languages" unless @reviewer.locale == "zh-CN" && @operator.reload.locale == "en"
-    @workspace.memberships.create!(role: "viewer", user: @reviewer)
+    raise unless @reviewer.memberships.sole.workspace == @workspace && WorkspaceInvitation.sole.used_at
+    raise unless RailsAiAdmin::AuditEvent.where(resource_key: "workspace_invitations").order(:id).pluck(:code) ==
+      %w[INVITATION_ISSUED INVITATION_REDEEMED]
     raise if @workspace.memberships.exists?(approver: true)
   end
 end

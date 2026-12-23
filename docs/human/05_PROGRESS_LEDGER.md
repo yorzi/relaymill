@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261223-13 — Invite one workspace member without sending mail
+
+[Issue, accept and revoke an invitation](../../RE_ENTRY.md#invite-a-workspace-member) separately from approval rights. The first broadcast browser exercise now provisions the viewer through both accounts in the UI. Verified 104 tests and 2,012 assertions, plus migration reversal on an empty table and a refusal with invitation history. The recovery copy invalidates outstanding invitations without changing the source.
+
 ### WORK-20261223-12 — Manage approval rights from the workspace
 
 [Check grants and removals](../../RE_ENTRY.md#manage-approval-rights) for the operator and a viewer, including conflicts and audit rollback. Verified 81 tests with 1,733 assertions and the first broadcast and guide browser checks. The first broadcast still uses a fixture for joining the workspace. The audit events are stored in the primary database.

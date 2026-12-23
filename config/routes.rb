@@ -16,9 +16,11 @@ Rails.application.routes.draw do
   post "/unsubscribe", to: "unsubscribes#create"
   resource :session, only: %i[new create destroy]
   resource :password, only: %i[new create edit update]
+  resource :workspace_join, only: %i[new create]
   resource :registration, only: %i[new create]
   resource :bootstrap, only: %i[new create]
   resources :workspaces, only: :create do
+    resources :invitations, only: %i[index create destroy], controller: "workspace_invitations"
     resources :members, only: %i[index update], controller: "workspace_members"
     resource :guide, only: :show, controller: "workspace_guides"
     resources :reviews, only: :index, controller: "workspace_reviews"

@@ -1,0 +1,27 @@
+<%= render layout: "shared/account_entry", locals: { title: t("invitations.join"),
+  help: t(current_user ? "invitations.existing" : "invitations.register"),
+  switch_path: new_workspace_join_path(locale: alternate_locale) } do %>
+  <% if ENV["RELAYMILL_RESTORE_REVIEW"] == "1" %>
+    <p role="status"><%= t("invitations.recovering") %></p>
+  <% else %>
+    <%= form_with url: workspace_join_path(entry_options), data: { turbo: false } do |f| %>
+      <% if current_user %>
+        <p><bdi><%= current_user.email_address %></bdi></p>
+        <%= f.hidden_field :mode, value: "existing" %>
+      <% else %>
+        <%= f.hidden_field :mode, value: "register" %>
+        <%= render "shared/new_account", form: f %>
+      <% end %>
+      <%= f.label :invite_code, t("invitations.code") %>
+      <%= f.password_field :invite_code, autocomplete: "off", required: true %>
+      <%= f.submit t(current_user ? "invitations.accept" : "invitations.create_join") %>
+    <% end %>
+  <% end %>
+  <footer>
+    <% if current_user %>
+      <%= link_to t("workspace_home.title"), root_path %>
+    <% else %>
+      <%= link_to t("entry.sign_in"), new_session_path(entry_options) %>
+    <% end %>
+  </footer>
+<% end %>

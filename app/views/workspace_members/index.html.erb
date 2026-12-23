@@ -8,6 +8,9 @@
     <p role="status" tabindex="-1" autofocus data-turbo-temporary><%= flash[:notice] %></p>
   <% end %>
   <p><%= t("workspace_members.policy") %></p>
+  <% if current_membership.role == "admin" %>
+    <%= link_to t("invitations.open"), workspace_invitations_path(@workspace), class: "inline-flex min-h-11 items-center" %>
+  <% end %>
   <% if @recovering %>
     <p class="profile-impact"><%= t("workspace_members.recovering") %></p>
   <% end %>

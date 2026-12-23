@@ -12,6 +12,7 @@
     <%= f.submit t("entry.sign_in") %>
   <% end %>
   <footer>
+    <%= link_to t("invitations.join"), new_workspace_join_path(entry_options) %>
     <%= link_to t("entry.create_account"), new_registration_path(entry_options) %>
     <% if RelayMill::Senders::SmtpSettings.for_password_recovery %>
       <%= link_to t("entry.forgot"), new_password_path(entry_options) %>

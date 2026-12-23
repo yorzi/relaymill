@@ -1,0 +1,62 @@
+en:
+  invitations:
+    open: Invite members
+    join: Join with a workspace code
+    register: Use your invited email to create a new account. Already registered? Sign in first and enter the code on your home page.
+    existing: Check your signed-in email before joining. Your current workspace will stay open. Approval rights are granted separately.
+    code: Workspace code
+    accept: Join workspace
+    create_join: Create account and join
+    joined: "You joined %{workspace} as %{role}. Approval rights are separate."
+    unavailable: Check the code and invited address. If you have an account, sign in first. Otherwise ask the administrator to check your invitation.
+    scope: "Invite one person to %{workspace}. The code works once within 24 hours. You will need to share it privately. RelayMill sends no email."
+    email: Invited email
+    role: Workspace role
+    policy: Viewers can read workspace data. Editors can also edit campaigns and submit requests. Neither role includes approval rights.
+    issue: Create workspace code
+    invalid: Check the email and choose Viewer or Editor.
+    ready: Workspace code created
+    recipient: "%{email} will join %{workspace} as %{role}."
+    expiry: "Expires %{time} UTC"
+    once: Copy this code now and share it only with the intended person over a secure channel. You cannot retrieve it later. If lost, revoke it before creating another.
+    where: Ask them to choose “Join with a workspace code” on the sign-in page for a new account or on their home page after signing in.
+    pending: Pending invitations
+    empty: No pending invitations on this page.
+    revoke: Revoke code
+    confirm: "Revoke this code for %{email}"
+    revoked: Code revoked.
+    changed: This code can no longer be revoked. Check the membership list.
+    recovering: During recovery review you cannot create or accept invitations.
+    older: Older invitations
+    latest: Latest invitations
+zh-CN:
+  invitations:
+    open: 邀请成员
+    join: 使用工作区邀请码加入
+    register: 用收到邀请的邮箱创建账号。已有账号请先登录，在首页输入工作区邀请码。
+    existing: 加入前请核对当前登录邮箱。加入后仍留在当前工作区，审批权需单独授予。
+    code: 工作区邀请码
+    accept: 加入工作区
+    create_join: 创建账号并加入
+    joined: "已作为%{role}加入“%{workspace}”。审批权需单独授予。"
+    unavailable: 请核对工作区邀请码和受邀邮箱。已有账号请先登录，仍无法加入请联系管理员核对邀请。
+    scope: "邀请一人加入“%{workspace}”。邀请码在 24 小时内有效，仅能使用一次。请通过安全渠道自行转交，系统不会发送邮件。"
+    email: 受邀邮箱
+    role: 工作区角色
+    policy: 查看者可阅读工作区数据。编辑还可以编辑活动并提交审批。两种角色都不包含审批权。
+    issue: 创建工作区邀请码
+    invalid: 请核对邮箱，并选择查看者或编辑。
+    ready: 已创建工作区邀请码
+    recipient: "%{email} 将作为%{role}加入“%{workspace}”。"
+    expiry: "到期时间为 %{time} UTC"
+    once: 请立即复制邀请码，通过安全渠道只交给受邀人。离开本页后无法再查看原码。如有遗失，请先撤销再重新创建。
+    where: 请受邀人选择“使用工作区邀请码加入”。新用户可从登录页进入，已有账号的用户请先登录，再从首页进入。
+    pending: 待接受的邀请
+    empty: 本页没有待接受的邀请。
+    revoke: 撤销邀请码
+    confirm: "确认撤销 %{email} 的这份邀请码"
+    revoked: 已撤销邀请码。
+    changed: 这份邀请码已无法撤销，请核对成员列表。
+    recovering: 恢复复核期间不能创建或接受邀请。
+    older: 更早的邀请
+    latest: 最新邀请

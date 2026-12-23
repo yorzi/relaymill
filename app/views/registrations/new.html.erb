@@ -9,5 +9,8 @@
     <% end %>
     <%= f.submit t("entry.register") %>
   <% end %>
-  <footer><%= link_to t("entry.sign_in"), new_session_path(entry_options) %></footer>
+  <footer>
+    <%= link_to t("invitations.join"), new_workspace_join_path(entry_options) %>
+    <%= link_to t("entry.sign_in"), new_session_path(entry_options) %>
+  </footer>
 <% end %>

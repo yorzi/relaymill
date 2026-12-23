@@ -47,7 +47,16 @@ module RelayMill
           File.chmod(0o600, copy)
           next unless role == :primary
 
-          SQLite3::Database.open(copy) { |target| target.execute("DELETE FROM sessions") }
+          SQLite3::Database.open(copy) do |target|
+            target.execute("DELETE FROM sessions")
+            # Codes issued before the snapshot may since have been used or revoked.
+            if target.get_first_value("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'workspace_invitations'")
+              target.execute(<<~SQL)
+                UPDATE workspace_invitations SET revoked_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+                WHERE used_at IS NULL AND revoked_at IS NULL
+              SQL
+            end
+          end
         end
         verify_recovery!(staged)
         raise Invalid, "destination" unless Dir.children(volume) == [ File.basename(parent) ]
