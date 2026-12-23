@@ -197,6 +197,7 @@ en:
     failure_hint: "Open recipient results to review failed attempts. A failure alone does not authorize another send."
     recipients: "Recipient results"
     all: "All results"
+    filtered_first: "First page of filtered results"
     empty: "No matching results on this page."
     more: "More results"
     filters:
@@ -467,6 +468,7 @@ zh-CN:
     failure_hint: "请展开收件人结果核对失败的尝试。失败本身不代表已获重发授权。"
     recipients: "收件人结果"
     all: "全部结果"
+    filtered_first: "返回筛选结果首页"
     empty: "本页没有符合条件的结果。"
     more: "查看更多结果"
     filters:

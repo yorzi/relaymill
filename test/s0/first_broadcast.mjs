@@ -64,6 +64,30 @@ async function capture(page, name) {
   }
 }
 
+async function checkFilteredReturn(page, label) {
+  const report = page.locator("#delivery-report")
+  const first = new URL(page.url())
+  assert.equal(first.searchParams.get("results"), "awaiting_submission")
+  assert.equal(first.hash, "#delivery-report")
+  assert.equal(await link(page, label).count(), 0)
+
+  // A saved cursor beyond the last local delivery opens an empty page.
+  const stale = new URL(first)
+  stale.searchParams.set("after", "1000000")
+  await page.goto(stale.href)
+  const back = link(page, label)
+  await back.waitFor()
+  assert.equal(await report.locator("article").count(), 0)
+  assert.equal(new URL(await back.getAttribute("href"), origin).href, first.href)
+  await checkWidths(page)
+  await back.press("Enter")
+  await page.waitForURL(first.href)
+  await report.locator("article").waitFor()
+  assert.equal(await report.locator("article").count(), 1)
+  assert.equal(await report.locator(".attempt-history, form").count(), 0)
+  assert.equal(await back.count(), 0)
+}
+
 async function result(page, text) {
   for (let i = 0; i < 32; i++) {
     await page.reload()
@@ -282,6 +306,7 @@ try {
   assert.equal(await pending.locator("article").count(), 1)
   assert.equal(await pending.locator(".attempt-history, form").count(), 0)
   await checkWidths(author)
+  await checkFilteredReturn(author, "First page of filtered results")
   await reviewer.goto(author.url())
   await link(reviewer, "First bulletin").press("Enter")
   await link(reviewer, "待提交 1 人").press("Enter")
@@ -289,6 +314,7 @@ try {
   assert.equal(await reviewer.locator("#delivery-report article").count(), 1)
   assert.equal(await reviewer.locator("#delivery-report .attempt-history, #delivery-report form").count(), 0)
   await checkWidths(reviewer)
+  await checkFilteredReturn(reviewer, "返回筛选结果首页")
   await checkpoint("submit")
   await result(author, "1 accepted without delivery feedback")
   await pending.getByText("No matching results on this page.", { exact: true }).waitFor()

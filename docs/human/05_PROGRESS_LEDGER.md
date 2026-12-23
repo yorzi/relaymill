@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261224-16 — Return to the first page without clearing a delivery filter
+
+[Refresh a filtered report after a result moves](../../RE_ENTRY.md#review-delivery-results). Later pages now offer a direct route back to the first matching recipients, even when no rows remain on the current page. Verified 629 tests and three Chromium flows including keyboard navigation in English and Chinese.
+
 ### WORK-20261224-15 — Distinguish scheduler access from approval in both SDK workflows
 
 [Recheck an existing schedule after two withdrawals](ASSISTED_DRAFTS.md#withdraw-access-and-then-approval). Both Python SDK workflows now check the due list after the scheduler revokes app access and again after the reviewer revokes approval. Repeated both workflows and checked the concurrent and team browser controls on loopback.

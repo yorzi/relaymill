@@ -2228,6 +2228,14 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_select "#delivery-report article h3", text: /Contact ##{deliveries.fetch(size).contact_id} ·/
     assert_select "#delivery-report article p", text: /SES notification · Delivered/, count: 1
     assert_select "#delivery-report a", text: "More results", count: 0
+    first = css_select("#delivery-report a").find { |item| item.text == "First page of filtered results" }
+    assert first
+    assert_equal link["href"], first["href"]
+    get first["href"]
+    assert_response :success
+    assert_select "#delivery-report details[open] article", count: size
+    assert_select "#delivery-report a", text: "First page of filtered results", count: 0
+    assert_select "#delivery-report a", text: "More results", count: 1
     assert_not_requested :post, ENDPOINT
   end
 
@@ -2657,6 +2665,16 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "#delivery-report details[open] article", count: 0
     assert_select "#delivery-report p", text: "本页没有符合条件的结果。"
+    back = css_select("#delivery-report a").find { |item| item.text == "返回筛选结果首页" }
+    assert back
+    assert_equal workspace_broadcast_approval_path(@workspace, @broadcast, @approval,
+      results: "awaiting_submission", anchor: "delivery-report"), back["href"]
+    get back["href"]
+    assert_response :success
+    assert_select "#delivery-report details[open] article", count: 25
+    assert_select "#delivery-report h3", text: /已在本地领取/, count: 25
+    assert_select "#delivery-report .attempt-history, #delivery-report form", count: 0
+    assert_select "#delivery-report a", text: "返回筛选结果首页", count: 0
     get css_select("#delivery-report a").find { |link| link.text == "只看待确认" }["href"]
     assert_select "#delivery-report .attempt-history", count: 2
     assert_select "#delivery-report form", count: 0

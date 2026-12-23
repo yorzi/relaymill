@@ -28,6 +28,10 @@
     <% end %>
     <% if report.filter %>
       <p><%= t("delivery.explanations.#{report.filter}", provider: report.provider_name) %></p>
+      <% if report.after.positive? %>
+        <%= link_to t("delivery.filtered_first"), workspace_broadcast_approval_path(@workspace, @broadcast, @approval,
+          results: report.filter, anchor: "delivery-report") %>
+      <% end %>
     <% end %>
     <% report.available_filters.each do |filter, _| %>
       <%= link_to t("delivery.actions.#{filter}"), workspace_broadcast_approval_path(@workspace, @broadcast, @approval, results: filter, anchor: "delivery-report") %>
