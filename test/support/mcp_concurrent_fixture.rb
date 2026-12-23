@@ -40,6 +40,10 @@ class McpConcurrentFixture
 
     draft = McpBroadcastFixture.draft(author)
     ids = { workspace_id: author.workspace_id, broadcast_id: draft.id }
+    if @logins
+      browser_check!(ids, @logins.fetch("author"))
+      raise unless draft.reload.subject == "Studio" && BroadcastApproval.none?
+    end
     wrong = ids.merge(workspace_id: other.workspace_id)
     raise unless call(personal, "preview_broadcast_approval", wrong) == { "code" => "unavailable" }
     raise unless call(native, "schedule_broadcast", wrong) == { "code" => "unavailable" }
@@ -58,7 +62,8 @@ class McpConcurrentFixture
     author.workspace.memberships.create!(user: @reviewer, role: "viewer", approver: true)
     if @logins
       @reviewer.update!(locale: "zh-CN")
-      browser_review!(approval)
+      browser_check!(approval.id, @logins.fetch("author"), @logins.fetch("reviewer"))
+      raise unless approval.reload.status == "approved" && approval.decided_by == @reviewer && approval.schedule_state.nil?
     else
       raise unless approval.decide!(@reviewer, "approved") == :ok
     end
@@ -144,14 +149,13 @@ class McpConcurrentFixture
 
   # Only the disposable users sign in. Neither MCP client receives a
   # browser login, and Chromium receives no personal or OAuth token.
-  def browser_review!(approval)
+  def browser_check!(target, *logins)
     require "open3"
-    input = JSON.generate([ @origin.to_s, approval.id, @logins.fetch("author"), @logins.fetch("reviewer") ])
+    input = JSON.generate([ @origin.to_s, target, *logins ])
     settings = ENV.to_h.slice("PATH", "HOME", "TMPDIR", "PLAYWRIGHT_BROWSERS_PATH")
     output, _, status = Open3.capture3(settings, "node", File.join(__dir__, "mcp_team.mjs"),
       stdin_data: input, unsetenv_others: true)
     raise unless status.success? && output == "ok\n"
-    raise unless approval.reload.status == "approved" && approval.decided_by == @reviewer && approval.schedule_state.nil?
   end
 
   def together(label, *keys)

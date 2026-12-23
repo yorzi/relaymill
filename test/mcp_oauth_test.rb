@@ -2,6 +2,7 @@ require_relative "../config/environment"
 require "rails/test_help"
 require_relative "support/test_log_audit"
 require_relative "support/mcp_consent_fixture"
+require_relative "support/mcp_broadcast_fixture"
 require_relative "../db/migrate/20261216000200_link_mcp_tokens_to_oauth"
 require_relative "../db/migrate/20261216000400_add_broadcast_choices_to_mcp"
 
@@ -141,6 +142,124 @@ class McpOauthTest < ActionDispatch::IntegrationTest
       assert_equal 200, revoke(@fields[:client_id]).status
       assert_equal 401, rpc("tools/list").status
     end
+  end
+
+  test "the saved MCP references work for independent submission and scheduling after a human decision" do
+    review = ENV["RELAYMILL_RESTORE_REVIEW"]
+    pause = ENV["RELAYMILL_PAUSE_DISPATCH"]
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = "1"
+    draft = McpBroadcastFixture.draft(@editor)
+    reviewer = User.create!(email_address: "review@example.test", password: SecureRandom.hex(16))
+    @editor.workspace.memberships.create!(user: reviewer, role: "viewer", approver: true)
+    grant(scope: "mcp:write", broadcast_scheduling: "1")
+    obtain
+    native = @raw
+    no_reference(draft)
+    @raw = McpToken.issue!(@editor, writable: true, broadcast_submission: true)
+    TestLogAudit.watch(:personal, @raw)
+
+    assert_no_difference %w[Delivery.count DeliveryAttempt.count SolidQueue::Job.count] do
+      ENV["RELAYMILL_RESTORE_REVIEW"] = "1"
+      no_reference(draft)
+      ENV.delete("RELAYMILL_RESTORE_REVIEW")
+      ids = reference_ids(draft, "IDs for MCP review submission")
+      preview = broadcast_call("preview_broadcast_approval", ids)
+      assert_equal true, preview["requires_confirmation"]
+      digest = preview.fetch("review_digest")
+      TestLogAudit.watch(:schedule_review, digest)
+      request = ids.merge(review_digest: digest)
+      assert_equal "confirmation_required", broadcast_call("request_broadcast_approval", request)["code"]
+      assert_empty BroadcastApproval.all
+      submitted = broadcast_call("request_broadcast_approval", request.merge(confirm_all_contacts: true))
+      approval = draft.broadcast_approvals.sole
+      assert_equal({ "approval_id" => approval.id, "state" => "pending" }, submitted)
+      no_reference(draft)
+      no_reference(draft, approval)
+      assert_nil approval.reload.decided_by_id
+      assert_equal :ok, approval.decide!(reviewer, "approved")
+      no_reference(draft)
+      travel(16.minutes) { no_reference(draft, approval) }
+      ids = reference_ids(draft, "IDs for MCP scheduling", approval)
+      @user.update!(locale: "zh-CN")
+      assert_equal ids, reference_ids(draft, "MCP 排期所需编号", approval)
+      @raw = native
+      assert_equal "confirmation_required", broadcast_call("schedule_broadcast", ids)["code"]
+      assert_nil approval.reload.schedule_state
+      scheduled = broadcast_call("schedule_broadcast", ids.merge(confirm_all_contacts: true))
+      assert_equal({ "approval_id" => approval.id, "state" => "scheduled" }, scheduled)
+      no_reference(draft, approval)
+      assert_equal reviewer.id, approval.reload.decided_by_id
+      assert_equal @user.id, approval.scheduled_by_id
+    end
+  ensure
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = pause
+    ENV["RELAYMILL_RESTORE_REVIEW"] = review
+  end
+
+  test "MCP draft references follow the current membership, issuer, role and live grant" do
+    review = ENV["RELAYMILL_RESTORE_REVIEW"]
+    draft = McpBroadcastFixture.draft(@editor)
+    @viewer.update!(role: "editor")
+    colleague = User.create!(email_address: "other@example.test", password: SecureRandom.hex(16))
+    same_workspace = @editor.workspace.memberships.create!(user: colleague, role: "editor")
+    [ @viewer, same_workspace ].each do |member|
+      TestLogAudit.watch(:personal, McpToken.issue!(member, writable: true, broadcast_submission: true))
+    end
+    TestLogAudit.watch(:personal, McpToken.issue!(@editor, writable: true))
+    no_reference(draft)
+    get workspace_broadcast_path(@viewer.workspace, McpBroadcastFixture.draft(@viewer))
+    assert_response :not_found
+    grant(broadcast_submission: "1")
+    obtain
+    @user.update!(locale: "zh-CN")
+    reference_ids(draft, "MCP 提审所需编号")
+    @editor.update!(role: "viewer")
+    no_reference(draft)
+    @editor.update!(role: "editor")
+    ENV["RELAYMILL_RESTORE_REVIEW"] = "1"
+    no_reference(draft)
+    ENV.delete("RELAYMILL_RESTORE_REVIEW")
+    ENV["RELAYMILL_MCP_ORIGIN"] = "https://other.example.test"
+    no_reference(draft)
+    ENV["RELAYMILL_MCP_ORIGIN"] = ISSUER
+    travel(16.minutes) { no_reference(draft) }
+    reference_ids(draft, "MCP 提审所需编号")
+    assert_equal 200, revoke(@fields[:client_id]).status
+    no_reference(draft)
+  ensure
+    ENV["RELAYMILL_RESTORE_REVIEW"] = review
+  end
+
+  test "MCP references exclude invalid edits and unfinished or stale decisions" do
+    draft = McpBroadcastFixture.draft(@editor)
+    @editor.update!(approver: true)
+    @raw = McpToken.issue!(@editor, writable: true, broadcast_submission: true, broadcast_scheduling: true)
+    TestLogAudit.watch(:personal, @raw)
+    reference_ids(draft, "IDs for MCP review submission")
+    patch workspace_broadcast_path(@editor.workspace, draft),
+      params: { authenticity_token: csrf, broadcast: { subject: "{{ contact.private }}" } }
+    assert_response :unprocessable_content
+    assert_select "#mcp-broadcast-reference", count: 0
+    assert_equal "Studio", draft.reload.subject
+    draft.update!(subject: "")
+    no_reference(draft)
+    segment = @editor.workspace.segments.create!(name: "English",
+      predicate: { op: "AND", rules: [ { field: "contacts.locale", operator: "eq", value: "en" } ] })
+    draft.update!(subject: "Studio", scheduled_at: nil, segment:)
+    reference_ids(draft, "IDs for MCP review submission")
+    untimed = BroadcastApproval.submit!(draft, @user)
+    assert_equal :ok, untimed.decide!(@user, "approved")
+    no_reference(draft, untimed)
+    draft.update!(scheduled_at: 1.hour.from_now)
+    approval = BroadcastApproval.submit!(draft, @user)
+    assert_equal :ok, approval.decide!(@user, "approved")
+    reference_ids(draft, "IDs for MCP scheduling", approval)
+    travel(31.days) { no_reference(draft, approval) }
+    # Reading a stale audience must not supersede the approval as a side effect.
+    @editor.workspace.contacts.create!(email: "later@example.test", locale: "en")
+    no_reference(draft, approval)
+    assert_equal "approved", approval.reload.status
+    assert_nil approval.schedule_state
   end
 
   test "retain pending and revoked operation decisions on a migration reversal" do
@@ -427,6 +546,47 @@ class McpOauthTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  def broadcast_call(name, arguments)
+    result(rpc("tools/call", name:, arguments:)).fetch("structuredContent")
+  end
+
+  def read_reference(draft, approval)
+    path = if approval
+      workspace_broadcast_approval_path(@editor.workspace, draft, approval)
+    else
+      workspace_broadcast_path(@editor.workspace, draft)
+    end
+    assert_no_difference %w[BroadcastApproval.count McpToken.count Delivery.count DeliveryAttempt.count SolidQueue::Job.count] do
+      get path
+      assert_response :ok
+    end
+  end
+
+  def no_reference(draft, approval = nil)
+    read_reference(draft, approval)
+    assert_select "#mcp-broadcast-reference", count: 0
+  end
+
+  def reference_ids(draft, title, approval = nil)
+    read_reference(draft, approval)
+    assert_includes response.headers["Cache-Control"], "no-store"
+    assert_select 'meta[name="turbo-cache-control"][content="no-cache"]'
+    box = css_select("details#mcp-broadcast-reference").sole
+    assert_equal(approval ? "schedule" : "submit", box["data-operation"])
+    assert_equal title, box.css("summary").sole.text.strip
+    assert_equal(draft.segment_id ? 0 : 1, box.css("p[data-require-confirmation]").size)
+    assert_empty box.css("button, input, a, form")
+    assert_equal approval.present?, box.text.include?("schedule_broadcast")
+    %w[preview_broadcast_approval request_broadcast_approval].each { |name| assert_equal !approval, box.text.include?(name) }
+    assert_not box.text.match?(/@example|Studio|Synthetic copy|confirm_all_contacts|review_digest|[a-f0-9]{64}/)
+    assert_not box.text.include?(@raw)
+    ids = { workspace_id: @editor.workspace_id, broadcast_id: draft.id }
+    ids[:approval_id] = approval.id if approval
+    raw = box.css("code[dir=ltr]").sole.text.strip
+    assert raw == ids.to_json
+    JSON.parse(raw, symbolize_names: true)
+  end
 
   def grant(scope: "mcp:read mcp:write", member: @editor, **choices)
     get mcp_authorization_path, params: @fields.merge(scope: scope)

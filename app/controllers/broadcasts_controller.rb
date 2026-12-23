@@ -14,7 +14,7 @@ class BroadcastsController < ApplicationController
 
   def show
     @dispatch = @broadcast.broadcast_approvals.find_by(schedule_state: "sending")
-    no_store if @dispatch || @broadcast.segment_id
+    no_store
     if @broadcast.segment_id && !@dispatch
       @audience = Broadcasts::Audience.new(@broadcast).segment_review
     end

@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261223-01 — Show saved broadcast IDs for the permitted MCP operation
+
+[Find submission IDs on a saved draft and scheduling IDs on an approved request](ASSISTED_DRAFTS.md#find-the-ids-for-a-saved-broadcast). [Check independent grants, human review and editing at narrow widths](ASSISTED_DRAFTS.md#verify-the-saved-broadcast-ids). Existing authorization choices and tool behavior are unchanged.
+
 ### WORK-20261222-04 — Verify scheduling alone in a native SDK session
 
 [Compare both choices through consent, role changes and revocation](ASSISTED_DRAFTS.md#check-scheduling-alone-in-one-sdk-session). Repeat [both choices in the packaged application](ASSISTED_DRAFTS.md#check-scheduling-through-the-packaged-proxy) with dispatch paused. The test never calls the scheduling tool.

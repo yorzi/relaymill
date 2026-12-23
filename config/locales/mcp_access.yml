@@ -19,6 +19,13 @@ en:
     inactive: No permissions in your current role
     write: Read counts and suggest drafts
     optional: Optional email permissions
+    reference:
+      submit: IDs for MCP review submission
+      submit_help: "Save your edits first. Use preview_broadcast_approval to check the recipient count for the saved draft. With the same connection, use the latest preview to request human approval through request_broadcast_approval."
+      schedule: IDs for MCP scheduling
+      schedule_help: "Check the approved time. Use schedule_broadcast only with a connection granted scheduling access. If the time has passed, delivery can start as soon as dispatch is enabled."
+      confirm: "This broadcast has no segment. Check and explicitly confirm the entire selected list before proceeding."
+      unsaved: "Save your edits to see the MCP IDs for the updated draft."
     require_write: Choose “Read counts and suggest drafts” to enable these options.
     submit: Preview the eligible count and request human approval for a saved broadcast
     schedule: Schedule an approved broadcast at its saved time
@@ -70,6 +77,13 @@ zh-CN:
     inactive: 当前角色下无可用权限
     write: 查看数量并提出草稿建议
     optional: 可选邮件权限
+    reference:
+      submit: MCP 提审所需编号
+      submit_help: 请先保存修改。用 preview_broadcast_approval 核对已保存草稿的收件人数。沿用同一连接和最新预览结果，通过 request_broadcast_approval 提交人工审批。
+      schedule: MCP 排期所需编号
+      schedule_help: 请核对已批准的时间。仅用获准排期的连接调用 schedule_broadcast。若已到发送时间，允许投递时可能立即开始发送。
+      confirm: 这份广播未使用分群。继续前请逐一核对并明确确认全部已选收件人。
+      unsaved: 请先保存修改，再查看新版草稿的 MCP 编号。
     require_write: 选择「查看数量并提出草稿建议」后可分别勾选。
     submit: 预览符合条件的人数，并将已保存的广播提交给人工审批
     schedule: 按已保存的时间为已批准的广播排期

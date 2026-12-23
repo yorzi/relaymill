@@ -1,0 +1,11 @@
+<% operation = approval ? :schedule : :submit %>
+<% ids = { workspace_id: @workspace.id, broadcast_id: @broadcast.id } %>
+<% ids[:approval_id] = approval.id if approval %>
+<details class="mcp-tools" id="mcp-broadcast-reference" data-operation="<%= operation %>" data-broadcast-reference-target="guide">
+  <summary><%= t("mcp_access.reference.#{operation}") %></summary>
+  <p><code dir="ltr"><%= ids.to_json %></code></p>
+  <p><%= t("mcp_access.reference.#{operation}_help") %></p>
+  <% unless @broadcast.segment_id %>
+    <p data-require-confirmation><%= t("mcp_access.reference.confirm") %></p>
+  <% end %>
+</details>

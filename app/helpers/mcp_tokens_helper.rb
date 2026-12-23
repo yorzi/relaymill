@@ -1,4 +1,27 @@
 module McpTokensHelper
+  # A single active grant must cover the operation. The endpoint checks
+  # that grant and the saved broadcast again when the client calls it.
+  def mcp_broadcast_granted?(operation)
+    return false unless request.get? && current_membership.role.in?(%w[admin editor])
+    return false if ENV["RELAYMILL_RESTORE_REVIEW"] == "1"
+
+    issuer = McpOauth.issuer(request)
+    grants = McpToken.active.where(membership: current_membership, writable: true)
+    grants = grants.where(operation == :submit ? { broadcast_submission: true } : { broadcast_scheduling: true })
+    grants.preload(:membership, oauth_access_token: :application).any? do |token|
+      access = token.oauth_access_token
+      token.broadcast_allowed?(operation) && (!access || (issuer && access.accessible? && access.application.issuer == issuer))
+    end
+  end
+
+  def mcp_draft_reference?(draft, audience)
+    return false unless draft.subject.present? && draft.body_markdown.present? && draft.channel_account
+    return false unless mcp_broadcast_granted?(:submit)
+    return false if draft.channel_account.diagnostic_only? || draft.broadcast_approvals.current.exists?
+
+    audience ? audience.ready? : draft.broadcast_recipients.exists?
+  end
+
   def native_mcp_access_hint
     return t("mcp_access.native_disabled") if ENV["RELAYMILL_MCP_ORIGIN"].blank?
 

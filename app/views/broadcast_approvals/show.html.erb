@@ -73,13 +73,18 @@
     <% if !layout_changed && Broadcasts.dispatch_paused? && @approval.intent["scheduled_at_iso8601"] && @approval.schedule_state.in?([nil, "scheduled"]) %>
       <p class="guide-warning" lang="<%= current_user.locale %>"><%= t("guide.hold", locale: current_user.locale) %></p>
     <% end %>
+    <% can_schedule = !layout_changed && @approval.intent["scheduled_at_iso8601"] && !@approval.schedule_state && current_membership.role != "viewer" %>
     <div class="review-actions">
-      <% if !layout_changed && @approval.intent["scheduled_at_iso8601"] && !@approval.schedule_state && current_membership.role != "viewer" %>
+      <% if can_schedule %>
         <%= button_to t("approval.schedule"), schedule_workspace_broadcast_approval_path(@workspace, @broadcast, @approval), form: { data: { turbo: false } } %>
       <% end %>
       <%= button_to t("approval.check"), eligibility_workspace_broadcast_approval_path(@workspace, @broadcast, @approval), form: { data: { turbo: false } } %>
       <%= button_to t("flow.do_revoked"), revoke_workspace_broadcast_approval_path(@workspace, @broadcast, @approval) if current_membership.approver? %>
     </div>
+    <% if can_schedule && @approval.decided_by_id && @approval.decided_at && !@approval.revoked_at && @approval.snapshot.present? &&
+          mcp_broadcast_granted?(:schedule) && @approval.matches_draft? %>
+      <%= render "mcp_tokens/broadcast_reference", approval: @approval %>
+    <% end %>
   <% end %>
   <% if @approval.schedule_state %>
     <%= render "delivery_report" %>

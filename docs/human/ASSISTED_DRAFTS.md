@@ -347,6 +347,33 @@ Both boxes start unchecked. Personal tokens require **Read counts and suggest dr
 
 **Scheduling can start delivery.** The worker can pick up an approved broadcast as soon as its saved time arrives. Revoking access prevents future calls. It does not cancel a recorded schedule. [Review saved schedules](#check-saved-schedules-after-revoking-access) in the application. Keep dispatch paused for all rehearsals.
 
+### Find the IDs for a saved broadcast
+
+1. Save the subject, body, sender and audience. On the draft, open **IDs for MCP review submission**. Copy the workspace and broadcast IDs into a connection with submission access. Editing the form hides the IDs until you save or reload. Only saved changes reach the tools.
+2. Call `preview_broadcast_approval`. Check the current audience and message. Use that preview on the same connection for `request_broadcast_approval`. A person must decide in the application.
+3. Open the approved request. **IDs for MCP scheduling** adds the approval ID. Check the saved time and the current permission of the connection before calling `schedule_broadcast`. A past time can lead to immediate delivery when dispatch resumes.
+
+The two panels depend on separate grants for your current workspace. One of your connections may have a permission another lacks. Check the [tools for the selected connection](#check-callable-tools-for-one-token). If there is no segment, both operations require explicit confirmation of the entire selected audience. The IDs contain no such confirmation. Opening a panel never submits or schedules anything.
+
+Submission IDs require a saved sender, subject, body and audience, with no current request awaiting review or already approved. A nonempty manual list still requires the live preview. Scheduling IDs require a matching approved version, a saved time and no recorded schedule. During restore review both panels stay hidden.
+
+### Verify the saved broadcast IDs
+
+Use an isolated test store with the [host dependencies](../../RE_ENTRY.md) and compiled test assets. Keep all delivery integrations disconnected. The host commands use synthetic data and temporary loopback listeners.
+
+```sh
+RAILS_ENV=test bin/rails db:prepare
+bin/rails test test/mcp*test.rb test/broadcast_approval_test.rb test/broadcast_approval_access_test.rb test/log_privacy_test.rb test/draft_proposals_test.rb --seed 46238
+bundle exec bin/test-mcp-host --team-browser
+bundle exec bin/test-mcp-host --concurrent
+bundle exec bin/test-mcp-host --grants
+bundle exec bin/test-mcp-host --schedules
+```
+
+The three new integration cases first failed the draft cache check. After the change they passed 373 assertions. They used the displayed IDs with the existing tools, checked the independent confirmation at each step and kept the human reviewer distinct from the scheduler. The wider run passed 130 tests and 3,383 assertions, including those three cases. Check both languages, switched membership, changed role, expiry, revocation, failed edits, stale approval and restore review.
+
+In Chromium, use the keyboard at 320 pixels to expand the author’s draft panel. Editing the subject must hide it and prompt a save. Reload to restore the saved subject without a write. The separate English author and Chinese reviewer sessions then checked the same request without scheduling access. The host checks covered concurrent submissions, separate scheduling access, 12 grant and role combinations and revocation. No delivery jobs or outbound messages were produced. This exercise uses the source checkout. Packaged clients and live delivery require separate checks.
+
 ### Check scheduling in the isolated MCP candidate
 
 For the historical test-only registry see [the earlier host check](https://github.com/yorzi/relaymill/blob/f0c0d2c814de6e2a7fbda614cdc7ba73e5ac810d/docs/human/ASSISTED_DRAFTS.md#check-scheduling-in-the-isolated-mcp-candidate). The current checks use the application endpoint in a disposable instance.
