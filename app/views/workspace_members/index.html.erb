@@ -1,0 +1,65 @@
+<% turbo_exempts_page_from_cache %>
+<% content_for :page_language, I18n.locale.to_s %>
+<% content_for :page_title, "#{t("workspace_members.open")} · RelayMill" %>
+<main class="contact-detail settings-panel" lang="<%= I18n.locale %>">
+  <%= link_to @workspace.name, root_path %>
+  <h1 class="my-3 leading-tight"><%= t("workspace_members.open") %></h1>
+  <% if flash[:notice] %>
+    <p role="status" tabindex="-1" autofocus data-turbo-temporary><%= flash[:notice] %></p>
+  <% end %>
+  <p><%= t("workspace_members.policy") %></p>
+  <% if @recovering %>
+    <p class="profile-impact"><%= t("workspace_members.recovering") %></p>
+  <% end %>
+  <% if @members.empty? %>
+    <p class="profile-context"><%= t("workspace_members.empty") %></p>
+  <% end %>
+  <% @members.each do |member| %>
+    <% target = "member-#{member.id}" %>
+    <% role = t("workspace_members.roles.#{member.role}") %>
+    <section id="<%= target %>" aria-labelledby="<%= target %>-name" tabindex="-1">
+      <h2 id="<%= target %>-name">
+        <bdi><%= member.user.email_address %></bdi>
+        <% if member == current_membership %><span class="profile-context"><%= t("workspace_members.you") %></span><% end %>
+      </h2>
+      <div class="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <span><%= role %></span>
+        <strong><%= t(member.approver? ? "workspace_members.approver" : "workspace_members.no_approval") %></strong>
+      </div>
+      <% if @operator && (member.approver? || !@recovering) %>
+        <% change = member.approver? ? "remove" : "grant" %>
+        <% retry_password = @retry_member == member.id.to_s %>
+        <details<%= " open" if retry_password %>>
+          <summary class="min-h-11 cursor-pointer py-2.5 font-semibold underline underline-offset-4" aria-describedby="<%= target %>-name">
+            <%= t("workspace_members.#{change}") %>
+          </summary>
+          <%= form_with url: workspace_member_path(@workspace, member, before: @before), method: :patch, data: { turbo: false },
+                aria: { labelledby: "#{target}-confirm" } do |form| %>
+            <%= form.hidden_field :expected, value: (member.approver? ? "1" : "0"), id: nil %>
+            <%= form.hidden_field :grant, value: (member.approver? ? "0" : "1"), id: nil %>
+            <p id="<%= target %>-confirm" class="profile-impact">
+              <%= t("workspace_members.confirm_#{change}", workspace: @workspace.name, email: member.user.email_address, role: role) %>
+            </p>
+            <%= form.label :password, t("workspace_members.password"), for: "#{target}-password" %>
+            <%= form.password_field :password, required: true, id: "#{target}-password", autocomplete: "current-password",
+                  autofocus: retry_password, aria: { invalid: retry_password, describedby: "#{target}-confirm" } %>
+            <button type="submit" aria-describedby="<%= target %>-confirm"
+                    class="mt-2 min-h-11 max-w-full justify-self-start px-4 font-semibold text-white <%= member.approver? ? "bg-[#87341e]" : "bg-[#165843]" %>">
+              <%= t("workspace_members.#{change}") %>
+            </button>
+          <% end %>
+        </details>
+      <% end %>
+    </section>
+  <% end %>
+  <% if @more || @before.present? %>
+    <nav class="settings-links" aria-label="<%= t("workspace_members.pages") %>">
+      <% if @more && @members.any? %>
+        <%= link_to t("workspace_members.older"), workspace_members_path(@workspace, before: @members.last.id) %>
+      <% end %>
+      <% if @before.present? %>
+        <%= link_to t("workspace_members.latest"), workspace_members_path(@workspace) %>
+      <% end %>
+    </nav>
+  <% end %>
+</main>

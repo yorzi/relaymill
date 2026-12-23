@@ -1,0 +1,52 @@
+en:
+  workspace_members:
+    open: Members and approvers
+    policy: Only the instance operator can change approval rights in this workspace, including their own. Administrators also need a separate grant to approve requests.
+    recovering: During recovery review, the operator can remove existing approval rights. New grants are unavailable.
+    empty: There are no more members on this page.
+    you: (you)
+    roles:
+      admin: Administrator
+      editor: Editor
+      viewer: Viewer
+    approver: Can approve requests
+    no_approval: No approval rights
+    grant: Grant approval rights
+    remove: Remove approval rights
+    confirm_grant: "Allow %{email} (%{role}) to approve or reject requests in %{workspace}? Their workspace role will stay the same."
+    confirm_remove: "Remove approval rights from %{email} (%{role}) in %{workspace}? This will leave previous decisions and schedules unchanged."
+    password: Your current password
+    granted: Approval rights granted.
+    removed: Approval rights removed. Previous decisions and schedules are unchanged.
+    conflict: Approval rights have changed. Check the current status before trying again.
+    verification_failed: Check your current password and try again.
+    forbidden: You cannot change approval rights in this workspace right now.
+    pages: Member list pages
+    older: Earlier members
+    latest: Newest members
+zh-CN:
+  workspace_members:
+    open: 成员与审批人
+    policy: 只有实例运营者能更改本工作区成员的审批权，包括自己的审批权。管理员也需要单独获得审批权才能审批。
+    recovering: 恢复复核期间，实例运营者只能撤销已有审批权，暂时不能新增授权。
+    empty: 本页已无更多成员。
+    you: （你）
+    roles:
+      admin: 管理员
+      editor: 编辑
+      viewer: 查看者
+    approver: 可以审批
+    no_approval: 无审批权限
+    grant: 授予审批权
+    remove: 撤销审批权
+    confirm_grant: "允许 %{email}（%{role}）在「%{workspace}」批准或驳回请求？该成员的工作区角色保持不变。"
+    confirm_remove: "撤销 %{email}（%{role}）在「%{workspace}」的审批权？此操作不会更改已有的审批决定和排期。"
+    password: 你的当前密码
+    granted: 已授予审批权。
+    removed: 已撤销审批权。已有的审批决定和排期保持不变。
+    conflict: 审批权已发生变化。请先核对当前状态再操作。
+    verification_failed: 请核对你自己的当前密码后重试。
+    forbidden: 你目前无法更改本工作区的审批权。
+    pages: 成员列表分页
+    older: 查看更早加入的成员
+    latest: 返回最新成员

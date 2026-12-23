@@ -2,7 +2,7 @@ require "webmock"
 require_relative "sequence_fixture"
 
 # Only the browser test process can reach these checkpoints over its private pipe.
-# Role assignment and marketing settings are deliberate operator steps outside the UI.
+# Joining the workspace and marketing settings still need fixtures. Approval rights use the UI.
 class FirstBroadcast
   include SequenceFixture
 
@@ -35,9 +35,10 @@ class FirstBroadcast
       pipe.sync = true
       pipe.puts JSON.generate(token: @bootstrap, invitation: ENV.fetch("INVITE_CODES"))
       checkpoint(pipe, "channel") { configure_channel }
-      checkpoint(pipe, "reviewer") { assign_reviewer }
+      checkpoint(pipe, "reviewer") { add_viewer }
       checkpoint(pipe, "cancel") do
         approval = BroadcastApproval.sole
+        raise unless @workspace.memberships.where(approver: true).pluck(:user_id, :role) == [ [ @reviewer.id, "viewer" ] ]
         raise unless approval.status == "approved" && approval.schedule_state.nil? && Delivery.none? && DeliveryAttempt.none?
         WebMock.assert_not_requested(@send)
       end
@@ -66,6 +67,7 @@ class FirstBroadcast
     raise unless Contact.count == 1 && MarketingPermission.count == 1 && Delivery.count == 1 &&
       DeliveryAttempt.sole.unsubscribed_at && ContactTopicOptOut.count == 1 && EngagementEvent.none?
 
+    puts "PASS operator granted and removed their own approval rights and granted the viewer approval rights by keyboard"
     puts "PASS bilingual recipient review, cancel before scheduling and keyboard confirmation"
     puts "PASS fresh bootstrap, invited reviewer, explicit membership and approval, one intercepted SES request, one deduplicated receipt and one attributed opt-out"
     true
@@ -94,12 +96,13 @@ class FirstBroadcast
     } }
   end
 
-  def assign_reviewer
+  def add_viewer
     @reviewer = User.find_by!(email_address: "reviewer@example.test")
     raise unless @reviewer.memberships.empty? && !@reviewer.instance_operator? &&
       BroadcastApproval.sole.status == "pending" && Delivery.none?
 
     raise "Unexpected account languages" unless @reviewer.locale == "zh-CN" && @operator.reload.locale == "en"
-    @workspace.memberships.create!(role: "viewer", user: @reviewer, approver: true)
+    @workspace.memberships.create!(role: "viewer", user: @reviewer)
+    raise if @workspace.memberships.exists?(approver: true)
   end
 end

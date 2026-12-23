@@ -10,7 +10,9 @@ Rack::Attack.throttle("identity submissions per IP", limit: 12, period: 1.minute
   path = normalized_path.call(request)
   identity = request.post? && path.match?(%r{\A/(?:session|registration|bootstrap)(?:\.[^/]+)?\z})
   recovery = (request.post? || request.patch? || request.put?) && path.match?(%r{\A/password(?:\.[^/]+)?\z})
-  if identity || recovery
+  review = (request.patch? || request.put? || request.post?) &&
+    path.match?(%r{\A/workspaces/[0-9]+/members/[0-9]+(?:\.[^/]+)?\z})
+  if identity || recovery || review
     request.ip
   end
 end

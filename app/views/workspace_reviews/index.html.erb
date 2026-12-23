@@ -6,6 +6,7 @@
   <h1><%= t("reviews.title") %></h1>
   <% if @needs_reviewer %>
     <p class="guide-warning"><%= t("reviews.unassigned") %></p>
+    <%= link_to t("workspace_members.open"), workspace_members_path(@workspace) %>
   <% else %>
     <p><%= t(current_membership.approver? ? "reviews.review" : "reviews.observe") %></p>
   <% end %>

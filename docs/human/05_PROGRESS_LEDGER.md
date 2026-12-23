@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261223-12 — Manage approval rights from the workspace
+
+[Check grants and removals](../../RE_ENTRY.md#manage-approval-rights) for the operator and a viewer, including conflicts and audit rollback. Verified 81 tests with 1,733 assertions and the first broadcast and guide browser checks. The first broadcast still uses a fixture for joining the workspace. The audit events are stored in the primary database.
+
 ### WORK-20261223-11 — Link inactive email schedules from the workspace home page
 
 [Follow the reminder to the original approval](../../RE_ENTRY.md#find-inactive-email-schedules). A later review retires the reminder. Revoking approval after full acceptance does not create an incomplete submission. Verified the link in the browser and both languages across 70 tests with 1,274 assertions.
