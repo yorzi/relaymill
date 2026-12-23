@@ -376,6 +376,25 @@ In the concurrent writer test, start with 51 deliveries. During the first interc
 
 The earlier worker submitted all 53 during the first scan. The revised job passed the four backlog and five tick checks on Cloud Linux amd64. This verifies the scan boundary under concurrent writes. It does not establish production throughput or a delivery deadline.
 
+### Repeat the scan with a steady stream of new pages
+
+With the same disposable test environment run the following commands.
+
+```sh
+bin/rails test test/marketing_scan_test.rb --seed 24989
+bin/rails test test/marketing_scan_test.rb test/recurring_hold_test.rb test/marketing_delivery_test.rb --seed 24989
+```
+
+Each case uses 50 synthetic identities across multiple broadcasts. A real recurring job claims its queue entry. A local substitute retires each page of 50 and appends another 50 during the first scan. Insertion stops once the number of new deliveries matches the initial backlog. No delivery attempts are created in this volume check.
+
+| Original deliveries | Pages added | First tick visits | Second tick visits | Ready after both |
+| ---: | ---: | ---: | ---: | ---: |
+| 500 | 10 | 500 | 500 | 0 |
+| 2,000 | 40 | 2,000 | 2,000 | 0 |
+| 5,000 | 100 | 5,000 | 5,000 | 0 |
+
+The earlier job visited all 1,000 records on the first tick in the smallest case. The revised job matched the original ordered IDs first and the new ordered IDs second at all three sizes. On Cloud Linux amd64 the six queue tests passed 120 assertions and the grouped run passed 127 tests with 2,267 assertions, including the separate concurrent writer case. This exercise measures neither provider throughput nor concurrent sender capacity.
+
 ## Pause a submission scan with a backlog
 
 Use the [same disposable test setup](#check-withdrawals-between-submission-batches). Keep all SDK requests intercepted. Run `bin/rails test test/marketing_delivery_test.rb -n /pause_during_submission/`.

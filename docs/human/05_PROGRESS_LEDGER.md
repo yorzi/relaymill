@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261224-24 — Check two successive ticks with a continuous backlog
+
+[Replace each 50-row page with another](SES_QUALIFICATION.md#repeat-the-scan-with-a-steady-stream-of-new-pages). Exercise Solid Queue and SQLite at 500, 2,000 and 5,000 initial deliveries. Verify each ordered ID once and check that the second tick drains only arrivals. The earlier scan visited 1,000 in the first 500-row case. Six scan tests with 120 assertions and 127 grouped tests with 2,267 assertions passed. The volume check substitutes a local sink for submissions.
+
 ### WORK-20261224-23 — Bound a submission scan while other broadcasts arrive
 
 [Check the last delivery ID for a scan](SES_QUALIFICATION.md#when-another-broadcast-starts-during-a-scan). A recurring job finishes the pages already in range. A later tick checks new deliveries using current consent. Reproduced 53 submissions instead of 51. Four backlog tests with 76 assertions, five ownership tests with 89 assertions, 640 Rails tests with 14,102 assertions and three Chromium flows passed. Synthetic mail only.
