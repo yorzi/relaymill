@@ -35,7 +35,7 @@ class BroadcastApprovalAccessTest < ActionDispatch::IntegrationTest
     digest = @approval.intent_digest
     @member.user.update!(locale: "zh-CN")
     get workspace_broadcasts_path(@workspace)
-    assert_select "html[lang=zh-CN] h1", text: "广播草稿"
+    assert_select "html[lang=zh-CN] h1", text: "邮件广播"
     assert_select "label", text: "主题键"
     get workspace_broadcast_path(@workspace, @draft)
     assert_select "label", text: "邮件正文（Markdown）"

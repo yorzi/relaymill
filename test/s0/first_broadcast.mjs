@@ -100,7 +100,7 @@ try {
   await checkpoint("channel")
   await link(author, "Letter room").click()
   await link(author, "Broadcast guide and help").click()
-  await link(author, "Open broadcast drafts").click()
+  await link(author, "Open email broadcasts").click()
   await fill(author, "Draft name", "First bulletin")
   await fill(author, "Topic key", "updates")
   await click(author, "Create draft")

@@ -24,7 +24,7 @@ try {
   await page.getByLabel("Email", { exact: true }).fill("operator@example.test")
   await page.getByLabel("Password").fill(process.env.RELAYMILL_BROWSER_PASSWORD)
   await page.getByRole("button", { name: "Sign in" }).click()
-  await page.getByRole("link", { name: chinese ? "广播草稿" : "Broadcast drafts", exact: true }).click()
+  await page.getByRole("link", { name: chinese ? "邮件广播" : "Email broadcasts", exact: true }).click()
   await page.getByRole("link", { name: "Studio newsletter" }).click()
   await page.getByText("OpenAI · review-local").waitFor()
   await fit()

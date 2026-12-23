@@ -62,7 +62,7 @@ try {
   await link("Check contacts").click()
   await heading("Contacts")
   await page.goBack()
-  await link("Open broadcast drafts").click()
+  await link("Open email broadcasts").click()
   await page.getByLabel("Draft name").fill("First letter")
   await page.getByLabel("Topic key").fill("updates")
   await page.getByRole("button", { name: "Create draft" }).click()

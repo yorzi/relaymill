@@ -26,7 +26,7 @@ async function exercise() {
 
   if (!reviewer) {
     const page = await login(author, 320)
-    await page.getByRole("link", { name: "Broadcast drafts", exact: true }).press("Enter")
+    await page.getByRole("link", { name: "Email broadcasts", exact: true }).press("Enter")
     await page.getByRole("link", { name: "Winter", exact: true }).press("Enter")
     const guide = page.locator('#mcp-broadcast-reference[data-operation="submit"]')
     const ids = guide.locator('code[dir="ltr"]')

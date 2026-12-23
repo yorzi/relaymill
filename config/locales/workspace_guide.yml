@@ -41,7 +41,7 @@ en:
     contacts: Check contacts
     consent: Use a sample email contact for practice. Open Topic permissions to check the address and topic. Record consent only with evidence.
     read_contacts: Open a contact and check Topic permissions for the selected address. Ask an editor to correct missing information.
-    drafts: Open broadcast drafts
+    drafts: Open email broadcasts
     write: Save a subject and message. To add an eligible address, use the same topic key and select the draft under Topic permissions. A sender is required to submit.
     read_drafts: Open a draft to inspect the audience and approval history. An editor or administrator can change the draft.
     approval: Open approval requests
@@ -108,7 +108,7 @@ zh-CN:
     contacts: 核对联系人
     consent: 练习时请用虚构的邮箱地址。打开「主题许可」核对地址与主题。有同意凭证时才可记录许可。
     read_contacts: 选择联系人，在「主题许可」核对对应地址的许可。信息缺失时请联系编辑。
-    drafts: 打开广播草稿
+    drafts: 打开邮件广播
     write: 保存标题和正文。要添加符合条件的地址，请使用相同的主题键，并在「主题许可」中选择草稿。提交审批前须选好发件人。
     read_drafts: 打开草稿查看受众和审批历史。编辑或管理员可以修改草稿。
     approval: 查看审批请求

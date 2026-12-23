@@ -1,3 +1,4 @@
+<% turbo_exempts_page_from_cache %>
 <% content_for :page_language, I18n.locale.to_s %>
 <% content_for :page_title, "#{t("workspace_home.broadcasts")} · RelayMill" %>
 <main lang="<%= I18n.locale %>" class="contact-detail">
@@ -13,9 +14,12 @@
       <% end %>
     </section>
   <% end %>
-  <ul>
-    <% @broadcasts.each do |draft| %>
-      <li><%= link_to draft.name, workspace_broadcast_path(@workspace, draft) %> · <%= draft.topic %></li>
+  <ul class="contact-directory">
+    <% @broadcasts.each do |broadcast| %>
+      <li>
+        <div><%= link_to broadcast.name, workspace_broadcast_path(@workspace, broadcast) %> · <%= broadcast.topic %></div>
+        <span><%= @states.fetch(broadcast.id, [ "broadcast.states.draft" ]).map { |key| t(key) }.join(" · ") %></span>
+      </li>
     <% end %>
   </ul>
   <%= link_to t("broadcast.older"), workspace_broadcasts_path(@workspace, before: @broadcasts.last.id) if @more %>

@@ -5,11 +5,13 @@ class BroadcastsController < ApplicationController
   before_action :load_broadcast, only: %i[show update add_recipient]
 
   def index
-    drafts = @workspace.broadcasts.order(id: :desc)
+    no_store
+    drafts = @workspace.broadcasts.select(:id, :name, :topic).order(id: :desc)
     drafts = drafts.where("id < ?", params[:before].to_i) if params[:before].present?
     @broadcasts = drafts.limit(51).to_a
     @more = @broadcasts.size > 50
     @broadcasts.pop if @more
+    @states = Broadcasts::ListStates.for(@broadcasts)
   end
 
   def show

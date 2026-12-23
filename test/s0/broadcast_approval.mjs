@@ -100,7 +100,7 @@ try {
   await page.keyboard.press("Enter")
   if (recording) {
     // Start with a separate, signed-in context. Never record login, tokens or the opt-out URL.
-    await page.getByRole("link", { name: "Broadcast drafts" }).waitFor()
+    await page.getByRole("link", { name: "Email broadcasts" }).waitFor()
     const storageState = await page.context().storageState()
     await page.close()
     const size = { width: 960, height: 780 }
@@ -127,7 +127,7 @@ try {
   }
   await capture(page, "workspace.png")
   await cue(4)
-  await page.getByRole("link", { name: "Broadcast drafts" }).click()
+  await page.getByRole("link", { name: "Email broadcasts" }).click()
   await page.getByLabel("Draft name").fill("December studio notes")
   await cue(7)
   await page.getByLabel("Topic key").fill("studio-notes")
@@ -408,7 +408,7 @@ async function checkScheduledEdit(page) {
   const button = name => page.getByRole("button", { name, exact: true })
   const title = "Scheduled edit check"
   await page.goto(origin)
-  await page.getByRole("link", { name: "Broadcast drafts" }).click()
+  await page.getByRole("link", { name: "Email broadcasts" }).click()
   await page.getByLabel("Draft name").fill(title)
   await page.getByLabel("Topic key").fill("studio-notes")
   await button("Create draft").click()

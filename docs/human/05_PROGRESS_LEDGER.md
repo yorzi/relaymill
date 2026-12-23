@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261223-17 — Show review and submission status in the email broadcast list
+
+[Check both languages and a full page](../../RE_ENTRY.md#read-the-email-broadcast-list). Show a later withdrawal alongside started results and keep unknown outcomes visible. Verified 43 tests with 1,031 assertions and seven browser checks. The draft test now selects the exact consent topic label after the addition of a separate withdrawal field.
+
 ### WORK-20261223-16 — Hold a switch on outstanding invitations or different staff evidence
 
 [Compare stopped copies](UPGRADE_DRILL.md#check-invitations-and-staff-withdrawals-on-stopped-copies) before granting access or resuming delivery. Checked unrevoked codes, different local withdrawal IDs, changed staff attribution and missing migrated tables. All 33 comparison tests passed with 1,062 assertions. No snapshot changes or live switch.

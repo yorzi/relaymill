@@ -4,7 +4,7 @@ en:
     name: "Draft name"
     topic: "Topic key"
     create: "Create draft"
-    older: "Older drafts"
+    older: "Older broadcasts"
     title: "Email broadcast"
     states:
       draft: "Draft"
@@ -276,7 +276,7 @@ zh-CN:
     name: "草稿名称"
     topic: "主题键"
     create: "创建草稿"
-    older: "查看更早的草稿"
+    older: "查看更早的广播"
     title: "邮件广播"
     states:
       draft: "草稿"

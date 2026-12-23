@@ -80,7 +80,7 @@ try {
   await smtp.getByText(text(/Marketing is off/, /未启用营销投递/)).waitFor()
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
   await page.goto(origin)
-  await page.getByRole("link", { name: text("Broadcast drafts", "广播草稿") }).click()
+  await page.getByRole("link", { name: text("Email broadcasts", "邮件广播") }).click()
   await page.getByLabel(text("Draft name", "草稿名称")).fill("Sender check")
   await page.getByLabel(text("Topic key", "主题键")).fill("product-updates")
   await page.getByRole("button", { name: text("Create draft", "创建草稿") }).click()

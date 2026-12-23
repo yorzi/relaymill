@@ -39,8 +39,12 @@ class Broadcast < ApplicationRecord
   def self.submission_status(approval, statuses)
     return "sending" unless approval.intent["marketing"]
 
+    marketing_submission_status(approval.status, statuses)
+  end
+
+  def self.marketing_submission_status(decision, statuses)
     if statuses.empty? || statuses.include?("claiming")
-      return "sending" if approval.status == "approved"
+      return "sending" if decision == "approved"
       return "stopped" unless statuses.include?("unknown")
     end
     return "awaiting_confirmation" if statuses.include?("unknown")

@@ -41,6 +41,16 @@ Verify the change, record its scope in the acceptance matrix and add one new pro
 
 Compare the full local and remote IDs. Expect equal tips and zero ahead and behind. A dry run cannot confirm a write. On rejection or an interrupted push, preserve the commit and report the error without credentials. Repeat the remote read, fetch and ancestry check first. If remote main already contains the commit, reconcile any newer work. Otherwise retry only after access is confirmed and the parent still matches. On divergence, review both sides and rerun the checks after reconciliation. Never force push. Git synchronization does not authorize a release.
 
+### Read the email broadcast list
+
+Choose **Email broadcasts** on the home page. Each row links to one broadcast and shows the topic and the latest review or submission state. A started submission takes precedence. When an approval is withdrawn after work started, check both the decision and the recorded results. **Submission complete** describes provider acceptance. Check receipts separately for delivery. An unconfirmed result still requires investigation.
+
+在首页打开「邮件广播」，核对每行的主题和状态。已开始提交的广播也可能被撤回，请同时核对审批结论和已记录的提交结果。收件情况请查看回执。结果不明时请先核实。
+
+Run `bin/rails test test/{broadcast_index,broadcast_recipient,broadcast_approval_access,workspace_guide}_test.rb --seed 61267`. Verify the two queries for a page of 50 broadcasts, including a single state query. Check a previous suppression with and without its contact in the started snapshot. Test a pause with an unresolved claim, an unknown result and a revocation after full acceptance. The list must not load each approval or delivery separately.
+
+Compile the test assets and run `bundle exec bin/test-browser-s0` once per option. Use `--workspace-guide`, `--first-broadcast`, `--approval`, `--broadcast-draft`, `--contact-import`, `--ses-channel` and `--post-send-review`. Confirm the renamed navigation opens the same workspace. The draft flow must distinguish the exact consent topic field from the staff opt-out topic field. Use only intercepted provider fixtures.
+
 ### Record an email opt-out received by staff
 
 On the contact's email address choose **Topic permissions**. An editor or administrator can record a request received by email, phone, in person or through support. Select one topic and its key, or all marketing email and leave the key empty. Check the workspace, contact, addresses and source. Cancel to return without changing permission history. To proceed, tick the confirmation and submit. The last ten staff records show the scope, source, staff account ID and UTC time. Keep any correspondence outside this form.

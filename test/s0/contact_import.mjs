@@ -25,7 +25,7 @@ try {
   await review.getByText("No contacts match these conditions.").waitFor()
   const savedPath = review.url()
   await review.goto(origin)
-  await review.getByRole("link", { name: "Broadcast drafts" }).click()
+  await review.getByRole("link", { name: "Email broadcasts" }).click()
   await review.getByLabel("Draft name").fill("Studio newsletter")
   await review.getByLabel("Topic key").fill("studio")
   await review.getByRole("button", { name: "Create draft" }).click()

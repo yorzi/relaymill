@@ -7,7 +7,7 @@ en:
     audience: Audience
     tools: Tools
     settings: Settings
-    broadcasts: Broadcast drafts
+    broadcasts: Email broadcasts
     proposals: Draft suggestions
     mcp: MCP access
     email: Email channel
@@ -33,7 +33,7 @@ zh-CN:
     audience: 受众
     tools: 工具
     settings: 设置
-    broadcasts: 广播草稿
+    broadcasts: 邮件广播
     proposals: 草稿建议
     mcp: MCP 访问
     email: 邮件通道
