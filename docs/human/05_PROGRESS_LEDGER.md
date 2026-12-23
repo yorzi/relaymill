@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261224-07 — Check for a Linux loopback conflict before creating preview storage
+
+[Check port reuse and the manual fallback](LOCAL_PREVIEW.md#check-a-busy-address-before-first-use). The optional probe closes before Docker runs. Verified six installer groups and 22 host checks with command doubles. No hosted preview or deployment.
+
 ### WORK-20261224-06 — Keep segment previews consistent while contacts change
 
 [Check both preview snapshots](../../RE_ENTRY.md#build-a-dynamic-contact-segment). A contact can leave while the sample loads and a reader can opt out during a draft check. Submission still verifies current permission. Passed three browser flows and 622 Rails tests with 13,557 assertions. No live traffic.

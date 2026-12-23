@@ -10,6 +10,33 @@ stamp=$root/data/.instance
 preparing=$root/.preparing
 compose() { docker compose --project-name relaymill-local --file compose.yaml "$@"; }
 fail() { printf '%s\n' "$1" >&2; exit 1; }
+check_available_port() {
+  # Optional on Linux. Bind briefly without listening, connecting or
+  # reserving the port. Compose still checks the final publication.
+  if [ "$(uname -s)" = Linux ] && command -v python3 >/dev/null; then
+    if python3 -I -B -S - "$port" 2>/dev/null <<'PORT'
+import errno, socket, sys
+
+try:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        probe.bind(("127.0.0.1", int(sys.argv[1])))
+except OSError as error:
+    sys.exit(80 if error.errno == errno.EADDRINUSE else 81)
+PORT
+    then
+      [ "$mode" = --check ] || return 0
+      printf 'Loopback bind checked on 127.0.0.1:%s. The port is not reserved.\n' "$port"
+      return
+    else
+      case "$?" in
+        80) fail "127.0.0.1:$port is in use. Check the existing preview or choose a free RELAYMILL_LOCAL_PORT." ;;
+        81) fail "Cannot bind 127.0.0.1:$port. Check local socket permissions and RELAYMILL_LOCAL_PORT." ;;
+      esac
+    fi
+  fi
+  printf 'Check loopback port availability manually before starting on 127.0.0.1:%s.\n' "$port"
+}
 check_running_port() {
   # Compose config describes the requested port. Ask the running proxy
   # separately so a new shell cannot silently move a live installation.
@@ -17,7 +44,7 @@ check_running_port() {
   proxy=$(docker ps --filter label=com.docker.compose.project=relaymill-local \
     --filter label=com.docker.compose.service=proxy --format '{{.ID}}') || fail "$problem"
   case "$proxy" in
-    '') return ;;
+    '') check_available_port; return ;;
     *[!0-9a-f]*) fail "$problem" ;;
   esac
   binding=$(docker port "$proxy" 8443/tcp) || fail "$problem"
@@ -136,7 +163,7 @@ if [ "$mode" = --check ]; then
   if [ -e "$root" ]; then
     printf 'Preview directory already exists. Use a fresh checkout for test/local-preview.sh.\n'
   fi
-  printf 'Build, registry access, port %s, data and HTTPS have not been tested.\n' "$port"
+  printf 'Build, registry access, Docker publication on port %s, data and HTTPS have not been tested.\n' "$port"
   exit 0
 fi
 mkdir -p "$root" 2>/dev/null || fail 'Cannot create the preview directory. Check permissions, disk space and quota.'

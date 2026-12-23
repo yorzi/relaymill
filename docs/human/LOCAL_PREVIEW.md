@@ -16,6 +16,8 @@ The runtime image makes its application files readable and preserves executable 
 
 Start with `./install.sh --check`. It checks the selected local Docker engine, project ownership, Compose configuration and availability of curl and OpenSSL. It makes no containers, directories or keys. If Docker cannot list the project's containers, all modes stop before making changes. On a remote test machine run the command from a shell **on that machine** with a local Docker socket.
 
+On Linux with a working Python 3 interpreter, `--check` and `--local` briefly bind the selected address when the project has no running proxy. The check does not listen or connect. If the address is occupied, check the previous preview before choosing another port. If the installer asks for a manual check, confirm availability on the host yourself. Python is optional. A successful bind cannot guarantee that the address will remain free until Docker starts.
+
 On an existing preview the check also compares the key fingerprint and checks for four nonempty database files. It does not open SQLite, download images, verify registry access or reserve the port. Record its reported versions before the first build. Use an untouched checkout for the automated acceptance test below, or start an interactive trial with these commands.
 
 ```sh
@@ -46,7 +48,7 @@ WORK-20261220-03 · Linux amd64, Compose 2.40.3. The original source configurati
 
 ## Check directory sharing before a start
 
-`./install.sh --check` checks configuration only. On `--local`, after the web image is available, the installer asks Docker to mount one new empty file read-only in a disposable container with no network. It removes the file on exit. A failed check stops the start before creating instance keys, preparing stores or taking down a running preview. A successful check covers that directory at that point in time. It cannot guarantee that every later mount will succeed.
+`./install.sh --check` checks configuration and, where supported, loopback availability. On `--local`, after the web image is available, the installer asks Docker to mount one new empty file read-only in a disposable container with no network. It removes the file on exit. A failed check stops the start before creating instance keys, preparing stores or taking down a running preview. A successful check covers that directory at that point in time. It cannot guarantee that every later mount will succeed.
 
 If Docker cannot verify access, check the local engine, the original directory and its file sharing settings. Keep any existing installation, volumes, keys and matching backup together. Do not regenerate keys or move a running installation. For a first trial with no data, use a fresh shared directory instead of reusing a path just moved elsewhere.
 
@@ -91,6 +93,12 @@ The paused review notice defaults to **Snapshot only**. A paired host that has r
 Run `bin/rails test test/workspace_guide_test.rb`. Verify both states in Chinese and English, including a page declaring its own locale, conversion from an offset to UTC and no notice outside review mode. The browser check and the replay itself require a matching private package.
 
 For a replayed review check the English sign-in page and the Chinese workspace at 320, 360, 390, 768 and 1280 CSS pixels. At the default text size, keep the checkpoint label together and the complete UTC time together. The time should move to the next line when the pair is too wide. Check that the page has no horizontal overflow and that the timestamp's `datetime` still matches the selected receipt. Check again after stopping and reopening the copy.
+
+## Check a busy address before first use
+
+On Linux with Python 3 run `test/preview-check.sh` in a disposable checkout. It uses a Docker double and holds an ephemeral loopback address without listening. Both preflight and start must refuse a collision before creating storage. An existing proxy on the same verified port passes. After release, check twice to confirm the probe did not keep the socket. The test also simulates denied socket access and an unavailable interpreter.
+
+WORK-20261224-07 · Cloud Linux amd64. The old preflight accepted the occupied address. The updated script passed six groups under the system shell and again with the test driver in Bash POSIX mode. The separate `test/preview-host.sh` suite passed 22 simulated checks. No images, services or production resources were used.
 
 ## Keep the running port on reinstall
 

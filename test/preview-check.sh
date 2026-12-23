@@ -52,7 +52,47 @@ refuses() {
   fi
   grep -Fq "$expected" result || { cat result >&2; exit 1; }
 }
+# Use a kernel-selected port, with no listener or traffic to another service.
+if [ "$(uname -s)" = Linux ] && command -v python3 >/dev/null; then
+  python3 -I -B -S - <<'PORT'
+import os, socket, subprocess
+
+def check(mode, **options):
+    env = dict(os.environ, RELAYMILL_LOCAL_PORT=str(port), **options)
+    return subprocess.run(["./install.sh", mode], env=env, text=True, capture_output=True)
+
+with socket.socket() as occupied:
+    occupied.bind(("127.0.0.1", 0))
+    port = occupied.getsockname()[1]
+    for mode in ("--check", "--local"):
+        result = check(mode)
+        assert result.returncode and f"127.0.0.1:{port} is in use" in result.stderr, mode
+        assert "RELAYMILL_LOCAL_PORT" in result.stderr
+        assert not os.path.exists("storage") and not os.path.exists("unexpected")
+    active = check("--check", TEST_PROXY="abc123def456", TEST_BINDING=f"127.0.0.1:{port}")
+    assert active.returncode == 0
+for _ in range(2):
+    result = check("--check")
+    assert result.returncode == 0 and "Loopback bind checked" in result.stdout
+assert not os.path.exists("storage")
+print("PASS occupied port, same proxy, two checks after release and no storage changes")
+PORT
+  # Distinguish a denied bind from an unavailable optional interpreter.
+  printf '%s\n' '#!/bin/sh' 'exit 81' >python3
+  chmod +x python3
+  refuses 'Check local socket permissions' --local
+  [ ! -e storage ]
+  printf '%s\n' '#!/bin/sh' 'exit 1' >python3
+  ./install.sh --check >result
+  grep -q 'Check loopback port availability manually' result
+  unlink python3
+fi
+
+# Exercise the portable fallback for fixed ports regardless of local use.
+printf '%s\n' '#!/bin/sh' 'echo Portable' >uname
+chmod +x uname
 ./install.sh --check >result
+grep -q 'Check loopback port availability manually' result
 grep -q 'configuration checked' result
 grep -q 'Dispatch paused on web and worker' result
 grep -q 'port 8443,' result
