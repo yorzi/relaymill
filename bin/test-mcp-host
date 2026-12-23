@@ -5,7 +5,9 @@
 require "tmpdir"
 require "securerandom"
 
-browser_choices = { "--python-browser" => :submit, "--python-browser-schedule" => :schedule }
+browser_choices = { "--python-browser" => :submit, "--python-browser-schedule" => :schedule,
+  "--python-reconnect-browser" => :submit }
+reconnect = ARGV.first == "--python-reconnect-browser"
 modes = %w[--grants --schedules --concurrent --team-browser --python --python-team-browser --python-segment-browser] + browser_choices.keys
 abort "Usage: bin/test-mcp-host [#{modes.join(' | ')}]" unless ARGV.empty? || (ARGV.one? && modes.include?(ARGV.first))
 grants = ARGV.first == "--grants"
@@ -47,7 +49,11 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
     result = Rails.application.call(env)
     if (python_browser || python_team) && env["PATH_INFO"] == "/oauth/authorize" && env["REQUEST_METHOD"] == "POST" && result.first == 303
       response = URI.decode_www_form(URI(result[1]["location"]).query).to_h
-      TestLogAudit.watch(:callback, response.fetch("code"), response.fetch("state"))
+      if reconnect && response["error"] == "access_denied"
+        TestLogAudit.watch(:callback, response.fetch("state"))
+      else
+        TestLogAudit.watch(:callback, response.fetch("code"), response.fetch("state"))
+      end
     end
     observed << [ env.fetch("REQUEST_METHOD"), env.fetch("PATH_INFO"), result.first ]
     result
@@ -167,7 +173,7 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
     elsif python
       phase = "Python SDK"
       require_relative "../test/support/mcp_python_fixture"
-      McpPythonFixture.exercise!(origin, callback, second, first, password:, operation: python_browser) do |url|
+      McpPythonFixture.exercise!(origin, callback, second, first, password:, operation: python_browser, reconnect:) do |url|
         if python_browser
           phase = "Chromium consent and Python callback"
           McpPythonFixture.browser!(origin, second, password, url:, operation: python_browser)
@@ -200,7 +206,13 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
 
     if python_browser
       requests = observed.filter_map { |method, path, status| [ method, status ] if path == "/oauth/authorize" }
-      raise unless requests == [ [ "GET", 302 ], [ "GET", 200 ], [ "POST", 303 ] ]
+      visits = [ [ "GET", 302 ], [ "GET", 200 ], [ "POST", 303 ] ]
+      raise unless requests == visits * (reconnect ? 2 : 1)
+      if reconnect
+        raise unless observed.count { |_, path, _| path == "/oauth/token" } == 1 &&
+          observed.count { |_, path, _| path == "/oauth/register" } == 1
+        puts "PASS declined scheduling, reconnected explicitly, one registration, one exchange for submission only"
+      end
       raise unless observed.count([ "POST", "/oauth/register", 201 ]) == 1 &&
         observed.count([ "POST", "/oauth/token", 200 ]) == 1
       issued = McpToken.active.where(membership: second).sole

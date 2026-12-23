@@ -325,6 +325,16 @@ On 2026-12-17 three fresh Linux amd64 runs passed using Python 3.12.14 and MCP 1
 
 WORK-20261221-08 repeated this check on 2026-12-21 with the same SDK and Python versions. The earlier application passed when the browser went straight to Gallery. It kept both Studio selections after a switch and failed the new check. Three fresh runs with the updated application passed through discovery, a single registration and exchange, the direct callback, role changes and the isolated restoration check. Each log check covered four synthetic values in three categories. The separate in-process Python flow still listed only the two default tools. This check uses the source checkout. The [offline image check](#verify-workspace-choices-in-the-offline-image) uses separate boots.
 
+### Decline and reconnect in one SDK process
+
+Use the [Python SDK environment](#check-a-second-sdk-with-native-oauth), built test assets and Chromium. Run `bundle exec bin/test-mcp-host --python-reconnect-browser` in a disposable source checkout.
+
+1. The app starts a loopback listener and makes its first request through the SDK’s OAuth provider. In Chromium, choose the second workspace and select scheduling, then deny the request. The listener must receive the refusal with the original state and issuer. Check that the provider stops without a code exchange and the workspace has no new grant.
+2. The fixture simulates a new user action over a private pipe. The same process keeps its in-memory registration and listener. Check that the new request uses a fresh state and S256 challenge. The second browser starts with no workspace or optional permissions selected. Choose the second workspace and allow submission only.
+3. Check one registration, two decisions and one exchange. The SDK lists submission and preview, with no scheduling tool. Repeat the role and restoration checks. Require no approvals, deliveries or jobs.
+
+Two independent runs passed on Cloud Linux amd64 with Python MCP 1.29.0. The client and both browser sessions use synthetic data. A third-party desktop app still needs its own compatibility check.
+
 ### Submit and schedule with two independent SDK clients
 
 Use the [local Python client and Chromium setup](#follow-an-sdk-redirect-through-chromium). Run `bundle exec bin/test-mcp-host --python-team-browser` twice. Each run uses fresh test storage, paused dispatch and two separate Python SDK registrations on loopback. Temporary user and callback data stay in private pipes and memory.

@@ -60,6 +60,10 @@ async def exercise(pipe):
         await connect(pipe, origin, callback, selected, other)
         return
 
+    reconnect = operation == "reconnect"
+    if reconnect:
+        assert not certificates
+        operation = "submit"
     invoke = operation in ("invoke_submit", "invoke_schedule")
     if invoke:
         # Only the disposable source host prepares a broadcast and a reviewer.
@@ -70,6 +74,7 @@ async def exercise(pipe):
     # Keep the listener in the SDK process. A browser completes the redirect
     # on a second ephemeral loopback port without a callback bridge.
     returned = asyncio.get_running_loop().create_future()
+    declining = reconnect
 
     async def accept(reader, writer):
         try:
@@ -77,14 +82,17 @@ async def exercise(pipe):
             method, target, version = headers.split(b"\r\n", 1)[0].decode("ascii").split()
             uri = urlsplit(target)
             values = parse_qs(uri.query, strict_parsing=True)
+            field = "error" if declining else "code"
             if (method != "GET" or version != "HTTP/1.1" or uri.path != "/return" or uri.netloc or uri.scheme
-                    or set(values) != {"iss", "code", "state"} or values["iss"] != [origin]
-                    or len(values["code"]) != 1 or len(values["state"]) != 1 or returned.done()):
+                    or set(values) != {"iss", field, "state"} or values["iss"] != [origin]
+                    or len(values[field]) != 1 or len(values["state"]) != 1 or returned.done()
+                    or (declining and values["error"] != ["access_denied"])):
                 return
             writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nCache-Control: no-store\r\n"
                          b"Connection: close\r\n\r\nReturned")
-            server.close()
-            returned.set_result((values["code"][0], values["state"][0]))
+            if not declining:
+                server.close()
+            returned.set_result(("" if declining else values["code"][0], values["state"][0]))
             await writer.drain()
         except (ValueError, TimeoutError, asyncio.IncompleteReadError, asyncio.LimitOverrunError):
             return
@@ -93,11 +101,21 @@ async def exercise(pipe):
 
     async with await asyncio.start_server(accept, "127.0.0.1", 0, limit=8192) as server:
         port = server.sockets[0].getsockname()[1]
-        await connect(pipe, origin, f"http://127.0.0.1:{port}/return", selected, other, returned,
+        callback = f"http://127.0.0.1:{port}/return"
+        store = MemoryStore()
+        if reconnect:
+            await connect(pipe, origin, callback, selected, other, returned, store=store, decline=True)
+            assert store.client and not store.tokens
+            print("denied", file=pipe, flush=True)
+            assert pipe.readline() == "reconnect\n"
+            declining = False
+            returned = asyncio.get_running_loop().create_future()
+        await connect(pipe, origin, callback, selected, other, returned, store=store,
                       operation=operation, verify=verify, invoke=invoke)
 
 
-async def connect(pipe, origin, callback, selected, other, returned=None, *, operation=None, verify=True, invoke=False):
+async def connect(pipe, origin, callback, selected, other, returned=None, *, operation=None, verify=True,
+                  invoke=False, store=None, decline=False):
     resource = origin + "/mcp"
 
     async def local_only(request):
@@ -128,11 +146,26 @@ async def connect(pipe, origin, callback, selected, other, returned=None, *, ope
         grant_types=["authorization_code"],
         scope="mcp:read mcp:write",
     )
-    store = MemoryStore()
+    store = store or MemoryStore()
     auth = OAuthClientProvider(resource, metadata, store, redirect, receive)
     async with httpx.AsyncClient(
         auth=auth, verify=verify, trust_env=False, follow_redirects=False, event_hooks={"request": [local_only]}
     ) as client:
+        if decline:
+            # Exercise the SDK authentication provider directly so the refusal
+            # reaches the client before any streaming session is established.
+            from mcp.client.auth.exceptions import OAuthFlowError
+
+            try:
+                await client.post(resource, json={
+                    "jsonrpc": "2.0", "id": 1, "method": "initialize",
+                    "params": {"protocolVersion": "2025-11-25", "capabilities": {},
+                               "clientInfo": {"name": "Local Python SDK", "version": "1"}},
+                })
+            except OAuthFlowError:
+                assert returned.done() and returned.result() == ("", expected_state)
+                return
+            raise AssertionError("Expected the SDK to stop after refusal")
         async with streamable_http_client(resource, http_client=client) as (read, write, _):
             async with ClientSession(read, write) as session:
                 server = await session.initialize()

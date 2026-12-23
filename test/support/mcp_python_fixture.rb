@@ -5,11 +5,14 @@ require_relative "mcp_local_client"
 # The optional client only receives synthetic fixture data over an inherited
 # socket. Never put consent or callback values on a terminal or command line.
 module McpPythonFixture
-  def self.exercise!(origin, callback, member, other, password:, operation:)
+  def self.exercise!(origin, callback, member, other, password:, operation:, reconnect: false)
     raise unless Rails.env.test? && Broadcasts.dispatch_paused?
     raise unless callback ? operation.nil? : %i[submit schedule].include?(operation)
 
-    McpLocalClient.with_sdk(origin, callback, member.workspace_id, other.workspace_id, operation:) do |parent, url|
+    raise if reconnect && (callback || operation != :submit)
+    mode = reconnect ? :reconnect : operation
+    McpLocalClient.with_sdk(origin, callback, member.workspace_id, other.workspace_id, operation: mode) do |parent, url|
+      url = decline_then_restart!(parent, origin, member, password, url) if reconnect
       result = yield(url)
       # In browser mode the client owns the loopback listener and receives
       # the redirect directly. Only the in-process form needs this reply.
@@ -29,6 +32,20 @@ module McpPythonFixture
       puts "PASS Python SDK and Chromium, direct loopback callback, #{choice} only, isolated suggestions"
       puts "PASS same client across role changes, viewer counts only, #{choice} restored, separate personal grant"
     end
+  end
+
+  def self.decline_then_restart!(client, origin, member, password, url)
+    browser!(origin, member, password, url:, operation: :deny_schedule)
+    raise unless client.gets(16) == "denied\n" && Doorkeeper::Application.count == 1 &&
+      Doorkeeper::AccessGrant.none? && Doorkeeper::AccessToken.none? && McpToken.where(membership: member).none?
+
+    client.puts "reconnect"
+    fresh = JSON.parse(client.gets(16_384))
+    old, current = [ url, fresh ].map { |value| URI.decode_www_form(URI(value).query).to_h }
+    raise unless %w[client_id redirect_uri].all? { |field| current.fetch(field) == old.fetch(field) }
+    raise unless %w[state code_challenge].all? { |field| current.fetch(field) != old.fetch(field) }
+
+    fresh
   end
 
   def self.check_access!(grant, operation, role)

@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261224-19 — Decline a native app request and reconnect explicitly
+
+[Retry from the same SDK process](ASSISTED_DRAFTS.md#decline-and-reconnect-in-one-sdk-process). On two fresh hosts the client kept its registration after denial and waited for a new user action. Only the second request exchanged a code. The grant allowed submission alone. Rechecked five other Python modes and four Ruby modes on loopback.
+
 ### WORK-20261224-18 — Explain how to reconnect after an interrupted consent
 
 [Review an interrupted browser request](ASSISTED_DRAFTS.md#reconnect-after-an-interrupted-request). Explained the five-minute decision window, changed permissions and how to restart in the app. Checked English and Chinese at four widths, four SDK flows and all 633 Rails tests with 13,888 assertions. The grant lifetime and the optional permissions are unchanged.

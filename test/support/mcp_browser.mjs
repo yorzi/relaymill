@@ -85,7 +85,10 @@ function launchOptions(origin, pins) {
 // screenshots or request diagnostics may include a consent URL or callback.
 let browser
 try {
-  const [origin, url, workspace, email, password, role, operation, ...pins] = JSON.parse(readFileSync(0, "utf8"))
+  const [origin, url, workspace, email, password, role, choice, ...pins] = JSON.parse(readFileSync(0, "utf8"))
+  const deny = choice === "deny_schedule"
+  if (deny) assert(!role && pins.length === 0)
+  const operation = deny ? "schedule" : choice
   assert(["submit", "schedule"].includes(operation))
   const options = launchOptions(origin, pins)
   assert(role ? url === null : typeof url === "string")
@@ -133,7 +136,7 @@ try {
     await checkToolPreview(page, "en", [...defaults, ...tools[operation]])
     assert.equal(await submit.isChecked(), operation === "submit")
     assert.equal(await schedule.isChecked(), operation === "schedule")
-    await page.getByRole("button", { name: "Allow for 15 minutes" }).press("Enter")
+    await page.getByRole("button", { name: deny ? "Deny" : "Allow for 15 minutes", exact: true }).press("Enter")
     await page.getByText("Returned", { exact: true }).waitFor()
   }
   console.log("ok")
