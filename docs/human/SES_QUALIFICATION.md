@@ -136,9 +136,23 @@ bin/rails test test/broadcast_approval_test.rb
 
 With 53 synthetic readers, the first 50 submissions trigger a withdrawal for reader 51 and removal of their name. Reader 52 remains eligible. Revocation at that point stops reader 53. Repeating the job leaves 51 distinct attempts. A separate test changes a different eligible reader's name before the first claim and requires the whole approval to be superseded. The approval suite checks personalized inputs across the 500-row read boundary.
 
-On Linux amd64 with Ruby 4.0.10 and Rails 8.1.4.1, running the same marketing test file on Core `062eca6` counted 31,097 SELECTs, including 5,508 permission reads. With the change, the same seed counted 1,103 and 51 respectively. Counts can vary with schema caches and test order. A claim still validates the whole frozen intent and current audience inside the lock. It then checks the selected identity's current status before creating an attempt. No eligibility result is cached across claims.
+On Linux amd64 with Ruby 4.0.10 and Rails 8.1.4.1, running the same marketing test file on Core `062eca6` counted 31,097 SELECTs, including 5,508 permission reads. With the change, the same seed counted 1,103 and 51 respectively. Counts can vary with schema caches and test order. These counts describe that earlier version.
 
-This fixture measures query volume. Every claim may still read and hash the personalized inputs for the full audience. Measure elapsed time, contention, memory use and sending quotas separately before promising a campaign size or throughput.
+## Check the first persisted broadcast attempt
+
+Use disposable test storage and compiled assets. Run the following with provider requests intercepted.
+
+```sh
+bin/rails test test/marketing_delivery_test.rb test/broadcast_approval_test.rb test/mcp_broadcast_test.rb test/broadcast_approval_access_test.rb test/broadcast_recipient_test.rb --seed 61249
+```
+
+Before the first recorded attempt, changing another eligible reader's personalized inputs or adding a segment member invalidates the approval. A due scan can create local rows without making an attempt. Rolling back the first attempt keeps this full check in force.
+
+After the first recorded attempt, even one awaiting confirmation, each claim checks the original sender, message, segment rule, schedule and approval. A new segment match cannot join the approved list. Open **Check frozen recipients** and **Recipient results** to see who left the segment or whose personalized content changed. Those readers are skipped. A withdrawal, address change or suppression still blocks submission. Rechecking eligibility does not reopen a skipped delivery.
+
+In the three-reader fixture, the first attempt can be accepted or remain unknown. A new fourth reader gets no delivery. When the second reader leaves, changes a field used in the message or withdraws, the third can still proceed. A changed segment rule or revocation blocks further submissions. A refused attempt keeps its result if a personal edit blocks manual retry. Never replay an unknown outcome.
+
+This check covers synthetic behavior and the bilingual explanations. It does not establish throughput or provider acceptance.
 
 ## Find recipients awaiting submission
 

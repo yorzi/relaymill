@@ -58,6 +58,7 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     [ Delivery, BroadcastRecipient, Suppression, AddressSuppression, ContactTopicOptOut ].each { |model| model.where(workspace_id: @workspace.id).delete_all }
     BroadcastApproval.where(broadcast_id: @workspace.broadcasts.select(:id)).delete_all
     MarketingPermission.where(channel_identity_id: ChannelIdentity.where(workspace_id: @workspace.id).select(:id)).delete_all
+    @broadcast.destroy! if @broadcast.segment_id # The workspace destroys its segments before its broadcasts.
     @workspace.destroy!
     @user.destroy!
   end
@@ -2140,6 +2141,119 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_not_requested :post, ENDPOINT
   end
 
+  test "segment growth after the first accepted submission leaves only the three original readers" do
+    prepare_segment_claims
+    original = @approval.snapshot
+    Broadcasts::SubmitDelivery.call(@claims.first)
+    assert_equal "provider_accepted", @claims.first.reload.status
+    newcomer = add_sample(3, select_recipient: false)
+    assert_equal 4, @broadcast.segment.preview.fetch(:count)
+    assert @approval.reload.matches_draft?
+    assert_equal :ok, @approval.decide!(@user, "approved")
+    assert_equal original.map(&:first), @approval.check_frozen_recipients!.pluck(:contact_id)
+
+    2.times { submit }
+    assert_equal "approved", @approval.reload.status
+    assert_equal original, @approval.snapshot
+    assert_equal @readers.map(&:address).sort, @submitted.sort
+    assert_equal 3, @broadcast.deliveries.where(status: "provider_accepted").count
+    refute @broadcast.deliveries.exists?(contact_id: newcomer.contact_id)
+  end
+
+  test "leaving the approved segment after the first attempt skips only that reader" do
+    prepare_segment_claims
+    Broadcasts::SubmitDelivery.call(@claims.first)
+    @readers.second.contact.update!(locale: "zh-CN")
+    assert_segment_skip "outside_segment"
+  end
+
+  test "changing personalized content after the first attempt skips only that reader" do
+    prepare_segment_claims
+    Broadcasts::SubmitDelivery.call(@claims.first)
+    @readers.second.contact.update!(name: "Updated")
+    assert_segment_skip "personalization_changed"
+  end
+
+  test "a committed unknown freezes the segment without replaying the attempt or overriding withdrawal" do
+    prepare_segment_claims
+    hold_at_attempt(after_commit: true) { submit }
+    assert_empty @submitted
+    attempt = @claims.first.delivery_attempts.sole
+    assert_nil attempt.responded_at
+    add_sample(3, select_recipient: false)
+    TopicUnsubscribe.record!(TopicUnsubscribe.resolve(TopicUnsubscribe.issue(@readers.second, topic: "notes")))
+
+    2.times { submit }
+    assert_equal "approved", @approval.reload.status
+    assert_equal [ @readers.third.address ], @submitted
+    assert_equal "unknown", @claims.first.reload.status
+    assert_equal attempt, @claims.first.delivery_attempts.sole
+    assert_equal "unsubscribed", @claims.second.reload.suppression_reason
+    assert_equal 3, @broadcast.deliveries.count
+  end
+
+  test "segment growth after a rolled back first attempt still invalidates every pending claim" do
+    prepare_segment_claims
+    hold_at_attempt { submit }
+    assert_empty DeliveryAttempt.where(delivery: @claims)
+    add_sample(3, select_recipient: false)
+
+    submit
+    assert_equal "superseded", @approval.reload.status
+    assert_equal [ "approval_invalid" ], @broadcast.deliveries.distinct.pluck(:suppression_reason)
+    assert_empty DeliveryAttempt.where(delivery: @claims)
+    assert_empty @submitted
+  end
+
+  test "a personal edit after rejection blocks retry without replacing the original result" do
+    reject_delivery
+    @identity.contact.update!(name: "Changed")
+    assert_nil retry_rejected
+    assert_equal "approved", @approval.reload.status
+    assert_equal "failed", @delivery.reload.status
+    assert_equal @attempt, @delivery.delivery_attempts.sole
+    assert_requested :post, ENDPOINT, times: 1
+  end
+
+  test "reviewing the frozen audience after a submission explains individual changes in both languages" do
+    prepare_segment_claims
+    Broadcasts::SubmitDelivery.call(@claims.first)
+    @readers.second.contact.update!(locale: "zh-CN")
+    @readers.third.contact.update!(name: nil)
+    sign_in_for_report
+    submit
+
+    { "en" => [ "No longer in the approved segment", "Personalized content changed" ],
+      "zh-CN" => [ "已不符合获批分群条件", "个性化内容已变化" ] }.each do |locale, reasons|
+      @user.update!(locale: locale)
+      get @report_path
+      token = css_select('meta[name="csrf-token"]').sole["content"]
+      post eligibility_workspace_broadcast_approval_path(@workspace, @broadcast, @approval),
+        params: { authenticity_token: token }
+      assert_response :ok
+      assert_select "#delivery-report + section .identity-row", count: 3
+      reasons.each do |reason|
+        assert_select "#delivery-report + section .identity-row span", text: /#{Regexp.escape(reason)}/
+        assert_select "#delivery-report article p", text: /#{Regexp.escape(reason)}/
+      end
+    end
+    assert_equal "approved", @approval.reload.status
+    assert_equal [ @readers.first.address ], @submitted
+  end
+
+  test "a rule change after an accepted submission still invalidates every remaining claim" do
+    prepare_segment_claims
+    Broadcasts::SubmitDelivery.call(@claims.first)
+    @broadcast.segment.update!(predicate: {
+      op: "AND", rules: [ { field: "contacts.locale", operator: "neq", value: "fr" } ]
+    })
+
+    submit
+    assert_equal "superseded", @approval.reload.status
+    assert_equal [ "approval_invalid", "approval_invalid" ], @claims.drop(1).map { |row| row.reload.suppression_reason }
+    assert_equal [ @readers.first.address ], @submitted
+  end
+
   test "unconfirmed reports distinguish a recorded attempt from proof of submission in both languages" do
     prepare_delivery
     stub_request(:post, ENDPOINT).to_return_json(body: { MessageId: "unexpected" })
@@ -2325,13 +2439,39 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_not_requested :post, ENDPOINT
   end
 
-  def add_sample(index)
+  def prepare_segment_claims
+    @readers = [ @identity, add_sample(1, select_recipient: false), add_sample(2, select_recipient: false) ]
+    @broadcast.update!(segment: @workspace.segments.create!(name: "English readers", predicate: {
+      op: "AND", rules: [ { field: "contacts.locale", operator: "eq", value: "en" } ]
+    }))
+    @approval = schedule_broadcast
+    DispatchScheduledBroadcastsJob.perform_now
+    @claims = @broadcast.deliveries.order(:id).to_a
+    assert_equal @readers.map(&:id), @claims.map(&:channel_identity_id)
+    @submitted = []
+    stub_request(:post, ENDPOINT).to_return do |request|
+      @submitted << JSON.parse(request.body).dig("Destination", "ToAddresses").sole
+      { body: { MessageId: "segment-#{@submitted.size}" }.to_json }
+    end
+  end
+
+  def assert_segment_skip(reason)
+    2.times { submit }
+    assert_equal "approved", @approval.reload.status
+    assert_equal [ @readers.first.address, @readers.third.address ], @submitted
+    assert_equal "suppressed", @claims.second.reload.status
+    assert_equal reason, @claims.second.suppression_reason
+    assert_empty @claims.second.delivery_attempts
+    assert_equal "provider_accepted", @claims.third.reload.status
+  end
+
+  def add_sample(index, select_recipient: true)
     contact = @workspace.contacts.build(name: "Sample")
     identity = contact.build_identity(channel_type: "email", address: "sample#{index}@example.test")
     identity.subscribed = true
     contact.save!
     identity.marketing_permissions.create!(address_version: 1, topic: "notes", granted_at: 1.day.ago, recorded_by: @user, source: "Fixture")
-    @broadcast.add_recipient!(contact_id: contact.id, identity_id: identity.id)
+    @broadcast.add_recipient!(contact_id: contact.id, identity_id: identity.id) if select_recipient
     identity
   end
 

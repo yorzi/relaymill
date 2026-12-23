@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261223-06 — Freeze the broadcast audience after the first persisted attempt
+
+[Check eligibility and delivery results](SES_QUALIFICATION.md#check-the-first-persisted-broadcast-attempt) before and after an attempt. On the previous implementation five of six focused cases failed. The updated [acceptance checks](../agent/06_ACCEPTANCE_MATRIX.md) passed across 161 tests and 2,754 assertions. A withdrawal takes priority over changed personal inputs. No live provider was used.
+
 ### WORK-20261223-05 — Register the approved delivery and access requirements
 
 [Read the amendment](../../SPEC_BASELINE.md#registered-amendment-of-2026-12-23) and [verify the decision boundaries](../agent/05_SPEC_DELTA_PROTOCOL.md#delivery-and-access-decisions). This records product intent only.

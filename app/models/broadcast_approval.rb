@@ -82,31 +82,65 @@ class BroadcastApproval < ApplicationRecord
     broadcast.with_lock do
       reload
       return unless status == "approved"
-      unless matches_draft?
+      started = attempted?
+      unless intent_current?(started)
         update!(status: "superseded")
         return
       end
 
-      # A claim still validates the entire approval above. Only this recipient
-      # needs a fresh delivery decision. Scheduling checks the whole audience.
       snapshot.filter_map do |contact_id, identity_id, version|
         next if only_contact_id && contact_id.to_i != only_contact_id
 
-        { contact_id: contact_id, identity_id: identity_id, version: version, status: frozen_status(contact_id, identity_id, version) }
+        status = frozen_status(contact_id, identity_id, version)
+        if started && status == :permission_recorded
+          status = remaining_status(contact_id, identity_id, version)
+        end
+        { contact_id: contact_id, identity_id: identity_id, version: version, status: status }
       end
     end
   end
 
   # Read-only freshness check. Extensions need no recipient preview or decision.
   def matches_draft?
-    inputs = Broadcasts::Intent.input_digests(broadcast, snapshot, previous: recipient_input_digests)
-    inputs == recipient_input_digests && broadcast.channel_account&.sender_snapshot == sender &&
-      Broadcasts::Intent.fields(broadcast, snapshot, inputs) == intent && Broadcasts::Intent.digest(intent) == intent_digest && audience_still_current?
+    intent_current?(attempted?)
+  end
+
+  private
+
+  # The due scan only creates local rows. Even an unknown attempt counts,
+  # but a rolled-back attempt must leave the full review in force.
+  def attempted?
+    schedule_state == "sending" && broadcast.deliveries.joins(:delivery_attempts)
+      .exists?(workspace_id: broadcast.workspace_id, broadcast_approval_id: id, marketing: true)
+  end
+
+  def intent_current?(started)
+    return false unless broadcast.channel_account&.sender_snapshot == sender &&
+      Broadcasts::Intent.fields(broadcast, snapshot, recipient_input_digests) == intent &&
+      Broadcasts::Intent.digest(intent) == intent_digest
+    return true if started
+
+    Broadcasts::Intent.input_digests(broadcast, snapshot, previous: recipient_input_digests) == recipient_input_digests &&
+      audience_still_current?
   rescue Broadcasts::ContactText::Invalid, InvalidSubmission
     false
   end
 
-  private
+  # Once an attempt exists, the snapshot is a ceiling. A new match cannot
+  # join it and a change to one eligible reader cannot stop another reader.
+  def remaining_status(contact_id, identity_id, version)
+    if (segment = broadcast.segment)
+      members = Segments::PredicateCompiler.new(segment.predicate).matches(broadcast.workspace)
+      return :outside_segment unless members.exists?(id: contact_id)
+    end
+    unless recipient_input_digests.empty?
+      current = Broadcasts::Intent.input_digests(broadcast, [ [ contact_id, identity_id, version ] ])
+      return :personalization_changed unless current[contact_id] == recipient_input_digests.fetch(contact_id)
+    end
+    :permission_recorded
+  rescue Broadcasts::ContactText::Invalid
+    :personalization_changed
+  end
 
   def frozen_status(contact_id, identity_id, version)
     identity = BroadcastRecipient.frozen_identity(broadcast, contact_id, identity_id)
