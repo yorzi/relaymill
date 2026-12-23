@@ -131,6 +131,21 @@ Listeners run after commit, so other writers can change state before a listener 
 
 Apply the primary migration. Run `bin/rails test test/review_events_test.rb test/registry_test.rb test/broadcast_approval_test.rb test/marketing_delivery_test.rb test/sequence_test.rb` and `bundle exec bin/test-browser-s0 --first-broadcast` with compiled assets. In a disposable test database only, roll migration `20261215000200` down and up. Use `EXPLAIN QUERY PLAN SELECT 1 FROM deliveries WHERE broadcast_id=1 AND status IN ('claiming','unknown') LIMIT 1` to check the lookup index.
 
+### Find inactive email schedules
+
+Check the reminder on the current workspace home page. Follow it to filtered broadcast history and open the original approval. Check whether its schedule is inactive or individual submissions need attention. Review each uncertain result before considering another message. Never resend to the full list to make up for a partial submission.
+
+The reminder covers only the latest decision for a broadcast. A revoked or superseded schedule appears if it did not run, or if that sending approval has pending, unknown, failed or skipped marketing deliveries. A new review or a revocation after all submissions were accepted must not generate this reminder. The counts are separate from pending review counts. The page makes no new decision, dispatch or notification and does not infer the cause of an old invalidation.
+
+With compiled test assets, synthetic fixtures and disposable storage, run the following checks.
+
+```sh
+bin/rails test test/workspace_reviews_test.rb test/workspace_guide_test.rb test/broadcast_approval_access_test.rb test/review_events_test.rb test/broadcast_approval_test.rb --seed 61255
+bundle exec bin/test-browser-s0 --approval
+```
+
+Check both languages, both pages of a 21-item history, another workspace, a viewer and the schedule editor. In the browser, follow the reminder back to the exact approval made inactive by a saved edit.
+
 ### Follow approval requests across accounts
 
 Select the intended workspace and choose **Approval requests**. The two counters show pending records for broadcasts and sequences. Switch between pending requests and history for each type. Each page lists up to 20 submissions, newest first. Open a request number or a sequence revision to check the submitted version. The list includes no message preview or audience. A pending record may have changed or passed its validity period. The detail screen and decision handler check whether a decision is still possible.

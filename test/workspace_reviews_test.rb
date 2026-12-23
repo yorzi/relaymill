@@ -1,6 +1,7 @@
 require_relative "../config/environment"
 require "rails/test_help"
 require_relative "support/sequence_fixture"
+require_relative "support/held_broadcasts"
 
 class WorkspaceReviewsTest < ActionDispatch::IntegrationTest
   include SequenceFixture
@@ -47,6 +48,83 @@ class WorkspaceReviewsTest < ActionDispatch::IntegrationTest
       assert_response :not_found
     end
     assert_equal "pending", request.reload.status
+  end
+
+  test "inactive broadcast reminders are read only and scoped to the selected workspace and language" do
+    stale = submit_request(status: "superseded")
+    stale.update!(schedule_state: "scheduled", scheduled_by_id: @user.id)
+    revoked = HeldBroadcasts.seed(@workspace, @user).sole
+    revoked.update!(status: "revoked", revoked_by: @user, revoked_at: Time.current)
+    submit_request(@other, status: "revoked", name: "Other issue").update!(schedule_state: "scheduled", scheduled_by_id: @user.id)
+    submit_request(name: "New draft")
+    @member.update!(role: "viewer")
+    @other.memberships.create!(user: @user, role: "admin", approver: true)
+    assert_no_difference %w[BroadcastApproval.count Delivery.count DeliveryAttempt.count SolidQueue::Job.count] do
+      { "en" => [ /Check 2 inactive/, "Schedule will not run", "Check recipient results" ],
+        "zh-CN" => [ /核对 2 项/, "原排期不会执行", "请核对收件人结果" ] }.each do |locale, (summary, schedule, results)|
+        @user.update!(locale:)
+        get root_path
+        assert_select "#inactive-broadcasts a", text: summary
+        refute_match(/First bulletin|Private issue|Other issue/, response.body)
+        get css_select("#inactive-broadcasts a").sole["href"]
+        assert_response :success
+        assert_equal "no-store", response.headers["Cache-Control"]
+        assert_select "#inactive-filter", text: /Do not resend|切勿整批重发/
+        assert_select "li", count: 2
+        assert_select ".review-state strong", text: schedule
+        assert_select ".review-state strong", text: results
+        [ stale, revoked ].each do |item|
+          assert_select "li a[href=?]", workspace_broadcast_approval_path(@workspace, item.broadcast_id, item)
+        end
+        assert_select "main form, main button", count: 0
+        assert_select ".review-kinds a[aria-current=page] span", text: /1 pending|1 项待审批/
+        refute_match(/Other issue|New draft|example\.test|Private reader|Private subject|private-target/, response.body)
+        get css_select("#inactive-filter a").sole["href"]
+        assert_select "#inactive-filter", count: 0
+        assert_select ".review-state strong", count: 2
+      end
+      get workspace_reviews_path(@other), params: { view: "history", inactive: 1 }
+      assert_response :not_found
+    end
+    assert_equal "superseded", stale.reload.status
+    assert_equal "revoked", revoked.reload.status
+  end
+
+  test "a replacement approval or revocation after full acceptance needs no inactive schedule reminder" do
+    @member.update!(approver: true)
+    setup_audience(@workspace, @user)
+    accepted = @attempts.first.delivery.broadcast_approval
+    assert_equal :ok, accepted.revoke!(@user)
+    stale = submit_request(status: "superseded")
+    stale.update!(schedule_state: "scheduled", scheduled_by_id: @user.id)
+    stale.dup.update!(status: "approved", decided_by: @user, decided_at: Time.current)
+    submit_request(status: "revoked")
+
+    get root_path
+    assert_select "#inactive-broadcasts", count: 0
+    get @index, params: { view: "history" }
+    assert_select ".review-state span", text: "Revoked", count: 2
+    assert_select ".review-state strong", count: 0
+    get @index, params: { view: "history", inactive: 1 }
+    assert_select "li", count: 0
+    assert_select "p", text: "No inactive broadcasts need review."
+  end
+
+  test "only inactive broadcast history is paged when following the reminder" do
+    21.times { submit_request(status: "revoked").update!(schedule_state: "scheduled", scheduled_by_id: @user.id) }
+    submit_request(status: "approved")
+    get @index, params: { view: "history", inactive: 1 }
+    assert_select "li", count: 20
+    get css_select(".review-pages a").sole["href"]
+    assert_select ".review-state strong", text: "Schedule will not run", count: 1
+    get css_select(".review-pages a").sole["href"]
+    assert_select "#inactive-filter"
+    assert_select "li", count: 20
+    [ { view: "pending", inactive: "1" }, { view: "history", inactive: "all" },
+      { kind: "sequences", view: "history", inactive: "1" } ].each do |values|
+      get @index, params: values
+      assert_response :bad_request
+    end
   end
 
   test "a name is escaped and approval rights are distinct from workspace roles" do

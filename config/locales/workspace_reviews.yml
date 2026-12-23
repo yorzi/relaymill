@@ -11,6 +11,15 @@ en:
     filter: Request status
     pending: Pending review
     history: Review history
+    inactive_count:
+      one: "Check 1 inactive email broadcast approval"
+      other: "Check %{count} inactive email broadcast approvals"
+    inactive_filter: Check inactive schedules and incomplete submissions
+    inactive_hint: Only the latest revoked or superseded approvals with inactive schedules or incomplete submissions appear here. Check individual results. Do not resend to the entire list.
+    inactive_schedule: Schedule will not run
+    check_results: Check recipient results
+    all_history: Show all broadcast history
+    empty_inactive: No inactive broadcasts need review.
     order: Newest submissions first · Open a request to check its current details.
     request: "Request #%{number}"
     version: "Version %{number}"
@@ -34,6 +43,13 @@ zh-CN:
     filter: 请求状态
     pending: 待审批
     history: 审批历史
+    inactive_count: "核对 %{count} 项已撤回或失效的邮件广播审批"
+    inactive_filter: 核对失效排期和未完成的提交
+    inactive_hint: 只列出最新批准已撤回或失效，且原排期不会执行或仍有提交未完成的广播。请逐一核对收件人结果，切勿整批重发。
+    inactive_schedule: 原排期不会执行
+    check_results: 请核对收件人结果
+    all_history: 查看全部广播审批历史
+    empty_inactive: 暂无需要核对的失效广播。
     order: 按提交时间从新到旧排列，打开审批单核对当前详情。
     request: "审批单 #%{number}"
     version: "版本 %{number}"

@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261223-11 — Link inactive email schedules from the workspace home page
+
+[Follow the reminder to the original approval](../../RE_ENTRY.md#find-inactive-email-schedules). A later review retires the reminder. Revoking approval after full acceptance does not create an incomplete submission. Verified the link in the browser and both languages across 70 tests with 1,274 assertions.
+
 ### WORK-20261223-10 — Coalesce recurring email submission scans
 
 [Check duplicate ticks, lease expiry and legacy claims](SES_QUALIFICATION.md#check-overlapping-submission-scans). The earliest active queue claim scans the primary store. The worker retains the original per-delivery checks and honors both holds. All 523 tests passed with 11,684 assertions across 51 top-level files. No external requests were authorized.

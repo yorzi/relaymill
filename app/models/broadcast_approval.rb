@@ -17,6 +17,19 @@ class BroadcastApproval < ApplicationRecord
     where(status: "approved", schedule_state: "scheduled", broadcast_id: Broadcast.where(scheduled_at: ..now).select(:id))
   }
 
+  # A decision can be withdrawn after every message was already accepted.
+  # Show only the latest review, with either a stopped schedule or an
+  # outstanding, failed or skipped recipient on that exact dispatch.
+  def self.inactive_schedules(workspace_id)
+    inactive = joins(:broadcast).where(broadcasts: { workspace_id: workspace_id }, status: %w[revoked superseded]).where(<<~SQL)
+      NOT EXISTS (SELECT 1 FROM broadcast_approvals newer
+        WHERE newer.broadcast_id = broadcast_approvals.broadcast_id AND newer.id > broadcast_approvals.id)
+    SQL
+    unfinished = Delivery.where(workspace_id: workspace_id, marketing: true, status: %w[claiming unknown failed suppressed])
+      .where("deliveries.broadcast_id = broadcast_approvals.broadcast_id AND deliveries.broadcast_approval_id = broadcast_approvals.id")
+    inactive.where(schedule_state: "scheduled").or(inactive.where(schedule_state: "sending").where(unfinished.arel.exists))
+  end
+
   def self.submit!(broadcast, user)
     with_review(broadcast, user) do |request|
       yield request if block_given?

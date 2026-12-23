@@ -8,14 +8,21 @@ class WorkspaceReviewsController < ApplicationController
     @view = params.fetch(:view, "pending")
     return head :bad_request unless %w[broadcasts sequences].include?(@kind) && %w[pending history].include?(@view)
 
+    @inactive_only = params[:inactive] == "1"
+    history = @kind == "broadcasts" && @view == "history"
+    return head :bad_request if params.key?(:inactive) && !(history && @inactive_only)
+
     broadcasts = BroadcastApproval.joins(:broadcast).where(broadcasts: { workspace_id: @workspace.id })
     sequences = SequenceVersion.joins(:sequence).where(workspace_id: @workspace.id)
     @pending = { broadcasts: broadcasts.where(status: "pending").count, sequences: sequences.where(status: "pending").count }
     @needs_reviewer = current_membership.role == "admin" && !@workspace.memberships.exists?(approver: true)
 
+    inactive = BroadcastApproval.inactive_schedules(@workspace.id) if history
+    broadcasts = inactive if @inactive_only
+
     # Fetch only list metadata. The version-specific review page checks the submitted content again.
     rows = if @kind == "broadcasts"
-      broadcasts.select(:id, :broadcast_id, :status, :created_at, "broadcasts.name AS item_name")
+      broadcasts.select(:id, :broadcast_id, :status, :schedule_state, :created_at, "broadcasts.name AS item_name")
     else
       sequences.select(:id, :sequence_id, :revision, :status, :created_at, :ends_at, "sequences.name AS item_name")
     end
@@ -29,5 +36,6 @@ class WorkspaceReviewsController < ApplicationController
     @requests = rows.order(id: :desc).limit(21).to_a
     @more = @requests.size > 20
     @requests.pop if @more
+    @inactive_ids = inactive.where(id: @requests.map(&:id)).ids if history && !@inactive_only
   end
 end

@@ -23,8 +23,17 @@
         aria: { current: ("page" if @view == view) } %>
     <% end %>
   </nav>
+  <% if @inactive_only %>
+    <p class="guide-warning" id="inactive-filter">
+      <%= t("reviews.inactive_hint") %>
+      <%= link_to t("reviews.all_history"), workspace_reviews_path(@workspace, kind: @kind, view: @view) %>
+    </p>
+  <% elsif @kind == "broadcasts" && @view == "history" %>
+    <p><%= link_to t("reviews.inactive_filter"), workspace_reviews_path(@workspace, kind: @kind, view: @view, inactive: 1) %></p>
+  <% end %>
   <% if @requests.empty? %>
-    <p><%= t(params.key?(:before) ? "reviews.empty_page" : "reviews.empty_#{@view}") %></p>
+    <% empty = @inactive_only ? "reviews.empty_inactive" : "reviews.empty_#{@view}" %>
+    <p><%= t(params.key?(:before) ? "reviews.empty_page" : empty) %></p>
   <% else %>
     <p class="review-caption"><%= t("reviews.order") %></p>
     <ul>
@@ -43,6 +52,9 @@
           </div>
           <div class="review-state">
             <span><%= t("flow.#{item.status}") %></span>
+            <% if @inactive_only || @inactive_ids&.include?(item.id) %>
+              <strong><%= t(item.schedule_state == "scheduled" ? "reviews.inactive_schedule" : "reviews.check_results") %></strong>
+            <% end %>
             <% if @kind == "sequences" && item.ends_at && item.ends_at <= Time.current %>
               <strong><%= t("reviews.ended") %></strong>
             <% end %>
@@ -51,12 +63,14 @@
       <% end %>
     </ul>
   <% end %>
+  <% paging = { kind: @kind, view: @view } %>
+  <% paging[:inactive] = 1 if @inactive_only %>
   <nav class="review-pages" aria-label="<%= t("reviews.pages") %>">
     <% if @more %>
-      <%= link_to t("reviews.older"), workspace_reviews_path(@workspace, kind: @kind, view: @view, before: @requests.last.id) %>
+      <%= link_to t("reviews.older"), workspace_reviews_path(@workspace, **paging, before: @requests.last.id) %>
     <% end %>
     <% if params.key?(:before) %>
-      <%= link_to t("reviews.latest"), workspace_reviews_path(@workspace, kind: @kind, view: @view) %>
+      <%= link_to t("reviews.latest"), workspace_reviews_path(@workspace, **paging) %>
     <% end %>
   </nav>
 </main>

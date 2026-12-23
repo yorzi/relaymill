@@ -26,6 +26,12 @@
       </div>
       <% if paused %><strong><%= t("guide.paused") %></strong><% end %>
     </section>
+    <% if @inactive_count.positive? %>
+      <p class="guide-warning" id="inactive-broadcasts">
+        <%= link_to t("reviews.inactive_count", count: @inactive_count),
+          workspace_reviews_path(workspace, kind: "broadcasts", view: "history", inactive: 1) %>
+      </p>
+    <% end %>
     <nav aria-label="<%= t("workspace_home.navigation") %>">
       <section>
         <h2><%= t("workspace_home.campaigns") %></h2>

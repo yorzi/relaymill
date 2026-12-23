@@ -2,6 +2,7 @@ class WorkspacesController < ApplicationController
   around_action :use_account_language
 
   def show
+    @inactive_count = BroadcastApproval.inactive_schedules(current_membership.workspace_id).count if current_membership
   end
 
   def language
@@ -21,6 +22,7 @@ class WorkspacesController < ApplicationController
     redirect_to root_path, status: :see_other
   rescue ActiveRecord::RecordInvalid
     flash.now[:alert] = t("workspace_home.invalid_name")
+    show
     render :show, status: :unprocessable_content
   end
 
