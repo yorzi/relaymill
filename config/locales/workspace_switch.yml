@@ -1,0 +1,16 @@
+en:
+  workspace_switch:
+    title: Switch workspaces to open this link?
+    current: Current workspace
+    target: Linked workspace
+    help: Switching opens the page for review. It won’t approve, schedule or send anything.
+    open: Switch and open
+    stay: Stay in the current workspace
+zh-CN:
+  workspace_switch:
+    title: 切换工作区并打开链接？
+    current: 当前工作区
+    target: 链接所在工作区
+    help: 切换后仅打开页面供你查看，不会批准、排期或发送任何内容。
+    open: 切换并打开
+    stay: 留在当前工作区

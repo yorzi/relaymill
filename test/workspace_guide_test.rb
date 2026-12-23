@@ -156,7 +156,9 @@ class WorkspaceGuideTest < ActionDispatch::IntegrationTest
   test "the active membership is required even for a bookmarked link" do
     @other.memberships.create!(role: "admin", user: @user)
     get workspace_guide_path(@other)
-    assert_response :not_found
+    assert_response :success
+    assert_select "form[action=?]", workspace_switch_path
+    assert_select ".workspace-guide", count: 0
     get root_path
     assert_select "a[href=?]", @guide
     assert_select ".guide-entry strong", text: "Dispatch is paused"

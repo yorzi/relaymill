@@ -35,7 +35,7 @@
           workspace_reviews_path(workspace, kind: "broadcasts", view: "history", inactive: 1) %>
       </p>
     <% end %>
-    <nav aria-label="<%= t("workspace_home.navigation") %>">
+    <nav aria-label="<%= t("workspace_home.navigation") %>" data-turbo-prefetch="false">
       <section>
         <h2><%= t("workspace_home.campaigns") %></h2>
         <%= link_to t("workspace_home.broadcasts"), workspace_broadcasts_path(workspace) %>

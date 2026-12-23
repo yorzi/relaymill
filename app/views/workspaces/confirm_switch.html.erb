@@ -1,0 +1,15 @@
+<% turbo_exempts_page_from_cache %>
+<% content_for :page_language, I18n.locale.to_s %>
+<% content_for :page_title, "#{t("workspace_switch.title")} · RelayMill" %>
+<main class="account-entry" lang="<%= I18n.locale %>">
+  <header class="home-bar"><%= render "shared/brand" %></header>
+  <h1><%= t("workspace_switch.title") %></h1>
+  <p><%= t("workspace_switch.current") %> <strong><bdi><%= current_membership.workspace.name %></bdi></strong></p>
+  <p><%= t("workspace_switch.target") %> <strong><bdi><%= @target_workspace.name %></bdi></strong></p>
+  <%= form_with url: main_app.workspace_switch_path, data: { turbo: false } do |form| %>
+    <%= form.hidden_field :switch_token, value: @switch_token %>
+    <p><%= t("workspace_switch.help") %></p>
+    <%= form.submit t("workspace_switch.open") %>
+  <% end %>
+  <%= link_to t("workspace_switch.stay"), main_app.root_path %>
+</main>

@@ -610,7 +610,9 @@ class SequenceDispatchTest < ActionDispatch::IntegrationTest
     post select_workspace_path(@other), params: { authenticity_token: css_select('meta[name="csrf-token"]').sole["content"] }
     assert_response :see_other
     get guide
-    assert_response :not_found
+    assert_response :success
+    assert_select "form[action=?]", workspace_switch_path
+    assert_select "#sequence-deliveries", count: 0
     get workspace_guide_path(@other)
     assert_response :success
     assert_select "#sequence-deliveries", count: 0

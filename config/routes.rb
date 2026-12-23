@@ -19,6 +19,7 @@ Rails.application.routes.draw do
   resource :workspace_join, only: %i[new create]
   resource :registration, only: %i[new create]
   resource :bootstrap, only: %i[new create]
+  post "/workspace/switch", to: "workspaces#switch", as: :workspace_switch, format: false
   resources :workspaces, only: :create do
     resources :invitations, only: %i[index create destroy], controller: "workspace_invitations"
     resources :members, only: %i[index update], controller: "workspace_members"

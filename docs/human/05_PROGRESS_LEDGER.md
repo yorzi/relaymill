@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261223-14 — Confirm an authorized workspace change on a review link
+
+[Open the original review](../../RE_ENTRY.md#open-a-review-link-in-another-workspace) after sign-in. Revalidate the selected link on confirmation and leave other requests closed. Verified 89 tests with 2,093 assertions, plus the guide and first broadcast browser flows. An intermittent 404 for the previous workspace led to a hover regression check and a stop to prefetching home navigation links.
+
 ### WORK-20261223-13 — Invite one workspace member without sending mail
 
 [Issue, accept and revoke an invitation](../../RE_ENTRY.md#invite-a-workspace-member) separately from approval rights. The first broadcast browser exercise now provisions the viewer through both accounts in the UI. Verified 104 tests and 2,012 assertions, plus migration reversal on an empty table and a refusal with invitation history. The recovery copy invalidates outstanding invitations without changing the source.

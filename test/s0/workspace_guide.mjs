@@ -87,6 +87,41 @@ try {
   await button("English").press("Enter")
   await link("Broadcast guide and help").waitFor()
   assert.equal(await page.locator("html").getAttribute("lang"), "en")
+  let workspacePrefetches = 0
+  page.on("request", request => {
+    if (request.headers()["x-sec-purpose"] === "prefetch" && new URL(request.url()).pathname.startsWith("/workspaces/")) {
+      workspacePrefetches++
+    }
+  })
+  const reviews = new URL(await link("Approval requests").getAttribute("href"), origin)
+  reviews.search = "kind=broadcasts&view=history&inactive=1"
+  await page.getByLabel("New workspace name", { exact: true }).fill("Second studio")
+  // Exercise the hover window before switching. A late prefetch would run
+  // with the next workspace selected and fail the original membership check.
+  await link("Contacts").hover()
+  await page.waitForTimeout(350)
+  assert.equal(workspacePrefetches, 0, "unexpected workspace prefetch while changing workspace")
+  await button("Create workspace").press("Enter")
+  await heading("Second studio")
+  await page.goto(reviews.href)
+  await heading("Switch workspaces to open this link?")
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await link("Stay in the current workspace").press("Enter")
+  await heading("Second studio")
+  await button("简体中文").press("Enter")
+  await link("审批请求").waitFor()
+  await page.goto(reviews.href)
+  await heading("切换工作区并打开链接？")
+  await button("切换并打开").press("Enter")
+  await page.locator("main #inactive-filter").waitFor()
+  const final = new URL(page.url())
+  assert.equal(final.pathname, reviews.pathname)
+  assert.deepEqual(Object.fromEntries(final.searchParams), Object.fromEntries(reviews.searchParams))
+  await page.goto(origin)
+  await button("English").press("Enter")
+  await link("Approval requests").waitFor()
+  await button("Second studio").waitFor()
+  console.log("PASS stayed in the current workspace, then confirmed in Chinese and retained the inactive history filter")
   assert.deepEqual(unexpected, [])
   console.log("PASS workspace language saved across reload, temporary guide language isolated, Chinese connection details and contacts, returned to English")
   console.log("PASS paused administrator, channel, contacts, draft, return, keyboard, en/1280, zh-CN/360, local-only note")

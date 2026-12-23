@@ -42,7 +42,9 @@ class WorkspaceReviewsTest < ActionDispatch::IntegrationTest
       assert_select ".review-kinds a[aria-current=page]", text: /1 pending/
       assert_no_match(/Hidden broadcast|example\.test|private body|private-sender|private-target/i, response.body)
       get workspace_reviews_path(@other)
-      assert_response :not_found
+      assert_response :success
+      assert_select "form[action=?]", workspace_switch_path
+      refute_includes response.body, "Hidden broadcast"
       @member.destroy!
       get @index
       assert_response :not_found
@@ -84,7 +86,9 @@ class WorkspaceReviewsTest < ActionDispatch::IntegrationTest
         assert_select ".review-state strong", count: 2
       end
       get workspace_reviews_path(@other), params: { view: "history", inactive: 1 }
-      assert_response :not_found
+      assert_response :success
+      assert_select "form[action=?]", workspace_switch_path
+      refute_includes response.body, "Other issue"
     end
     assert_equal "superseded", stale.reload.status
     assert_equal "revoked", revoked.reload.status

@@ -5,9 +5,24 @@ class ApplicationController < ActionController::Base
   private
 
   def require_workspace_member
-    return head :not_found unless current_membership && current_membership.workspace_id.to_s == params[:workspace_id]
+    return head :not_found unless current_membership
+    return confirm_workspace_link unless current_membership.workspace_id.to_s == params[:workspace_id]
 
     @workspace = current_membership.workspace
+  end
+
+  def confirm_workspace_link
+    link = WorkspaceLink.read(request)
+    target = link&.membership(current_user)
+    return head :not_found unless target
+
+    no_store
+    @target_workspace = target.workspace
+    @switch_token = SecureRandom.urlsafe_base64
+    session[:workspace_switch] = { token: @switch_token, login: current_session.id, user: current_user.id,
+      source: current_membership.cache_key_with_version, target: target.cache_key_with_version,
+      expires: 5.minutes.from_now.to_i, link: link.to_h }
+    I18n.with_locale(current_user.locale) { render "workspaces/confirm_switch", layout: "application" }
   end
 
   def use_member_language(&action)
@@ -39,7 +54,7 @@ class ApplicationController < ActionController::Base
   end
 
   def remember_return_path
-    session[:return_after_login] = request.path if request.get? || request.head?
+    session[:return_after_login] = WorkspaceLink.login_path(request) if request.get? || request.head?
   end
 
   def destination_after_login

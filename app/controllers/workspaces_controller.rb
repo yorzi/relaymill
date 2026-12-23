@@ -18,7 +18,7 @@ class WorkspacesController < ApplicationController
       created.memberships.create!(user: current_user, role: "admin")
       created
     end
-    session[:workspace_id] = workspace.id
+    activate(workspace.id)
     redirect_to root_path, status: :see_other
   rescue ActiveRecord::RecordInvalid
     flash.now[:alert] = t("workspace_home.invalid_name")
@@ -27,11 +27,36 @@ class WorkspacesController < ApplicationController
   end
 
   def select
-    session[:workspace_id] = current_user.workspaces.find(params[:id]).id
+    activate(current_user.workspaces.find(params[:id]).id)
     redirect_to root_path, status: :see_other
   end
 
+  def switch
+    pending = session[:workspace_switch]
+    return head :not_found unless pending && WorkspaceLink.page_request?(request) && request.query_string.empty? &&
+      request.media_type == "application/x-www-form-urlencoded" &&
+      (request.request_parameters.keys - %w[utf8 authenticity_token commit switch_token]).empty? &&
+      pending["token"] == request.request_parameters["switch_token"]
+
+    session.delete(:workspace_switch)
+    return head :not_found unless pending["login"] == current_session.id && pending["user"] == current_user.id &&
+      pending["source"] == current_membership&.cache_key_with_version && pending["expires"] > Time.current.to_i
+
+    link = WorkspaceLink.new(**pending.fetch("link").symbolize_keys)
+    member = link.membership(current_user)
+    return head :not_found unless member && pending["target"] == member.cache_key_with_version
+
+    activate(member.workspace_id)
+    redirect_to link.path, status: :see_other
+  end
+
   private
+
+  def activate(id)
+    session.delete(:workspace_switch)
+    session.delete(:broadcast_review)
+    session[:workspace_id] = id
+  end
 
   def use_account_language(&action)
     no_store
