@@ -2,6 +2,7 @@ class BroadcastApproval < ApplicationRecord
   include Broadcasts::ApprovalDecision
 
   class InvalidSubmission < StandardError; end
+  class ReviewChanged < InvalidSubmission; end
   class Forbidden < StandardError; end
 
   belongs_to :broadcast
@@ -17,11 +18,10 @@ class BroadcastApproval < ApplicationRecord
   }
 
   def self.submit!(broadcast, user)
-    broadcast.with_lock do
-      request = prepare(broadcast, user)
+    with_review(broadcast, user) do |request|
       yield request if block_given?
       active = broadcast.broadcast_approvals.current.first
-      return active if active && active.intent_digest == request.intent_digest && active.sender == request.sender
+      next active if active && active.intent_digest == request.intent_digest && active.sender == request.sender
 
       active&.update!(status: "superseded")
       request.save!
@@ -29,9 +29,23 @@ class BroadcastApproval < ApplicationRecord
     end
   end
 
-  # A preview never persists or supersedes a request. Callers hold the
-  # broadcast lock and rebuild the full intent before any later submission.
-  def self.prepare(broadcast, user)
+  # Rendering a whole personalized letter can outlast SQLite's busy timeout.
+  # Use a separate draft instance and no query cache. Only the new request
+  # rebuilt under the lock may be shown or saved, and only for the same inputs.
+  def self.with_review(broadcast, user)
+    uncached do
+      rendered = prepare(Broadcast.find(broadcast.id), user, render: true)
+      broadcast.with_lock do
+        current = prepare(broadcast, user, render: false)
+        unless current.intent_digest == rendered.intent_digest && current.sender == rendered.sender
+          raise ReviewChanged, I18n.t("broadcast_error.review_changed")
+        end
+        yield current
+      end
+    end
+  end
+
+  def self.prepare(broadcast, user, render:)
     role = broadcast.workspace.memberships.where(user: user).pick(:role)
     raise Forbidden unless %w[admin editor].include?(role)
     unless broadcast.subject.present? && broadcast.body_markdown.present? && broadcast.channel_account
@@ -42,10 +56,11 @@ class BroadcastApproval < ApplicationRecord
     raise InvalidSubmission, I18n.t("broadcast_error.started") if broadcast.started?
 
     snapshot = Broadcasts::Audience.new(broadcast).snapshot
-    inputs = Broadcasts::Intent.input_digests(broadcast, snapshot) do |message|
+    validate = lambda do |message|
       error = message.content_error
       raise InvalidSubmission, I18n.t("broadcast_error.#{error}") if error
     end
+    inputs = Broadcasts::Intent.input_digests(broadcast, snapshot, &(validate if render))
     intent = Broadcasts::Intent.fields(broadcast, snapshot, inputs)
     digest = Broadcasts::Intent.digest(intent)
     sender = broadcast.channel_account.sender_snapshot
@@ -54,6 +69,8 @@ class BroadcastApproval < ApplicationRecord
   rescue Broadcasts::ContactText::Invalid => error
     raise InvalidSubmission, error.message
   end
+
+  private_class_method :prepare
 
   def delivery_rows
     # A prior suppression is final for this broadcast/contact/channel, including after resubmission.

@@ -10,10 +10,7 @@ class McpEndpoint
     }, required: %w[workspace_id broadcast_id], additionalProperties: false)
 
     def self.call(workspace_id:, broadcast_id:, server_context:)
-      with_broadcast(server_context, workspace_id, broadcast_id, :submit, scope: "mcp:read") do |broadcast, token|
-        next failure("review_active") if broadcast.broadcast_approvals.current.exists?
-
-        item = BroadcastApproval.prepare(broadcast, token.membership.user)
+      with_broadcast(server_context, workspace_id, broadcast_id, :submit, scope: "mcp:read") do |broadcast, token, item|
         response({ count: item.snapshot.size, requires_confirmation: broadcast.segment_id.nil?,
           review_digest: review_digest(item, token) })
       end

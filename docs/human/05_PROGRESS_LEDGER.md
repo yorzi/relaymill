@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261223-08 — Render review candidates before acquiring the writer
+
+Rebuild the audience, inputs, sender and authorization under the lock before saving or returning a review. [Web and MCP changes during rendering](SES_QUALIFICATION.md#change-a-draft-during-rendering) passed in a 193-test run. The [repeat contention check](SES_QUALIFICATION.md#render-before-acquiring-the-writer) recorded 54 successful withdrawals, 54 receipts and 54 logins. Large personalized letters can still take tens of seconds.
+
 ### WORK-20261223-07 — Read frozen recipient permissions in batches
 
 [Reproduce the nine contention cases](SES_QUALIFICATION.md#measure-broadcast-write-contention) and [check the 501st reader](SES_QUALIFICATION.md#batched-eligibility). Registration and the due scan now read up to 500 selected identities at a time. The 5,000-reader fixed case passed with three concurrent writers. All 161 regression checks passed across two runs. Large personalized letters remain a separate check.

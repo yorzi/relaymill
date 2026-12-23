@@ -190,7 +190,35 @@ Of 162 requests, 29 returned 5xx without a write. Ten withdrawals, ten receipts 
 
 The 501-reader regression checks for a withdrawal in the second batch, stable recipient order and at most 28 application SELECTs during recheck. Run `bin/rails test test/broadcast_approval_test.rb` with disposable storage. Both the due scan and registration use new permission reads. Each claim still checks its own identity and permission.
 
-In the 5,000-reader fixed case registration took 512 ms of writer time and the due scan took 1,293 ms. All three competing writers contended in both operations and all 18 requests in the case committed. This does not establish a production capacity. The personalized letter submit still needs separate verification.
+In the 5,000-reader fixed case registration took 512 ms of writer time and the due scan took 1,293 ms. All three competing writers contended in both operations and all 18 requests in the case committed. This does not establish a production capacity. The next run also changes personalized review.
+
+### Render before acquiring the writer
+
+Run the [same nine cases](#measure-broadcast-write-contention). The submit column includes validation and the final locked check. The six window columns show the longest primary write transaction in each phase. All times are milliseconds. Other tests shared the machine during part of this run.
+
+| Readers | Body | Submit elapsed | Submit window | Approve | Register | Due scan | First claim | Next claim |
+|---|---|---|---|---|---|---|---|---|
+| 500 | fixed | 85 | 39 | 13 | 44 | 174 | 21 | 19 |
+| 500 | personalized | 350 | 212 | 55 | 75 | 180 | 84 | 25 |
+| 500 | letter | 4207 | 175 | 70 | 99 | 173 | 84 | 32 |
+| 2000 | fixed | 513 | 298 | 39 | 212 | 557 | 41 | 35 |
+| 2000 | personalized | 1099 | 444 | 284 | 371 | 625 | 194 | 39 |
+| 2000 | letter | 21343 | 932 | 222 | 519 | 854 | 336 | 305 |
+| 5000 | fixed | 1082 | 512 | 72 | 438 | 1073 | 41 | 30 |
+| 5000 | personalized | 2714 | 1323 | 699 | 1152 | 2511 | 978 | 347 |
+| 5000 | letter | 52666 | 1232 | 745 | 1303 | 1796 | 1074 | 81 |
+
+All 162 in-process requests returned their expected status and committed the expected write. Of these, 87 attempted a primary write during the measured window. All three competed during submission of the 5,000-reader letter. The longest measured window across the nine cases was 2,511 ms. These are single samples, with no public endpoint or external sender. Letter rendering remains synchronous and can take tens of seconds. Allow for that delay when evaluating a proxy or client timeout.
+
+### Change a draft during rendering
+
+Use isolated test storage and compiled assets. Intercept all provider requests.
+
+```sh
+bin/rails test test/broadcast_approval_test.rb test/broadcast_recipient_test.rb test/mcp_broadcast_test.rb test/broadcast_approval_access_test.rb test/marketing_delivery_test.rb test/mcp_oauth_test.rb --seed 61251
+```
+
+A second connection changes data as the real letter renderer returns. Web submission must preserve the prior approval and schedule on a new opt-out, changed personal field or lost editing role. For MCP preview and submission, separately revoke access, replace the draft and create a competing review. Check the refusal without exposing a digest, contact or message. Reviewers must still approve in the application.
 
 ## Find recipients awaiting submission
 

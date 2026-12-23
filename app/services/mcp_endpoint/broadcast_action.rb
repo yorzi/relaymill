@@ -4,7 +4,7 @@ class McpEndpoint
   # The SDK filters available tools per request. Recheck the same choices
   # against the current token and membership under the broadcast lock.
   class BroadcastAction < MCP::Tool
-    def self.with_broadcast(server_context, workspace_id, broadcast_id, action, scope: "mcp:write")
+    def self.with_broadcast(server_context, workspace_id, broadcast_id, action, scope: "mcp:write", confirm_all_contacts: false)
       credential = server_context.auth_info
       token = credential.access(scope, workspace_id)
       return failure("unavailable") if ENV["RELAYMILL_RESTORE_REVIEW"] == "1"
@@ -12,13 +12,31 @@ class McpEndpoint
       return failure("action_not_granted") unless token.broadcast_allowed?(action)
 
       broadcast = token.membership.workspace.broadcasts.find(broadcast_id)
-      broadcast.with_lock do
+      needs_confirmation = action == :submit && scope == "mcp:write" && !confirm_all_contacts.equal?(true)
+      if action == :submit
+        if needs_confirmation && broadcast.segment_id.nil?
+          return failure("confirmation_required")
+        end
+        return failure("review_active") if broadcast.broadcast_approvals.current.exists?
+      end
+
+      # Both paths yield under the broadcast lock. Only review renders a
+      # candidate first, without reserving the writer during that work.
+      checked = lambda do |item = nil|
         current = McpToken.uncached { credential.access(scope, workspace_id) }
+        next failure("unavailable") if ENV["RELAYMILL_RESTORE_REVIEW"] == "1"
         unless current.id == token.id && current.broadcast_allowed?(action)
           next failure("action_not_granted")
         end
+        next failure("confirmation_required") if needs_confirmation && broadcast.segment_id.nil?
+        next failure("review_active") if item && broadcast.broadcast_approvals.current.exists?
 
-        yield broadcast, current
+        yield broadcast, current, item
+      end
+      if action == :submit
+        BroadcastApproval.with_review(broadcast, token.membership.user, &checked)
+      else
+        broadcast.with_lock { checked.call }
       end
     rescue DraftProposal::Unavailable, ActiveRecord::RecordNotFound, BroadcastApproval::Forbidden
       failure("unavailable")

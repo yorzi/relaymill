@@ -181,6 +181,54 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_equal "approval_invalid", @delivery.suppression_reason
   end
 
+  %i[personalization withdrawal role].each do |change|
+    test "web submission rechecks #{change} after rendering and preserves the existing review" do
+      @approval = schedule_broadcast
+      original = @approval.intent_digest
+      @user.update!(locale: "zh-CN") if change == :personalization
+      sign_in_for_report
+      get workspace_broadcast_path(@workspace, @broadcast)
+      token = css_select('meta[name="csrf-token"]').sole["content"]
+      renders = 0
+      probe = TracePoint.new(:return) do |frame|
+        next unless frame.method_id == :render && frame.defined_class == Broadcasts::EmailMessage::Template
+
+        renders += 1
+        ApplicationRecord.connection_pool.with_connection { |connection| refute connection.transaction_open? }
+        Thread.new do
+          ApplicationRecord.connection_pool.with_connection do
+            case change
+            when :personalization
+              Contact.find(@identity.contact_id).update!(name: "Updated name")
+            when :withdrawal
+              identity = ChannelIdentity.find(@identity.id)
+              TopicUnsubscribe.record!(TopicUnsubscribe.resolve(TopicUnsubscribe.issue(identity, topic: "notes")))
+            when :role
+              Membership.find_by!(workspace_id: @workspace.id, user_id: @user.id).update!(role: "viewer")
+            end
+          end
+        end.value
+      end
+
+      probe.enable(target_thread: Thread.current) do
+        post workspace_broadcast_approvals_path(@workspace, @broadcast), params: { authenticity_token: token }
+      end
+      assert_equal 1, renders
+      if change == :role
+        assert_response :forbidden
+      else
+        assert_redirected_to workspace_broadcast_path(@workspace, @broadcast)
+        follow_redirect!
+        assert_select "[role=alert]", text: /检查期间邮件、发件人或收件人已变化/ if change == :personalization
+        assert ChannelIdentity.find(@identity.id).topic_opted_out?("notes") if change == :withdrawal
+      end
+      assert_equal [ [ @approval.id, "approved", "scheduled", original ] ],
+        @broadcast.broadcast_approvals.pluck(:id, :status, :schedule_state, :intent_digest)
+      assert_empty @broadcast.deliveries
+      assert_not_requested :post, ENDPOINT
+    end
+  end
+
   test "a changed saved body cannot replace the reviewed test copy" do
     sign_in_for_report
     get workspace_broadcast_preview_path(@workspace, @broadcast, copy: "test")

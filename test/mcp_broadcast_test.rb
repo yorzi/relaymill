@@ -27,6 +27,12 @@ class McpBroadcastTest < ActiveSupport::TestCase
   teardown do
     ENV["RELAYMILL_PAUSE_DISPATCH"] = @pause
     ENV["RELAYMILL_RESTORE_REVIEW"] = @restore
+    if self.class.uses_transaction?(name) && @workspace&.persisted?
+      BroadcastApproval.where(broadcast_id: @workspace.broadcasts.select(:id)).delete_all
+      @workspace.reload.destroy!
+      @reviewer&.destroy!
+      @user&.destroy!
+    end
   end
 
   test "the default tool pair stays unchanged and a writable token alone cannot schedule" do
@@ -120,6 +126,46 @@ class McpBroadcastTest < ActiveSupport::TestCase
       error "review_unavailable", response
       refute_match(/Private headline|private-story|Alder|alder@example\.test|review_digest/, response.body)
     end
+  end
+
+  %i[preview submit].product(%i[revocation edit competing_review]).each do |operation, change|
+    example = test "MCP #{operation} checks #{change} after rendering a personalized letter outside the write transaction" do
+      @draft.update!(email_format: "studio_letter", subject: "Private headline", body_markdown: "## For {{ contact.name }}")
+      issue(submit: true)
+      if operation == :submit
+        version = payload(preview).fetch("review_digest")
+        TestLogAudit.watch(:schedule_review, version)
+      end
+
+      winner = nil
+      response = while_rendering(operation, version) do
+        case change
+        when :revocation
+          @token.revoke!
+        when :edit
+          @draft.update!(subject: "Replacement headline")
+        when :competing_review
+          winner = BroadcastApproval.submit!(@draft, @user)
+        end
+      end
+
+      case change
+      when :revocation
+        error "unavailable", response
+      when :edit
+        error(operation == :preview ? "review_unavailable" : "review_changed", response)
+      when :competing_review
+        error "review_active", response
+      end
+      refute_match(/Private headline|Replacement headline|Alder|alder@example\.test|review_digest|approval_id|requires_confirmation|"count"/, response.body)
+      refute_includes response.body, version if version
+      expected = winner ? [ [ winner.id, "pending", nil, nil ] ] : []
+      assert_equal expected, @draft.broadcast_approvals.reload.pluck(:id, :status, :decided_by_id, :schedule_state)
+      assert_empty Delivery.where(workspace_id: @workspace.id)
+      assert_empty SolidQueue::Job.all
+    end
+    # Only these cases need committed setup and two real database connections.
+    uses_transaction example
   end
 
   test "the digest binds sender, content, identity, actor grant and decision history" do
@@ -317,6 +363,52 @@ class McpBroadcastTest < ActiveSupport::TestCase
   end
 
   private
+
+  # Pause the actual SDK request on return from the real letter renderer.
+  # The other connection must commit its change before the request resumes.
+  def while_rendering(operation, version)
+    ready = Queue.new
+    resume = Queue.new
+    observations = []
+    renderer = Broadcasts::EmailMessage::Template
+    request = Thread.new do
+      ApplicationRecord.connection_pool.with_connection do |db|
+        probe = TracePoint.new(:call, :return) do |frame|
+          next unless frame.method_id == :render && frame.defined_class == renderer
+
+          observations << [ frame.event, db.transaction_open? ]
+          next unless frame.event == :return && observations.size == 2
+
+          message = frame.return_value
+          ready << [ db.object_id, message.text.include?("Alder") && message.html.include?("Alder") ]
+          resume.pop
+        end
+        ApplicationRecord.cache do
+          probe.enable(target_thread: Thread.current) do
+            operation == :preview ? preview : request_review(version, confirm_all_contacts: true)
+          end
+        end
+      end
+    ensure
+      ready.close
+    end
+
+    begin
+      connection, personalized = ready.pop(timeout: 20)
+      assert personalized, "The real personalized letter was not rendered"
+      assert_equal [ [ :call, false ], [ :return, false ] ], observations
+      ApplicationRecord.connection_pool.with_connection do |writer|
+        refute_equal connection, writer.object_id
+        yield
+        refute writer.transaction_open?
+      end
+    ensure
+      resume.close
+      request.join
+    end
+    assert_equal [ [ :call, false ], [ :return, false ] ], observations
+    request.value
+  end
 
   def add_reader
     contact = @workspace.contacts.build(name: "Later reader", locale: "en")
