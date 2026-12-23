@@ -61,7 +61,7 @@ When a workspace requires another reviewer, **Independent approval missing** fla
 
 工作区要求异人审批时，请在「邮件广播」或「审批请求 → 审批历史」查看「缺少独立审批」。旧单仍保留原批准记录。原排期不会执行，已开始的广播请先核对每次尝试和回执。结果未知时切勿重发。
 
-Use isolated storage and compiled test assets. Run `bin/rails test test/broadcast_index_test.rb test/workspace_reviews_test.rb test/broadcast_approval_access_test.rb`, then run `bin/test-browser-s0 --held-broadcasts-independent` and `bin/test-browser-s0 --held-broadcasts` separately. The first browser fixture enables the test rule after recording 11 approvals. Check history, open a broadcast by keyboard, refresh the summary and follow the original request at 360 px. Both fixtures check the paused guide at 360 and 1280 px. The approvals, attempts, delivery results and queue must remain unchanged.
+Use isolated storage and compiled test assets. Run `bin/rails test test/broadcast_index_test.rb test/workspace_reviews_test.rb test/broadcast_approval_access_test.rb`, then run `bin/test-browser-s0 --held-broadcasts-independent` and `bin/test-browser-s0 --held-broadcasts` separately. The first browser fixture enables the test rule after recording 11 started broadcasts and one saved schedule. Check history, open a broadcast by keyboard, refresh the summary and follow the original request at 360 px. Both fixtures check the paused guide at 360 and 1280 px. The approvals, attempts, delivery results and queue must remain unchanged.
 
 ### Check other channels while dispatch is paused
 
@@ -254,7 +254,7 @@ bundle exec bin/test-browser-s0 --approval
 
 Check both languages, both pages of a 21-item history, another workspace, a viewer and the schedule editor. In the browser, follow the reminder back to the exact approval made inactive by a saved edit.
 
-Run `bundle exec bin/test-browser-s0 --held-broadcasts-independent` to follow the reminder by keyboard at 360 px. Check 11 incomplete broadcasts, open one and verify that the report has no retry action. Repeat with `--held-broadcasts` under the default rule. These records should produce no reminder. The workspace review tests cover two pages of 21 records, missing decision fields, a separate valid reviewer and one policy lookup per page.
+Run `bundle exec bin/test-browser-s0 --held-broadcasts-independent` to follow the reminder by keyboard at 360 px. Check 11 incomplete broadcasts and one [blocked schedule in the guide](docs/human/UPGRADE_DRILL.md#check-saved-schedules-against-the-current-review-rule). Open one incomplete report and verify that it has no retry action. Repeat with `--held-broadcasts` under the default rule. These records should produce no reminder. The workspace review tests cover two pages of 21 records, missing decision fields, a separate valid reviewer and one policy lookup per page.
 
 工作区要求异人审批后，从首页提醒进入「核对失效排期和未完成的提交」。原批准记录仍可查看。原排期不会执行时，先核对最新版审批。已经开始提交时，逐一核对收件人结果，切勿整批重发。
 

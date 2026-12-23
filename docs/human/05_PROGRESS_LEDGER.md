@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261224-25 — Identify blocked schedules in the broadcast guide
+
+[Check the original request and time](UPGRADE_DRILL.md#check-saved-schedules-against-the-current-review-rule) after a workspace requires independent approval. The [return link from MCP access](ASSISTED_DRAFTS.md#check-saved-schedules-after-revoking-access) now describes saved schedules. The guide initially omitted two warnings. Passed 24 focused tests with 666 assertions, five loopback browser flows and 642 Rails tests with 14,167 assertions. Approval and delivery behavior are unchanged.
+
 ### WORK-20261224-24 — Check two successive ticks with a continuous backlog
 
 [Replace each 50-row page with another](SES_QUALIFICATION.md#repeat-the-scan-with-a-steady-stream-of-new-pages). Exercise Solid Queue and SQLite at 500, 2,000 and 5,000 initial deliveries. Verify each ordered ID once and check that the second tick drains only arrivals. The earlier scan visited 1,000 in the first 500-row case. Six scan tests with 120 assertions and 127 grouped tests with 2,267 assertions passed. The volume check substitutes a local sink for submissions.

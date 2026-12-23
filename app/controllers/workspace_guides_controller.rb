@@ -14,9 +14,12 @@ class WorkspaceGuidesController < ApplicationController
       @pages[key] = cursor
     end
 
-    @scheduled = waiting_schedules
-    @more = @scheduled.size > 10
-    @scheduled.pop if @more
+    schedules = saved_schedules
+    @more = schedules.size > 10
+    schedules.pop if @more
+    @review_warnings = BroadcastApproval.review_warnings(schedules, @workspace.id)
+    time_type = Broadcast.type_for_attribute("scheduled_at")
+    @scheduled = schedules.map { |row| [ row.id, row.broadcast_id, time_type.deserialize(row.scheduled_at) ] }
     if @paused
       @started = outstanding_broadcasts
       @older_reports = @started.size > 10
@@ -33,11 +36,12 @@ class WorkspaceGuidesController < ApplicationController
 
   private
 
-  def waiting_schedules
+  def saved_schedules
     scope = BroadcastApproval.joins(:broadcast).where(broadcasts: { workspace_id: @workspace.id },
       schedule_state: "scheduled", status: "approved").order(id: :desc)
     scope = scope.where(broadcast_approvals: { id: ...@pages[:before] }) if @pages[:before]
-    scope.limit(11).pluck(:id, :broadcast_id, "broadcasts.scheduled_at")
+    scope.limit(11).select(:id, :broadcast_id, :status, :submitted_by_id, :decided_by_id, :decided_at,
+      "broadcasts.scheduled_at").to_a
   end
 
   # An enrollment can stop while an earlier attempt is still unconfirmed.

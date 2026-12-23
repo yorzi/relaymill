@@ -31,7 +31,7 @@ en:
     unknown_attempts: Attempts with unknown outcomes
     missing_attempts: Missing attempts cannot rule out a send.
     live: Check the sender and get authorization before any test or live send. Leave the UTC time blank for a trial. A saved sender alone cannot confirm delivery.
-    scheduled: Approved email broadcasts waiting to start in this workspace
+    scheduled: Approved email broadcasts with saved schedules
     request: "Request #%{id}"
     older: Older requests
     latest: Latest requests
@@ -109,7 +109,7 @@ zh-CN:
     unknown_attempts: 结果未知的尝试
     missing_attempts: 缺少尝试记录无法证明没有外发。
     live: 测试和正式发送前都要核对发件人并取得授权。试用时请留空 UTC 排期。已保存发件人不代表投递成功。
-    scheduled: 本工作区已审批、等待执行的邮件广播
+    scheduled: 已批准并保存排期的邮件广播
     request: "审批单 #%{id}"
     older: 查看更早的审批单
     latest: 返回最新审批单

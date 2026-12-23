@@ -52,7 +52,7 @@ en:
     revoke: "Revoke token #%{id}"
     revoked: "Token #%{id} revoked."
     existing_schedules: Revoking a token does not cancel existing schedules.
-    review_schedules: Review broadcasts waiting to start
+    review_schedules: Review saved broadcast schedules
     save: Save this token now
     private: "Store this token in your client's private configuration. It will not appear in the token list."
     back: Return to MCP access
@@ -110,7 +110,7 @@ zh-CN:
     revoke: "撤销令牌 #%{id}"
     revoked: "已撤销令牌 #%{id}。"
     existing_schedules: 撤销令牌不会取消已有排期。
-    review_schedules: 查看等待执行的广播
+    review_schedules: 核对已保存的广播排期
     save: 请立即保存令牌
     private: 请将令牌保存到客户端的私密配置中。令牌列表不会再次显示它。
     back: 返回 MCP 访问

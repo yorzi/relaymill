@@ -69,7 +69,12 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
     ENV["RELAYMILL_RESTORE_REVIEW"] = "1"
     HeldBroadcasts.seed(Workspace.sole, User.sole, count: 11)
     if ARGV == [ "--held-broadcasts-independent" ]
-      target = Workspace.sole.id
+      workspace = Workspace.sole
+      operator = User.sole
+      saved = workspace.broadcasts.create!(name: "Future issue", topic: "trial", channel_type: "email", scheduled_at: 1.day.from_now)
+      saved.broadcast_approvals.create!(status: "approved", submitted_by: operator, decided_by: operator, decided_at: 1.day.ago,
+        schedule_state: "scheduled", scheduled_by_id: operator.id, intent: {}, intent_digest: SecureRandom.hex(32), snapshot: [], sender: {})
+      target = workspace.id
       rule = Object.new
       rule.define_singleton_method(:separate_reviewer?) { |id| id == target }
       RelayMill::Reviews::DecisionRules.register(:independent, rule)

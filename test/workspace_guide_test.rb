@@ -254,7 +254,7 @@ class WorkspaceGuideTest < ActionDispatch::IntegrationTest
       assert_redirected_to tokens
       follow_redirect!
       assert_select "[role=status] #schedule-reminder", text: /不会取消已有排期/
-      assert_select "#schedule-reminder a[href=?]", "#{@guide}#scheduled-broadcasts", text: "查看等待执行的广播"
+      assert_select "#schedule-reminder a[href=?]", "#{@guide}#scheduled-broadcasts", text: "核对已保存的广播排期"
       assert_select "li time", count: 0
       get @guide
       assert_select "#scheduled-broadcasts a[href=?]", path(waiting)
@@ -323,6 +323,62 @@ class WorkspaceGuideTest < ActionDispatch::IntegrationTest
       get @guide, params: { before: "1" * 30 }
       assert_response :bad_request
     end
+  end
+
+  test "saved schedules flag missing independent decisions on the visible page only" do
+    previous = ENV["RELAYMILL_RESTORE_REVIEW"]
+    reviewer = User.create!(email_address: "reviewer@example.test", password: SecureRandom.hex(16))
+    older = scheduled(@workspace)
+    older.update!(decided_by: @user, decided_at: Time.current)
+    independent = Array.new(8) { scheduled(@workspace).tap { |row| row.update!(decided_by: reviewer, decided_at: Time.current) } }
+    undated = scheduled(@workspace)
+    undated.update!(decided_by: reviewer)
+    missing = scheduled(@workspace)
+    missing.update!(decided_at: Time.current)
+    foreign = scheduled(@other)
+    calls = []
+    rules = RelayMill::ExtensionRegistry.new
+    rule = Object.new
+    target = @workspace.id
+    rule.define_singleton_method(:separate_reviewer?) { |id| calls << id; id == target }
+    rules.register(:review, rule)
+    decisions = -> { BroadcastApproval.order(:id).pluck(:status, :decided_by_id, :decided_at, :schedule_state, :updated_at) }
+    before = decisions.call
+
+    assert_no_difference %w[BroadcastApproval.count Delivery.count DeliveryAttempt.count SolidQueue::Job.count] do
+      stub_const(RelayMill::Reviews, :DecisionRules, rules) do
+        get @guide
+        assert_response :success
+        assert_select "#scheduled-broadcasts li", count: 10
+        assert_select "#scheduled-broadcasts li strong", text: "Independent approval missing · Schedule will not run", count: 2
+        assert_equal [ target ], calls
+        [ missing, undated ].each do |request|
+          assert_select "#scheduled-broadcasts a[href=?][aria-describedby=?] ~ strong", path(request), "schedule-warning-#{request.id}", count: 1
+        end
+        assert_select "#scheduled-broadcasts a[href=?]", path(foreign), count: 0
+        assert_select "#scheduled-broadcasts li a[aria-describedby]", count: 2
+        assert_select "#scheduled-broadcasts li time", count: 10
+        refute_match(/Sensitive|reviewer@example\.test|Private/, css_select("#scheduled-broadcasts").sole.text)
+
+        ENV["RELAYMILL_RESTORE_REVIEW"] = "1"
+        get @guide, params: { before: independent.first.id, locale: "zh-CN" }
+        assert_equal [ target, target ], calls
+        assert_select ".restore-review"
+        assert_select "#scheduled-broadcasts li", count: 1
+        assert_select "#scheduled-broadcasts a[href=?] ~ strong", path(older), text: "缺少独立审批 · 原排期不会执行"
+        assert_select "#scheduled-broadcasts li time", count: 1
+        get @guide, params: { before: older.id }
+        assert_equal 2, calls.size
+        assert_select "#scheduled-broadcasts li", count: 0
+      end
+
+      get @guide
+      assert_select "#scheduled-broadcasts li", count: 10
+      assert_select "#scheduled-broadcasts li strong", count: 0
+      assert_equal before, decisions.call
+    end
+  ensure
+    ENV["RELAYMILL_RESTORE_REVIEW"] = previous
   end
 
   test "a paused workspace separates started mail from schedules and opens filtered reports" do

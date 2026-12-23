@@ -43,8 +43,15 @@
       <h3><%= t("guide.scheduled") %></h3>
       <ul>
         <% @scheduled.each do |id, broadcast_id, time| %>
-          <li><%= link_to t("guide.request", id: id), workspace_broadcast_approval_path(@workspace, broadcast_id, id) %>
-            <%= time_tag(time, time.utc.strftime("%Y-%m-%d %H:%M UTC")) if time %></li>
+          <% warning = "schedule-warning-#{id}" if @review_warnings.include?(id) %>
+          <li>
+            <%= link_to t("guide.request", id: id), workspace_broadcast_approval_path(@workspace, broadcast_id, id),
+              "aria-describedby": warning %>
+            <%= time_tag(time, time.utc.strftime("%Y-%m-%d %H:%M UTC")) if time %>
+            <% if warning %>
+              <strong id="<%= warning %>"><%= t("review_policy.missing") %> · <%= t("reviews.inactive_schedule") %></strong>
+            <% end %>
+          </li>
         <% end %>
       </ul>
       <% if @more %>
