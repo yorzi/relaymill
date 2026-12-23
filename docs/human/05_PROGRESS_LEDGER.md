@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261223-05 — Register the approved delivery and access requirements
+
+[Read the amendment](../../SPEC_BASELINE.md#registered-amendment-of-2026-12-23) and [verify the decision boundaries](../agent/05_SPEC_DELTA_PROTOCOL.md#delivery-and-access-decisions). This records product intent only.
+
 ### WORK-20261223-04 — Check the rendered email before requesting approval
 
 [Verify a fixed draft and a personalized audience](../../RE_ENTRY.md#check-email-content-before-submitting-for-approval). The web form explains how to repair the draft. MCP returns a generic refusal. A failed request keeps the previous review and its original freshness checks.
