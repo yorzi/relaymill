@@ -2,6 +2,14 @@ class BroadcastApproval < ApplicationRecord
   include Broadcasts::ApprovalDecision
 
   class InvalidSubmission < StandardError; end
+  class InvalidSubject < InvalidSubmission
+    attr_reader :contact_id
+
+    def initialize(contact_id)
+      @contact_id = contact_id
+      super(I18n.t("broadcast_error.invalid_subject"))
+    end
+  end
   class ReviewChanged < InvalidSubmission; end
   class Forbidden < StandardError; end
 
@@ -69,8 +77,11 @@ class BroadcastApproval < ApplicationRecord
     raise InvalidSubmission, I18n.t("broadcast_error.started") if broadcast.started?
 
     snapshot = Broadcasts::Audience.new(broadcast).snapshot
-    validate = lambda do |message|
+    validate = lambda do |message, contact_id = nil|
       error = message.content_error
+      if error == :invalid_subject && contact_id && !broadcast.subject.match?(/[[:cntrl:]]/)
+        raise InvalidSubject.new(contact_id)
+      end
       raise InvalidSubmission, I18n.t("broadcast_error.#{error}") if error
     end
     inputs = Broadcasts::Intent.input_digests(broadcast, snapshot, &(validate if render))

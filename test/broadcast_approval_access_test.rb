@@ -348,6 +348,88 @@ class BroadcastApprovalAccessTest < ActionDispatch::IntegrationTest
     assert_equal "scheduled", approval.reload.schedule_state
   end
 
+  test "manual preview pages only eligible selections in contact order and identifies off-page samples" do
+    @draft.update!(body_markdown: "{{ contact.email }}")
+    sample = preview_reader("example", selected: false)
+    early = @workspace.contacts.create!(email: "primary@example.test")
+    later = 7.times.map { |index| preview_reader("later-#{index}") }
+    alternate = early.build_identity(channel_type: "email", address: "selected@example.test")
+    early.save!
+    permit_preview(alternate, selected: true)
+    path = workspace_broadcast_preview_path(@workspace, @draft)
+    assert_no_difference %w[BroadcastRecipient.count BroadcastApproval.count Delivery.count DeliveryAttempt.count] do
+      get path, params: { identity_id: later.last.id }
+      assert_response :success
+      assert_includes response.headers["Cache-Control"], "no-store"
+      choices = css_select(".identity-choice span").map(&:text)
+      assert_equal [ "reader@example.test", alternate.address, *later.first(6).map(&:address) ], choices
+      assert_select "#preview-scope", text: /Currently eligible/
+      assert_select ".mail-body", text: later.last.address
+      refute_includes response.body, sample.address
+      get css_select("aside a").find { |link| link.text == "More identities" }["href"]
+      assert_select ".identity-choice span", count: 1, text: later.last.address
+      assert_select ".identity-choice[aria-current=true] span", text: later.last.address
+      get css_select("aside a").find { |link| link.text == "Workspace addresses" }["href"]
+      assert_select ".identity-choice span", text: sample.address
+      get path, params: { identity_id: sample.id }
+      assert_select "#preview-scope", text: /Sample only/
+      assert_select ".mail-body", text: sample.address
+    end
+  end
+
+  test "segment preview skips outsiders and blocked addresses and labels the empty fallback" do
+    @member.user.update!(locale: "zh-CN")
+    @workspace.contacts.sole.update!(locale: "zh-CN")
+    reader = preview_reader("matching", selected: false)
+    blocked = @workspace.contacts.create!(email: "blocked@example.test")
+    @draft.update!(segment: @workspace.segments.create!(name: "English",
+      predicate: { op: "AND", rules: [ { field: "contacts.locale", operator: "eq", value: "en" } ] }))
+    path = workspace_broadcast_preview_path(@workspace, @draft)
+    get path
+    assert_select "html[lang=zh-CN] aside h2", text: "本次广播受众"
+    assert_equal [ reader.address ], css_select(".identity-choice span").map(&:text)
+    refute_includes response.body, blocked.email
+    assert_raises(Broadcast::InvalidRecipient) { Broadcasts::Audience.new(@draft).snapshot }
+    reader.update!(subscribed: false)
+    get path
+    assert_select "aside h2", text: "工作区邮箱"
+    assert_select "#preview-scope", text: /仅作示例/
+    assert_select ".identity-choice", count: 3
+    assert_raises(Broadcast::InvalidRecipient) { Broadcasts::Audience.new(@draft).snapshot }
+  end
+
+  test "personalized subject errors link the second reader without copying their details into the alert" do
+    bad = preview_reader("second")
+    bad.contact.update!(name: "Private\tName")
+    @draft.update!(subject: "Hi {{ contact.name }}")
+    path = workspace_contact_path(@workspace, bad.contact_id)
+    assert_no_difference %w[BroadcastApproval.count Delivery.count DeliveryAttempt.count] do
+      get workspace_broadcast_preview_path(@workspace, @draft, identity_id: bad.id)
+      assert_response :unprocessable_content
+      assert_select "article [role=alert] a[href=?]", path, text: "Check contact ##{bad.contact_id}"
+      @member.user.update!(locale: "zh-CN")
+      post workspace_broadcast_approvals_path(@workspace, @draft), params: { authenticity_token: @token }
+      assert_redirected_to workspace_broadcast_path(@workspace, @draft)
+      follow_redirect!
+      assert_select "#subject-error[role=alert] a[href=?]", path, text: "核对联系人 ##{bad.contact_id}"
+      refute_match(/Private|example\.test/, css_select("#subject-error").sole.text)
+      get path
+      assert_response :success
+      post workspace_broadcast_approvals_path(@workspace, @draft), params: { authenticity_token: @token }
+      @member.update!(role: "viewer")
+      follow_redirect!
+      assert_select "#subject-error", count: 0
+    end
+  end
+
+  test "a control character in a fixed subject never blames a contact used only in the body" do
+    @draft.update!(subject: "Fixed\tTitle", body_markdown: "Hi {{ contact.name }}")
+    post workspace_broadcast_approvals_path(@workspace, @draft), params: { authenticity_token: @token }
+    follow_redirect!
+    assert_select "[role=alert]", text: /control characters/
+    assert_select "#subject-error", count: 0
+  end
+
   test "preview renders the specific workspace identity as escaped text without changing delivery or audience" do
     contact = @workspace.contacts.sole
     alternate = contact.build_identity(channel_type: "email", address: "alternate@example.test")
@@ -531,6 +613,18 @@ class BroadcastApprovalAccessTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  def preview_reader(name, selected: true)
+    contact = @workspace.contacts.create!(email: "#{name}@example.test", name: name, locale: "en")
+    contact.channel_identities.sole.tap { |identity| permit_preview(identity, selected: selected) }
+  end
+
+  def permit_preview(identity, selected:)
+    identity.update!(subscribed: true)
+    identity.marketing_permissions.create!(topic: "updates", address_version: identity.address_version, granted_at: 1.day.ago,
+      source: "Synthetic form", recorded_by: @member.user)
+    @draft.add_recipient!(contact_id: identity.contact_id, identity_id: identity.id) if selected
+  end
 
   def ready_to_schedule(at: 2.hours.from_now)
     @member.update!(approver: true)

@@ -6,7 +6,7 @@ class BroadcastPreviewsController < ApplicationController
 
   def show
     @can_test = %w[admin editor].include?(current_membership.role)
-    @navigation = params.permit(:identity_id, :after).to_h.symbolize_keys
+    @navigation = params.permit(:identity_id, :after, :examples).to_h.symbolize_keys
     @test_mode = params[:copy] == "test"
     if @test_mode
       return head :forbidden unless @can_test
@@ -14,8 +14,13 @@ class BroadcastPreviewsController < ApplicationController
       @test_copy = Broadcasts::TestCopy.new(@broadcast, current_user)
       @message = @test_copy.message
     else
-      load_identities
+      Contact.transaction(joinable: false) { load_identities }
       @message = Broadcasts::EmailMessage.render(@broadcast, @identity) if @identity
+      if @message&.content_error == :invalid_subject && @broadcast.subject.present?
+        @render_error = t("broadcast_error.invalid_subject")
+        @subject_contact_id = @identity.contact_id unless @broadcast.subject.match?(/[[:cntrl:]]/)
+        render :show, status: :unprocessable_content
+      end
     end
   rescue Broadcasts::ContactText::Invalid => error
     @render_error = error.message
@@ -53,16 +58,27 @@ class BroadcastPreviewsController < ApplicationController
   def load_identities
     identities = ChannelIdentity.where(workspace: @workspace, channel_type: "email").includes(:contact)
     @identity = identities.find(params[:identity_id]) if params[:identity_id].present?
-    page = identities.order(:id)
-    page = page.where("id > ?", params[:after].to_i) if params[:after].present?
-    @identities = page.limit(9).to_a
+    audience = Broadcasts::Audience.new(@broadcast).preview_identity_ids
+    @has_audience = audience.any?
+    @examples = !@has_audience || params[:examples] == "1"
+    after = params[:after].to_s.to_i.clamp(0, 2**63 - 1)
+    if @examples
+      @identities = identities.where("id > ?", after).order(:id).limit(9).to_a
+    else
+      # Audience order is by contact. Identity IDs need not be increasing.
+      cursor = audience.index(after)
+      ids = audience.slice(cursor ? cursor + 1 : 0, 9)
+      by_id = identities.where(id: ids).index_by(&:id)
+      @identities = ids.filter_map { |id| by_id[id] }
+    end
     @more = @identities.size > 8
     @identities.pop if @more
     @identity ||= @identities.first
+    @sample = @identity && !audience.include?(@identity.id)
   end
 
   def preview_path
-    options = params.permit(:identity_id, :after, :part).to_h.symbolize_keys
+    options = params.permit(:identity_id, :after, :part, :examples).to_h.symbolize_keys
     options[:copy] = "test" if params[:copy] == "test" || !Broadcasts.dispatch_paused?
     workspace_broadcast_preview_path(@workspace, @broadcast, **options)
   end

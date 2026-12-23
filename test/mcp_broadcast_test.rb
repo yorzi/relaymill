@@ -187,6 +187,19 @@ class McpBroadcastTest < ActiveSupport::TestCase
     end
   end
 
+  test "an invalid personalized subject exposes no web contact hint through either MCP operation" do
+    issue(submit: true)
+    @draft.update!(subject: "Hi {{ contact.name }}")
+    version = payload(preview).fetch("review_digest")
+    @workspace.contacts.sole.update!(name: "Private\tReader")
+    assert_no_activity do
+      [ preview, request_review(version, confirm_all_contacts: true) ].each do |response|
+        error "review_unavailable", response
+        refute_match(/Private|alder@example|contact_id|\/contacts\/|control characters/i, response.body)
+      end
+    end
+  end
+
   test "a re-evaluated segment with one different contact invalidates the same count" do
     issue(submit: true)
     @draft.update!(segment: @workspace.segments.create!(name: "English",

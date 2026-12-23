@@ -39,7 +39,7 @@ module Broadcasts
           inputs[contact_id] = fingerprint(identity, contact_fields, include_email, original) do
             identity&.recipient_status(topic: broadcast.topic, version: version.to_i) != :permission_recorded
           end
-          yield template.render(identity) if block_given?
+          yield template.render(identity), identity.contact_id if block_given?
         end
       end
       inputs

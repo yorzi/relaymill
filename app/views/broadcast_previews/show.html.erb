@@ -1,4 +1,5 @@
 <% content_for :head do %><meta name="turbo-cache-control" content="no-cache"><% end %>
+<% content_for :page_language, I18n.locale.to_s %>
 <% options = @navigation.merge(part: params[:part].presence).compact %>
 <% options[:copy] = "test" if @test_mode %>
 <main class="mail-preview" lang="<%= I18n.locale %>">
@@ -16,8 +17,9 @@
           <p><%= t("mail_preview.isolation") %></p>
         </section>
       <% else %>
-        <h2><%= t("mail_preview.choose") %></h2>
-        <p><%= t("mail_preview.select") %></p>
+        <h2><%= t(@examples ? "mail_preview.workspace" : "mail_preview.choose") %></h2>
+        <p><%= t(@examples ? "mail_preview.examples" : "mail_preview.select") %></p>
+        <% paging = options.slice(:part, :examples) %>
         <% @identities.each do |identity| %>
           <%= link_to workspace_broadcast_preview_path(@workspace, @broadcast, **options.merge(identity_id: identity.id)),
               class: "identity-choice", aria: { current: ("true" if identity == @identity) } do %>
@@ -25,8 +27,14 @@
             <span><%= identity.address %></span>
           <% end %>
         <% end %>
-        <%= link_to t("mail_preview.first"), workspace_broadcast_preview_path(@workspace, @broadcast, part: params[:part].presence) if params[:after].present? %>
-        <%= link_to t("mail_preview.more"), workspace_broadcast_preview_path(@workspace, @broadcast, after: @identities.last.id, part: params[:part].presence) if @more %>
+        <%= link_to t("mail_preview.first"), workspace_broadcast_preview_path(@workspace, @broadcast, **paging) if params[:after].present? %>
+        <%= link_to t("mail_preview.more"), workspace_broadcast_preview_path(@workspace, @broadcast, **paging, after: @identities.last.id) if @more %>
+        <% if @has_audience %>
+          <% target = options.slice(:part) %>
+          <% target[:examples] = "1" unless @examples %>
+          <%= link_to t(@examples ? "mail_preview.choose" : "mail_preview.workspace"),
+                workspace_broadcast_preview_path(@workspace, @broadcast, **target) %>
+        <% end %>
         <% if @can_test %>
           <section class="test-copy">
             <h2><%= t("mail_preview.test") %></h2>
@@ -40,9 +48,17 @@
     </aside>
     <% html = @message&.html && params[:part] != "text" %>
     <article aria-label="<%= t(html ? "mail_preview.html" : "mail_preview.text") %>">
+      <% if @identity %>
+        <p id="preview-scope"><%= t(@sample ? "mail_preview.sample" : "mail_preview.eligible") %></p>
+      <% end %>
       <% if @render_error %>
         <h2><%= t("mail_preview.unavailable") %></h2>
-        <p role="alert"><%= @render_error %></p>
+        <p role="alert">
+          <%= @render_error %>
+          <% if @subject_contact_id && @can_test %>
+            <%= link_to t("mail_preview.check_contact", id: @subject_contact_id), workspace_contact_path(@workspace, @subject_contact_id) %>
+          <% end %>
+        </p>
       <% elsif @message %>
         <% if @message.html %>
           <% selected = options.except(:part) %>
@@ -84,7 +100,7 @@
           </section>
         <% end %>
       <% else %>
-        <h2><%= t("mail_preview.empty") %></h2>
+        <h2><%= t(params[:after].present? ? "mail_preview.empty_page" : "mail_preview.empty") %></h2>
         <%= link_to t("mail_preview.contacts"), workspace_contacts_path(@workspace) %>
       <% end %>
     </article>

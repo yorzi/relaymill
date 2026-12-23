@@ -4,6 +4,15 @@
   <%= link_to t("workspace_home.broadcasts"), workspace_broadcasts_path(@workspace) %>
   <%= link_to t("guide.title"), workspace_guide_path(@workspace) %>
   <h1><%= @broadcast.name %></h1>
+  <% if @subject_error %>
+    <% turbo_exempts_page_from_cache %>
+    <p id="subject-error" role="alert" tabindex="-1" autofocus data-turbo-temporary>
+      <%= t("broadcast_error.invalid_subject") %>
+      <% if @subject_contact_id %>
+        <%= link_to t("mail_preview.check_contact", id: @subject_contact_id), workspace_contact_path(@workspace, @subject_contact_id) %>
+      <% end %>
+    </p>
+  <% end %>
   <%= render "delivery_header", status: @broadcast_status %>
   <% latest = @history.first %>
   <% if @broadcast_status == "draft" && latest&.schedule_state == "scheduled" && latest.status.in?(%w[revoked superseded]) %>

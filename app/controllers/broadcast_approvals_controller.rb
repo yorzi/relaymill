@@ -18,6 +18,9 @@ class BroadcastApprovalsController < ApplicationController
   def create
     approval = BroadcastApproval.submit!(@broadcast, current_user)
     redirect_to workspace_broadcast_approval_path(@workspace, @broadcast, approval), status: :see_other
+  rescue BroadcastApproval::InvalidSubject => error
+    redirect_to workspace_broadcast_path(@workspace, @broadcast), status: :see_other,
+      flash: { subject_issue: [ @workspace.id, @broadcast.id, error.contact_id ] }
   rescue BroadcastApproval::InvalidSubmission, Broadcast::InvalidRecipient => error
     redirect_to workspace_broadcast_path(@workspace, @broadcast), alert: error.message, status: :see_other
   end

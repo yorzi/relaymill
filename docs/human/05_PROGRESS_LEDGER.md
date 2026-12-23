@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261223-19 — Preview the eligible audience and identify a broken personalized subject
+
+[Review an actual selection or an explicitly marked example](../../RE_ENTRY.md#preview-an-eligible-reader). The web error links the relevant contact, while the agent response remains generic. Verified 178 tests with 3,211 assertions, draft and approval browsers and the synthetic log check.
+
 ### WORK-20261223-18 — Link visible pending work from the workspace home page
 
 [Count pending reviews](../../RE_ENTRY.md#count-visible-pending-reviews) across the host and participating campaign adapters. Keep totals separate from decision rights. Verified 65 tests and 1,444 assertions, plus guide, first broadcast and approval browsers. A failed count cannot produce a zero total.

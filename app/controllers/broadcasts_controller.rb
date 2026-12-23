@@ -17,6 +17,10 @@ class BroadcastsController < ApplicationController
   def show
     @dispatch = @broadcast.broadcast_approvals.find_by(schedule_state: "sending")
     no_store
+    if flash[:subject_issue]&.first(2) == [ @workspace.id, @broadcast.id ] && current_membership.role != "viewer"
+      @subject_error = true
+      @subject_contact_id = @workspace.contacts.where(id: flash[:subject_issue].last).pick(:id)
+    end
     if @broadcast.segment_id && !@dispatch
       @audience = Broadcasts::Audience.new(@broadcast).segment_review
     end

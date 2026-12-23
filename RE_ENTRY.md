@@ -41,6 +41,16 @@ Verify the change, record its scope in the acceptance matrix and add one new pro
 
 Compare the full local and remote IDs. Expect equal tips and zero ahead and behind. A dry run cannot confirm a write. On rejection or an interrupted push, preserve the commit and report the error without credentials. Repeat the remote read, fetch and ancestry check first. If remote main already contains the commit, reconcile any newer work. Otherwise retry only after access is confirmed and the parent still matches. On divergence, review both sides and rerun the checks after reconciliation. Never force push. Git synchronization does not authorize a release.
 
+### Preview an eligible reader
+
+Choose the broadcast preview. The default list uses eligible selections or eligible segment members in contact order, eight at a time. After submission starts, the lookup stays inside the original snapshot and checks the stored inputs. A preview can show a qualifying subset even when another contact blocks the whole request. Eligibility is checked again before delivery.
+
+**Workspace addresses** lets a reviewer check a sample, including when the eligible list is empty. An address outside the current eligible audience is labelled as a sample. Opening a sample never adds it to a broadcast. A test copy still has its own separate recipient and permission checks.
+
+For a personalized subject containing a control character, follow the web error to the affected contact in the selected workspace. Check the input before submitting again. A fixed subject error must not point to an unrelated contact. The agent interface retains its generic response.
+
+Run `bin/rails test test/{broadcast_approval,broadcast_approval_access,mcp_broadcast,marketing_delivery}_test.rb --seed 61269` with isolated test storage. Exercise off-page selections, segment exclusions, a changed started audience, an empty result and a tab in the second reader's name. Check that an error never echoes the contact's name or address. After building test assets run `bundle exec bin/test-browser-s0 --broadcast-draft` and `bundle exec bin/test-browser-s0 --approval` separately. Confirm the consent field, preview modes, existing withdrawal and the review flow.
+
 ### Count visible pending reviews
 
 Use the pending requests section on the workspace home page to open the relevant list. The total covers only queues visible to this member. A pending record still needs a check of the actual version and time. Viewing the count does not grant authority to decide. Open a different workspace and check its counts independently. A warning replaces the total if a participating channel fails to return a usable count.

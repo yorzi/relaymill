@@ -50,6 +50,27 @@ module Broadcasts
       rows.sort.map { |row| row.map(&:to_s) }
     end
 
+    # The web preview may show the eligible subset even when another row
+    # blocks submission. Never use it to approve, schedule or add an address.
+    def preview_identity_ids
+      dispatch = @broadcast.broadcast_approvals.find_by(schedule_state: "sending")
+      return [] if dispatch && dispatch.status != "approved"
+
+      if !dispatch && @broadcast.segment
+        ids = []
+        each_segment_member { |_, identity, _| ids << identity.id if identity }
+        return ids
+      end
+
+      rows = dispatch&.snapshot || @broadcast.broadcast_recipients.order(:contact_id)
+        .pluck(:contact_id, :channel_identity_id, :address_version)
+      checker = FrozenRecipients.new(@broadcast)
+      rows.each_slice(500).flat_map do |batch|
+        checks = checker.check(batch, remaining_inputs: dispatch&.recipient_input_digests)
+        checks.filter_map { |row| row[:identity_id].to_i if row[:status] == :permission_recorded }
+      end
+    end
+
     private
 
     def each_segment_member

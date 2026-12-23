@@ -119,6 +119,24 @@ class BroadcastApprovalTest < ActiveSupport::TestCase
     assert_raises(BroadcastApproval::InvalidSubmission) { Broadcasts::Intent.digest({ "rules" => [ 2**53 + 1 ] }) }
   end
 
+  test "preview of a started segment cannot add later matches or keep a changed personalized input" do
+    second = add_reader("birch")
+    @draft.update!(subject: "Hello {{ contact.name }}", scheduled_at: 1.minute.ago)
+    approval = submit
+    assert_equal :ok, approval.decide!(@reviewer, "approved")
+    schedule = Broadcasts::Schedule.new(approval)
+    assert_equal :ok, schedule.register!(@author)
+    schedule.start_if_due!(Time.current)
+    assert_equal "sending", approval.reload.schedule_state
+    add_reader("later")
+    second.contact.update!(name: "Changed")
+    assert_no_difference %w[Delivery.count BroadcastRecipient.count BroadcastApproval.count] do
+      assert_equal [ @first.id ], Broadcasts::Audience.new(@draft).preview_identity_ids
+    end
+    assert_equal :ok, approval.revoke!(@reviewer)
+    assert_empty Broadcasts::Audience.new(@draft).preview_identity_ids
+  end
+
   test "scheduling and the due worker enforce both consent gates and permanently pin the claimed scope" do
     second = add_reader("birch")
     third = add_reader("cedar")
@@ -366,6 +384,11 @@ class BroadcastApprovalTest < ActiveSupport::TestCase
       assert_predicate review, :ready?
     end
     assert_operator queries, :<=, 17
+    queries = 0
+    ActiveSupport::Notifications.subscribed(capture, "sql.active_record") do
+      assert_equal [ @first.id, *targets ], audience.preview_identity_ids
+    end
+    assert_operator queries, :<=, 18
     approval = submit
     assert_equal [ @first.contact_id, *ids ], approval.snapshot.map { |row| row.first.to_i }
     last = ChannelIdentity.find(targets.last)
