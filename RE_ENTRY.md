@@ -491,9 +491,15 @@ Run `bin/rails test test/segment_test.rb` and `bin/test-browser-s0 --segments`, 
 
 [Dependency findings and upstream reproduction steps](docs/human/DEPENDENCY_FINDINGS.md) include the scanner and SQLite binding behavior encountered during segment qualification.
 
+Segment counts and samples reflect the same read. A draft checks current eligibility separately. Refresh after a contact edit or withdrawal. Submitting a broadcast checks permission again, even if the earlier preview showed every address as eligible.
+
+Run `bin/rails test test/marketing_delivery_test.rb -i /segment_preview/` in isolated storage. Change a contact's language between the count and sample queries. In another test, commit an opt-out after reading the email addresses. The first read stays consistent and the next read reflects the change. Verify that the old preview cannot create a request or delivery.
+
+WORK-20261224-06 · Cloud Linux amd64, SQLite WAL. Both writes originally timed out. The two regressions passed with 14 assertions. The segment, suggestion, approval, access, marketing and post-send suites passed 190 tests with 3,316 assertions. Chromium passed `--segments`, `--segments-zh` and `--approval`. With both offline receiver checks enabled, the Rails suite passed 622 tests with 13,557 assertions and no skips. Synthetic data only.
+
 ### Review broadcasts in both languages
 
-Choose 简体中文 or English in the workspace and open **广播草稿** or **Broadcast drafts**. The draft, saved recipient checks, approval request, summary and recipient report use the member’s language. Keep the topic key, submitted text, Liquid fields and sender unchanged when comparing views. A reviewer with a viewer membership can approve the same version without being able to schedule it. A saved change to that version still requires fresh approval.
+Choose 简体中文 or English in the workspace and open **邮件广播** or **Email broadcasts**. The draft, saved recipient checks, approval request, summary and recipient report use the member’s language. Keep the topic key, submitted text, Liquid fields and sender unchanged when comparing views. A reviewer with a viewer membership can approve the same version without being able to schedule it. A saved change to that version still requires fresh approval.
 
 Use isolated test storage and run `bin/rails test test/broadcast_approval_access_test.rb test/admin_contact_import_test.rb test/marketing_delivery_test.rb`. With compiled assets run `bundle exec bin/test-browser-s0 --first-broadcast` and repeat with `--broadcast-draft`, `--approval`, `--marketing` and `--retry-delivery`. Use synthetic records only. The first flow pairs an English author with a Chinese reviewer, intercepts SES and records one opt-out. In the delivered filter, verify that the recorded receipt and later events remain visible. On both report screens, check that offline, 503 and incomplete responses retain the previous values and read time. A successful keyboard retry keeps focus and the selected filter. SMTP acceptance alone provides no delivery or inbox confirmation.
 

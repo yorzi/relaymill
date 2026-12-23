@@ -16,7 +16,7 @@ module Broadcasts
       count = eligible = 0
       issues = Hash.new(0)
       examples = []
-      Contact.transaction do
+      Contact.transaction(joinable: false) do
         each_segment_member do |contact, identity, reason|
           count += 1
           if identity

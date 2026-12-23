@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261224-06 — Keep segment previews consistent while contacts change
+
+[Check both preview snapshots](../../RE_ENTRY.md#build-a-dynamic-contact-segment). A contact can leave while the sample loads and a reader can opt out during a draft check. Submission still verifies current permission. Passed three browser flows and 622 Rails tests with 13,557 assertions. No live traffic.
+
 ### WORK-20261224-05 — Allow late receipts during delivery reports and post-send comparisons
 
 [Reproduce the overlapping receipt](../../RE_ENTRY.md#review-delivery-results). Both pages hold a consistent read without reserving the SQLite writer. Verified refresh, four browser flows and 620 Rails tests with 13,543 assertions. Synthetic feedback only.

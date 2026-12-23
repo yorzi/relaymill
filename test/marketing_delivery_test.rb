@@ -2394,6 +2394,31 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_not_requested :post, ENDPOINT
   end
 
+  test "segment preview keeps count and samples together while a contact leaves" do
+    segment = preview_segment
+    id = @identity.contact_id
+    change = -> { Contact.find(id).update!(locale: "zh-CN") }
+    preview = during_preview("Contact Count", change) { segment.preview }
+    assert_equal 1, preview[:count]
+    assert_equal [ id ], preview[:samples].pluck(:id)
+    assert_equal({ count: 0, samples: [] }, Contact.uncached { segment.preview })
+  end
+
+  test "segment preview allows a withdrawal before checking eligibility and never authorizes a send" do
+    @broadcast.update!(segment: preview_segment)
+    audience = Broadcasts::Audience.new(@broadcast)
+    target = TopicUnsubscribe.resolve(TopicUnsubscribe.issue(@identity, topic: "notes"))
+    withdraw = -> { TopicUnsubscribe.record!(target) }
+    first = during_preview("ChannelIdentity Load", withdraw) { audience.segment_review }
+    assert_predicate first, :ready?
+    refreshed = Contact.uncached { audience.segment_review }
+    assert_equal [ 1, 0, { unsubscribed: 1 } ], [ refreshed.count, refreshed.eligible, refreshed.issues ]
+    assert_raises(Broadcast::InvalidRecipient) { BroadcastApproval.submit!(@broadcast, @user) }
+    assert_empty @broadcast.broadcast_approvals
+    assert_empty @broadcast.deliveries
+    assert_not_requested :post, ENDPOINT
+  end
+
   test "segment growth after the first accepted submission leaves only the three original readers" do
     prepare_segment_claims
     original = @approval.snapshot
@@ -2690,6 +2715,27 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
       assert_select ".test-copy button", count: 0
     end
     assert_not_requested :post, ENDPOINT
+  end
+
+  def preview_segment
+    @identity.contact.update!(locale: "en")
+    @workspace.segments.create!(name: "Preview", predicate: {
+      op: "AND", rules: [ { field: "contacts.locale", operator: "eq", value: "en" } ]
+    })
+  end
+
+  def during_preview(query, write)
+    reader = Thread.current
+    committed = false
+    observe = lambda do |*args|
+      next if committed || Thread.current != reader || args.last[:name] != query || args.last[:cached]
+
+      Thread.new { Contact.connection_pool.with_connection { write.call } }.value
+      committed = true
+    end
+    result = ActiveSupport::Notifications.subscribed(observe, "sql.active_record") { yield }
+    assert committed
+    result
   end
 
   def prepare_segment_claims

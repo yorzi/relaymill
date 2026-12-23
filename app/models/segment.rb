@@ -6,7 +6,7 @@ class Segment < ApplicationRecord
 
   def preview
     relation = Segments::PredicateCompiler.new(predicate).matches(workspace)
-    Contact.transaction do
+    Contact.transaction(joinable: false) do
       { count: relation.count, samples: relation.order(:id).limit(10).map { |contact| { id: contact.id, name: contact.display_name } } }
     end
   end
