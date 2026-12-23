@@ -374,6 +374,18 @@ The three new integration cases first failed the draft cache check. After the ch
 
 In Chromium, use the keyboard at 320 pixels to expand the author’s draft panel. Editing the subject must hide it and prompt a save. Reload to restore the saved subject without a write. The separate English author and Chinese reviewer sessions then checked the same request without scheduling access. The host checks covered concurrent submissions, separate scheduling access, 12 grant and role combinations and revocation. No delivery jobs or outbound messages were produced. This exercise uses the source checkout. Packaged clients and live delivery require separate checks.
 
+### Check the IDs in the offline image
+
+Use the [verified Core archive](LOCAL_PREVIEW.md#verify-the-reference-panel-build) and the matching application image. Run this check from the Core checkout containing WORK-20261223-02, with Ruby 4.0.10, Node 24, the locked dependencies, Chromium and a local Docker engine. The command takes the full loaded image ID. It needs no running installation.
+
+```sh
+ruby test/upgrade/packaged_reference.rb "$IMAGE_ID"
+```
+
+The container has a read-only root, temporary stores and no network. Dispatch stays paused and OAuth stays off. A synthetic editor with submission access can see the saved draft IDs. A second editor with scheduling access sees the third ID only after a separate reviewer approves the request. Check both languages, the full-list reminder and access after revocation. No schedule is recorded.
+
+Offline Chromium receives only the panel examples and compiled assets. It expands each panel by keyboard at 320 pixels. Editing a blank replacement for the subject hides the draft IDs until reload. The [full form and tool checks](#verify-the-saved-broadcast-ids) run separately. This check never invokes a tool or contacts a provider.
+
 ### Check scheduling in the isolated MCP candidate
 
 For the historical test-only registry see [the earlier host check](https://github.com/yorzi/relaymill/blob/f0c0d2c814de6e2a7fbda614cdc7ba73e5ac810d/docs/human/ASSISTED_DRAFTS.md#check-scheduling-in-the-isolated-mcp-candidate). The current checks use the application endpoint in a disposable instance.

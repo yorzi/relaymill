@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261223-02 — Verify the saved broadcast IDs in the offline image
+
+[Compare the two Core builds](LOCAL_PREVIEW.md#verify-the-reference-panel-build) and [check both reference panels](ASSISTED_DRAFTS.md#check-the-ids-in-the-offline-image) in a disconnected container and offline Chromium. No user installation or credentials are required.
+
 ### WORK-20261223-01 — Show saved broadcast IDs for the permitted MCP operation
 
 [Find submission IDs on a saved draft and scheduling IDs on an approved request](ASSISTED_DRAFTS.md#find-the-ids-for-a-saved-broadcast). [Check independent grants, human review and editing at narrow widths](ASSISTED_DRAFTS.md#verify-the-saved-broadcast-ids). Existing authorization choices and tool behavior are unchanged.

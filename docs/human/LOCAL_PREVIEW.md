@@ -163,6 +163,19 @@ The helper verifies a private snapshot of the input. It retains the eight system
 
 Check the independent archive digest before loading. Use the [disposable installation check](#test-the-archive-on-a-disposable-docker-engine) with the corresponding source version. Test the upgrade separately. The new image does not modify the old tag or migrate a running instance.
 
+### Verify the reference panel build
+
+[Rebuild twice](#rebuild-with-retained-linux-dependencies) at the revision below and compare the archive and both image IDs before loading the images. Use the [offline reference check](ASSISTED_DRAFTS.md#check-the-ids-in-the-offline-image) from the checkout containing WORK-20261223-02.
+
+| Item | Linux amd64 build checked on 2026-12-23 UTC |
+|---|---|
+| Core revision | `fb06b663a68ff4a66bdf89539de5c1013b5a99cc` |
+| Archive SHA-256 | `127ff15b977d7658111b0d0c66c15fa0d29b4e7871302586cf647152ce6c2407` |
+| Application image | `sha256:5f3e779b5ff88e2d76b5358d31f58d6f6a07c647b050e8f53db259ae79d1d494` |
+| Proxy image | `sha256:5813f7eb9b94fac4970f9f576695fe1ed1d53d41586fd3eaa350caf7c4627d9c` |
+
+The archives matched byte for byte. The verifier checked 324 committed files, 23 generated files, the installer, Docker and OCI digests and both asset manifests. The local Compose configuration kept web and worker paused for all four shell settings. Two isolated boots passed the English and Chinese submission and scheduling checks, including revocation. These runs reused the verified dependency layers. They cover the application image only. The proxy and an installed instance were not started.
+
 ### Check the connection instructions after a restart
 
 [Rebuild the kit twice](#rebuild-with-retained-linux-dependencies) on Linux amd64 and [verify the two archives](#check-the-compiled-files-before-opening-an-offline-preview). The following values identify the build checked on 2026-12-22 UTC.
