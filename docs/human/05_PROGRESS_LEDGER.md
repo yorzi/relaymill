@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261224-04 — Exercise submission and scheduling from separate Python SDK clients
+
+[Run both actions with an independent browser reviewer](ASSISTED_DRAFTS.md#submit-and-schedule-with-two-independent-sdk-clients). Both loopback runs checked the author, approver and scheduler separately. Repeated calls produced one future schedule. Eight existing host modes and 96 MCP tests passed. The source check leaves dispatch paused and adds no product permissions.
+
 ### WORK-20261224-03 — Check a one-click withdrawal from a reconstructed SES message
 
 [Reconstruct an intercepted SDK request](SES_QUALIFICATION.md#check-a-synthetic-ses-mailbox), verify both MIME parts and follow the header link twice while another copy is queued. Checked topic scope and suppression with the SMTP and SES receiver options enabled. The full Rails run passed 618 tests and 13,521 assertions. No live signing, external send or provider access.

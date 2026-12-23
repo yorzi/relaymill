@@ -60,6 +60,12 @@ async def exercise(pipe):
         await connect(pipe, origin, callback, selected, other)
         return
 
+    invoke = operation in ("invoke_submit", "invoke_schedule")
+    if invoke:
+        # Only the disposable source host prepares a broadcast and a reviewer.
+        if certificates:
+            raise ValueError("Broadcast rehearsal requires the local test host")
+        operation = operation.removeprefix("invoke_")
     assert operation in ("submit", "schedule")
     # Keep the listener in the SDK process. A browser completes the redirect
     # on a second ephemeral loopback port without a callback bridge.
@@ -88,10 +94,10 @@ async def exercise(pipe):
     async with await asyncio.start_server(accept, "127.0.0.1", 0, limit=8192) as server:
         port = server.sockets[0].getsockname()[1]
         await connect(pipe, origin, f"http://127.0.0.1:{port}/return", selected, other, returned,
-                      operation=operation, verify=verify)
+                      operation=operation, verify=verify, invoke=invoke)
 
 
-async def connect(pipe, origin, callback, selected, other, returned=None, *, operation=None, verify=True):
+async def connect(pipe, origin, callback, selected, other, returned=None, *, operation=None, verify=True, invoke=False):
     resource = origin + "/mcp"
 
     async def local_only(request):
@@ -140,21 +146,73 @@ async def connect(pipe, origin, callback, selected, other, returned=None, *, ope
                 elif operation == "submit":
                     expected.extend(["preview_broadcast_approval", "request_broadcast_approval"])
                 assert sorted(tool.name for tool in tools.tools) == sorted(expected)
-                counts = await session.call_tool("workspace_summary", {"workspace_id": selected})
-                assert not counts.isError
-                assert json.loads(counts.content[0].text) == {"contacts": 0, "segments": 0, "broadcasts": 0}
-                refused = await session.call_tool("workspace_summary", {"workspace_id": other})
-                assert refused.isError
-                draft = dict(
-                    request_id="winter", topic="studio", subject="Winter workshop", body_markdown="Synthetic copy"
-                )
-                for workspace in (other, selected, selected):
-                    result = await session.call_tool("suggest_email_draft", dict(draft, workspace_id=workspace))
-                    assert result.isError == (workspace == other)
-
-                if returned is not None:
-                    await check_roles(pipe, session, selected, defaults, expected, counts)
+                if invoke:
+                    await check_broadcast(pipe, session, selected, other, operation)
+                else:
+                    counts = await check_suggestion(session, selected, other)
+                    if returned is not None:
+                        await check_roles(pipe, session, selected, defaults, expected, counts)
     print("ok", file=pipe, flush=True)
+
+
+async def check_suggestion(session, selected, other):
+    counts = await session.call_tool("workspace_summary", {"workspace_id": selected})
+    assert not counts.isError
+    assert json.loads(counts.content[0].text) == {"contacts": 0, "segments": 0, "broadcasts": 0}
+    refused = await session.call_tool("workspace_summary", {"workspace_id": other})
+    assert refused.isError
+    draft = dict(request_id="winter", topic="studio", subject="Winter workshop", body_markdown="Synthetic copy")
+    for workspace in (other, selected, selected):
+        result = await session.call_tool("suggest_email_draft", dict(draft, workspace_id=workspace))
+        assert result.isError == (workspace == other)
+    return counts
+
+
+async def check_broadcast(pipe, session, selected, other, operation):
+    async def call(name, arguments, error=None):
+        result = await session.call_tool(name, arguments)
+        assert result.isError == (error is not None)
+        assert len(result.content) == 1
+        data = json.loads(result.content[0].text)
+        assert data == result.structuredContent
+        if error:
+            assert data == {"code": error}
+        return data
+
+    args = json.loads(pipe.readline())
+    assert args["workspace_id"] == selected
+    if operation == "submit":
+        preview = "preview_broadcast_approval"
+        await call(preview, dict(args, workspace_id=other), "unavailable")
+        data = await call(preview, args)
+        assert set(data) == {"count", "review_digest", "requires_confirmation"}
+        assert data["count"] == 1 and data["requires_confirmation"] is True
+        args["review_digest"] = data["review_digest"]
+        await call("request_broadcast_approval", args, "confirmation_required")
+        print("preview", file=pipe, flush=True)
+        assert pipe.readline() == "confirm\n"
+        args["confirm_all_contacts"] = True
+        submitted = await call("request_broadcast_approval", args)
+        assert submitted["state"] == "pending" and set(submitted) == {"approval_id", "state"}
+        await call("request_broadcast_approval", args, "review_active")
+        print(submitted["approval_id"], file=pipe, flush=True)
+    else:
+        schedule = "schedule_broadcast"
+        await call(schedule, dict(args, workspace_id=other), "unavailable")
+        await call(schedule, args, "confirmation_required")
+        confirmed = dict(args, confirm_all_contacts=True)
+        await call(schedule, confirmed, "approval_required")
+        print("pending", file=pipe, flush=True)
+        # A different user must approve in the browser before this point.
+        overdue = json.loads(pipe.readline())
+        assert overdue["workspace_id"] == selected and overdue["broadcast_id"] != args["broadcast_id"]
+        await call(schedule, dict(overdue, confirm_all_contacts=True), "human_review_required")
+        await call(schedule, args, "confirmation_required")
+        print("review", file=pipe, flush=True)
+        assert pipe.readline() == "confirm\n"
+        for _ in range(2):
+            result = await call(schedule, confirmed)
+            assert result == {"approval_id": args["approval_id"], "state": "scheduled"}
 
 
 async def check_roles(pipe, session, workspace, defaults, expected, counts):

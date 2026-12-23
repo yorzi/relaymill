@@ -1,0 +1,115 @@
+# frozen_string_literal: true
+
+require_relative "mcp_broadcast_fixture"
+require_relative "mcp_local_client"
+require_relative "mcp_team_browser"
+
+# Separate native applications for the author and scheduler. The reviewer
+# only uses the UI. All three users and both workspaces are disposable.
+class McpPythonBroadcastFixture
+  def initialize(origin)
+    raise unless Rails.env.test? && Broadcasts.dispatch_paused?
+
+    @origin = origin
+    @workspace = Workspace.create!(name: "Gallery")
+    @other = Workspace.create!(name: "Studio")
+    @logins = {}
+    @author = member("author")
+    @scheduler = member("scheduler")
+    @reviewer = member("reviewer", reviewer: true)
+    @draft = McpBroadcastFixture.draft(@author)
+  end
+
+  def exercise!(observed, &phase)
+    phase.call("Python submission and confirmation")
+    grant(@author, :submit) { |client| submit!(client) }
+
+    transitions = Queue.new
+    BroadcastApproval.after_update_commit do
+      transitions << id if saved_change_to_schedule_state?(from: nil, to: "scheduled")
+    end
+    phase.call("Python scheduling before approval")
+    grant(@scheduler, :schedule) { |client| schedule!(client, &phase) }
+
+    phase.call("Python broadcast side effects")
+    raise unless transitions.size == 1 && transitions.pop == @approval.id
+    raise unless @approval.reload.schedule_state == "scheduled" && @approval.scheduled_by_id == @scheduler.user_id
+    raise unless @approval.submitted_by_id == @author.user_id && @approval.decided_by_id == @reviewer.user_id
+    raise unless [ @approval.submitted_by_id, @approval.decided_by_id, @approval.scheduled_by_id ].uniq.size == 3
+    raise unless @overdue.reload.schedule_state.nil? && @overdue.scheduled_by_id.nil?
+    raise unless Broadcast.count == 2 && BroadcastApproval.count == 2 && DraftProposal.none?
+    raise unless Broadcasts.dispatch_paused? && SolidQueue::Job.none? && Delivery.none? && DeliveryAttempt.none?
+    raise unless McpToken.active.count == 2 && Doorkeeper::Application.count == 2
+    raise unless Doorkeeper::AccessToken.distinct.count(:application_id) == 2
+    [ [ "GET", "/.well-known/oauth-protected-resource/mcp", 200 ],
+      [ "GET", "/.well-known/oauth-authorization-server", 200 ], [ "POST", "/oauth/register", 201 ],
+      [ "POST", "/oauth/authorize", 303 ], [ "POST", "/oauth/token", 200 ] ].each do |request|
+      raise unless observed.count(request) == 2
+    end
+  end
+
+  private
+
+  def member(name, reviewer: false)
+    password = SecureRandom.hex(24)
+    user = User.create!(email_address: "#{name}@example.test", password:, locale: reviewer ? "zh-CN" : "en")
+    TestLogAudit.watch(:password, password)
+    @logins[user.id] = [ user.email_address, password ]
+    membership = @workspace.memberships.create!(user:, role: reviewer ? "viewer" : "editor", approver: reviewer)
+    @other.memberships.create!(user:, role: "editor") unless reviewer
+    membership
+  end
+
+  def grant(actor, operation)
+    McpLocalClient.with_sdk(@origin, nil, @workspace.id, @other.id, operation: "invoke_#{operation}") do |client, url|
+      McpLocalClient.browser!(@origin, @workspace.id, *login(actor), url:, operation:)
+      yield client
+    end
+    issued = McpToken.active.where(membership: actor).sole
+    raise unless issued.oauth_access_token.expires_in == 900 && issued.workspace_id == @workspace.id
+    raise unless issued.broadcast_allowed?(:submit) == (operation == :submit) &&
+      issued.broadcast_allowed?(:schedule) == (operation == :schedule)
+  end
+
+  def login(actor)
+    @logins.fetch(actor.user_id)
+  end
+
+  def submit!(client)
+    client.puts JSON.generate(workspace_id: @workspace.id, broadcast_id: @draft.id)
+    raise unless client.gets(16) == "preview\n" && BroadcastApproval.none?
+    client.puts "confirm"
+    id = client.gets(32)
+    @approval = BroadcastApproval.sole
+    raise unless id == "#{@approval.id}\n" && @approval.broadcast_id == @draft.id
+    raise unless @approval.status == "pending" && @approval.decided_by_id.nil? && @approval.schedule_state.nil?
+  end
+
+  def schedule!(client)
+    client.puts JSON.generate(workspace_id: @workspace.id, broadcast_id: @draft.id, approval_id: @approval.id)
+    raise unless client.gets(16) == "pending\n" && @approval.reload.status == "pending" && @approval.schedule_state.nil?
+    yield "independent reviewer in Chromium"
+    McpTeamBrowser.check!(@origin, @approval.id, login(@author), login(@reviewer))
+    raise unless @approval.reload.status == "approved" && @approval.decided_by_id == @reviewer.user_id
+
+    yield "overdue and future schedules"
+    @overdue = overdue_control
+    client.puts JSON.generate(workspace_id: @workspace.id, broadcast_id: @overdue.broadcast_id, approval_id: @overdue.id)
+    raise unless client.gets(16) == "review\n" && @overdue.reload.status == "approved"
+    raise unless @overdue.schedule_state.nil? && @approval.reload.schedule_state.nil?
+    client.puts "confirm"
+  end
+
+  # An independently prepared, already approved control. Never advance the
+  # SDK clock or change the time on the version approved in the browser.
+  def overdue_control
+    past = @draft.reload.dup
+    past.update!(name: "Overdue", scheduled_at: 1.minute.ago)
+    recipient = @draft.broadcast_recipients.sole
+    past.add_recipient!(contact_id: recipient.contact_id, identity_id: recipient.channel_identity_id)
+    approval = BroadcastApproval.submit!(past, @author.user)
+    raise unless approval.decide!(@reviewer.user, "approved") == :ok
+
+    approval
+  end
+end

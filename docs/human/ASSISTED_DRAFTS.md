@@ -309,6 +309,17 @@ On 2026-12-17 three fresh Linux amd64 runs passed using Python 3.12.14 and MCP 1
 
 WORK-20261221-08 repeated this check on 2026-12-21 with the same SDK and Python versions. The earlier application passed when the browser went straight to Gallery. It kept both Studio selections after a switch and failed the new check. Three fresh runs with the updated application passed through discovery, a single registration and exchange, the direct callback, role changes and the isolated restoration check. Each log check covered four synthetic values in three categories. The separate in-process Python flow still listed only the two default tools. This check uses the source checkout. The [offline image check](#verify-workspace-choices-in-the-offline-image) uses separate boots.
 
+### Submit and schedule with two independent SDK clients
+
+Use the [local Python client and Chromium setup](#follow-an-sdk-redirect-through-chromium). Run `bundle exec bin/test-mcp-host --python-team-browser` twice. Each run uses fresh test storage, paused dispatch and two separate Python SDK registrations on loopback. Temporary user and callback data stay in private pipes and memory.
+
+1. An editor grants submission alone. In that same session the client previews one recipient and checks that a missing confirmation creates no request. Explicit confirmation creates one pending request. A repeat returns `review_active`.
+2. A second editor grants scheduling alone. Before approval, the confirmed call returns `approval_required`. Both clients also check that the other workspace returns `unavailable`.
+3. In distinct Chromium sessions, the author sees no approval action. A third synthetic member uses the Chinese review page to approve by keyboard. The scheduling client stays connected throughout.
+4. A separate overdue control is approved through the test model. Scheduling it returns `human_review_required` and leaves it unscheduled. The future version approved in the browser still needs confirmation. Two confirmed replies correspond to a single recorded change, attributed to the second editor. Check for zero jobs, deliveries and attempts.
+
+WORK-20261224-04 · Cloud Linux amd64, Ruby 4.0.10, Python 3.12.14, MCP 1.29.0 and Node 24.22.3. Both runs passed with seven synthetic log values checked per run. Also passed the default mode and `--python`, `--python-browser`, `--python-browser-schedule`, `--team-browser`, `--grants`, `--schedules` and `--concurrent`. Combining the new flag with `--python` returned usage only. The six MCP test files passed 96 tests and 2,962 assertions with seed 48249. This is a source test. Packaged callbacks still check optional tool discovery only. Desktop clients and live delivery remain separate checks.
+
 ### Check scheduling alone in one SDK session
 
 Use the same [test host, Chromium and Python SDK](#follow-an-sdk-redirect-through-chromium) with empty storage. Run `bundle exec bin/test-mcp-host --python-browser-schedule` twice. Start a fresh process for each run. Repeat with `--python-browser` to check submission alone.
