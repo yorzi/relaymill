@@ -1,0 +1,37 @@
+<section id="email-opt-out" aria-labelledby="opt-out-title">
+  <h2 id="opt-out-title"><%= t("email_opt_out.title") %></h2>
+  <% history = ManualEmailOptOut.recent_for(@identity).to_a %>
+  <% if history.any? %>
+    <p class="profile-context"><%= t("email_opt_out.history") %></p>
+    <ul>
+      <% history.each do |entry| %>
+        <% topic = entry.contact_topic_opt_out.topic %>
+        <li>
+          <strong><%= topic == TopicUnsubscribe::ALL_TOPICS ? t("email_opt_out.all") : topic %></strong>
+          · <%= t("email_opt_out.sources.#{entry.source}") %>
+          · <%= t("email_opt_out.actor", id: entry.recorded_by_id) %>
+          · <%= time_tag entry.created_at, entry.created_at.utc.strftime("%Y-%m-%d %H:%M UTC") %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+  <% if ContactTopicOptOut.for_identity(@identity).exists?(topic: TopicUnsubscribe::ALL_TOPICS) %>
+    <p class="profile-impact"><%= t("email_opt_out.stopped") %></p>
+  <% else %>
+    <p class="profile-context"><%= t("email_opt_out.help") %></p>
+    <%= form_with scope: :email_opt_out, url: opt_out_workspace_contact_identity_permission_path(@workspace, @contact, @identity),
+          data: { turbo: false } do |form| %>
+      <%= form.hidden_field :address_version, value: @identity.address_version %>
+      <%= form.label :scope, t("email_opt_out.scope") %>
+      <%= form.select :scope, [[t("email_opt_out.topic"), "topic"], [t("email_opt_out.all"), "all"]],
+            { include_blank: t("email_opt_out.choose") }, required: true %>
+      <%= form.label :topic, t("email_opt_out.key") %>
+      <%= form.text_field :topic, maxlength: 80, autocomplete: "off", aria: { describedby: "opt-out-key-help" } %>
+      <p id="opt-out-key-help" class="profile-context"><%= t("email_opt_out.key_help") %></p>
+      <%= form.label :source, t("email_opt_out.source") %>
+      <%= form.select :source, ManualEmailOptOut::SOURCES.map { |key| [t("email_opt_out.sources.#{key}"), key] },
+            { include_blank: t("email_opt_out.choose") }, required: true %>
+      <%= form.submit t("email_opt_out.review") %>
+    <% end %>
+  <% end %>
+</section>

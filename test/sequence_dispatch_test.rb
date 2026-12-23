@@ -76,6 +76,23 @@ class SequenceDispatchTest < ActionDispatch::IntegrationTest
     assert_equal "suppressed", @a.reload.reason
   end
 
+  test "manual email opt-out stops matching running and paused sequences without retrying late acceptance" do
+    start_three
+    identity = @readers.first
+    options = { contact: identity.contact, identity: identity, address_version: identity.address_version.to_s,
+      member: @membership, source: "phone" }
+    assert_equal :ok, @c.change!(@user, "pause")
+    assert_no_difference("MarketingPermission.count") do
+      assert_equal :saved, ManualEmailOptOut.record!(**options, scope: "topic", topic: "welcome") { true }
+      assert_equal "suppressed", @a.reload.reason
+      assert_equal "paused", @c.reload.status
+      assert_equal :saved, ManualEmailOptOut.record!(**options, scope: "all", topic: nil) { true }
+      assert_equal "suppressed", @c.reload.reason
+    end
+    confirm_late [ 0, 1, 0 ]
+    assert_equal %w[stopped completed stopped], [ @a, @b, @c ].map { |entry| entry.reload.status }
+  end
+
   test "expanding a withdrawal stops both topics for the same reader even with late acceptance" do
     start_three
     path = unsubscribe_path(token: TopicUnsubscribe.issue(@readers.first, topic: "welcome"))

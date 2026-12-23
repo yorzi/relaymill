@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_23_000100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_000200) do
   create_table "address_suppressions", force: :cascade do |t|
     t.integer "workspace_id", null: false
     t.string "channel_type", null: false
@@ -288,6 +288,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_000100) do
     t.boolean "active", default: false, null: false
     t.index ["workspace_id", "provider"], name: "index_llm_settings_on_workspace_id_and_provider", unique: true
     t.index ["workspace_id"], name: "one_active_model_per_workspace", unique: true, where: "active = 1"
+  end
+
+  create_table "manual_email_opt_outs", force: :cascade do |t|
+    t.integer "contact_topic_opt_out_id", null: false
+    t.integer "recorded_by_id", null: false
+    t.string "source", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["contact_topic_opt_out_id"], name: "index_manual_email_opt_outs_on_contact_topic_opt_out_id", unique: true
+    t.index ["recorded_by_id"], name: "index_manual_email_opt_outs_on_recorded_by_id"
+    t.check_constraint "source IN ('email', 'phone', 'in_person', 'support')"
   end
 
   create_table "marketing_permissions", force: :cascade do |t|
@@ -929,6 +940,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_000100) do
   add_foreign_key "engagement_events", "tracking_consents", on_delete: :cascade
   add_foreign_key "instance_bootstraps", "users", column: "operator_id"
   add_foreign_key "llm_settings", "workspaces"
+  add_foreign_key "manual_email_opt_outs", "contact_topic_opt_outs", on_delete: :cascade
+  add_foreign_key "manual_email_opt_outs", "users", column: "recorded_by_id"
   add_foreign_key "marketing_permissions", "channel_identities", on_delete: :cascade
   add_foreign_key "marketing_permissions", "users", column: "recorded_by_id"
   add_foreign_key "mcp_tokens", "memberships", column: ["workspace_id", "user_id", "membership_id"], primary_key: ["workspace_id", "user_id", "id"], on_delete: :cascade

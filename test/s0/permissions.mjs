@@ -2,15 +2,23 @@ import assert from "node:assert/strict"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { chromium } from "playwright"
+import { tabTo } from "./broadcast_checks.mjs"
 
 const origin = process.env.RELAYMILL_BROWSER_ORIGIN
 const folder = process.env.RELAYMILL_SCREENSHOT_DIR
 assert.equal(new URL(origin).hostname, "127.0.0.1")
+assert.equal(process.env.RAILS_ENV, "test")
+const rejected = []
+function localOnly(route) {
+  if (new URL(route.request().url()).origin === origin) return route.continue()
+  rejected.push(route.request().method())
+  return route.abort()
+}
 const browser = await chromium.launch()
 try {
   const context = await browser.newContext({ viewport: { width: 360, height: 800 } })
   context.setDefaultTimeout(6000)
-  await context.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort())
+  await context.route("**/*", localOnly)
   const page = await context.newPage()
   const enter = (name, role = "button") => page.getByRole(role, { name, exact: true }).press("Enter")
   const fill = (label, value) => page.getByLabel(label, { exact: true }).fill(value)
@@ -48,7 +56,7 @@ try {
   await tracking.getByText(/已记录跟踪许可/).waitFor()
 
   const reader = await browser.newPage()
-  await reader.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort())
+  await reader.route("**/*", localOnly)
   const link = new URL("/unsubscribe", origin)
   link.searchParams.set("token", process.env.RELAYMILL_BROWSER_UNSUBSCRIBE_TOKEN)
   await reader.goto(link.href)
@@ -66,6 +74,45 @@ try {
   await page.getByText("已退订", { exact: true }).waitFor()
   assert.equal(await add.count(), 0)
   console.log("PASS Chinese 360 px separate consent, anonymous opt-out, blocked tracking and independent revocation")
+
+  const permissions = page.url()
+  const manual = page.locator("#email-opt-out")
+  const review = async all => {
+    await manual.getByLabel("退订范围").selectOption(all ? "all" : "topic")
+    await fill("单个主题的标识", all ? "" : "events")
+    await manual.getByLabel("请求来源").selectOption(all ? "support" : "phone")
+    await enter("核对邮件退订")
+    await page.getByRole("heading", { name: "核对邮件退订" }).waitFor()
+    await page.getByText("Fieldwork Studio · Sample reader", { exact: true }).waitFor()
+    await page.getByText(all ? "全部营销邮件" : "仅退订主题「events」", { exact: true }).waitFor()
+    await page.getByText(all ? "客服工单" : "电话", { exact: true }).waitFor()
+    assert.deepEqual(await page.locator("main bdi").allTextContents(), ["reader@example.test", "alternate@example.test"])
+    assert.doesNotMatch(await page.locator("main").innerText(), /sample-reader|translation missing/i)
+    assert.equal(await page.getByRole("checkbox").isChecked(), false)
+  }
+  await review(false)
+  await enter("取消并返回主题许可", "link")
+  await page.waitForURL(permissions)
+  await manual.waitFor()
+  assert.equal(await manual.locator("li").count(), 0)
+  for (const all of [false, true]) {
+    await review(all)
+    await capture(all ? "confirm-all-email" : "confirm-email-topic")
+    const checkbox = page.getByRole("checkbox")
+    await tabTo(page, checkbox)
+    await page.keyboard.press("Space")
+    assert(await checkbox.isChecked())
+    await tabTo(page, page.getByRole("button", { name: all ? "确认退订全部营销邮件" : "确认退订此主题", exact: true }))
+    await page.keyboard.press("Enter")
+    await page.waitForURL(permissions)
+    await page.getByText("已登记邮件退订，相关邮件序列已停止。", { exact: true }).waitFor()
+    await manual.locator("li").filter({ hasText: /events.*电话.*操作账号 #/s }).waitFor()
+    assert.equal(await add.count(), 0)
+  }
+  await manual.locator("li").filter({ hasText: /全部营销邮件.*客服工单.*操作账号 #/s }).waitFor()
+  assert.equal(await manual.locator("form").count(), 0)
+  assert.deepEqual(rejected, [])
+  console.log("PASS Chinese keyboard opt-out review, cancel and return, one topic then all email across two addresses")
 } finally {
   await browser.close()
 }

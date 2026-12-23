@@ -218,7 +218,168 @@ class MarketingPermissionsTest < ActionDispatch::IntegrationTest
     assert_select "dd", text: "已退订"
   end
 
+  test "an editor reviews every email and records a topic once without replacing prior permission" do
+    record
+    grant = MarketingPermission.sole
+    another = @contact.build_identity(channel_type: "email", address: "second@example.test")
+    phone = @contact.build_identity(channel_type: "phone", address: "+12025550123")
+    @contact.save!
+    visit
+    assert_select "#email-opt-out select[name='email_opt_out[source]']"
+    assert_no_difference([ "Suppression.count", "ContactTopicOptOut.count", "ManualEmailOptOut.count" ]) { opt_out }
+    assert_response :success
+    assert_includes response.headers["Cache-Control"], "no-store"
+    assert_select "meta[name=turbo-cache-control][content=no-cache]"
+    assert_select "bdi", text: @identity.address
+    assert_select "bdi", text: another.address
+    refute_includes response.body, phone.address
+    assert_select "strong", text: "Only the topic updates"
+    assert_select "input[type=checkbox][required]"
+    assert_select "input[type=submit][value='Stop this topic']"
+    evidence = confirmation
+    assert_difference("ManualEmailOptOut.count", 1) { opt_out(**evidence) }
+    assert_response :see_other
+    follow_redirect!
+    assert_select "#email-opt-out li", text: /Phone.*Staff account ##{@user.id}/m
+    row = ManualEmailOptOut.sole
+    assert_equal [ @user, "phone", "updates" ], [ row.recorded_by, row.source, row.contact_topic_opt_out.topic ]
+    refute_includes row.attributes.to_json, "example.test"
+    assert_equal [ @identity.address_digest, another.address_digest ].sort, Suppression.order(:address_digest).pluck(:address_digest)
+    assert_equal :unsubscribed, status
+    assert another.topic_opted_out?("updates")
+    refute another.topic_opted_out?("events")
+    refute phone.topic_opted_out?("updates")
+    assert_equal grant.attributes, MarketingPermission.sole.attributes
+    assert_no_difference([ "ManualEmailOptOut.count", "Suppression.count" ]) { opt_out(**evidence, source: "email") }
+    assert_equal "phone", row.reload.source
+    record
+    assert_response :conflict
+  end
+
+  test "an admin confirms all marketing emails in Chinese including future addresses, preserving prior scopes" do
+    @user.update!(locale: "zh-CN")
+    @membership.update!(role: "admin")
+    TopicUnsubscribe.record!(TopicUnsubscribe.resolve(TopicUnsubscribe.issue(@identity, topic: "updates")))
+    assert_no_difference("ManualEmailOptOut.count") { opt_out }
+    fields = { scope: "all", topic: "", source: "in_person" }
+    opt_out(**fields)
+    assert_select "html[lang=zh-CN] h1", text: "核对邮件退订"
+    assert_select "strong", text: "全部营销邮件"
+    assert_select "input[type=submit][value='确认退订全部营销邮件']"
+    opt_out(**fields, **confirmation)
+    assert_response :see_other
+    follow_redirect!
+    assert_select "#email-opt-out li", text: /当面提出/
+    assert_select "#email-opt-out form", count: 0
+    assert_equal [ "*", "updates" ], ContactTopicOptOut.for_identity(@identity).order(:topic).pluck(:topic)
+    later = @contact.build_identity(channel_type: "email", address: "later@example.test")
+    @contact.save!
+    assert later.topic_opted_out?("future")
+    other = Workspace.create!(name: "Other").contacts.create!(email: @identity.address)
+    refute other.channel_identities.sole.topic_opted_out?("future")
+    record(topic: "future")
+    assert_response :conflict
+  end
+
+  test "review cannot expand to all email, change source, skip confirmation or follow a changed address set" do
+    assert_no_difference([ "ManualEmailOptOut.count", "Suppression.count", "ContactTopicOptOut.count" ]) do
+      [ { scope: "" }, { topic: "*" }, { scope: "all" }, { source: "other" }, { topic: "bad key" } ].each do |change|
+        opt_out(**change)
+        assert_response :unprocessable_content
+      end
+      [ { scope: "all", topic: "" }, { source: "support" }, { confirmed: "0" }, { review_digest: "stale" } ].each do |change|
+        opt_out
+        opt_out(**confirmation.merge(change))
+        assert_response :conflict
+      end
+      opt_out
+      original = confirmation
+      @contact.build_identity(channel_type: "email", address: "later@example.test")
+      @contact.save!
+      opt_out(**original)
+      assert_response :conflict
+      @identity.update!(address: "replaced@example.test")
+      opt_out(address_version: "1")
+      assert_response :conflict
+    end
+  end
+
+  test "a cancelled or switched review cannot be confirmed from the prior page" do
+    assert_no_difference([ "ManualEmailOptOut.count", "Suppression.count", "ContactTopicOptOut.count" ]) do
+      opt_out
+      cancelled = confirmation
+      visit
+      opt_out(**cancelled)
+      assert_response :conflict
+
+      other = Workspace.create!(name: "Second")
+      other.memberships.create!(user: @user, role: "admin")
+      opt_out
+      prior = confirmation
+      [ other, @workspace ].each do |workspace|
+        post select_workspace_path(workspace), params: { authenticity_token: @token }
+        assert_response :see_other
+      end
+      opt_out(**prior)
+      assert_response :conflict
+    end
+  end
+
+  test "a failed staff record rolls back every address and the contact withdrawal" do
+    @contact.build_identity(channel_type: "email", address: "second@example.test")
+    @contact.save!
+    ApplicationRecord.with_connection do |db|
+      db.execute(<<~SQL)
+        CREATE TEMP TRIGGER refuse_staff_entry BEFORE INSERT ON manual_email_opt_outs
+        BEGIN SELECT RAISE(ABORT, 'staff record failed'); END
+      SQL
+      begin
+        assert_no_difference([ "ManualEmailOptOut.count", "Suppression.count", "ContactTopicOptOut.count" ]) do
+          assert_raises(ActiveRecord::StatementInvalid) do
+            ManualEmailOptOut.record!(contact: @contact, identity: @identity, member: @membership,
+              address_version: @identity.address_version.to_s, scope: "topic", topic: "updates", source: "phone") do
+              true
+            end
+          end
+        end
+      ensure
+        db.execute("DROP TRIGGER refuse_staff_entry")
+      end
+    end
+  end
+
+  test "other channels, other workspaces and a former editor cannot register a withdrawal" do
+    other = Workspace.create!(name: "Other")
+    phone = @contact.build_identity(channel_type: "phone", address: "+12025550123")
+    @contact.save!
+    assert_no_difference([ "ManualEmailOptOut.count", "Suppression.count", "ContactTopicOptOut.count" ]) do
+      get workspace_contact_identity_permission_path(@workspace, @contact, phone)
+      assert_select "#email-opt-out", count: 0
+      opt_out(identity: phone)
+      assert_response :not_found
+      opt_out(workspace: other)
+      assert_response :not_found
+      opt_out
+      original = confirmation
+      @membership.update!(role: "viewer")
+      opt_out(**original)
+      assert_response :forbidden
+      visit
+      assert_select "#email-opt-out", count: 0
+    end
+  end
+
   private
+
+  def opt_out(workspace: @workspace, identity: @identity, **changes)
+    input = { address_version: identity.address_version.to_s, scope: "topic", topic: "updates", source: "phone" }
+    post opt_out_workspace_contact_identity_permission_path(workspace, @contact, identity),
+      params: { authenticity_token: @token, email_opt_out: input.merge(changes) }
+  end
+
+  def confirmation
+    { confirmed: "1", review_digest: css_select("input[name='email_opt_out[review_digest]']").sole["value"] }
+  end
 
   def visit
     get workspace_contact_identity_permission_path(@workspace, @contact, @identity)

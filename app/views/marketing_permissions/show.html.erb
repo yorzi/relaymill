@@ -1,8 +1,10 @@
+<% turbo_exempts_page_from_cache %>
 <% content_for :page_language, I18n.locale.to_s %>
 <% content_for :page_title, t("contacts.permissions") %>
 <main class="contact-detail topic-permissions">
   <%= link_to @contact.display_name, workspace_contact_path(@workspace, @contact) %>
   <h1><%= t("contacts.permissions") %></h1>
+  <% if flash[:notice] %><p role="status" tabindex="-1" autofocus data-turbo-temporary><%= flash[:notice] %></p><% end %>
   <p><%= ChannelIdentity::CHANNELS.fetch(@identity.channel_type) %> · <%= @identity.address %></p>
   <section aria-labelledby="permission-heading">
     <h2 id="permission-heading"><%= t("permissions.recorded") %></h2>
@@ -26,6 +28,7 @@
     <% end %>
   </section>
   <% unless current_membership.role == "viewer" %>
+    <%= render "email_opt_out" if @identity.channel_type == "email" && ManualEmailOptOut.table_exists? %>
     <% drafts = available_permission_drafts(statuses) %>
     <% if drafts.any? %>
       <section>

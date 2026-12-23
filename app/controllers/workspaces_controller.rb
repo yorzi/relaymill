@@ -55,6 +55,7 @@ class WorkspacesController < ApplicationController
   def activate(id)
     session.delete(:workspace_switch)
     session.delete(:broadcast_review)
+    session.delete(:email_opt_out_review)
     session[:workspace_id] = id
   end
 

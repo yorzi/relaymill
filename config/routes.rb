@@ -62,6 +62,7 @@ Rails.application.routes.draw do
       post :lookup, on: :collection
       resources :identities, only: [] do
         resource :permission, only: %i[show create], controller: "marketing_permissions" do
+          post :opt_out
           post :record_tracking
           post :revoke_tracking
         end

@@ -1,0 +1,62 @@
+en:
+  email_opt_out:
+    title: Record an email opt-out
+    help: Use this when a contact asks to unsubscribe outside RelayMill. Review all affected addresses before saving.
+    history: Recent requests recorded by staff for this contact
+    actor: "Staff account #%{id}"
+    scope: Email scope
+    topic: One topic
+    all: All marketing emails
+    only: "Only the topic %{topic}"
+    key: Topic key for a single topic
+    key_help: Copy the exact topic key. Leave this blank for all marketing emails.
+    source: Request received by
+    choose: Choose an option
+    sources:
+      email: Email
+      phone: Phone
+      in_person: In person
+      support: Support ticket
+    review: Review email opt-out
+    emails: Current addresses
+    effect: This blocks the selected marketing emails for the listed addresses and any future email addresses of this contact. Matching sequences stop. Other channels and consent history stay unchanged. You cannot undo this here.
+    confirm: I verified the contact, addresses and scope against the request.
+    save_topic: Stop this topic
+    save_all: Stop all marketing emails
+    cancel: Cancel and return to permissions
+    stopped: This contact has opted out of all marketing emails.
+    saved: Email opt-out recorded. Matching sequences have stopped.
+    already: This contact has already opted out of those emails. The original record is unchanged.
+    invalid: Select a scope and request source. Enter a valid topic key for one topic or leave the key blank for all marketing emails.
+    changed: The review is missing or out of date. Check the contact and email addresses and confirm the request again.
+zh-CN:
+  email_opt_out:
+    title: 登记线下邮件退订
+    help: 联系人通过系统以外的方式提出退订时，在这里登记。保存前请核对受影响的全部邮箱。
+    history: 工作人员为此联系人登记的近期退订记录
+    actor: "操作账号 #%{id}"
+    scope: 退订范围
+    topic: 单个主题
+    all: 全部营销邮件
+    only: "仅退订主题「%{topic}」"
+    key: 单个主题的标识
+    key_help: 请完整复制主题标识。退订全部营销邮件时请留空。
+    source: 请求来源
+    choose: 请选择
+    sources:
+      email: 电子邮件
+      phone: 电话
+      in_person: 当面提出
+      support: 客服工单
+    review: 核对邮件退订
+    emails: 当前邮箱
+    effect: 所列邮箱及此联系人以后新增的邮箱都将停止接收所选范围的营销邮件，相关邮件序列也会停止。其他通道和许可历史保持不变。此处无法撤销退订。
+    confirm: 我已按退订请求核对联系人、邮箱和范围。
+    save_topic: 确认退订此主题
+    save_all: 确认退订全部营销邮件
+    cancel: 取消并返回主题许可
+    stopped: 此联系人已退订全部营销邮件。
+    saved: 已登记邮件退订，相关邮件序列已停止。
+    already: 此联系人已退订该范围的邮件，原记录保持不变。
+    invalid: 请选择退订范围和请求来源。退订单个主题时须填写有效的主题标识，退订全部营销邮件时请留空。
+    changed: 尚未核对或核对结果已过期。请重新核对联系人和邮箱后确认退订。

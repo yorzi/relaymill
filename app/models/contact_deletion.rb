@@ -15,6 +15,11 @@ class ContactDeletion < ApplicationRecord
 
     grants = TrackingConsent.where(marketing_permission_id: permissions.select(:id)).order(:id).map(&:attributes_before_type_cast)
     dependents << grants if grants.any?
+    if ManualEmailOptOut.table_exists?
+      records = ManualEmailOptOut.where(contact_topic_opt_out_id: ContactTopicOptOut.where(scope).select(:id))
+        .order(:id).map(&:attributes_before_type_cast)
+      dependents << records if records.any?
+    end
     key = Rails.application.key_generator.generate_key("relaymill/contact-deletion/v1", 32)
     data = [ contact.attributes_before_type_cast, *dependents ]
     OpenSSL::HMAC.hexdigest("SHA256", key, JSON.generate(data, rfc8785: true))

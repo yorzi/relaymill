@@ -5,6 +5,7 @@ class MarketingPermissionsController < ApplicationController
   before_action :load_identity
 
   def show
+    session.delete(:email_opt_out_review)
   end
 
   def create
@@ -29,6 +30,39 @@ class MarketingPermissionsController < ApplicationController
     render :show, status: :unprocessable_content
   rescue ActiveRecord::Encryption::Errors::Base
     head :service_unavailable
+  end
+
+  def opt_out
+    return head :forbidden unless %w[admin editor].include?(current_membership.role)
+    return head :not_found unless @identity.channel_type == "email"
+    return head :service_unavailable unless ManualEmailOptOut.table_exists?
+
+    input = params.expect(email_opt_out: %i[address_version scope topic source review_digest confirmed])
+    previous = session.delete(:email_opt_out_review)
+    @source = input[:source]
+    result = ManualEmailOptOut.record!(contact: @contact, identity: @identity, member: current_membership,
+      address_version: input[:address_version], scope: input[:scope], topic: input[:topic], source: @source) do |emails, topic|
+      @emails = emails
+      @topic = topic
+      targets = emails.map { |item| [ item.id, item.address_version, item.address_digest, item.subscribed? ] }
+      @review_digest = Digest::SHA256.hexdigest(JSON.generate([ current_membership.id, current_membership.role, current_user.id,
+        @workspace.cache_key_with_version, @contact.profile_revision, @identity.id, targets, @topic, @source ]))
+      input[:confirmed] == "1" && input[:review_digest] == @review_digest && previous == @review_digest
+    end
+
+    case result
+    when :forbidden then head :forbidden
+    when :invalid then opt_out_error(:invalid, :unprocessable_content)
+    when :changed then opt_out_error(:changed, :conflict)
+    when :review
+      return opt_out_error(:changed, :conflict) if input.key?(:review_digest) || input.key?(:confirmed)
+
+      session[:email_opt_out_review] = @review_digest
+      render :confirm_opt_out
+    when :already, :saved
+      redirect_to workspace_contact_identity_permission_path(@workspace, @contact, @identity),
+        notice: t("email_opt_out.#{result}"), status: :see_other
+    end
   end
 
   def record_tracking
@@ -65,6 +99,12 @@ class MarketingPermissionsController < ApplicationController
   end
 
   private
+
+  def opt_out_error(reason, status)
+    load_identity
+    flash.now[:alert] = t("email_opt_out.#{reason}")
+    render :show, status: status
+  end
 
   def use_account_language(&action)
     I18n.with_locale(current_user.locale, &action)

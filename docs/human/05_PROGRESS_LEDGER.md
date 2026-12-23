@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261223-15 — Record a reader's email opt-out with the staff source
+
+[Review one topic or all marketing email](../../RE_ENTRY.md#record-an-email-opt-out-received-by-staff) for the selected contact. Capture the source and staff ID in the withdrawal transaction. Verified 167 tests, then 91 overlapping checks with cancellation and rollback cases. The Chinese keyboard exercise verified two email addresses without affecting the other channel. Tested primary migration reversal and reapplication on an empty table.
+
 ### WORK-20261223-14 — Confirm an authorized workspace change on a review link
 
 [Open the original review](../../RE_ENTRY.md#open-a-review-link-in-another-workspace) after sign-in. Revalidate the selected link on confirmation and leave other requests closed. Verified 89 tests with 2,093 assertions, plus the guide and first broadcast browser flows. An intermittent 404 for the previous workspace led to a hover regression check and a stop to prefetching home navigation links.

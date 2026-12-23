@@ -1,0 +1,32 @@
+<% turbo_exempts_page_from_cache %>
+<% content_for :page_language, I18n.locale.to_s %>
+<% content_for :page_title, "#{t("email_opt_out.review")} · RelayMill" %>
+<main class="contact-detail topic-permissions" lang="<%= I18n.locale %>">
+  <h1><%= t("email_opt_out.review") %></h1>
+  <section aria-labelledby="opt-out-contact">
+    <h2 id="opt-out-contact"><%= @workspace.name %> · <%= @contact.display_name %></h2>
+    <dl>
+      <div class="identity-row">
+        <dt><%= t("email_opt_out.scope") %></dt>
+        <dd><strong><%= @topic == TopicUnsubscribe::ALL_TOPICS ? t("email_opt_out.all") : t("email_opt_out.only", topic: @topic) %></strong></dd>
+      </div>
+      <div class="identity-row">
+        <dt><%= t("email_opt_out.emails") %></dt>
+        <dd><ul><% @emails.each do |email| %><li><bdi><%= email.address %></bdi></li><% end %></ul></dd>
+      </div>
+      <div class="identity-row"><dt><%= t("email_opt_out.source") %></dt><dd><%= t("email_opt_out.sources.#{@source}") %></dd></div>
+    </dl>
+    <p class="profile-impact" id="opt-out-effect"><%= t("email_opt_out.effect") %></p>
+    <%= form_with scope: :email_opt_out, url: opt_out_workspace_contact_identity_permission_path(@workspace, @contact, @identity),
+          data: { turbo: false } do |form| %>
+      <%= form.hidden_field :address_version, value: @identity.address_version %>
+      <%= form.hidden_field :scope, value: (@topic == TopicUnsubscribe::ALL_TOPICS ? "all" : "topic") %>
+      <%= form.hidden_field :topic, value: @topic unless @topic == TopicUnsubscribe::ALL_TOPICS %>
+      <%= form.hidden_field :source, value: @source %>
+      <%= form.hidden_field :review_digest, value: @review_digest %>
+      <label><%= form.check_box :confirmed, required: true, aria: { describedby: "opt-out-effect" } %> <%= t("email_opt_out.confirm") %></label>
+      <%= form.submit t(@topic == TopicUnsubscribe::ALL_TOPICS ? "email_opt_out.save_all" : "email_opt_out.save_topic") %>
+    <% end %>
+  </section>
+  <%= link_to t("email_opt_out.cancel"), workspace_contact_identity_permission_path(@workspace, @contact, @identity), data: { turbo_prefetch: false } %>
+</main>

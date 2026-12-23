@@ -41,6 +41,18 @@ Verify the change, record its scope in the acceptance matrix and add one new pro
 
 Compare the full local and remote IDs. Expect equal tips and zero ahead and behind. A dry run cannot confirm a write. On rejection or an interrupted push, preserve the commit and report the error without credentials. Repeat the remote read, fetch and ancestry check first. If remote main already contains the commit, reconcile any newer work. Otherwise retry only after access is confirmed and the parent still matches. On divergence, review both sides and rerun the checks after reconciliation. Never force push. Git synchronization does not authorize a release.
 
+### Record an email opt-out received by staff
+
+On the contact's email address choose **Topic permissions**. An editor or administrator can record a request received by email, phone, in person or through support. Select one topic and its key, or all marketing email and leave the key empty. Check the workspace, contact, addresses and source. Cancel to return without changing permission history. To proceed, tick the confirmation and submit. The last ten staff records show the scope, source, staff account ID and UTC time. Keep any correspondence outside this form.
+
+The withdrawal covers the contact's emails, including future addresses, within the selected scope. It also suppresses each current email address and stops matching sequence enrollments. It does not alter the phone or other channel permissions, re-enable a subscription, erase earlier consent or credit a delivery link. There is no undo action. If an address, scope or membership changes during confirmation, return to the contact and review again.
+
+在联系人邮箱的「主题许可」中登记线下收到的退订。请核对工作区、联系人、所有邮箱、来源和退订范围。选择全部营销邮件时请留空主题键。确认后无法在这里重新订阅。
+
+In isolated storage run `bin/rails test test/{marketing_permissions,contact_deletion,sequence_dispatch,topic_unsubscribe,workspace_switch,broadcast_approval_access}_test.rb --seed 61263`. Include a failed attribution write, two addresses, repeated requests, a workspace round trip, changed staff role, anonymous withdrawal and deletion. With compiled assets run `bundle exec bin/test-browser-s0 --permissions-zh`. At 360 pixels cancel the first review and use the keyboard to record one topic and then all email. Expect two staff records, one independent anonymous withdrawal, five address suppressions and no external requests.
+
+Apply primary migration `20261223000200`. Check down and up on an empty disposable table. Preserve recorded attribution and the paired snapshot when rolling back. A prior application may understand the withdrawal scope without understanding staff attribution. Keep dispatch paused while matching evidence across recovery copies.
+
 ### Open a review link in another workspace
 
 A member following a link to the guide, approval list, specific broadcast approval or versioned sequence review can compare the current and linked workspace names. Stay on the home page or confirm the switch. A person with no membership or access to the requested resource gets no target details. The confirmation itself contains no message, audience or report content. A switch only opens a page. Review the original request before making any decision.

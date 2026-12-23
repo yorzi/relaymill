@@ -45,6 +45,19 @@ class ContactDeletionTest < ActiveSupport::TestCase
     refute_equal identity, fingerprint
   end
 
+  test "manual opt-out evidence participates in deletion checks without changing earlier fingerprints" do
+    TopicUnsubscribe.record!(TopicUnsubscribe.resolve(TopicUnsubscribe.issue(@identity, topic: "updates")))
+    scope = ContactTopicOptOut.for_identity(@identity).sole
+    before = fingerprint
+    record = ManualEmailOptOut.create!(contact_topic_opt_out: scope, recorded_by: @operator, source: "phone")
+    with_evidence = fingerprint
+    refute_equal before, with_evidence
+    @contact.destroy!
+    assert_equal with_evidence, ContactDeletion.find_by!(contact_id: @contact.id).fingerprint
+    refute ManualEmailOptOut.exists?(record.id)
+    assert Suppression.for_identity(@identity).exists?(topic: "updates")
+  end
+
   test "a rolled back destroy leaves no deletion evidence" do
     original = fingerprint
     ApplicationRecord.transaction(requires_new: true) do
