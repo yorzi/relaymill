@@ -282,6 +282,21 @@ The two integration tests first reproduced the missing reminders. Both now pass 
 
 On Cloud Linux amd64 the marketing tests passed 74 cases and 1,185 assertions. The full suite passed 415 tests and 8,736 assertions without failures, errors or skips. RuboCop passed both Ruby files. The first-broadcast browser check still passed with one intercepted SES request. No external delivery or live restart was tested.
 
+## Check overlapping submission scans
+
+The recurring submission job carries no recipient IDs. A second tick while a scan is waiting or running can be discarded. Pending delivery rows stay in the primary store. Once the scan finishes, the next tick can pick up outstanding work. Registration and due scans run separately.
+
+With compiled assets and disposable storage, run the following checks.
+
+```sh
+bin/rails test test/marketing_scan_test.rb test/recurring_hold_test.rb test/marketing_delivery_test.rb
+bin/rails test test/*test.rb --seed 61254
+```
+
+The queue fixture checks recurring ticks before and after a claim, semaphore expiry during a claim, both claim orders with a legacy unkeyed job and both pause settings. It counts reads of the first delivery page in an empty primary. The first outstanding claim takes precedence across queues. The delivery tests separately cover two processes sharing a real synthetic backlog and an interrupted attempt that must stay unknown after restart.
+
+Upgrade all workers together. Old worker code does not check ownership. A stranded claim can delay later scans until queue recovery. Check the worker and claim history before resuming and never clear unknown attempts to restart the scan. This limits concurrent queued scans across the instance. It does not guarantee fair scheduling across workspaces or bound the duration of a large scan.
+
 ## Pause a submission scan with a backlog
 
 Use the [same disposable test setup](#check-withdrawals-between-submission-batches). Keep all SDK requests intercepted. Run `bin/rails test test/marketing_delivery_test.rb -n /pause_during_submission/`.

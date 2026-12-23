@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261223-10 — Coalesce recurring email submission scans
+
+[Check duplicate ticks, lease expiry and legacy claims](SES_QUALIFICATION.md#check-overlapping-submission-scans). The earliest active queue claim scans the primary store. The worker retains the original per-delivery checks and honors both holds. All 523 tests passed with 11,684 assertions across 51 top-level files. No external requests were authorized.
+
 ### WORK-20261223-09 — Warn before cancelling a schedule and show partial submissions
 
 [Check the approval, editor and delivery report](../../RE_ENTRY.md#edit-a-scheduled-broadcast-and-check-partial-results). The first regression exposed a false cancellation when the browser hid fractional seconds. The corrected form preserves the stored time and line endings. Changed saves require the displayed approval number. Both reports distinguish incomplete submission from a fully submitted list. 190 checks and four browser flows passed with synthetic data.
