@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261224-17 — Read a bilingual studio letter after SMTP transport
+
+[Check the message received on loopback](SES_QUALIFICATION.md#read-the-letter-after-smtp-transport). A separate MIME parser verifies the subject, selected address, both body parts and one-click headers before an offline browser checks the message at four widths. Verified 187 delivery, sequence and channel tests.
+
 ### WORK-20261224-16 — Return to the first page without clearing a delivery filter
 
 [Refresh a filtered report after a result moves](../../RE_ENTRY.md#review-delivery-results). Later pages now offer a direct route back to the first matching recipients, even when no rows remain on the current page. Verified 629 tests and three Chromium flows including keyboard navigation in English and Chinese.

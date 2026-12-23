@@ -129,6 +129,21 @@ The browser renders an actual marketing message with synthetic contact data, a l
 
 On Cloud Linux amd64 on 2026-12-19 the previous layout failed at 320 pixels. Separate probes measured 1,254 pixels for code and 1,447 for an unbroken address. After rebuilding twice with the locked MJML compiler, each probe fit 320 pixels. Both browser modes passed without a request. The sample subject, plain text and unsubscribe headers matched the prior rendering byte for byte. This covers Chromium only. Actual inboxes, remote delivery and provider acceptance remain unverified.
 
+### Read the letter after SMTP transport
+
+Use prepared, disposable Rails test storage, Python 3.12 with its standard library, Node and the locked Playwright Chromium. The synthetic SMTP server listens on loopback only. Run both paths from the root of the test checkout.
+
+```sh
+RAILS_ENV=test node test/studio-letter-layout.mjs
+RAILS_ENV=test RELAYMILL_TEST_SMTP_LAYOUT=1 bin/rails test test/marketing_delivery_test.rb -n /bilingual_studio_letter/
+```
+
+The second check submits a reviewed letter once to a local SMTP fixture using STARTTLS. Python reads the received MIME bytes from a pipe. Check that the long personalized subject decodes intact, the second address is the only recipient and each UTF-8 part has exactly one copy of the one-click target. Removing the one-click declaration must fail the receiver check without printing the message or its links.
+
+Both paths check a full document, inline styles alone and a reading pane in a 1440 px viewport. At widths 320, 390, 600 and 1024 px, check that code and the postal address fit and that the unsubscribe link stays inside the reading area. From the notes link, Tab must reach **Unsubscribe**. In the received copy also check both query parameters on the notes link. Keep Chromium offline throughout.
+
+WORK-20261224-17 · Cloud Linux amd64. Both paths passed all three modes with no browser requests. The unmodified SMTP run also passed with the optional receiver disabled. The 187 delivery, sequence and channel tests passed 3,306 assertions with seed 16335 and the optional SMTP layout and local signature checks enabled. These checks cover synthetic mail in Chromium. Actual inboxes and external delivery still need verification.
+
 ## Review a recorded attempt after an interruption
 
 Open **Recipient results** on a marketing approval and select **Show only unconfirmed**. The application records an attempt before contacting the sender. [A hold at that boundary](#hold-a-message-while-recording-the-attempt) can leave an attempt without a request ever reaching the provider. Keep the attempt for reconciliation. Resuming dispatch will not retry it.

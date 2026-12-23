@@ -123,6 +123,47 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_equal 1, Broadcasts::DeliveryReport.new(@approval).unsubscribed
   end
 
+  test "SMTP delivers the bilingual studio letter to an offline reader" do
+    @settings[:postal_address] = "Studio " + "A" * 155
+    use_smtp
+    subject = "第七期 · {{ contact.name }} · " + "春夏秋冬" * 12
+    @broadcast.update!(subject:, body_markdown: <<~MARKDOWN)
+      ## 工作记录 · Studio notes
+      {{ contact.email }}
+
+      ~~~
+      sample = "#{ "x" * 120 }"
+        keep indentation
+      ~~~
+
+      [#{ "L" * 120 }](https://example.test/notes?issue=7&lang=zh)
+    MARKDOWN
+    prepare_delivery
+    server = LocalSmtp.new(@smtp).run { submit }
+    assert_equal 1, server.connections
+    assert_equal "provider_accepted", @delivery.reload.status
+    assert_not_requested :post, ENDPOINT
+    mail = Mail.read_from_string(server.message)
+    assert_equal subject.sub("{{ contact.name }}", "Alder"), mail.subject
+    assert_equal %w[text/plain text/html], mail.parts.map(&:mime_type)
+    mail.parts.each do |part|
+      text = part.decoded.force_encoding("UTF-8")
+      assert text.valid_encoding?
+      assert text.include?("工作记录") && text.include?(@identity.address) && text.include?(@settings[:postal_address])
+    end
+    return unless ENV["RELAYMILL_TEST_SMTP_LAYOUT"] == "1"
+
+    # Never include the MIME body or one-click link in test failures.
+    reader = Rails.root.join("test/support/read_studio_letter.py")
+    output, error, status = Open3.capture3("python3", "-I", "-B", reader.to_s, stdin_data: server.message, binmode: true)
+    assert status.success? && error.empty? && output == "PASS received studio letter\n", "Offline letter check failed"
+
+    missing = server.message.sub(/^List-Unsubscribe-Post:/i, "X-Removed:")
+    assert missing != server.message
+    output, error, status = Open3.capture3("python3", "-I", "-B", reader.to_s, stdin_data: missing, binmode: true)
+    assert status.exitstatus == 1 && output.empty? && error == "Offline letter check failed\n"
+  end
+
   test "SMTP holds an uncertain submission after the server reads DATA but disconnects" do
     use_smtp
     prepare_delivery
