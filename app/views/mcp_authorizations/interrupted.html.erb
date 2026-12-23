@@ -1,0 +1,10 @@
+<% turbo_exempts_page_from_cache %>
+<% content_for :page_language, I18n.locale.to_s %>
+<% heading = t(permission_changed ? "mcp_consent.forbidden" : "mcp_consent.invalid") %>
+<% content_for :page_title, "#{heading} · RelayMill" %>
+<main class="contact-detail mcp-access mcp-consent" lang="<%= I18n.locale %>">
+  <h1><%= heading %></h1>
+  <p class="profile-impact" role="alert"><%= t("mcp_consent.no_grant") %></p>
+  <p><%= t(permission_changed ? "mcp_consent.check_role" : "mcp_consent.expiry") %></p>
+  <p><%= t("mcp_consent.reconnect") %></p>
+</main>

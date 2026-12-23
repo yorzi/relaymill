@@ -5,7 +5,13 @@ en:
     access: Requested permissions
     read: Count contacts, segments and broadcasts.
     write: Suggest email copy for your personal review.
-    limits: Access lasts 15 minutes in one workspace. Only a person can approve a broadcast in RelayMill. You can revoke access under MCP access.
+    invalid: This request is no longer valid
+    forbidden: Insufficient workspace permissions
+    no_grant: No new access was granted by this submission.
+    expiry: A request expires after 5 minutes. Opening another request also replaces the previous one.
+    check_role: Check your current role with the workspace administrator before reconnecting.
+    reconnect: Close any open consent pages. If you still want to connect, start a new connection from the original app.
+    limits: Review this request within 5 minutes. Access lasts 15 minutes in one workspace. Only a person can approve a broadcast in RelayMill. You can revoke access under MCP access.
     workspace: Workspace
     choose: Choose a workspace
     reset_choices: Changing the workspace cleared the optional permissions. Choose them again if needed.
@@ -19,7 +25,13 @@ zh-CN:
     access: 申请的权限
     read: 查看联系人、分群和广播的数量。
     write: 提出邮件草稿建议，由你本人审核。
-    limits: 访问仅限所选工作区，15 分钟后到期。广播只能由获授权的人员在站内审批。你可以在「MCP 访问」中撤销授权。
+    invalid: 此请求已失效
+    forbidden: 当前工作区权限不足
+    no_grant: 本次提交未新增授权。
+    expiry: 请求在 5 分钟后失效。打开新请求也会使上一个请求失效。
+    check_role: 请先向工作区管理员核对你的当前角色。
+    reconnect: 请关闭所有已打开的授权页。如需继续，请从原应用重新发起连接。
+    limits: 请在 5 分钟内确认。访问仅限所选工作区，15 分钟后到期。广播只能由获授权的人员在站内审批。你可以在「MCP 访问」中撤销授权。
     workspace: 工作区
     choose: 选择工作区
     reset_choices: 切换工作区后，已清除可选权限。如有需要，请重新勾选。

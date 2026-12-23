@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261224-18 — Explain how to reconnect after an interrupted consent
+
+[Review an interrupted browser request](ASSISTED_DRAFTS.md#reconnect-after-an-interrupted-request). Explained the five-minute decision window, changed permissions and how to restart in the app. Checked English and Chinese at four widths, four SDK flows and all 633 Rails tests with 13,888 assertions. The grant lifetime and the optional permissions are unchanged.
+
 ### WORK-20261224-17 — Read a bilingual studio letter after SMTP transport
 
 [Check the message received on loopback](SES_QUALIFICATION.md#read-the-letter-after-smtp-transport). A separate MIME parser verifies the subject, selected address, both body parts and one-click headers before an offline browser checks the message at four widths. Verified 187 delivery, sequence and channel tests.

@@ -363,8 +363,10 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
   end
   if ARGV == [ "--mcp-consent" ] && success
     proposal = DraftProposal.sole
-    expected = "409 /workspaces/#{proposal.workspace_id}/draft_proposals/#{proposal.id}/confirm"
-    abort "Expected only the stale suggestion to fail" unless failed_requests.size == 1 && failed_requests.pop == expected
+    expected = [ "400 /oauth/authorize", "400 /oauth/authorize",
+      "409 /workspaces/#{proposal.workspace_id}/draft_proposals/#{proposal.id}/confirm" ]
+    abort "Expected two expired requests and one stale suggestion" unless failed_requests.size == expected.size &&
+      expected.all? { |failure| failed_requests.pop == failure }
   end
   if setup_request && success
     expected = "409 /workspaces/#{Workspace.sole.id}/ses_channel/test_email"

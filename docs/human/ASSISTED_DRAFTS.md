@@ -229,6 +229,14 @@ For the local protocol check, use `GET /oauth/authorize` with the public client 
 
 Run `bin/rails test test/mcp_consent_test.rb test/mcp_registration_test.rb test/log_privacy_test.rb test/identity_test.rb` with private test storage, then `bundle exec bin/test-browser-s0 --mcp-consent` with compiled assets and Chromium. The browser starts a second loopback listener on a temporary port, signs in, denies in English, grants in Chinese and checks four widths. Optional `RELAYMILL_SCREENSHOT_DIR` records only the synthetic consent screens. Never copy callback URLs or browser state into logs or support messages.
 
+### Reconnect after an interrupted request
+
+Review the request within five minutes. The 15 minutes of access start when the app exchanges the code. Keep only one request open in a browser session. Opening a second one replaces the first. Submitting an old form also clears the pending request, so the other tab may no longer work.
+
+If RelayMill says the request is invalid, close all consent pages. If the page mentions workspace permissions, first check your role with the workspace administrator. Start a new connection in the original app, verify the local destination again and select only the permissions you need. A failed submission grants no new access. It does not revoke access already granted. Review existing grants under **MCP access**.
+
+Run the [local consent tests](#review-a-native-app-request). The Rails tests advance the clock to five minutes, submit two overlapping requests, and change the editor role while a form is open. Check that the browser receives a non-cacheable explanation with HTTP 400 or 403 and no callback or new grant. Explicit JSON requests keep their previous responses. The Chromium check replaces a pending request before submission, reads the recovery instructions in both languages at 320, 390, 768 and 1280 pixels, then starts over. Confirm that neither optional permission is preselected and that only fresh decisions reach the local listener.
+
 ### Change workspaces before allowing access
 
 Choose the workspace first. With JavaScript enabled, changing the workspace on the native consent page clears any checked email operations. The tool list updates immediately. If you still need submission or scheduling in the new workspace, select each one again. Returning to the first workspace leaves both unchecked. Always check the workspace and the selected operations before allowing access. Changing the selection does not revoke an existing grant.

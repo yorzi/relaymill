@@ -123,6 +123,56 @@ class McpConsentTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "an old browser tab explains how to reconnect without completing either pending decision" do
+    sign_in
+    assert_no_difference [ "Doorkeeper::AccessGrant.count", "Doorkeeper::AccessToken.count", "McpToken.count" ] do
+      get mcp_authorization_path, params: @fields
+      old = consent
+      get mcp_authorization_path, params: @fields.merge(scope: "mcp:read")
+      replacement = consent
+      [ old, replacement ].each do |form|
+        post mcp_authorization_path, params: form, headers: { "Accept" => "text/html" }
+        assert_interrupted form, :bad_request, "en", "This request is no longer valid"
+        assert_select "main p", text: /start a new connection from the original app/
+      end
+    end
+  end
+
+  test "a browser distinguishes a five minute request from a fifteen minute grant and explains a changed role" do
+    @user.update!(locale: "zh-CN")
+    sign_in
+    assert_no_difference [ "Doorkeeper::AccessGrant.count", "Doorkeeper::AccessToken.count", "McpToken.count" ] do
+      get mcp_authorization_path, params: @fields
+      form = consent
+      travel 5.minutes
+      post mcp_authorization_path, params: form, headers: { "Accept" => "text/html" }
+      assert_interrupted form, :bad_request, "zh-CN", "此请求已失效"
+      assert_select "main p", text: /从原应用重新发起连接/
+      get mcp_authorization_path, params: @fields
+      assert_select "#access-limits", text: /5 分钟内.*15 分钟/
+      form = consent
+      @editor.update!(role: "viewer")
+      post mcp_authorization_path, params: form, headers: { "Accept" => "text/html" }
+      assert_interrupted form, :forbidden, "zh-CN", "当前工作区权限不足"
+      assert_select "main p", text: /工作区管理员/
+    end
+  end
+
+  test "non-browser consent failures keep the protocol responses" do
+    sign_in
+    headers = { "Accept" => "application/json" }
+    get mcp_authorization_path, params: @fields
+    form = consent.merge(membership_id: @viewer.id)
+    post mcp_authorization_path, params: form, headers: headers
+    assert_response :forbidden
+    assert_empty response.body
+    post mcp_authorization_path, params: form, headers: headers
+    assert_response :bad_request
+    assert_equal({ "error" => "invalid_request" }, response.parsed_body)
+    assert_nil response.headers["Location"]
+    assert_empty Doorkeeper::AccessGrant.all
+  end
+
   test "exact origin, callback, client, resource, scope and S256 are required before consent" do
     sign_in
     limited = register("mcp:read")
@@ -139,5 +189,21 @@ class McpConsentTest < ActionDispatch::IntegrationTest
     ENV.delete("RELAYMILL_MCP_ORIGIN")
     get mcp_authorization_path, params: @fields
     assert_response :not_found
+  end
+
+  private
+
+  def assert_interrupted(form, status, locale, heading)
+    assert_response status
+    assert_nil response.headers["Location"]
+    assert_equal "text/html", response.media_type
+    assert_includes response.headers["Cache-Control"], "no-store"
+    assert_select "meta[name='turbo-cache-control'][content='no-cache']"
+    assert_select "html[lang='#{locale}'] main h1", text: heading
+    assert_select "main [role=alert]", text: /No new access|未新增授权/
+    assert_select "form, main a, main button", count: 0
+    [ @fields[:client_id], CALLBACK, @state, @challenge, form[:consent_id] ].each do |value|
+      assert_not response.body.include?(value), "Unexpected request details on the result page"
+    end
   end
 end

@@ -78,6 +78,28 @@ try {
     ["en", "Review MCP access", "Workspace", "Deny"],
     ["zh-CN", "确认 MCP 访问权限", "工作区", "允许访问 15 分钟"]
   ]) {
+    step = locale + " superseded consent"
+    const zh = locale === "zh-CN"
+    const limits = await page.locator("#access-limits").innerText()
+    assert.match(limits, zh ? /5 分钟内.*15 分钟/ : /5 minutes.*15 minutes/)
+    await page.getByRole("combobox").press("ArrowDown")
+    await page.getByRole("checkbox").first().press("Space")
+    const replacement = await page.request.get(authorize, { maxRedirects: 0 })
+    assert.equal(replacement.status(), 200)
+    await replacement.dispose()
+    const invalid = page.waitForResponse(response => response.request().method() === "POST" && response.status() === 400)
+    await Promise.all([invalid, page.locator("button[value=allow]").press("Enter")])
+    await page.getByRole("heading", { name: zh ? "此请求已失效" : "This request is no longer valid" }).waitFor()
+    assert.match(await page.getByRole("alert").innerText(), zh ? /未新增授权/ : /No new access/)
+    assert.match(await page.locator("main").innerText(), zh ? /从原应用重新发起连接/ : /from the original app/)
+    assert.equal(await page.locator("form, main a, main button").count(), 0)
+    assert.equal(received, undefined)
+    for (const width of [320, 390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 800 })
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    }
+    console.log("PASS", locale, "old consent page stopped without a callback and explained how to reconnect at four widths")
+    await page.goto(authorize)
     step = locale + " consent"
     await page.getByRole("heading", { name: title }).waitFor()
     assert.equal(await page.locator("html").getAttribute("lang"), locale)

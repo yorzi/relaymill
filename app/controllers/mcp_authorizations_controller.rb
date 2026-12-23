@@ -16,19 +16,19 @@ class McpAuthorizationsController < ApplicationController
 
   def create
     pending = session.delete(:mcp_consent)
-    return invalid unless pending && pending["login"] == current_session.id && pending["expires"] > Time.current.to_i &&
+    return interrupted unless pending && pending["login"] == current_session.id && pending["expires"] > Time.current.to_i &&
       pending["id"] == params[:consent_id] && request.query_string.empty?
 
     fields = pending.fetch("fields").symbolize_keys
-    return invalid unless prepare(fields)
+    return interrupted unless prepare(fields)
     return callback(error: "access_denied") if params[:decision] == "deny"
-    return invalid unless params[:decision] == "allow" && params[:membership_id].to_s.match?(/\A[1-9]\d*\z/)
+    return interrupted unless params[:decision] == "allow" && params[:membership_id].to_s.match?(/\A[1-9]\d*\z/)
 
     choices = McpToken.broadcast_choices(request.request_parameters, read: @read, write: @write)
-    return invalid unless choices
+    return interrupted unless choices
 
     member = current_user.memberships.find_by(id: params[:membership_id])
-    return head :forbidden unless member
+    return interrupted(:forbidden) unless member
 
     grant = member.with_lock do
       next if @write && !%w[admin editor].include?(member.role)
@@ -36,11 +36,11 @@ class McpAuthorizationsController < ApplicationController
 
       Doorkeeper::OAuth::Authorization::Code.new(@authorization, current_user).issue_token!
     end
-    return head :forbidden unless grant
+    return interrupted(:forbidden) unless grant
 
     callback(code: grant.plaintext_token)
   rescue ActiveRecord::RecordNotFound, ActiveRecord::InvalidForeignKey
-    head :forbidden
+    interrupted(:forbidden)
   end
 
   private
@@ -92,6 +92,16 @@ class McpAuthorizationsController < ApplicationController
     scopes == scopes.uniq && (scopes - @client.scopes.to_a).empty?
   rescue URI::InvalidURIError, ArgumentError
     false
+  end
+
+  def interrupted(status = :bad_request)
+    if request.form_data? && request.accepts.first == Mime[:html]
+      render :interrupted, status: status, locals: { permission_changed: status == :forbidden }
+    elsif status == :forbidden
+      head :forbidden
+    else
+      invalid
+    end
   end
 
   def invalid
