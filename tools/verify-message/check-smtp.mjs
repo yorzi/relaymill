@@ -1,4 +1,5 @@
-// Exercise the offline receiver check with the exact DATA captured on loopback.
+// Exercise the offline receiver check with loopback SMTP DATA or a synthetic
+// MIME message reconstructed from an intercepted SES request.
 // The test signer never publishes a key, the signed message or its fields.
 import { spawnSync } from "node:child_process"
 import { generateKeyPairSync } from "node:crypto"

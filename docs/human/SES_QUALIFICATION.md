@@ -9,6 +9,21 @@ bundle exec bin/test-browser-s0 --marketing
 
 The request tests feed the actual unsubscribe fields from an intercepted SES request into the offline checker with a synthetic signature header. They separately exercise a topic opt-out, signed synthetic notifications, a timeout and an early delivery confirmation. The browser requires precompiled assets. Neither run uses a real provider.
 
+## Check a synthetic SES mailbox
+
+Use a disposable Core test database and precompiled test assets. Prepare the [offline verifier dependencies](#verify-a-complete-sample-against-a-trusted-public-key) first. The regular Rails test reconstructs a multipart message in memory from the intercepted SES request. Enable the optional receiver check to sign this reconstruction with a synthetic key and verify the body and one-click headers. The SMTP cases use bytes captured from the loopback relay.
+
+```sh
+node --test tools/verify-message/test.mjs
+RELAYMILL_TEST_SES_DKIM=1 RELAYMILL_TEST_SMTP_DKIM=1 bin/rails test \
+  test/marketing_delivery_test.rb test/sequence_dispatch_test.rb \
+  -i '/synthetic_SES_mailbox|SMTP_uses_the_approved|SMTP_acceptance_without_a_message|SMTP_test_copies_go/' --seed 48243
+```
+
+Check the secondary address, Chinese subject and both decoded UTF-8 parts. Each part must include the personalized content, postal address and the URL from the one-click header. Queue a second broadcast on the same topic before submitting that URL twice. Only the first broadcast should record an opt-out. The next copy must be suppressed before an attempt is created. The other topic stays eligible for its own permission checks.
+
+WORK-20261224-03 · Cloud Linux amd64, Ruby 4.0.10 and Node 24.22.3. Five verifier cases and four receiver tests with 159 assertions passed. With both options enabled, the Rails suite passed 618 tests and 13,521 assertions with no skips. The log check covered 310 synthetic values across 28 categories. This exercise used a local MIME reconstruction. SES serialization, signing and inbox delivery still need an authorized original sample.
+
 ## Rehearse SNS certificate rotation
 
 Run `bin/rails test test/marketing_delivery_test.rb -n /SNS_certificate_rotation/` with a disposable test database. The fixture trusts both synthetic regional signing certificates for the whole test. Only the certificates configured for the saved account change.

@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261224-03 — Check a one-click withdrawal from a reconstructed SES message
+
+[Reconstruct an intercepted SDK request](SES_QUALIFICATION.md#check-a-synthetic-ses-mailbox), verify both MIME parts and follow the header link twice while another copy is queued. Checked topic scope and suppression with the SMTP and SES receiver options enabled. The full Rails run passed 618 tests and 13,521 assertions. No live signing, external send or provider access.
+
 ### WORK-20261224-02 — Verify late SES feedback through an SNS certificate change
 
 [Exercise the original signer, overlap and retirement](SES_QUALIFICATION.md#rehearse-sns-certificate-rotation) with a timed-out submission. Checked deduplication, attribution and suppression without another send. Passed 164 channel tests and the Rails suite of 617 tests with 13,490 assertions. Only fixtures, tests and evidence changed.

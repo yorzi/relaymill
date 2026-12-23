@@ -5,6 +5,7 @@ require_relative "support/test_log_audit"
 require "webmock/minitest"
 require "open3"
 require_relative "support/local_smtp"
+require_relative "support/synthetic_mailbox"
 require_relative "support/signed_notification"
 require_relative "support/submission_worker"
 
@@ -523,6 +524,54 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert @identity.topic_opted_out?("notes")
     refute @identity.topic_opted_out?("events")
+  end
+
+  test "one click from a synthetic SES mailbox stops a queued follow-up on the same topic" do
+    @broadcast.update!(subject: "你好，{{ contact.name }}", body_markdown: "## 本期简报 {{ contact.email }}")
+    prepare_delivery
+    original = nil
+    stub_request(:post, ENDPOINT).to_return do |request|
+      original = SyntheticMailbox.from_ses(JSON.parse(request.body))
+      { body: { MessageId: "first" }.to_json }
+    end
+    submit
+    assert_equal "provider_accepted", @delivery.reload.status
+    assert SyntheticMailbox.check_one_click!(original, "marketing") if ENV["RELAYMILL_TEST_SES_DKIM"] == "1"
+    mail = Mail.read_from_string(original)
+    assert_equal [ @account.from_address ], mail.from
+    assert_equal [ @identity.address ], mail.to
+    assert_equal "你好，Alder", mail.subject
+    assert_equal "List-Unsubscribe=One-Click", mail["List-Unsubscribe-Post"].value
+    url = mail["List-Unsubscribe"].value[1...-1]
+    assert url.start_with?("https://studio.example.test/unsubscribe?token=")
+    link = URI(url)
+    TestLogAudit.watch(:unsubscribe, URI.decode_www_form(link.query).to_h.fetch("token"))
+    [ mail.text_part, mail.html_part ].each do |part|
+      body = part.decoded.force_encoding("UTF-8")
+      assert body.valid_encoding?
+      assert [ "本期简报", @identity.address, url, @settings[:postal_address] ].all? { |value| body.include?(value) }
+    end
+
+    other = @broadcast.dup
+    other.save!
+    other.add_recipient!(contact_id: @identity.contact_id, identity_id: @identity.id)
+    next_approval = schedule_broadcast(other)
+    DispatchScheduledBroadcastsJob.perform_now
+    queued = other.deliveries.sole
+    assert_equal "claiming", queued.status
+    2.times do
+      post link.request_uri, params: { "List-Unsubscribe" => "One-Click" }
+      assert_response :success
+    end
+    2.times { submit }
+    assert @identity.topic_opted_out?("notes")
+    refute @identity.topic_opted_out?("events")
+    assert_equal 1, Broadcasts::DeliveryReport.new(@approval).unsubscribed
+    assert_equal 0, Broadcasts::DeliveryReport.new(next_approval).unsubscribed
+    assert_equal "suppressed", queued.reload.status
+    assert_equal "unsubscribed", queued.suppression_reason
+    assert_empty queued.delivery_attempts
+    assert_requested :post, ENDPOINT, times: 1
   end
 
   test "one click attributes the retry once and keeps provider outcomes separate" do
