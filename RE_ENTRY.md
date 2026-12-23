@@ -610,6 +610,10 @@ Use isolated test storage and prepared databases. Run `bin/rails test test/post_
 
 Use isolated test storage and prepared databases. Run `bin/rails test test/engagement_test.rb test/marketing_permissions_test.rb test/marketing_delivery_test.rb test/topic_unsubscribe_test.rb test/contact_deletion_test.rb`. Run `bin/test-browser-s0` separately with `--retry-delivery`, `--marketing` and `--approval`. Check one estimated reader with images blocked at 360 px, then refresh the withdrawal filter. The [operator guide](docs/human/EMAIL_ENGAGEMENT.md) explains the separate consent, scanner adjustments and retention controls.
 
+WORK-20261224-12 · Cloud Linux amd64. Run `bin/rails test test/engagement_test.rb -n /measurement_.*failure/` with disposable test storage and dispatch enabled only for the intercepted fixture. Two temporary SQLite triggers independently refused inserts and updates. Before the fix, the verified click and probe returned HTTP 500. Afterward the two tests passed with 31 assertions, including an unchanged verified destination, working pixel, rejected replacements, probe rollback and normal measurement after recovery.
+
+The five files above passed 163 tests with 2,669 assertions. All three Chromium runs passed. The full suite with both offline mail verifiers passed 626 tests with 13,667 assertions and no skips. [Review the limits on estimated totals](docs/human/EMAIL_ENGAGEMENT.md#keep-links-working). No external mail or real tracking.
+
 ### Review unsubscribes
 
 **Unsubscribed** counts deliveries whose link recorded a new topic or workspace-wide email opt-out. Open **Show only unsubscribed** in the recipient results to see the time against the specific message, including a retry. The report counts at most one withdrawal per delivery. **Suppressed** includes recipients skipped before sending. The same withdrawal can block a future mailing without adding to that future mailing’s unsubscribe count.

@@ -78,6 +78,58 @@ class EngagementTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "measurement insert failure keeps a verified redirect and pixel available" do
+    grant
+    schedule
+    claim(@identity)
+    refuse_measurement("INSERT") do
+      assert_no_difference "EngagementEvent.count" do
+        get @click
+        assert_response :found
+        assert_equal @url, response.headers["Location"]
+        assert_equal "no-referrer", response.headers["Referrer-Policy"]
+        assert_includes response.headers["Cache-Control"], "no-store"
+        assert_nil response.headers["Set-Cookie"]
+        get @pixel
+        assert_response :success
+        assert_equal "image/gif", response.media_type
+        assert_equal EngagementsController::PIXEL, response.body
+        get @click + "&url=https://other.example.test"
+        assert_response :bad_request
+        assert_nil response.headers["Location"]
+        get @click.sub("token=", "token=bad")
+        assert_response :not_found
+        assert_nil response.headers["Location"]
+      end
+    end
+    assert_difference "EngagementEvent.count", 2 do
+      get @click
+      get @pixel
+    end
+  end
+
+  test "measurement update failure rolls back the probe and preserves earlier clicks" do
+    grant
+    schedule
+    claim(@identity)
+    travel 10.seconds do
+      get @click
+      refute ClickEvent.links.sole.automated?
+      refuse_measurement("UPDATE") do
+        assert_no_difference "ClickEvent.count" do
+          get @probe
+          assert_response :no_content
+        end
+      end
+      refute ClickEvent.links.sole.automated?
+      assert_empty ClickEvent.probes
+      get @probe
+      assert_response :no_content
+      assert_equal 1, ClickEvent.probes.count
+      assert ClickEvent.links.sole.automated?
+    end
+  end
+
   test "a probe reclassifies clicks within five seconds in both directions only for that delivery" do
     other = add_recipient("second")
     grant(other)
@@ -293,6 +345,22 @@ class EngagementTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  def refuse_measurement(operation)
+    raise unless %w[INSERT UPDATE].include?(operation)
+
+    ApplicationRecord.with_connection do |db|
+      db.execute(<<~SQL)
+        CREATE TEMP TRIGGER refuse_measurement BEFORE #{operation} ON engagement_events
+        BEGIN SELECT RAISE(ABORT, 'measurement unavailable'); END
+      SQL
+      begin
+        yield
+      ensure
+        db.execute("DROP TRIGGER refuse_measurement")
+      end
+    end
+  end
 
   def add_recipient(name)
     contact = @workspace.contacts.create!(email: "#{name}@example.test")

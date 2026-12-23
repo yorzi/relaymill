@@ -25,6 +25,10 @@ One invisible, non-focusable probe in each measured HTML message flags clicks on
 
 The click endpoint requires a matching encrypted token, message attempt and URL identifier. It uses the registered HTTP or HTTPS destination and returns a 302 without accepting a reader-supplied URL. A valid registered link still resolves after tracking stops. Preserve the original public origin, key material, attempt references and link registry when [rolling back](UPGRADE_DRILL.md#preserve-engagement-links). Never use the report to authorize a resend.
 
+If the link has already been verified and the database cannot save engagement, readers can still follow the original destination. The pixel and scanner probe can also respond without recording an event. A failed probe update rolls back the probe itself. Reports may undercount interactions or miss a scanner adjustment. The warning `Could not record email engagement` carries no address, destination or link token. Check database health before interpreting totals. Events are not queued for later collection.
+
+The initial lookup still requires a readable database and the original link registry. If a click cannot be verified, the service does not redirect the reader.
+
 For local reproduction follow the [engagement checks](../../RE_ENTRY.md#review-email-engagement). Live clients and provider behavior remain unverified.
 
 ## Compare earlier broadcasts

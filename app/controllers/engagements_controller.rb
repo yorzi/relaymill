@@ -15,7 +15,7 @@ class EngagementsController < ActionController::Base
     destination = visit.link&.verified_destination
     return head :not_found if action == "click" && !destination
 
-    Broadcasts::Engagement.record(visit, action, request, time)
+    record_engagement(visit, action, time)
     case action
     when "click"
       # Only the verified, server-registered URL can become Location.
@@ -26,5 +26,15 @@ class EngagementsController < ActionController::Base
     else
       head :no_content
     end
+  end
+
+  private
+
+  def record_engagement(visit, action, time)
+    Broadcasts::Engagement.record(visit, action, request, time)
+  rescue ActiveRecord::StatementInvalid
+    # Only measurement is optional. The link and its destination must
+    # already be verified before this operation can fail independently.
+    Rails.logger.warn("Could not record email engagement")
   end
 end

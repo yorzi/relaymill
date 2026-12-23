@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261224-12 — Keep verified email links working when measurement writes fail
+
+[Reproduce both SQLite failures](../../RE_ENTRY.md#review-email-engagement). A failed statistics transaction leaves verified destinations and pixel responses available. Invalid destinations remain blocked. Passed 626 Rails tests with 13,667 assertions and three Chromium flows.
+
 ### WORK-20261224-11 — Require a fresh SDK preview after a segment member changes
 
 [Check the same count with a different reader](ASSISTED_DRAFTS.md#replace-a-segment-member-between-sdk-previews). Replayed both official Python clients with independent human approval in Chromium. Two runs passed alongside the original confirmation checks and 96 Rails tests. No delivery or live client.
