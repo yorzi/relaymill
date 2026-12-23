@@ -57,6 +57,15 @@
 .guide-entry a { color: #124f3d; font-weight: 650; text-underline-offset: .22em; }
 .guide-entry p { color: #435d53; font-size: .94rem; margin-top: .25rem; }
 .guide-entry strong { color: #87410b; background: #fff3dc; padding: .25rem .7rem; border-radius: .3rem; font-size: .9rem; }
+.workspace-home .linked-reviews, .workspace-reviews .linked-reviews {
+  display: flex; align-items: center; flex-wrap: wrap; gap: .25rem 1.25rem;
+  padding: .8rem 0; border-bottom: 1px solid #d7e4dd; margin-block: .8rem; overflow-wrap: anywhere;
+}
+.linked-reviews h2 { flex-basis: 100%; font-size: 1.05rem; font-weight: 650; margin: 0; }
+.linked-reviews a { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem;
+  color: #145a46; min-height: 2.75rem; max-width: 100%; text-underline-offset: .22em; }
+.linked-reviews a strong { font-variant-numeric: tabular-nums; }
+.linked-reviews p { flex-basis: 100%; color: #87410b; }
 .workspace-home nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1.5rem 3rem; margin-block: 2rem; }
 .workspace-home h2 { font-size: 1.1rem; font-weight: 650; margin-bottom: .35rem; }
 .workspace-home nav a { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2.9rem; border-bottom: 1px solid #d7e4dd; color: #145a46; text-decoration: none; }

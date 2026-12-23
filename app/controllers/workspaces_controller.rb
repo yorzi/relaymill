@@ -2,7 +2,10 @@ class WorkspacesController < ApplicationController
   around_action :use_account_language
 
   def show
-    @inactive_count = BroadcastApproval.inactive_schedules(current_membership.workspace_id).count if current_membership
+    return unless current_membership
+
+    @reviews = WorkspaceReviewSummary.new(current_membership, current_user.locale)
+    @inactive_count = BroadcastApproval.inactive_schedules(current_membership.workspace_id).count
   end
 
   def language

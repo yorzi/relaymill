@@ -33,6 +33,70 @@ class ChannelCampaignsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the home page includes only visible counts and each link opens the corresponding pending queue" do
+    password = SecureRandom.hex(16)
+    user = User.create!(email_address: "member@example.test", password:)
+    workspace = Workspace.create!(name: "Home")
+    other = Workspace.create!(name: "Other")
+    workspace.memberships.create!(user:, role: "viewer", approver: true)
+    other.memberships.create!(user:, role: "viewer")
+    broadcast = workspace.broadcasts.create!(name: "Hidden title", topic: "weekly", channel_type: "email")
+    broadcast.broadcast_approvals.create!(status: "pending", submitted_by: user, intent: { body_markdown: "Private" },
+      intent_digest: SecureRandom.hex(32), snapshot: [ [ "private identity" ] ], sender: { name: "private sender" })
+    get new_session_path
+    post session_path, params: { email_address: user.email_address, password:, authenticity_token: csrf }
+    stub_const(RelayMill::Channels, :Registry, RelayMill::ExtensionRegistry.new) do
+      %w[alpha beta].each do |key|
+        register(key, :pending_reviews) do |member, locale|
+          next unless member.approver?
+          Campaigns::Pending.new(Campaigns::Link.new("#{key} #{locale}", "/extension/workspaces/#{member.workspace_id}/#{key}?view=pending"), 1)
+        end
+      end
+      assert_no_difference %w[Delivery.count BroadcastApproval.count SolidQueue::Job.count] do
+        get root_path
+        assert_response :success
+        assert_select "#pending-reviews[data-total='3']" do
+          assert_select "h2", text: "3 pending requests"
+          assert_select "a[data-count='1']", count: 3
+          assert_select "a[data-count='0']", count: 1
+          assert_select "a[href=?]", workspace_reviews_path(workspace, kind: "broadcasts", view: "pending")
+          assert_select "a[href=?]", workspace_reviews_path(workspace, kind: "sequences", view: "pending")
+          assert_select "a[href=?]", "/extension/workspaces/#{workspace.id}/alpha?view=pending", text: /alpha en/
+        end
+        assert_no_match(/Hidden title|private sender|private identity/, response.body)
+        get workspace_reviews_path(workspace)
+        assert_select ".linked-reviews a[data-count='1']", count: 2
+        post select_workspace_path(other), params: { authenticity_token: csrf }
+        get root_path
+        assert_select "#pending-reviews[data-total='0'] a", count: 2
+        assert_select "#pending-reviews a[href*='extension']", count: 0
+      end
+    end
+  end
+
+  test "invalid extension counts never turn into a reassuring zero or a foreign link" do
+    password = SecureRandom.hex(16)
+    user = User.create!(email_address: "reader@example.test", password:, locale: "zh-CN")
+    workspace = Workspace.create!(name: "Home")
+    workspace.memberships.create!(user:, role: "viewer")
+    get new_session_path
+    post session_path, params: { email_address: user.email_address, password:, authenticity_token: csrf }
+    stub_const(RelayMill::Channels, :Registry, RelayMill::ExtensionRegistry.new) do
+      register(:broken, :pending_reviews) { raise "private error" }
+      [ [ "//example.test/path", 4 ], [ "/ext/workspaces/#{workspace.id + 1}/test?view=pending", 1 ],
+        [ "/ext/workspaces/#{workspace.id}/count?view=pending", -2 ],
+        [ "/ext/workspaces/#{workspace.id}/bad?view=pending&view=history", 2 ] ].each_with_index do |(path, count), i|
+        register("broken-#{i}", :pending_reviews) { Campaigns::Pending.new(Campaigns::Link.new("bad link", path), count) }
+      end
+      get root_path
+      assert_response :success
+      assert_select "#pending-reviews[data-total]", count: 0
+      assert_select "#pending-reviews p", text: /部分待审批数量暂时无法读取/
+      assert_select "#pending-reviews a", count: 2
+      assert_no_match(/bad link|private error/, response.body)
+    end
+  end
+
   test "the existing clock also reaches optional channels and respects the dispatch hold" do
     previous = ENV["RELAYMILL_PAUSE_DISPATCH"]
     calls = []

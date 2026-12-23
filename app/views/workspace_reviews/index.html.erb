@@ -18,6 +18,12 @@
       <% end %>
     <% end %>
   </nav>
+  <% if @channels.items.any? || @channels.incomplete %>
+    <section class="linked-reviews" aria-label="<%= t("reviews.more") %>" data-turbo-prefetch="false">
+      <h2><%= t("reviews.more") %></h2>
+      <%= render "workspace_reviews/channel_links", channels: @channels %>
+    </section>
+  <% end %>
   <nav aria-label="<%= t("reviews.filter") %>" class="review-views">
     <% %w[pending history].each do |view| %>
       <%= link_to t("reviews.#{view}"), workspace_reviews_path(@workspace, kind: @kind, view: view),

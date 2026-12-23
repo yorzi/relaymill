@@ -12,9 +12,11 @@ class WorkspaceReviewsController < ApplicationController
     history = @kind == "broadcasts" && @view == "history"
     return head :bad_request if params.key?(:inactive) && !(history && @inactive_only)
 
-    broadcasts = BroadcastApproval.joins(:broadcast).where(broadcasts: { workspace_id: @workspace.id })
-    sequences = SequenceVersion.joins(:sequence).where(workspace_id: @workspace.id)
-    @pending = { broadcasts: broadcasts.where(status: "pending").count, sequences: sequences.where(status: "pending").count }
+    summary = WorkspaceReviewSummary.new(current_membership, current_user.locale)
+    broadcasts = summary.broadcasts
+    sequences = summary.sequences
+    @pending = summary.pending
+    @channels = summary.channels
     @needs_reviewer = current_membership.role == "admin" && !@workspace.memberships.exists?(approver: true)
 
     inactive = BroadcastApproval.inactive_schedules(@workspace.id) if history

@@ -159,6 +159,11 @@ class WorkspaceReviewsTest < ActionDispatch::IntegrationTest
     @user.update!(locale: "zh-CN")
     @member.update!(approver: false)
     baseline = [ Delivery.count, DeliveryAttempt.count, DeliveryReceipt.count, SequenceEnrollment.count ]
+    get root_path
+    assert_select "#pending-reviews[data-total='1']" do
+      assert_select "h2", text: "共 1 项待审批"
+      assert_select "a[href=?][data-count='1']", workspace_reviews_path(@workspace, kind: "sequences", view: "pending")
+    end
     get workspace_reviews_path(@other), params: { kind: "sequences" }
     assert_response :not_found
     get @index, params: { kind: "sequences" }

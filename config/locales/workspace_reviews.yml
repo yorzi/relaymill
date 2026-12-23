@@ -1,6 +1,12 @@
 en:
   reviews:
     title: Approval requests
+    visible: Pending requests you can view
+    more: Other pending requests
+    incomplete: Some review counts are unavailable. Check the individual lists before deciding.
+    total:
+      one: 1 pending request
+      other: "%{count} pending requests"
     unassigned: No reviewer is assigned to this workspace. Ask the instance operator to verify the intended member and assign approval rights. Administrator access alone cannot approve a request.
     observe: You can follow requests here. A designated reviewer must open the submitted version to approve or reject it.
     review: Open a request to check the submitted version, audience and timing before deciding. Opening it records no decision.
@@ -33,6 +39,10 @@ en:
 zh-CN:
   reviews:
     title: 审批请求
+    visible: 你可以查看的待审批请求
+    more: 其他待审批请求
+    incomplete: 部分待审批数量暂时无法读取，请逐一查看列表。
+    total: "共 %{count} 项待审批"
     unassigned: 本工作区还没有审批人。请联系实例运营者核对指定成员并单独授予审批权。管理员身份本身不含审批权。
     observe: 你可以在这里跟进请求。指定审批人需打开送审版本，核对后才能批准或驳回。
     review: 请打开审批单，核对送审版本、受众和时间后再决定。查看不会改变审批状态。

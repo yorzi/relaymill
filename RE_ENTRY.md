@@ -41,6 +41,16 @@ Verify the change, record its scope in the acceptance matrix and add one new pro
 
 Compare the full local and remote IDs. Expect equal tips and zero ahead and behind. A dry run cannot confirm a write. On rejection or an interrupted push, preserve the commit and report the error without credentials. Repeat the remote read, fetch and ancestry check first. If remote main already contains the commit, reconcile any newer work. Otherwise retry only after access is confirmed and the parent still matches. On divergence, review both sides and rerun the checks after reconciliation. Never force push. Git synchronization does not authorize a release.
 
+### Count visible pending reviews
+
+Use the pending requests section on the workspace home page to open the relevant list. The total covers only queues visible to this member. A pending record still needs a check of the actual version and time. Viewing the count does not grant authority to decide. Open a different workspace and check its counts independently. A warning replaces the total if a participating channel fails to return a usable count.
+
+首页按当前成员可查看的范围汇总待审批请求。点击各类数量可打开对应的待审批列表。待审数量不代表本人有审批权。若部分数量暂时无法读取，请逐一核对。
+
+The host counts pending email broadcasts and sequence revisions. A registered campaign adapter may implement `pending_reviews(membership, locale)` and return `RelayMill::Channels::Campaigns::Pending.new(link, count)`. The link uses the existing localized `Link` type. Return a nonnegative integer and an exact local workspace collection path ending in `?view=pending`. Reapply the same workspace and role checks on the destination before filtering and paginating. Return nil for an inaccessible queue. Existing adapters without the method remain outside the summary. Never call a provider to populate these counts.
+
+Run `bin/rails test test/{workspace_guide,workspace_reviews,channel_campaigns,workspace_switch,broadcast_approval_access,identity}_test.rb --seed 61268` in isolated storage. Check three visible pending requests, one in each of three queues, then a different workspace with none. Verify the direct links, the sequence replacement and unavailable counts in both languages. Use compiled assets to run `bundle exec bin/test-browser-s0` with `--workspace-guide`, `--first-broadcast` and `--approval` individually.
+
 ### Read the email broadcast list
 
 Choose **Email broadcasts** on the home page. Each row links to one broadcast and shows the topic and the latest review or submission state. A started submission takes precedence. When an approval is withdrawn after work started, check both the decision and the recorded results. **Submission complete** describes provider acceptance. Check receipts separately for delivery. An unconfirmed result still requires investigation.

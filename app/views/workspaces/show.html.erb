@@ -29,6 +29,7 @@
       </div>
       <% if paused %><strong><%= t("guide.paused") %></strong><% end %>
     </section>
+    <%= render "workspace_reviews/pending", summary: @reviews, workspace: workspace %>
     <% if @inactive_count.positive? %>
       <p class="guide-warning" id="inactive-broadcasts">
         <%= link_to t("reviews.inactive_count", count: @inactive_count),

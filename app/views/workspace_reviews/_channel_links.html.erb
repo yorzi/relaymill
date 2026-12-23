@@ -1,0 +1,9 @@
+<% channels.items.each do |item| %>
+  <%= link_to item.link.path, data: { count: item.count } do %>
+    <span><%= item.link.label %></span>
+    <strong><%= t("reviews.waiting", count: item.count) %></strong>
+  <% end %>
+<% end %>
+<% if channels.incomplete %>
+  <p><%= t("reviews.incomplete") %></p>
+<% end %>

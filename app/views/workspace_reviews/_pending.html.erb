@@ -1,0 +1,12 @@
+<% total = summary.total %>
+<%= tag.section id: "pending-reviews", class: "linked-reviews", aria: { label: t("reviews.visible") },
+      data: { total: total, turbo_prefetch: false } do %>
+  <h2><%= total ? t("reviews.total", count: total) : t("reviews.visible") %></h2>
+  <% summary.pending.each do |kind, count| %>
+    <%= link_to workspace_reviews_path(workspace, kind: kind, view: "pending"), data: { count: count } do %>
+      <span><%= t("reviews.#{kind}") %></span>
+      <strong><%= t("reviews.waiting", count: count) %></strong>
+    <% end %>
+  <% end %>
+  <%= render "workspace_reviews/channel_links", channels: summary.channels %>
+<% end %>

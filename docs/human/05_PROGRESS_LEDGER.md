@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261223-18 — Link visible pending work from the workspace home page
+
+[Count pending reviews](../../RE_ENTRY.md#count-visible-pending-reviews) across the host and participating campaign adapters. Keep totals separate from decision rights. Verified 65 tests and 1,444 assertions, plus guide, first broadcast and approval browsers. A failed count cannot produce a zero total.
+
 ### WORK-20261223-17 — Show review and submission status in the email broadcast list
 
 [Check both languages and a full page](../../RE_ENTRY.md#read-the-email-broadcast-list). Show a later withdrawal alongside started results and keep unknown outcomes visible. Verified 43 tests with 1,031 assertions and seven browser checks. The draft test now selects the exact consent topic label after the addition of a separate withdrawal field.
