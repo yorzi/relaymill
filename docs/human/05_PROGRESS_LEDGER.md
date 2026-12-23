@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261224-23 — Bound a submission scan while other broadcasts arrive
+
+[Check the last delivery ID for a scan](SES_QUALIFICATION.md#when-another-broadcast-starts-during-a-scan). A recurring job finishes the pages already in range. A later tick checks new deliveries using current consent. Reproduced 53 submissions instead of 51. Four backlog tests with 76 assertions, five ownership tests with 89 assertions, 640 Rails tests with 14,102 assertions and three Chromium flows passed. Synthetic mail only.
+
 ### WORK-20261224-22 — Include missing independent decisions in the workspace reminder
 
 [Follow the inactive schedule count to individual results](../../RE_ENTRY.md#find-inactive-email-schedules). The current reviewer rule now applies to home counts and filtered history for the latest stopped schedule or incomplete submission. A past decision and the pending queue stay unchanged. Nine workspace review tests passed 272 assertions. All 639 Rails tests with 14,081 assertions and four Chromium flows passed with synthetic data, including 11 results reachable by keyboard at 360 px. No provider traffic.

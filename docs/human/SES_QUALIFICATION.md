@@ -361,6 +361,21 @@ The queue fixture checks recurring ticks before and after a claim, semaphore exp
 
 Upgrade all workers together. Old worker code does not check ownership. A stranded claim can delay later scans until queue recovery. Check the worker and claim history before resuming and never clear unknown attempts to restart the scan. This limits concurrent queued scans across the instance. It does not guarantee fair scheduling across workspaces or bound the duration of a large scan.
 
+## When another broadcast starts during a scan
+
+The recurring submission worker reads the highest existing delivery ID before paging. New deliveries above that ID stay ready for a later tick. A sustained stream of new broadcasts cannot keep the current scan open indefinitely. This limits which IDs the worker visits. Each claim still checks the current approval, recipient and pause state. The every-minute schedule is a polling interval. Queue ownership, an existing backlog and pauses can delay the next scan.
+
+Run with disposable storage, compiled test assets and intercepted providers.
+
+```sh
+bin/rails test test/marketing_delivery_test.rb -i '/one_submission_scan_finishes|a_pause_during_submission|two_processes_sharing|second_submission_batch/' --seed 24988
+bin/rails test test/marketing_scan_test.rb --seed 24988
+```
+
+In the concurrent writer test, start with 51 deliveries. During the first intercepted submission, a second thread queues two new broadcasts. The first scan must submit the original 51 across both pages and leave both arrivals without an attempt. Pause, record a topic opt-out and resume. One arrival is accepted once and the other is suppressed with no attempt. The repeated scan must leave the total at 52 requests.
+
+The earlier worker submitted all 53 during the first scan. The revised job passed the four backlog and five tick checks on Cloud Linux amd64. This verifies the scan boundary under concurrent writes. It does not establish production throughput or a delivery deadline.
+
 ## Pause a submission scan with a backlog
 
 Use the [same disposable test setup](#check-withdrawals-between-submission-batches). Keep all SDK requests intercepted. Run `bin/rails test test/marketing_delivery_test.rb -n /pause_during_submission/`.

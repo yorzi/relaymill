@@ -2421,6 +2421,51 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_requested :post, ENDPOINT, times: 49
   end
 
+  test "one submission scan finishes its original pages while another writer queues more broadcasts" do
+    @broadcast.update!(email_format: "plain_text", subject: "Original", body_markdown: "First batch")
+    50.times { |index| add_sample(index) }
+    schedule_broadcast
+    DispatchScheduledBroadcastsJob.perform_now
+    assert_equal 51, @broadcast.deliveries.ready_for_submission.count
+
+    later, withdrawn = 2.times.map do |index|
+      identity = add_sample(100 + index, select_recipient: false)
+      draft = @broadcast.dup
+      draft.update!(name: "Later #{index}", subject: "Later #{index}")
+      draft.add_recipient!(contact_id: identity.contact_id, identity_id: identity.id)
+      schedule_broadcast(draft)
+      draft
+    end
+    submissions = 0
+    stub_request(:post, ENDPOINT).to_return do
+      submissions += 1
+      if submissions == 1
+        Thread.new do
+          Delivery.connection_pool.with_connection { DispatchScheduledBroadcastsJob.perform_now }
+        end.value
+      end
+      { body: { MessageId: SecureRandom.uuid }.to_json }
+    end
+
+    submit
+    assert_equal 51, @broadcast.deliveries.where(status: "provider_accepted").count
+    assert_equal 51, submissions
+    queued = [ later, withdrawn ].map { |draft| draft.deliveries.ready_for_submission.sole }
+    assert_empty DeliveryAttempt.where(delivery_id: queued.map(&:id))
+    with_dispatch_pause { submit }
+    assert_equal 51, submissions
+    identity = ChannelIdentity.find(queued.last.channel_identity_id)
+    TopicUnsubscribe.record!(TopicUnsubscribe.resolve(TopicUnsubscribe.issue(identity, topic: "notes")))
+    2.times { submit }
+    assert_equal "provider_accepted", queued.first.reload.status
+    assert_equal 1, queued.first.delivery_attempts.count
+    assert_equal "suppressed", queued.last.reload.status
+    assert_empty queued.last.delivery_attempts
+    assert_empty Delivery.ready_for_submission.where(id: queued.map(&:id))
+    assert_equal 52, submissions
+    assert_requested :post, ENDPOINT, times: 52
+  end
+
   test "a pause during submission stops the backlog scan and leaves uncertainty alone on resume" do
     51.times { |index| add_sample(index) }
     schedule_broadcast
