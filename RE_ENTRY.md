@@ -41,6 +41,14 @@ Verify the change, record its scope in the acceptance matrix and add one new pro
 
 Compare the full local and remote IDs. Expect equal tips and zero ahead and behind. A dry run cannot confirm a write. On rejection or an interrupted push, preserve the commit and report the error without credentials. Repeat the remote read, fetch and ancestry check first. If remote main already contains the commit, reconcile any newer work. Otherwise retry only after access is confirmed and the parent still matches. On divergence, review both sides and rerun the checks after reconciliation. Never force push. Git synchronization does not authorize a release.
 
+### Check other channels while dispatch is paused
+
+Open the broadcast guide in the selected workspace. The waiting list covers email. When other channels supply recovery counts, review the records visible to your current membership. A channel can report approved scheduled and processing versions alongside unresolved deliveries. A registration history instead shows all recorded versions, including inactive ones, the subset without attempts and the number of unresolved attempts.
+
+The guide reads the current copy. Check a retained snapshot and later provider records separately. Missing figures require manual verification. A zero count or a version without attempts cannot establish that delivery never happened. Keep dispatch paused and do not retry an unknown result.
+
+Run `bin/rails test test/{workspace_guide,channel_campaigns,broadcast_approval_access,workspace_switch}_test.rb --seed 61273` and `bundle exec bin/test-browser-s0 --workspace-guide` in isolated storage. Test both pause modes, a hidden list, an old scheduler, invalid totals and paths. Switching workspaces requires confirmation while membership exists. Removing that membership must make the link unavailable.
+
 ### Compare an email approval
 
 Check the workspace and the request number before deciding. Open the previous approved request to compare saved content. The comparison uses the last earlier approval of this broadcast with a recorded decision and actor, including a later withdrawal or replacement. A rejected or undecided request cannot become the comparison base. Missing history is labelled separately.

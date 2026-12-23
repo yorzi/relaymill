@@ -18,9 +18,20 @@ en:
     restore_reports: Check broadcast deliveries
     restore_steps: Check sequence email
     hold: Dispatch is paused here. You can still save a schedule. Due broadcasts may start when dispatch resumes. Leave the time blank for a trial. Check workers and saved schedules with the operator.
-    empty: This workspace has no approved broadcasts waiting to start.
+    empty: This workspace has no approved email broadcasts waiting to start.
+    channel_check: Check other channels
+    current_channels: Other channels in this workspace
+    channel_explanation: These are current records visible to you. Inactive versions can still have unresolved results. Keep dispatch paused and compare each list with the backup and provider records. Do not resend.
+    channel_incomplete: Some counts are unavailable. Ask the operator to check the original records.
+    approved_scheduled: Approved versions marked scheduled
+    sending: Approved versions marked sending
+    unknown_deliveries: Deliveries with unknown outcomes
+    registrations: Versions with recorded schedules, including inactive versions
+    unattempted: Of these, versions with no recorded attempts
+    unknown_attempts: Attempts with unknown outcomes
+    missing_attempts: Missing attempts cannot rule out a send.
     live: Check the sender and get authorization before any test or live send. Leave the UTC time blank for a trial. A saved sender alone cannot confirm delivery.
-    scheduled: Approved broadcasts waiting to start in this workspace
+    scheduled: Approved email broadcasts waiting to start in this workspace
     request: "Request #%{id}"
     older: Older requests
     latest: Latest requests
@@ -85,9 +96,20 @@ zh-CN:
     restore_reports: 核对广播投递
     restore_steps: 核对序列邮件
     hold: 停发期间仍能保存排期。恢复投递后，到期的广播可能开始执行。试用时请留空排期，并与实例运营者核对后台任务和已有排期。
-    empty: 本工作区暂无已审批且等待执行的广播。
+    empty: 本工作区暂无已审批且等待执行的邮件广播。
+    channel_check: 核对其他通道
+    current_channels: 本工作区的其他通道
+    channel_explanation: 以下为你目前能查看的记录。失效的版本仍可能有未知结果。请保持停发，逐项对照备份和服务商记录，切勿重发。
+    channel_incomplete: 部分数量不明，请与实例运营者核对原始记录。
+    approved_scheduled: 已批准且已排期的版本
+    sending: 已批准且处理中的版本
+    unknown_deliveries: 结果未知的投递
+    registrations: 有排期记录的版本（含失效版本）
+    unattempted: 其中暂无尝试记录的版本
+    unknown_attempts: 结果未知的尝试
+    missing_attempts: 缺少尝试记录无法证明没有外发。
     live: 测试和正式发送前都要核对发件人并取得授权。试用时请留空 UTC 排期。已保存发件人不代表投递成功。
-    scheduled: 本工作区已审批、等待执行的广播
+    scheduled: 本工作区已审批、等待执行的邮件广播
     request: "审批单 #%{id}"
     older: 查看更早的审批单
     latest: 返回最新审批单

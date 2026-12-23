@@ -99,6 +99,8 @@
 #restore-checks a:focus-visible, .workspace-guide section:focus-visible, #restore-grants:focus-visible { outline: 3px solid #17598a; outline-offset: 3px; }
 .workspace-guide ul li { padding: .4rem 0; border-bottom: 1px solid #d5dcd6; }
 .workspace-guide time { font-variant-numeric: tabular-nums; }
+#channel-recovery dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding-block: .35rem; border-bottom: 1px solid #d5dcd6; }
+#channel-recovery dd { font-variant-numeric: tabular-nums; font-weight: 650; }
 .workspace-guide ol { list-style: decimal; padding-inline-start: 1.35rem; }
 .workspace-guide ol li { padding: .5rem 0 .5rem .4rem; }
 .workspace-guide ol li::marker, .workspace-guide ol a { font-weight: 650; }

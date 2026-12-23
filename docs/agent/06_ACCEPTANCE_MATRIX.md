@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S0/S3 · FR-07, FR-08, FR-10 · current channel records | [Check other channels while dispatch is paused](../../RE_ENTRY.md#check-other-channels-while-dispatch-is-paused). Restrict counts and links to this workspace. | WORK-20261223-22 · 57 tests, 1,342 assertions, seed 61273. Guide browser and log check for 16 synthetic values. No external providers. |
 | S1/S3 · FR-04, FR-06, FR-10 · schedule confirmation | [Check both audience modes and elapsed times](../../RE_ENTRY.md#schedule-an-approved-contact-broadcast). Reserve an elapsed registration for the web review. | WORK-20261223-21 · 186 tests, 3,385 assertions, seed 61272. First broadcast, approval and marketing browsers. Log check for 86 synthetic values in five categories. |
 | S1/S3 · FR-06, FR-10 · approval comparison | [Compare an email approval](../../RE_ENTRY.md#compare-an-email-approval). Identify a same-size audience replacement and saved setting changes. Page through frozen recipients. | WORK-20261223-20 · 62 tests, 1,079 assertions, seed 61271. Three browser flows and log check for seven synthetic values. No external mail. |
 | S1/S3 · FR-04, FR-06, FR-10 · broadcast preview | [Prioritize eligible recipients and identify the affected contact](../../RE_ENTRY.md#preview-an-eligible-reader). Keep examples separate and the agent response generic. | WORK-20261223-19 · 178 tests, 3,211 assertions, seed 61269. Two browser flows and log checks for 73 synthetic values in five categories. No real test mail. |

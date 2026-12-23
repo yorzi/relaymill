@@ -27,6 +27,7 @@ class WorkspaceGuidesController < ApplicationController
     end
 
     language = params[:locale].in?(%w[en zh-CN]) ? params[:locale] : current_user.locale
+    @channels = RelayMill::Channels::Campaigns.recovery_reviews(current_membership, language) if @paused
     I18n.with_locale(language) { render :show }
   end
 

@@ -26,6 +26,9 @@
       <p><%= t("guide.restore_hold") %></p>
       <nav id="restore-checks" aria-label="<%= t("guide.restore_checks") %>" data-turbo="false">
         <%= link_to t("guide.restore_access"), workspace_mcp_tokens_path(@workspace, anchor: "restore-grants") %>
+        <% if @channels && (@channels.incomplete || @channels.items.any?) %>
+          <%= link_to t("guide.channel_check"), "#channel-recovery" %>
+        <% end %>
         <% if show_reports %>
           <%= link_to t("guide.restore_reports"), "#started-broadcasts" %>
         <% end %>
@@ -54,6 +57,9 @@
       <p><strong><%= t("guide.empty") %></strong></p>
     <% end %>
   </section>
+  <% if @channels && (@channels.incomplete || @channels.items.any?) %>
+    <%= render "channel_recovery", summary: @channels %>
+  <% end %>
   <%= render "outstanding" if show_reports %>
   <%= render "sequence_deliveries" if show_steps %>
   <section>

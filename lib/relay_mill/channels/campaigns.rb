@@ -38,6 +38,48 @@ module RelayMill
         Summary.new(items, incomplete)
       end
 
+      # Statuses are read from this workspace, never inferred from whether a
+      # provider is installed. A channel may omit a restricted queue. An older
+      # scheduler without a reader must leave an explicit verification gap.
+      Recovery = Data.define(:key, :label, :path, :scheduled, :sending, :unknown, :unattempted) do
+        def valid_for?(workspace_id)
+          counts = [ scheduled, unknown ]
+          return false unless sending.nil? ^ unattempted.nil?
+
+          counts << (sending || unattempted)
+          counts.all? { |n| n.is_a?(Integer) && n >= 0 } &&
+            (unattempted.nil? || unattempted <= scheduled) &&
+            key.is_a?(String) && key.match?(/\A[a-z][a-z0-9_-]*\z/) &&
+            label.is_a?(String) && label.present? &&
+            (path.nil? || (path.is_a?(String) &&
+              path.match?(%r{\A(?:/[a-zA-Z0-9_-]+)?/workspaces/#{workspace_id}/[a-zA-Z0-9_-]+\z})))
+        end
+      end
+
+      def self.recovery_reviews(membership, locale)
+        incomplete = false
+        seen = Set.new
+        items = Registry.implementations.uniq.filter_map do |channel|
+          unless channel.respond_to?(:recovery_review)
+            incomplete = true if channel.respond_to?(:dispatch_campaigns_due) || channel.respond_to?(:pending_reviews)
+            next
+          end
+
+          item = channel.recovery_review(membership, locale)
+          next if item.nil?
+          unless item.is_a?(Recovery) && item.valid_for?(membership.workspace_id) && seen.add?(item.key)
+            incomplete = true
+            next
+          end
+          item
+        rescue StandardError
+          incomplete = true
+          Rails.logger.warn("Channel recovery counts unavailable")
+          nil
+        end
+        Summary.new(items, incomplete)
+      end
+
       def self.links(membership, locale)
         return [] unless membership
 

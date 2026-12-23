@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261223-22 — Separate current channel records from the email schedule summary
+
+[Read the paused guide](../../RE_ENTRY.md#check-other-channels-while-dispatch-is-paused). Show visible workspace counts and mark incomplete information. Verified 57 tests with 1,342 assertions, the guide browser and the synthetic log check.
+
 ### WORK-20261223-21 — Confirm the approved time and audience for every web schedule
 
 [Confirm both audience modes](../../RE_ENTRY.md#schedule-an-approved-contact-broadcast) within five minutes. Show UTC and local time and recheck if the approved time has arrived. The [agent](ASSISTED_DRAFTS.md#check-scheduling-in-the-isolated-mcp-candidate) refers new elapsed registrations to a human. Verified 186 tests, 3,385 assertions, three browser flows including Shanghai time, and the synthetic log check.

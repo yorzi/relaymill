@@ -141,6 +141,109 @@ class ChannelCampaignsTest < ActionDispatch::IntegrationTest
     ENV["RELAYMILL_RESTORE_REVIEW"] = review
   end
 
+  test "a paused guide separates recorded history from current email schedules and visible lists" do
+    pause = ENV["RELAYMILL_PAUSE_DISPATCH"]
+    review = ENV["RELAYMILL_RESTORE_REVIEW"]
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = "0"
+    ENV["RELAYMILL_RESTORE_REVIEW"] = "0"
+    user = User.create!(email_address: "reader@example.test", password: SecureRandom.hex(16))
+    workspace = Workspace.create!(name: "Current")
+    other = Workspace.create!(name: "Elsewhere")
+    member = workspace.memberships.create!(role: "editor", user:)
+    other.memberships.create!(role: "viewer", user:)
+    get new_session_path
+    post session_path, params: { email_address: user.email_address, password: user.password, authenticity_token: csrf }
+    path = workspace_guide_path(workspace)
+    stub_const(RelayMill::Channels, :Registry, RelayMill::ExtensionRegistry.new) do
+      calls = []
+      register(:alpha, :recovery_review) do |membership, locale|
+        calls << [ membership.id, locale ]
+        next unless membership.role == "editor"
+        Campaigns::Recovery.new("alpha", "Reports", "/ext/workspaces/#{membership.workspace_id}/reports", 1, 0, 3, nil)
+      end
+      register(:beta, :recovery_review) do |membership, locale|
+        Campaigns::Recovery.new("beta", "History", nil, 4, nil, 2, 1) if membership.approver?
+      end
+      get path
+      assert_response :success
+      assert_select "#channel-recovery", count: 0
+      assert_empty calls
+
+      ENV["RELAYMILL_PAUSE_DISPATCH"] = "1"
+      assert_no_difference %w[Delivery.count BroadcastApproval.count SolidQueue::Job.count] do
+        get path
+        assert_equal [ [ member.id, "en" ] ], calls
+        assert_select "#scheduled-broadcasts strong", text: /no approved email broadcasts/
+        assert_select "#channel-recovery" do
+          assert_select "a[href=?]", "/ext/workspaces/#{workspace.id}/reports"
+          assert_select "[data-channel=alpha] dd", count: 3
+          assert_select "[data-metric=sending]", text: "0"
+          assert_select "[data-metric=unknown]", text: "3"
+          assert_select "[data-channel=beta], form, input, button, [role=alert]", count: 0
+        end
+
+        member.update!(approver: true)
+        ENV["RELAYMILL_PAUSE_DISPATCH"] = "0"
+        ENV["RELAYMILL_RESTORE_REVIEW"] = "1"
+        get path, params: { locale: "zh-CN" }
+        assert_equal [ member.id, "zh-CN" ], calls.last
+        assert_select '#restore-checks a[href="#channel-recovery"]'
+        assert_select "#channel-recovery h2", text: /其他通道/
+        assert_select "[data-channel=beta]" do
+          assert_select "a", count: 0
+          assert_select "[data-metric=unattempted]", text: "1"
+          assert_select "[data-metric=scheduled]", text: "4"
+          assert_select "[data-metric=unknown]", text: "2"
+        end
+        assert_equal "en", user.reload.locale
+        post select_workspace_path(other), params: { authenticity_token: csrf }
+        get workspace_guide_path(other)
+        assert_response :success
+        assert_select "#channel-recovery", count: 0
+        before_switch = calls.dup
+        get path
+        assert_response :success
+        assert_select "form[action=?]", workspace_switch_path
+        assert_select "#channel-recovery, [data-channel]", count: 0
+        assert_equal before_switch, calls
+        member.destroy!
+        get path
+        assert_response :not_found
+        assert_equal before_switch, calls
+      end
+    end
+  ensure
+    ENV["RELAYMILL_PAUSE_DISPATCH"] = pause
+    ENV["RELAYMILL_RESTORE_REVIEW"] = review
+  end
+
+  test "old schedulers and missing counts require a manual check without publishing bad links or partial rows" do
+    member = Struct.new(:workspace_id).new(8)
+    stub_const(RelayMill::Channels, :Registry, RelayMill::ExtensionRegistry.new) do
+      register(:preview, :campaign_link) { nil }
+      assert_not Campaigns.recovery_reviews(member, "en").incomplete
+      register(:older, :dispatch_campaigns_due) { raise "cannot call a scheduler" }
+      assert Campaigns.recovery_reviews(member, "en").incomplete
+    end
+    bad = [
+      -> { raise "hidden" },
+      -> { Campaigns::Recovery.new("off", "Off", "//example.test", 0, 1, 1, nil) },
+      -> { Campaigns::Recovery.new("other", "Other", "/workspaces/9/items", 0, 1, 1, nil) },
+      -> { Campaigns::Recovery.new("more", "More", nil, 1, nil, 1, 2) },
+      -> { Campaigns::Recovery.new("minus", "Minus", nil, 1, -1, 0, nil) },
+      -> { Campaigns::Recovery.new("missing", "Missing", nil, 1, nil, nil, 1) },
+      -> { Campaigns::Recovery.new("both", "Both", nil, 1, 1, 1, 1) }
+    ]
+    bad.each do |row|
+      stub_const(RelayMill::Channels, :Registry, RelayMill::ExtensionRegistry.new) do
+        register(:broken, :recovery_review) { |*, **| row.call }
+        summary = Campaigns.recovery_reviews(member, "en")
+        assert summary.incomplete
+        assert_empty summary.items
+      end
+    end
+  end
+
   private
 
   def register(name, method, &block)

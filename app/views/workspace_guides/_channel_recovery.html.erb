@@ -1,0 +1,24 @@
+<section id="channel-recovery" tabindex="-1" aria-labelledby="channel-heading">
+  <h2 id="channel-heading"><%= t("guide.current_channels") %></h2>
+  <p><%= t("guide.channel_explanation") %></p>
+  <% if summary.incomplete %>
+    <p class="guide-warning" role="alert"><%= t("guide.channel_incomplete") %></p>
+  <% end %>
+  <% summary.items.each do |channel| %>
+    <div data-channel="<%= channel.key %>">
+      <h3><%= channel.path ? link_to(channel.label, channel.path, data: { turbo_prefetch: false }) : channel.label %></h3>
+      <dl>
+        <% if channel.sending %>
+          <div><dt><%= t("guide.approved_scheduled") %></dt><dd data-metric="scheduled"><%= channel.scheduled %></dd></div>
+          <div><dt><%= t("guide.sending") %></dt><dd data-metric="sending"><%= channel.sending %></dd></div>
+          <div><dt><%= t("guide.unknown_deliveries") %></dt><dd data-metric="unknown"><%= channel.unknown %></dd></div>
+        <% else %>
+          <div><dt><%= t("guide.registrations") %></dt><dd data-metric="scheduled"><%= channel.scheduled %></dd></div>
+          <div><dt><%= t("guide.unattempted") %></dt><dd data-metric="unattempted"><%= channel.unattempted %></dd></div>
+          <div><dt><%= t("guide.unknown_attempts") %></dt><dd data-metric="unknown"><%= channel.unknown %></dd></div>
+        <% end %>
+      </dl>
+      <% if channel.unattempted %><p><%= t("guide.missing_attempts") %></p><% end %>
+    </div>
+  <% end %>
+</section>

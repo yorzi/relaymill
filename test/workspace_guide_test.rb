@@ -278,7 +278,7 @@ class WorkspaceGuideTest < ActionDispatch::IntegrationTest
     get @guide
     assert_select "#restore-checks a", count: 1
     assert_select "#restore-checks a[href=?]", "#{tokens}#restore-grants"
-    assert_select "#scheduled-broadcasts strong", text: /no approved broadcasts/
+    assert_select "#scheduled-broadcasts strong", text: /no approved email broadcasts/
     request = HeldBroadcasts.seed(@workspace, @user).sole
     waiting = scheduled(@workspace)
     assert_no_difference [ "Delivery.count", "DeliveryAttempt.count", "SolidQueue::Job.count", "McpToken.count" ] do
@@ -333,7 +333,7 @@ class WorkspaceGuideTest < ActionDispatch::IntegrationTest
       get @guide
       assert_response :success
       assert_equal "no-store", response.headers["Cache-Control"]
-      assert_select "#scheduled-broadcasts strong", text: /no approved broadcasts/
+      assert_select "#scheduled-broadcasts strong", text: /no approved email broadcasts/
       assert_select "#started-broadcasts li", count: 1
       assert_select "#started-broadcasts a[href=?]", "#{path(request)}?results=awaiting_submission#delivery-report", text: /1 awaiting submission/
       assert_select "#started-broadcasts a[href=?]", "#{path(request)}?results=unconfirmed#delivery-report", text: /2 unconfirmed/
