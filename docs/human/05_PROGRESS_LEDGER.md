@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261223-16 — Hold a switch on outstanding invitations or different staff evidence
+
+[Compare stopped copies](UPGRADE_DRILL.md#check-invitations-and-staff-withdrawals-on-stopped-copies) before granting access or resuming delivery. Checked unrevoked codes, different local withdrawal IDs, changed staff attribution and missing migrated tables. All 33 comparison tests passed with 1,062 assertions. No snapshot changes or live switch.
+
 ### WORK-20261223-15 — Record a reader's email opt-out with the staff source
 
 [Review one topic or all marketing email](../../RE_ENTRY.md#record-an-email-opt-out-received-by-staff) for the selected contact. Capture the source and staff ID in the withdrawal transaction. Verified 167 tests, then 91 overlapping checks with cancellation and rollback cases. The Chinese keyboard exercise verified two email addresses without affecting the other channel. Tested primary migration reversal and reapplication on an empty table.

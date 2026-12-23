@@ -15,6 +15,22 @@ All four probes validate the database paths, SQLite integrity, foreign keys, mig
 
 The candidate also creates and destroys one extra synthetic contact after the seed snapshot. Both candidate boots must see the deletion evidence and only the two original contacts. The historical code lacks the deletion table. That additional contact never existed in its snapshot, so this test does not demonstrate replay of an earlier contact deletion on an old build.
 
+## Check invitations and staff withdrawals on stopped copies
+
+Use two independent [stopped primary snapshots](#compare-access-metadata-before-switching-copies). With dispatch held, compare each direction separately. The second argument identifies the copy being evaluated for use.
+
+```sh
+bundle exec bin/compare-mcp-access --restore-review "$SOURCE_PRIMARY" "$REVIEW_PRIMARY"
+bundle exec bin/compare-mcp-access --delivery-review --include-suppressions --compare-scopes "$SOURCE_PRIMARY" "$REVIEW_PRIMARY"
+bundle exec ruby test/mcp_access_comparison_test.rb --seed 61264
+```
+
+Both review modes hold the switch if the proposed copy has **any** unused, unrevoked invitation. This includes expired codes. Expect `review_invitations present=N` only when the count is positive. The source may still contain pending invitations. Retain a fresh review copy with the old codes invalidated. Do not edit either snapshot to force a match.
+
+The delivery check with `--include-suppressions` also reports differences in `manual_email_opt_outs` even without `--compare-scopes`. The key is workspace, contact, channel and topic. The comparison uses staff account ID, source category and original creation time. Reassigning local withdrawal IDs alone leaves attribution unchanged. The independent comparison of raw withdrawal rows can still report different IDs. Keep dispatch paused on any discrepancy. Verify account identity and history independently. A shared numeric ID alone does not identify the same person on unrelated databases.
+
+These additional lines are absent at zero. Older stores without the corresponding migration are readable. A table missing after its migration, ambiguous evidence or an unreadable reference stops the check without partial results. Expect exit 1 for reported differences and exit 2 for an invalid comparison. The command never issues invitations, changes permissions or merges withdrawals.
+
 ## Check the open job index
 
 Queue migration `20261217010000` adds a non-unique index for unfinished jobs with a concurrency key. It supports looking up several keys for the same job class. It does not grant a lock or decide whether to retry. Building it takes disk space and can delay writers. Check capacity and stop workers and schedulers before preparing a disposable copy.

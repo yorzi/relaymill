@@ -152,6 +152,112 @@ class McpAccessComparisonTest < Minitest::Test
     assert_includes review(1), "scheduled_broadcasts source_only=1 review_only=0 changed=0 source_total=1 review_total=0"
   end
 
+  def test_review_invitations_hold_both_review_modes_only_on_the_restored_copy
+    prepare_deliveries
+    baseline = [ review(0), delivery_review(0) ]
+    edit(@source, <<~SQL)
+      CREATE TABLE workspace_invitations (id INTEGER PRIMARY KEY, used_at, revoked_at, expires_at);
+      INSERT INTO workspace_invitations VALUES (1, NULL, NULL, '2000-01-01'),
+        (2, NULL, NULL, '2099-01-01'), (3, 'private-marker', NULL, NULL), (4, NULL, 'private-marker', NULL);
+    SQL
+    assert_equal baseline, [ review(0), delivery_review(0) ]
+    FileUtils.copy_file(@source, @review)
+    compare(0)
+    [ review(1), delivery_review(1) ].each { |report| assert_includes report, "review_invitations present=2" }
+    edit(@review, "UPDATE workspace_invitations SET revoked_at = 'private-marker' WHERE used_at IS NULL")
+    assert_equal baseline, [ review(0), delivery_review(0) ]
+  end
+
+  def test_review_invitations_reject_a_missing_migrated_table_or_an_incomplete_schema
+    prepare_review
+    edit(@review, <<~SQL)
+      CREATE TABLE schema_migrations (version TEXT);
+      INSERT INTO schema_migrations VALUES ('20261223000100');
+    SQL
+    review(2)
+    edit(@review, "CREATE TABLE workspace_invitations (used_at)")
+    review(2)
+    compare(0)
+  end
+
+  def test_manual_email_opt_outs_compare_legacy_and_new_stores_in_both_directions
+    prepare_deliveries
+    prepare_suppressions
+    baseline = suppression_review(0)
+    add_manual_table(@source)
+    assert_equal baseline, suppression_review(0)
+    edit(@source, "INSERT INTO manual_email_opt_outs VALUES (1, 1, 1, 'phone', 'original', 'original')")
+    delivery_review(0)
+    assert_includes suppression_review(1), "manual_email_opt_outs source_only=1 review_only=0 changed=0"
+    assert_includes scope_review(1, @review, @source), "manual_email_opt_outs source_only=0 review_only=1 changed=0"
+    FileUtils.copy_file(@source, @review)
+    edit(@review, "UPDATE manual_email_opt_outs SET id = 42, updated_at = 'replayed'")
+    assert_equal baseline, suppression_review(0)
+    edit(@review, <<~SQL)
+      PRAGMA foreign_keys=OFF;
+      UPDATE contact_topic_opt_outs SET id = 9;
+      UPDATE manual_email_opt_outs SET contact_topic_opt_out_id = 9;
+    SQL
+    result = scope_review(1)
+    assert_includes result, "contact_topic_opt_outs source_only=1 review_only=1 changed=0"
+    assert_includes result, "contact_withdrawal_scopes source_only=0 review_only=0"
+    refute_includes result, "manual_email_opt_outs"
+  end
+
+  def test_manual_email_opt_outs_detect_changed_actor_source_and_original_time_even_without_scope_details
+    prepare_consents
+    add_manual_table(@source)
+    edit(@source, <<~SQL)
+      INSERT INTO users VALUES (2, 'private-marker');
+      INSERT INTO manual_email_opt_outs VALUES (1, 1, 1, 'in_person', 'original', 'original');
+    SQL
+    [ "recorded_by_id = 2", "source = 'support'", "created_at = 'private-marker'" ].each do |change|
+      FileUtils.copy_file(@source, @review)
+      edit(@review, "UPDATE manual_email_opt_outs SET #{change}")
+      [ suppression_review(1), consent_review(1) ].each do |result|
+        assert_includes result, "manual_email_opt_outs source_only=0 review_only=0 changed=1"
+        refute_includes result, "in_person"
+      end
+    end
+  end
+
+  def test_manual_email_opt_outs_follow_the_original_topic_and_contact_not_local_row_numbers
+    prepare_deliveries
+    prepare_suppressions
+    add_manual_table(@source)
+    edit(@source, <<~SQL)
+      INSERT INTO contacts VALUES (2);
+      INSERT INTO contact_topic_opt_outs VALUES (2, 1, 1, 'email', '*', 'a', 'b'),
+        (3, 1, 2, 'email', 'private-marker-topic', 'a', 'b');
+      INSERT INTO manual_email_opt_outs VALUES (1, 1, 1, 'email', 'original', 'original');
+    SQL
+    FileUtils.copy_file(@source, @review)
+    [ 2, 3 ].each do |other|
+      edit(@review, "UPDATE manual_email_opt_outs SET contact_topic_opt_out_id = #{other}")
+      assert_includes scope_review(1), "manual_email_opt_outs source_only=1 review_only=1 changed=0"
+    end
+  end
+
+  def test_manual_email_opt_outs_refuse_damaged_or_ambiguous_evidence_without_partial_output
+    prepare_deliveries
+    prepare_suppressions
+    add_manual_table(@source)
+    edit(@source, "INSERT INTO manual_email_opt_outs VALUES (1, 1, 1, 'email', 'a', 'b')")
+    [
+      "UPDATE manual_email_opt_outs SET recorded_by_id = 7",
+      "UPDATE manual_email_opt_outs SET contact_topic_opt_out_id = 9",
+      "UPDATE manual_email_opt_outs SET source = 'private-marker'",
+      "UPDATE contact_topic_opt_outs SET channel_type = 'sms'",
+      "INSERT INTO manual_email_opt_outs VALUES (2, 1, 1, 'phone', 'a', 'b')",
+      "DROP TABLE manual_email_opt_outs; CREATE TABLE manual_email_opt_outs (id INTEGER)",
+      "DROP TABLE manual_email_opt_outs; CREATE TABLE schema_migrations (version TEXT); INSERT INTO schema_migrations VALUES ('20261223000200')"
+    ].each do |change|
+      FileUtils.copy_file(@source, @review)
+      edit(@review, "PRAGMA foreign_keys=OFF; #{change}")
+      suppression_review(2)
+    end
+  end
+
   def test_restore_review_refuses_missing_tables_and_orphan_schedules_without_partial_counts
     review(2)
     prepare_review
@@ -530,6 +636,14 @@ class McpAccessComparisonTest < Minitest::Test
 
   def suppression_review(status)
     compare(status, "--delivery-review", "--include-suppressions", @source, @review)
+  end
+
+  def add_manual_table(path)
+    edit(path, <<~SQL)
+      CREATE TABLE manual_email_opt_outs (id INTEGER PRIMARY KEY,
+        contact_topic_opt_out_id INTEGER REFERENCES contact_topic_opt_outs(id),
+        recorded_by_id INTEGER REFERENCES users(id), source, created_at, updated_at);
+    SQL
   end
 
   def prepare_suppressions

@@ -52,6 +52,19 @@ class McpAccessComparison
     contact_topic_opt_outs: :contact_withdrawal_scopes
   }.freeze
 
+  # A replay can give the withdrawal and its evidence different local ids.
+  # Compare attribution on the original contact scope. A broken reference,
+  # unsupported source or non-email withdrawal must not vanish in a join.
+  MANUAL_OPT_OUTS = <<~SQL.freeze
+    SELECT w.workspace_id, w.contact_id, w.channel_type, w.topic,
+           actor.id, CASE WHEN m.source IN ('email', 'phone', 'in_person', 'support') THEN m.source END,
+           m.created_at
+    FROM manual_email_opt_outs m
+    LEFT JOIN contact_topic_opt_outs w ON w.id = m.contact_topic_opt_out_id AND w.channel_type = 'email'
+    LEFT JOIN users actor ON actor.id = m.recorded_by_id
+    ORDER BY w.workspace_id, w.contact_id, w.channel_type, w.topic
+  SQL
+
   # A changed subscription, replacement address or revoked tracking grant
   # may leave no withdrawal or attempt. Do not read addresses or source text.
   CONSENT_COLUMNS = {
@@ -83,6 +96,7 @@ class McpAccessComparison
 
   def initialize(source, review, mode:, explain_updates:, include_suppressions:, include_consents:, compare_scopes:)
     @compare_scopes = compare_scopes
+    @include_suppressions = include_suppressions
     @delivery_review = mode == "--delivery-review"
     @explain_updates = @delivery_review && explain_updates
     @history = include_suppressions ? DELIVERY_COLUMNS.merge(SUPPRESSION_COLUMNS) : DELIVERY_COLUMNS
@@ -121,9 +135,19 @@ class McpAccessComparison
         end
         if @restore_review
           rows[:review_sessions] = { present: review.get_first_value("SELECT COUNT(*) FROM sessions") }
+          if optional_table?(review, "workspace_invitations", "20261223000100")
+            count = review.get_first_value("SELECT COUNT(*) FROM workspace_invitations WHERE used_at IS NULL AND revoked_at IS NULL")
+            rows[:review_invitations] = { present: count } if count.positive?
+          end
           rows[:scheduled_broadcasts] = compare_rows(source, review, SCHEDULES, schedules: true)
         end
         if @delivery_review
+          if @include_suppressions
+            counts = manual_rows(source) do |left|
+              manual_rows(review) { |right| differences(left, right, schedules: false) }
+            end
+            rows[:manual_email_opt_outs] = counts if counts.values.any?(&:positive?)
+          end
           rows.merge!(updates)
           if @compare_scopes
             SCOPE_KEYS.each do |table, keys|
@@ -158,7 +182,7 @@ class McpAccessComparison
     flags = SQLite3::Constants::Open::READONLY | SQLite3::Constants::Open::URI
     SQLite3::Database.open("file:#{escaped}?mode=ro&immutable=1", flags: flags) do |db|
       db.execute("PRAGMA trusted_schema=OFF")
-      db.execute("PRAGMA temp_store=MEMORY") if @compare_scopes
+      db.execute("PRAGMA temp_store=MEMORY") if @include_suppressions
       db.execute("PRAGMA query_only=ON")
       tables = db.execute("SELECT name FROM sqlite_schema WHERE type = 'table'").flatten
       required = %w[users instance_bootstraps] + COLUMNS.keys.map(&:to_s)
@@ -172,6 +196,30 @@ class McpAccessComparison
       end
 
       yield db
+    end
+  end
+
+  # Legacy snapshots predate these tables. A recorded migration with its
+  # table missing is a damaged snapshot, not evidence of an empty set.
+  def optional_table?(db, name, version)
+    type = db.get_first_value("SELECT type FROM sqlite_schema WHERE name = ? COLLATE NOCASE", [ name ])
+    return true if type == "table"
+    raise Invalid if type
+    if db.get_first_value("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'schema_migrations'")
+      raise Invalid if db.get_first_value("SELECT 1 FROM schema_migrations WHERE version = ?", [ version ])
+    end
+
+    false
+  end
+
+  def manual_rows(db)
+    keys = SCOPE_KEYS.fetch(:contact_topic_opt_outs)
+    return yield ScopeRows.new(nil, keys) unless optional_table?(db, "manual_email_opt_outs", "20261223000200")
+
+    raise Invalid if db.get_first_row("PRAGMA foreign_key_check(manual_email_opt_outs)")
+
+    db.prepare(MANUAL_OPT_OUTS) do |statement|
+      yield ScopeRows.new(statement.execute, keys, %w[recorded_by_id source created_at])
     end
   end
 
@@ -205,17 +253,18 @@ class McpAccessComparison
   # Adapt the sorted scope stream to the same [key, ...] layout as the
   # ID comparison. Refuse ambiguous targets before printing any counts.
   class ScopeRows
-    def initialize(rows, keys)
+    def initialize(rows, keys, extra = [])
       @rows = rows
       @keys = keys
+      @fields = keys + extra
     end
 
     def next
-      row = @rows.next
+      row = @rows&.next
       return unless row
 
       row.each_with_index do |value, i|
-        if %w[workspace_id contact_id].include?(@keys[i])
+        if %w[workspace_id contact_id recorded_by_id].include?(@fields[i])
           raise Invalid unless value.is_a?(Integer)
         else
           raise Invalid unless value.is_a?(String) && !value.empty? && value.valid_encoding?
