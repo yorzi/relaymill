@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261224-10 — Keep status and stop available with incomplete startup settings
+
+[Check both maintenance commands](LOCAL_PREVIEW.md#inspect-or-stop-a-preview-with-incomplete-startup-settings). Both retain the local engine and project checks. Verified eight installer groups, 22 host checks and offline Compose parsing. No live services changed.
+
 ### WORK-20261224-09 — Recheck Compose project ownership during local setup
 
 [Verify the original directory before continuing](LOCAL_PREVIEW.md#check-the-project-directory-during-reinstall). The installer checks again before changing a running preview, preparing stores, starting services and bootstrapping. Seven simulated installer groups and 22 host checks passed.

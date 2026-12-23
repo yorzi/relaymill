@@ -94,6 +94,14 @@ Run `bin/rails test test/workspace_guide_test.rb`. Verify both states in Chinese
 
 For a replayed review check the English sign-in page and the Chinese workspace at 320, 360, 390, 768 and 1280 CSS pixels. At the default text size, keep the checkpoint label together and the complete UTC time together. The time should move to the next line when the pair is too wide. Check that the page has no horizontal overflow and that the timestamp's `datetime` still matches the selected receipt. Check again after stopping and reopening the copy.
 
+## Inspect or stop a preview with incomplete startup settings
+
+Use `./install.sh --status` in the original directory to see the running project and its actual port. Use `./install.sh --stop` there to stop it and retain the data. Both commands still need a readable Compose file, local Docker and matching project ownership. They can run if the selected port is invalid, the packaged image list is damaged or the build files are missing. Compose parses the file with default image names and port 8443 for these commands. Neither command publishes that port, pulls images or starts services.
+
+Before restarting, restore the original port setting and image list or source files. Repeat `./install.sh --check`. Both preflight and startup continue to reject invalid settings.
+
+WORK-20261224-10 · Cloud Linux amd64. With an empty port the previous script could not report status. In `test/preview-check.sh` the updated script accepted only status and stop for both damaged and missing inputs. Foreign directories, failed ownership lookups and remote engines remained blocked. Eight groups passed under the system shell and with the driver in Bash POSIX mode. All 22 host checks passed. Command doubles handled inspection and stop. Compose 2.40.3 parsed both configurations offline and passed `test/preview-dispatch.sh` without starting containers.
+
 ## Check the project directory during reinstall
 
 Run only one installer at a time per Docker engine. The install lock belongs to the current directory. After a slow mount, store check or database preparation the installer checks which directory owns the Compose project again. If the owner changes or Docker cannot report it, stop and inspect the original checkout before retrying. Do not remove keys, volumes or the other checkout. The checks cannot lock the engine between commands.

@@ -99,11 +99,33 @@ verify_stores() {
   compose run --rm --no-deps --pull never -T web bundle exec ruby lib/relay_mill/preview_stores.rb ||
     fail 'Preview store check failed. Keep the original instance and keys.'
 }
+check_local_project() {
+  command -v docker >/dev/null || fail 'Install Docker with Compose before running the local preview.'
+  # The Docker CLI gives an explicit context precedence over DOCKER_HOST.
+  endpoint=${DOCKER_HOST:-}
+  if [ -n "${DOCKER_CONTEXT:-}" ] || [ -z "$endpoint" ]; then
+    endpoint=$(docker context inspect --format '{{.Endpoints.docker.Host}}') || fail 'Cannot inspect the active Docker context.'
+  fi
+  case "$endpoint" in
+    unix://*) ;;
+    *) fail 'Select a local Docker engine for this trial.' ;;
+  esac
+  check_project_owner
+}
 usage() { fail 'Usage: ./install.sh [--check|--local|--status|--stop]'; }
 [ "$#" -le 1 ] || usage
 mode=--local
 if [ "$#" -eq 1 ]; then mode=$1; fi
 case "$mode" in --check|--local|--status|--stop) ;; *) usage ;; esac
+case "$mode" in
+  --status|--stop)
+    # Compose still parses the file for ps and down. Use its image
+    # defaults and a valid port without requiring inputs for a new start.
+    export RELAYMILL_LOCAL_PORT=8443 RELAYMILL_LOCAL_WEB_IMAGE= RELAYMILL_LOCAL_PROXY_IMAGE=
+    check_local_project
+    if [ "$mode" = --status ]; then compose ps; else compose down; fi
+    exit ;;
+esac
 # Keep the published address fixed in Compose. Explicitly export the default
 # so a project's .env cannot change the port behind the health check.
 export RELAYMILL_LOCAL_PORT="${RELAYMILL_LOCAL_PORT-8443}"
@@ -130,21 +152,7 @@ else
   # A Compose .env file cannot choose the installer mode.
   export RELAYMILL_LOCAL_WEB_IMAGE=relaymill-rehearsal:local RELAYMILL_LOCAL_PROXY_IMAGE=caddy:2-alpine
 fi
-command -v docker >/dev/null || fail 'Install Docker with Compose before running the local preview.'
-# The Docker CLI gives an explicit context precedence over DOCKER_HOST.
-endpoint=${DOCKER_HOST:-}
-if [ -n "${DOCKER_CONTEXT:-}" ] || [ -z "$endpoint" ]; then
-  endpoint=$(docker context inspect --format '{{.Endpoints.docker.Host}}') || fail 'Cannot inspect the active Docker context.'
-fi
-case "$endpoint" in
-  unix://*) ;;
-  *) fail 'Select a local Docker engine for this trial.' ;;
-esac
-check_project_owner
-case "$mode" in
-  --stop) compose down; exit ;;
-  --status) compose ps; exit ;;
-esac
+check_local_project
 check_running_port
 start=$(date +%s)
 engine=$(docker version --format '{{.Server.Version}} {{.Server.Os}}/{{.Server.Arch}}') || fail 'Cannot read the Docker engine version.'

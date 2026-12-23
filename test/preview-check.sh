@@ -189,7 +189,13 @@ case "$*" in
         esac ;;
       *) touch unexpected; exit 1 ;;
     esac ;;
-  *' down') echo down >>actions ;;
+  'compose --project-name relaymill-local --file compose.yaml ps'|\
+  'compose --project-name relaymill-local --file compose.yaml down')
+    if [ "${PHASE:-}" = maintenance ]; then
+      test "$RELAYMILL_LOCAL_PORT" = 8443 && test -z "$RELAYMILL_LOCAL_WEB_IMAGE" &&
+        test -z "$RELAYMILL_LOCAL_PROXY_IMAGE" || { touch unexpected; exit 1; }
+    fi
+    echo "$6" >>actions ;;
   *' web bin/rails db:prepare')
     echo prepare >>actions
     if [ "$PHASE" = after-prepare ]; then touch changed; fi
@@ -304,6 +310,38 @@ test ! -e "$root/.installing"
 unlink changed
 : >actions
 echo 'PASS changed project ownership after mount, verification or preparation, failed lookups and a same-directory alias'
+# Inspect and stop the running project even when the next start needs repair.
+(
+  export PHASE=maintenance TEST_OWNER="$PWD/alias" RELAYMILL_LOCAL_PORT=''
+  export RELAYMILL_LOCAL_WEB_IMAGE='invalid name' RELAYMILL_LOCAL_PROXY_IMAGE='invalid name'
+  mv Dockerfile Dockerfile.saved
+  mv deploy/local/images images.saved
+  for state in missing broken; do
+    if [ "$state" = broken ]; then printf '%s\n' invalid >deploy/local/images; fi
+    for mode in --status --stop; do
+      ( TEST_OWNER="$PWD/another" refuses 'Another checkout' "$mode" )
+      ( TEST_QUERY=error refuses 'Cannot check which checkout' "$mode" )
+      ( DOCKER_HOST=tcp://example.invalid refuses 'local Docker engine' "$mode" )
+      ./install.sh "$mode"
+    done
+    test "$(tr '\n' ' ' <actions)" = 'ps down '
+    : >actions
+    for mode in --check --local; do
+      refuses 'RELAYMILL_LOCAL_PORT' "$mode"
+      if [ "$state" = broken ]; then
+        ( RELAYMILL_LOCAL_PORT=8443 refuses 'Invalid local image list' "$mode" )
+      else
+        ( RELAYMILL_LOCAL_PORT=8443 refuses 'Missing local image list' "$mode" )
+      fi
+    done
+    cmp saved "$root/instance.keys"
+    test ! -e "$root/.installing"
+    test ! -s actions
+  done
+  mv images.saved deploy/local/images
+  mv Dockerfile.saved Dockerfile
+)
+echo 'PASS status and stop with missing or invalid startup inputs, original owner and local engine still required'
 mv "$root/data" retained
 refuses 'Missing instance fingerprint' --check
 refuses 'Missing instance fingerprint' --local
