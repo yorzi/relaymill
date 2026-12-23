@@ -320,6 +320,16 @@ Use the [local Python client and Chromium setup](#follow-an-sdk-redirect-through
 
 WORK-20261224-04 · Cloud Linux amd64, Ruby 4.0.10, Python 3.12.14, MCP 1.29.0 and Node 24.22.3. Both runs passed with seven synthetic log values checked per run. Also passed the default mode and `--python`, `--python-browser`, `--python-browser-schedule`, `--team-browser`, `--grants`, `--schedules` and `--concurrent`. Combining the new flag with `--python` returned usage only. The six MCP test files passed 96 tests and 2,962 assertions with seed 48249. This is a source test. Packaged callbacks still check optional tool discovery only. Desktop clients and live delivery remain separate checks.
 
+### Replace a segment member between SDK previews
+
+With the [same Python and browser setup](#submit-and-schedule-with-two-independent-sdk-clients), run `bundle exec bin/test-mcp-host --python-segment-browser` twice. Use a separate run of `--python-team-browser` for the unsegmented confirmation checks.
+
+1. The first editor previews a one-person segment. The fixture moves that contact out of the segment and adds a different eligible reader without editing the draft. Submitting the first digest must return only `review_changed`. No approval should exist.
+2. The second preview still counts one reader but returns a different digest. Neither preview returns the message or a contact identifier. Check that the text and structured responses agree. A separate decision to request review creates a single pending version.
+3. The second editor still cannot schedule before approval. The reviewer approves in a separate browser session. Only the replacement contact, identity and address version may appear in the approved snapshot. Repeating the future schedule must register it once. The overdue control still requires a person.
+
+WORK-20261224-11 · Cloud Linux amd64, Ruby 4.0.10, Python 3.12.14, MCP 1.29.0 and Chromium. Both segment runs and the unsegmented run passed, each with seven synthetic log values checked. The three other Python modes passed and combining the two team modes returned usage only. Six MCP test files passed 96 tests with 2,962 assertions and 223 synthetic log values checked. All team runs stayed paused with no jobs, deliveries or attempts. This source check does not exercise a desktop application or an installed package.
+
 ### Check scheduling alone in one SDK session
 
 Use the same [test host, Chromium and Python SDK](#follow-an-sdk-redirect-through-chromium) with empty storage. Run `bundle exec bin/test-mcp-host --python-browser-schedule` twice. Start a fresh process for each run. Repeat with `--python-browser` to check submission alone.

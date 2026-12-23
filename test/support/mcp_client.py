@@ -181,17 +181,32 @@ async def check_broadcast(pipe, session, selected, other, operation):
 
     args = json.loads(pipe.readline())
     assert args["workspace_id"] == selected
+    segmented = args.pop("segmented")
+    confirmation = {} if segmented else {"confirm_all_contacts": True}
     if operation == "submit":
         preview = "preview_broadcast_approval"
         await call(preview, dict(args, workspace_id=other), "unavailable")
-        data = await call(preview, args)
-        assert set(data) == {"count", "review_digest", "requires_confirmation"}
-        assert data["count"] == 1 and data["requires_confirmation"] is True
-        args["review_digest"] = data["review_digest"]
-        await call("request_broadcast_approval", args, "confirmation_required")
+
+        async def review():
+            data = await call(preview, args)
+            assert set(data) == {"count", "review_digest", "requires_confirmation"}
+            assert data["count"] == 1 and data["requires_confirmation"] is (not segmented)
+            assert re.fullmatch(r"[a-f0-9]{64}", data["review_digest"])
+            return data["review_digest"]
+
+        digest = await review()
+        if not segmented:
+            await call("request_broadcast_approval", dict(args, review_digest=digest), "confirmation_required")
         print("preview", file=pipe, flush=True)
+        if segmented:
+            assert pipe.readline() == "changed\n"
+            await call("request_broadcast_approval", dict(args, review_digest=digest), "review_changed")
+            fresh = await review()
+            assert fresh != digest
+            digest = fresh
+            print("refreshed", file=pipe, flush=True)
         assert pipe.readline() == "confirm\n"
-        args["confirm_all_contacts"] = True
+        args.update(review_digest=digest, **confirmation)
         submitted = await call("request_broadcast_approval", args)
         assert submitted["state"] == "pending" and set(submitted) == {"approval_id", "state"}
         await call("request_broadcast_approval", args, "review_active")
@@ -199,15 +214,17 @@ async def check_broadcast(pipe, session, selected, other, operation):
     else:
         schedule = "schedule_broadcast"
         await call(schedule, dict(args, workspace_id=other), "unavailable")
-        await call(schedule, args, "confirmation_required")
-        confirmed = dict(args, confirm_all_contacts=True)
+        if not segmented:
+            await call(schedule, args, "confirmation_required")
+        confirmed = dict(args, **confirmation)
         await call(schedule, confirmed, "approval_required")
         print("pending", file=pipe, flush=True)
         # A different user must approve in the browser before this point.
         overdue = json.loads(pipe.readline())
         assert overdue["workspace_id"] == selected and overdue["broadcast_id"] != args["broadcast_id"]
-        await call(schedule, dict(overdue, confirm_all_contacts=True), "human_review_required")
-        await call(schedule, args, "confirmation_required")
+        await call(schedule, dict(overdue, **confirmation), "human_review_required")
+        if not segmented:
+            await call(schedule, args, "confirmation_required")
         print("review", file=pipe, flush=True)
         assert pipe.readline() == "confirm\n"
         for _ in range(2):

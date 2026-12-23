@@ -6,12 +6,13 @@ require "tmpdir"
 require "securerandom"
 
 browser_choices = { "--python-browser" => :submit, "--python-browser-schedule" => :schedule }
-modes = %w[--grants --schedules --concurrent --team-browser --python --python-team-browser] + browser_choices.keys
+modes = %w[--grants --schedules --concurrent --team-browser --python --python-team-browser --python-segment-browser] + browser_choices.keys
 abort "Usage: bin/test-mcp-host [#{modes.join(' | ')}]" unless ARGV.empty? || (ARGV.one? && modes.include?(ARGV.first))
 grants = ARGV.first == "--grants"
 schedules = ARGV.first == "--schedules"
 python_browser = browser_choices[ARGV.first]
-python_team = ARGV.first == "--python-team-browser"
+segmented = ARGV.first == "--python-segment-browser"
+python_team = segmented || ARGV.first == "--python-team-browser"
 python = python_browser || ARGV.first == "--python"
 team_browser = ARGV.first == "--team-browser"
 concurrent = %w[--concurrent --team-browser].include?(ARGV.shift)
@@ -59,10 +60,11 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
   begin
     if python_team
       require_relative "../test/support/mcp_python_broadcast_fixture"
-      McpPythonBroadcastFixture.new(origin).exercise!(observed) { |step| phase = step }
+      McpPythonBroadcastFixture.new(origin, segmented:).exercise!(observed) { |step| phase = step }
       server.stop(true)
       server = nil
       TestLogAudit.verify!
+      puts "PASS one recipient replaced, stale preview refused and only the new recipient approved" if segmented
       puts "PASS two Python SDK grants, browser approval, one future schedule, overdue held, no jobs or sends"
       next
     end

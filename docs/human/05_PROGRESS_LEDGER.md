@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261224-11 — Require a fresh SDK preview after a segment member changes
+
+[Check the same count with a different reader](ASSISTED_DRAFTS.md#replace-a-segment-member-between-sdk-previews). Replayed both official Python clients with independent human approval in Chromium. Two runs passed alongside the original confirmation checks and 96 Rails tests. No delivery or live client.
+
 ### WORK-20261224-10 — Keep status and stop available with incomplete startup settings
 
 [Check both maintenance commands](LOCAL_PREVIEW.md#inspect-or-stop-a-preview-with-incomplete-startup-settings). Both retain the local engine and project checks. Verified eight installer groups, 22 host checks and offline Compose parsing. No live services changed.
