@@ -9,7 +9,18 @@
     <%= f.label :channel_account_id, t("broadcast.sender") %><%= f.collection_select :channel_account_id, @workspace.channel_accounts.order(:id).select(&:draft_sender?), :id, :sender_label, include_blank: t("broadcast.choose_sender") %>
     <%= f.label :segment_id, t("broadcast.audience") %><%= f.collection_select :segment_id, @workspace.segments.order(:name), :id, :name, include_blank: t("broadcast.manual") %>
     <%= f.label :scheduled_at, t("broadcast.time") %><%= f.datetime_local_field :scheduled_at, step: :any %>
-    <%= f.submit t("broadcast.save") %>
+    <% if @scheduled_approval_id %>
+      <% turbo_exempts_page_from_cache %>
+      <p id="schedule-edit-warning" class="guide-warning">
+        <%= t("broadcast.schedule_warning") %>
+        <%= link_to t("reviews.request", number: @scheduled_approval_id),
+          workspace_broadcast_approval_path(@workspace, @broadcast, @scheduled_approval_id) %>
+      </p>
+      <%= f.button t("broadcast.save_scheduled"), name: :cancel_schedule, value: @scheduled_approval_id,
+        aria: { describedby: "schedule-edit-warning" } %>
+    <% else %>
+      <%= f.submit t("broadcast.save") %>
+    <% end %>
   <% end %>
   <% if mcp_draft_reference?(@broadcast, @audience) %>
     <% turbo_exempts_page_from_cache unless @audience %>

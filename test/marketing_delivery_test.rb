@@ -1888,6 +1888,81 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_not_requested :post, ENDPOINT
   end
 
+  test "the broadcast flags only the latest inactive schedule and links to the original decision" do
+    @approval = schedule_broadcast
+    sign_in_for_report
+    path = workspace_broadcast_path(@workspace, @broadcast)
+    @identity.contact.update!(name: "Revised")
+    DispatchScheduledBroadcastsJob.perform_now
+    assert_equal "superseded", @approval.reload.status
+    get path
+    assert_select "#inactive-schedule[role=alert]", text: /The previous schedule will not run/
+    assert_select "#inactive-schedule a[href=?]", "#{@report_path}#delivery-report"
+    assert_select "#broadcast-status", text: /Draft/
+
+    replacement = schedule_broadcast
+    get path
+    assert_select "#inactive-schedule", count: 0
+    assert_select "#broadcast-status", text: /Scheduled/
+    assert_equal :ok, replacement.revoke!(@user)
+    @user.update!(locale: "zh-CN")
+    get path
+    assert_select "#inactive-schedule", text: /批准已撤回，原排期不会执行/
+    assert_empty @broadcast.deliveries
+    assert_not_requested :post, ENDPOINT
+  end
+
+  test "a revoked broadcast distinguishes pending claims and partial submission on both reports" do
+    add_sample(1)
+    @approval = schedule_broadcast
+    DispatchScheduledBroadcastsJob.perform_now
+    stub_request(:post, ENDPOINT).to_return_json(body: { MessageId: "accepted" })
+    Broadcasts::SubmitDelivery.call(@broadcast.deliveries.order(:id).first)
+    assert_equal :ok, @approval.revoke!(@user)
+    assert_equal "stopped", @broadcast.reload.status
+    submit
+    assert_equal "partially_submitted", @broadcast.reload.status
+    sign_in_for_report
+    path = workspace_broadcast_path(@workspace, @broadcast)
+    { "en" => [ /Partially submitted/, /Approval revoked.*avoid resending/ ],
+      "zh-CN" => [ /部分已提交，部分已跳过/, /批准已撤回.*切勿整批重发/ ] }.each do |locale, (state, warning)|
+      @user.update!(locale:)
+      [ {}, { "X-RelayMill-Report" => "refresh" } ].each do |headers|
+        get path, headers: headers
+        assert_select "#broadcast-status", text: state
+        assert_select '#delivery-summary[data-approval-status="revoked"] [role=alert]', text: warning
+        assert_select '#delivery-summary a[href*="results=suppressed"]', count: 1
+        get @report_path, headers: headers
+        assert_select "#delivery-report .report-data p", text: state
+        assert_select "#delivery-report [role=alert]", text: warning
+        assert_select "#delivery-report form", count: 0
+      end
+    end
+    assert_requested :post, ENDPOINT, times: 1
+  end
+
+  test "a suppression outside the newer approval does not make its summary partial" do
+    withdrawn = add_sample(1)
+    previous = BroadcastApproval.submit!(@broadcast, @user)
+    assert_equal :ok, previous.decide!(@user, "approved")
+    TopicUnsubscribe.record!(TopicUnsubscribe.resolve(TopicUnsubscribe.issue(withdrawn, topic: "notes")))
+    assert_equal :ok, Broadcasts::Schedule.new(previous).register!(@user)
+    assert_equal "suppressed", previous.delivery_rows.sole.status
+    assert_equal :ok, previous.revoke!(@user)
+    @broadcast.broadcast_recipients.find_by!(contact_id: withdrawn.contact_id).destroy!
+    @approval = schedule_broadcast
+    DispatchScheduledBroadcastsJob.perform_now
+    stub_request(:post, ENDPOINT).to_return_json(body: { MessageId: "accepted" })
+    submit
+    assert_equal "sent", @broadcast.reload.status
+    assert_equal "provider_accepted", @approval.delivery_rows.sole.status
+    sign_in_for_report
+    get workspace_broadcast_path(@workspace, @broadcast)
+    assert_select "#broadcast-status", text: /Submission complete/
+    assert_select "#inactive-schedule, #delivery-summary [role=alert]", count: 0
+    assert_requested :post, ENDPOINT, times: 1
+  end
+
   test "broadcast summary links a viewer to the started approval and distinguishes skips from unknowns" do
     withdrawn = add_sample(1)
     @approval = schedule_broadcast

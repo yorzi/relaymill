@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261223-09 — Warn before cancelling a schedule and show partial submissions
+
+[Check the approval, editor and delivery report](../../RE_ENTRY.md#edit-a-scheduled-broadcast-and-check-partial-results). The first regression exposed a false cancellation when the browser hid fractional seconds. The corrected form preserves the stored time and line endings. Changed saves require the displayed approval number. Both reports distinguish incomplete submission from a fully submitted list. 190 checks and four browser flows passed with synthetic data.
+
 ### WORK-20261223-08 — Render review candidates before acquiring the writer
 
 Rebuild the audience, inputs, sender and authorization under the lock before saving or returning a review. [Web and MCP changes during rendering](SES_QUALIFICATION.md#change-a-draft-during-rendering) passed in a 193-test run. The [repeat contention check](SES_QUALIFICATION.md#render-before-acquiring-the-writer) recorded 54 successful withdrawals, 54 receipts and 54 logins. Large personalized letters can still take tens of seconds.

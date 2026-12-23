@@ -396,6 +396,25 @@ Open an approved request and select **Check frozen recipients** to see the curre
 
 Run `bin/rails test test/broadcast_approval_test.rb test/broadcast_approval_access_test.rb` and, with compiled assets, `bundle exec bin/test-browser-s0 --approval`. The browser submits a synthetic two-contact segment, approves it, withdraws one contact's permission, checks both original identities and revokes the approval. Repeat with `--marketing` for the intercepted SES flow. Both runs check login, editor and approval widths, the greeting in the initial 360 × 640 viewport and keyboard operation. Set `RELAYMILL_SCREENSHOT_DIR` to a private directory to inspect the current sample. [Earlier review screens](docs/human/screenshots/broadcast-approval/) predate the rendered sample.
 
+### Edit a scheduled broadcast and check partial results
+
+Open a scheduled broadcast as an editor. Check the approval linked from the warning before choosing **Save changes and cancel schedule**. Saving the same values keeps the approval and the exact scheduled time, including any fraction of a second hidden by the browser. An invalid edit must leave both in place. If the schedule changed in another tab, review the current approval before trying again.
+
+Change the subject and save. Expect a cancellation message, a link to the inactive approval and the option to request approval again. The old schedule cannot run. Check the saved subject after refreshing.
+
+If a broadcast started, check individual results. **Partially submitted** means some messages were submitted and some recipients were skipped. A submission does not confirm arrival. A revoked or superseded approval prevents new attempts. Review unconfirmed results individually and never repeat the entire broadcast to make up for skipped recipients.
+
+With compiled test assets, synthetic fixtures and disposable storage, run the following checks.
+
+```sh
+bin/rails test test/marketing_delivery_test.rb test/broadcast_approval_access_test.rb test/mcp_oauth_test.rb test/broadcast_approval_test.rb test/broadcast_recipient_test.rb test/post_send_review_test.rb test/workspace_reviews_test.rb --seed 61253
+for flow in --approval --marketing --retry-delivery --broadcast-draft; do
+  bundle exec bin/test-browser-s0 "$flow" || exit 1
+done
+```
+
+Check the saved version after an unchanged save, a real edit and a conflicting submission. The summary must use the current approved list. An older suppression for a contact outside that list must not change this result. Check that both pages show a withdrawn decision after refresh. The decision by itself does not establish why an earlier approval was superseded.
+
 ### Schedule an approved contact broadcast
 
 Save a UTC time before submitting the draft. After approval, a workspace editor or administrator can choose **Schedule broadcast** on the request. For a saved segment the scheduler rechecks the approved list directly. Without a segment, the first click opens **Confirm recipients**. Compare the workspace, request number, broadcast name, topic, UTC time, list size and current eligible and blocked counts. Only explicitly selected identities are included. Confirming cannot add later contacts.

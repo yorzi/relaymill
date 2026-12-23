@@ -205,7 +205,7 @@ try {
     await checkMobileReview(page)
   }
   await page.getByText("Approved", { exact: true }).waitFor()
-
+  if (!marketing) await checkScheduledEdit(page)
   const recipient = await browser.newPage()
   const url = new URL("/unsubscribe", origin)
   url.searchParams.set("token", process.env.RELAYMILL_BROWSER_UNSUBSCRIBE_TOKEN)
@@ -314,7 +314,7 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
     assert.doesNotMatch(await summary.innerText(), /@example|synthetic-marketing/)
     if (marketing) {
-      await page.getByText(/Email broadcast · Submission complete/).waitFor()
+      await page.getByText(/Email broadcast · Partially submitted/).waitFor()
       assert.deepEqual(await summary.locator("dd").allTextContents(), ["1", "0", "0", "0", "0", "0", "1"])
       if (retryCheck) {
         await summary.getByText("0 opened · 0 clicked").waitFor()
@@ -400,4 +400,60 @@ try {
   console.log("Chromium " + browser.version() + " verified " + outcome + ", then revoked approval")
 } finally {
   await browser.close()
+}
+
+// Use a separate future schedule before either synthetic reader opts out.
+async function checkScheduledEdit(page) {
+  const original = page.url()
+  const button = name => page.getByRole("button", { name, exact: true })
+  const title = "Scheduled edit check"
+  await page.goto(origin)
+  await page.getByRole("link", { name: "Broadcast drafts" }).click()
+  await page.getByLabel("Draft name").fill(title)
+  await page.getByLabel("Topic key").fill("studio-notes")
+  await button("Create draft").click()
+  await page.locator("#broadcast_subject").fill(title)
+  await page.locator("#broadcast_body_markdown").fill("Workshop notes\nSecond line")
+  await page.locator("#broadcast_channel_account_id").selectOption({ label: "news@example.test" })
+  await page.locator("#broadcast_segment_id").selectOption({ label: "Studio readers" })
+  await page.locator("#broadcast_scheduled_at").fill(new Date(Date.now() + 86_400_000).toISOString().slice(0, 16))
+  await button("Save draft details").click()
+  await page.getByRole("heading", { name: "Segment audience" }).waitFor()
+  await button("Submit for approval").click()
+  await page.getByText(/No marketing email will be sent/).waitFor()
+  await button("Approve broadcast").click()
+  await button("Schedule broadcast").click()
+  await page.locator("#delivery-report").getByText("Scheduled", { exact: true }).waitFor()
+  const approval = new URL(page.url()).pathname
+  await page.getByRole("link", { name: title, exact: true }).click()
+  const warning = page.locator("#schedule-edit-warning")
+  const save = button("Save changes and cancel schedule")
+  assert.match(await warning.innerText(), /Saving changes invalidates the approval and cancels the schedule/)
+  assert.equal(await save.getAttribute("aria-describedby"), "schedule-edit-warning")
+  await checkWidths(page)
+
+  // Wait for the replacement form even though the URL and label stay the same.
+  const previous = await warning.elementHandle()
+  await save.click()
+  await previous.waitForElementState("hidden")
+  assert.equal(await warning.locator("a").getAttribute("href"), approval)
+  assert.match(await page.locator("#broadcast-status").innerText(), /Scheduled/)
+  assert.equal(await page.getByRole("alert").count(), 0)
+  const cancelled = page.locator("#cancelled-schedule[role=status]").filter({ hasText: "the schedule was cancelled" })
+  assert.equal(await cancelled.count(), 0)
+  await page.locator("#broadcast_subject").fill("Revised workshop notes")
+  await save.press("Enter")
+  await cancelled.waitFor()
+  assert.match(await page.locator("#broadcast-status").innerText(), /Draft/)
+  assert.equal(await page.locator("#schedule-edit-warning, #inactive-schedule").count(), 0)
+  await button("Submit for approval").waitFor()
+  await page.reload()
+  await page.locator("#inactive-schedule[role=alert]").filter({ hasText: "The previous schedule will not run" }).waitFor()
+  assert.equal(await cancelled.count(), 0)
+  assert.equal(await page.locator("#broadcast_subject").inputValue(), "Revised workshop notes")
+  await page.locator(`a[href="${approval}"]`).filter({ hasText: "Superseded" }).click()
+  await page.locator("#delivery-report").getByText("Schedule inactive", { exact: true }).waitFor()
+  await page.goto(original)
+  await page.getByText("Approved", { exact: true }).waitFor()
+  console.log("Verified that an unchanged save kept the schedule and a subject edit cancelled it and invalidated approval")
 }

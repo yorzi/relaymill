@@ -1,10 +1,13 @@
-<section id="delivery-summary" lang="<%= I18n.locale %>" class="delivery-summary" aria-labelledby="summary-heading" data-controller="report">
+<section id="delivery-summary" lang="<%= I18n.locale %>" class="delivery-summary" aria-labelledby="summary-heading" data-controller="report" data-approval-status="<%= approval.status %>">
   <% marketing = approval.intent["marketing"] %>
   <h2 id="summary-heading"><%= marketing ? t("delivery.summary") : t("delivery.local") %></h2>
   <%= render "shared/report_refresh", report: report, path: workspace_broadcast_path(@workspace, @broadcast, after: @after) if marketing %>
   <div class="report-data">
     <p><%= t("delivery.approved", count: approval.snapshot.size) %></p>
     <% if marketing %>
+      <% if approval.status.in?(%w[revoked superseded]) %>
+        <p role="alert"><%= t("delivery.stopped.#{approval.status}") %></p>
+      <% end %>
       <p><%= t("review.attempted", total: report.attempted, locale: current_user.locale) %></p>
       <dl>
         <div><dt><%= delivery_result("provider_accepted", report.provider_name) %></dt><dd><%= report.accepted %></dd></div>

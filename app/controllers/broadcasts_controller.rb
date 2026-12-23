@@ -19,14 +19,19 @@ class BroadcastsController < ApplicationController
       @audience = Broadcasts::Audience.new(@broadcast).segment_review
     end
     @summary = Broadcasts::DeliveryReport.new(@dispatch, details: false) if @dispatch
+    @broadcast_status = @summary ? Broadcast.submission_status(@dispatch, @summary.current.keys) : @broadcast.status
     if @summary&.first_attempt_at && !@summary.current.key?("claiming")
       @review = Broadcasts::PostSendReview.new(current_membership, @dispatch, @summary)
     end
     @after = params[:after].to_s.to_i.clamp(0, 2**63 - 1).nonzero?
     if @dispatch && request.get? && request.headers["X-RelayMill-Report"] == "refresh"
-      return render partial: "delivery_header", locals: { status: @broadcast.status }
+      return render partial: "delivery_header", locals: { status: @broadcast_status }
     end
 
+    @history = @broadcast.broadcast_approvals.select(:id, :status, :schedule_state).order(id: :desc).to_a
+    if @broadcast_status == "scheduled"
+      @scheduled_approval_id = @history.find { |item| item.status == "approved" && item.schedule_state == "scheduled" }&.id
+    end
     @recipients = @broadcast.broadcast_recipients.order(:id)
     @recipients = @recipients.where("id > ?", @after) if @after
     @recipients = @recipients.includes(:contact, :broadcast).limit(51).to_a
@@ -46,7 +51,8 @@ class BroadcastsController < ApplicationController
 
   def update
     input = params.expect(broadcast: %i[subject body_markdown email_format scheduled_at segment_id channel_account_id])
-    @broadcast.with_lock do
+    scheduled = nil
+    result = @broadcast.with_lock do
       attrs = input.slice(:subject, :body_markdown, :email_format)
       attrs[:segment] = @workspace.segments.find(input[:segment_id]) if input[:segment_id].present?
       attrs[:segment] = nil if input.key?(:segment_id) && input[:segment_id].blank?
@@ -59,8 +65,24 @@ class BroadcastsController < ApplicationController
       if input.key?(:scheduled_at)
         attrs[:scheduled_at] = input[:scheduled_at].present? ? Time.find_zone!("UTC").iso8601(input[:scheduled_at]) : nil
       end
-      @broadcast.update!(attrs)
+      # The schedule may have been registered or replaced in another tab.
+      scheduled = @broadcast.broadcast_approvals.where(status: "approved", schedule_state: "scheduled").pick(:id)
+      confirmed = request.request_parameters["cancel_schedule"]
+      next @broadcast.update!(attrs) unless scheduled || confirmed
+
+      preserve_form_values(attrs) if scheduled
+      @broadcast.assign_attributes(attrs)
+      next :stale if @broadcast.changed? && confirmed != scheduled&.to_s
+
+      @broadcast.save!
+      :cancelled if scheduled && @broadcast.broadcast_approvals.exists?(id: scheduled, status: "superseded")
     end
+    if result == :stale
+      flash.now[:alert] = t("broadcast_error.schedule_changed")
+      show
+      return render :show, status: :conflict
+    end
+    flash[:cancelled_schedule] = scheduled if result == :cancelled
     redirect_to workspace_broadcast_path(@workspace, @broadcast), status: :see_other
   rescue ActiveRecord::RecordInvalid, ArgumentError
     flash.now[:alert] = @broadcast.errors.full_messages.to_sentence.presence || t("broadcast_error.draft")
@@ -79,6 +101,14 @@ class BroadcastsController < ApplicationController
   end
 
   private
+
+  # Browsers submit CRLF and the time field displays whole seconds. Preserve
+  # the approved bytes and exact timestamp when the displayed values match.
+  def preserve_form_values(attrs)
+    body = attrs[:body_markdown]
+    attrs.delete(:body_markdown) if body.is_a?(String) && body.gsub(/\r\n?/, "\n") == @broadcast.body_markdown&.gsub(/\r\n?/, "\n")
+    attrs.delete(:scheduled_at) if attrs[:scheduled_at] && attrs[:scheduled_at] == @broadcast.scheduled_at&.change(usec: 0)
+  end
 
   def load_broadcast
     @broadcast = @workspace.broadcasts.find(params[:id])

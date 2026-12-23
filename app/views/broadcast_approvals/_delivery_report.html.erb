@@ -14,6 +14,8 @@
     <p><%= if layout_changed && @approval.status == "approved" &&
         (@approval.schedule_state == "scheduled" || report.current.fetch("claiming", 0).positive?)
       t("delivery.layout_schedule")
+    elsif @approval.schedule_state == "sending" && @approval.intent["marketing"]
+      t("broadcast.states.#{Broadcast.submission_status(@approval, report.current.keys)}")
     elsif @approval.schedule_state == "sending"
       t("delivery.checked")
     elsif @approval.status == "approved" && !layout_changed
@@ -23,6 +25,9 @@
     end %></p>
     <p><%= t("delivery.counts", blocked: report.current.fetch("suppressed", 0), claimed: report.current.fetch("claiming", 0)) %></p>
     <% if @approval.intent["marketing"] %>
+      <% if @approval.schedule_state == "sending" && @approval.status.in?(%w[revoked superseded]) %>
+        <p role="alert"><%= t("delivery.stopped.#{@approval.status}") %></p>
+      <% end %>
       <%= render "delivery_results", report: report, layout_changed: layout_changed %>
     <% end %>
   </div>

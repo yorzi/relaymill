@@ -4,9 +4,18 @@
   <%= link_to t("workspace_home.broadcasts"), workspace_broadcasts_path(@workspace) %>
   <%= link_to t("guide.title"), workspace_guide_path(@workspace) %>
   <h1><%= @broadcast.name %></h1>
-  <% status = @broadcast.status %>
-  <%= render "delivery_header", status: status %>
-  <% editable = %w[draft scheduled].include?(status) && current_membership.role != "viewer" %>
+  <%= render "delivery_header", status: @broadcast_status %>
+  <% latest = @history.first %>
+  <% if @broadcast_status == "draft" && latest&.schedule_state == "scheduled" && latest.status.in?(%w[revoked superseded]) %>
+    <% cancelled = latest.status == "superseded" && flash[:cancelled_schedule] == latest.id %>
+    <% turbo_exempts_page_from_cache if cancelled %>
+    <p role="<%= cancelled ? "status" : "alert" %>" id="<%= cancelled ? "cancelled-schedule" : "inactive-schedule" %>">
+      <%= cancelled ? t("broadcast.schedule_cancelled") : t("broadcast.inactive.#{latest.status}") %>
+      <%= link_to t("reviews.request", number: latest.id),
+        workspace_broadcast_approval_path(@workspace, @broadcast, latest, anchor: "delivery-report") %>
+    </p>
+  <% end %>
+  <% editable = %w[draft scheduled].include?(@broadcast_status) && current_membership.role != "viewer" %>
   <%= render "composition" if editable %>
   <section aria-labelledby="audience-heading">
     <h2 id="audience-heading"><%= @broadcast.segment_id ? t("broadcast.segment") : t("broadcast.selected") %></h2>
@@ -34,7 +43,7 @@
   </section>
   <section>
     <h2><%= t("broadcast.history") %></h2>
-    <% @broadcast.broadcast_approvals.select(:id, :status).order(id: :desc).each do |approval| %>
+    <% @history.each do |approval| %>
       <p><%= link_to "#{t("reviews.request", number: approval.id)} · #{t("flow.#{approval.status}")}", workspace_broadcast_approval_path(@workspace, @broadcast, approval) %></p>
     <% end %>
     <% if editable && @broadcast.channel_account&.diagnostic_only? %>

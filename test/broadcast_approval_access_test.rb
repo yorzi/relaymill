@@ -125,6 +125,104 @@ class BroadcastApprovalAccessTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "saving an unchanged schedule or an invalid subject preserves the active approval" do
+    @draft.update!(body_markdown: "First\nSecond")
+    approval, = ready_to_schedule(at: 2.hours.from_now.change(usec: 123456))
+    assert_equal :ok, Broadcasts::Schedule.new(approval).register!(@member.user)
+    path = workspace_broadcast_path(@workspace, @draft)
+    scheduled_at = @draft.reload.scheduled_at
+    assert_no_difference %w[BroadcastApproval.count Delivery.count DeliveryAttempt.count SolidQueue::Job.count] do
+      get path
+      assert_select "#schedule-edit-warning", text: /Saving changes invalidates the approval and cancels the schedule/
+      assert_select "#schedule-edit-warning a[href=?]", workspace_broadcast_approval_path(@workspace, @draft, approval)
+      assert_select "button[name=cancel_schedule][aria-describedby=schedule-edit-warning]", text: "Save changes and cancel schedule"
+      button = css_select("button[name=cancel_schedule]").sole["value"]
+      assert_equal approval.id.to_s, button
+      assert_equal 123456, scheduled_at.usec
+      submitted = { authenticity_token: @token, cancel_schedule: button }
+      displayed = css_select("input[type=datetime-local]").sole["value"]
+      patch path, params: submitted.merge(broadcast: { scheduled_at: displayed, body_markdown: "First\r\nSecond", subject: @draft.subject })
+      assert_redirected_to path
+      follow_redirect!
+      assert_select "#schedule-edit-warning"
+      refute_includes response.body, "schedule was cancelled"
+      assert_equal scheduled_at, @draft.reload.scheduled_at
+      assert_equal "First\nSecond", @draft.body_markdown
+
+      patch path, params: submitted.merge(broadcast: { scheduled_at: "not-a-time" })
+      assert_response :unprocessable_content
+      assert_select "[role=alert]", text: "Check the subject, body and UTC schedule."
+      assert_select "#cancelled-schedule, #inactive-schedule", count: 0
+      assert_equal scheduled_at, @draft.reload.scheduled_at
+
+      patch path, params: submitted.merge(broadcast: { subject: "{{ contact.private }}" })
+      assert_response :unprocessable_content
+      assert_select "[role=alert]", text: /contact.name/
+      assert_select "#schedule-edit-warning"
+      refute_includes response.body, "schedule was cancelled"
+      assert_equal "Studio notes", @draft.reload.subject
+      assert_equal "approved", approval.reload.status
+      assert_equal "scheduled", @draft.status
+    end
+  end
+
+  test "saving a scheduled edit only cancels the version on the button and requires fresh approval" do
+    @member.user.update!(locale: "zh-CN")
+    approval, = ready_to_schedule
+    assert_equal :ok, Broadcasts::Schedule.new(approval).register!(@member.user)
+    @member.update!(approver: false)
+    path = workspace_broadcast_path(@workspace, @draft)
+    assert_no_difference %w[BroadcastApproval.count Delivery.count DeliveryAttempt.count SolidQueue::Job.count] do
+      get path
+      assert_select "#schedule-edit-warning", text: /保存更改会使审批失效并取消排期/
+      assert_select "button[name=cancel_schedule]", text: "保存更改并取消排期"
+      patch path, params: { authenticity_token: @token, cancel_schedule: approval.id, broadcast: { subject: "New subject" } }
+      assert_redirected_to path
+      follow_redirect!
+      assert_select "#cancelled-schedule[role=status]", text: /原审批已失效，排期已取消。请重新提交审批，获批后重新安排发送/
+      assert_select "#cancelled-schedule a[href=?]", workspace_broadcast_approval_path(@workspace, @draft, approval, anchor: "delivery-report")
+      assert_select "#schedule-edit-warning, #inactive-schedule", count: 0
+      assert_select "input[type=submit][value=?]", "保存草稿"
+      assert_select "button", text: "提交审批"
+      assert_equal "New subject", @draft.reload.subject
+      assert_equal "superseded", approval.reload.status
+      assert_equal "draft", @draft.status
+      refute BroadcastApproval.due(1.day.from_now).exists?(id: approval.id)
+      get path
+      assert_select "#inactive-schedule[role=alert]", text: /批准已失效，原排期不会执行/
+      assert_select "#cancelled-schedule", count: 0
+      refute_includes response.body, "排期已取消"
+    end
+  end
+
+  test "a stale editor cannot cancel a later schedule and a viewer cannot confirm the change" do
+    approval, = ready_to_schedule
+    path = workspace_broadcast_path(@workspace, @draft)
+    get path
+    assert_select "input[type=submit][value=?]", "Save draft details"
+    assert_select "#schedule-edit-warning", count: 0
+    assert_equal :ok, Broadcasts::Schedule.new(approval).register!(@member.user)
+    edit = { authenticity_token: @token, broadcast: { subject: "Edited in another tab" } }
+    assert_no_difference %w[BroadcastApproval.count Delivery.count DeliveryAttempt.count SolidQueue::Job.count] do
+      [ edit, edit.merge(cancel_schedule: ""), edit.merge(cancel_schedule: @approval.id) ].each do |stale|
+        patch path, params: stale
+        assert_response :conflict
+        assert_select "[role=alert]", text: /Your changes were not saved/
+        assert_select "#schedule-edit-warning"
+        assert_select "input[id=broadcast_subject][value=?]", "Edited in another tab"
+        assert_select "button[name=cancel_schedule][value=?]", approval.id.to_s
+        assert_equal "Studio notes", @draft.reload.subject
+        assert_equal "approved", approval.reload.status
+      end
+      @member.update!(role: "viewer")
+      get path
+      assert_select "#schedule-edit-warning, button[name=cancel_schedule]", count: 0
+      patch path, params: edit.merge(cancel_schedule: approval.id)
+      assert_response :forbidden
+      assert_equal "scheduled", @draft.reload.status
+    end
+  end
+
   test "a pause warns about stored schedules before and after registration" do
     previous = ENV["RELAYMILL_PAUSE_DISPATCH"]
     ENV["RELAYMILL_PAUSE_DISPATCH"] = "1"
@@ -434,9 +532,9 @@ class BroadcastApprovalAccessTest < ActionDispatch::IntegrationTest
 
   private
 
-  def ready_to_schedule
+  def ready_to_schedule(at: 2.hours.from_now)
     @member.update!(approver: true)
-    @draft.update!(scheduled_at: 2.hours.from_now)
+    @draft.update!(scheduled_at: at)
     approval = BroadcastApproval.submit!(@draft, @member.user)
     assert_equal :ok, approval.decide!(@member.user, "approved")
     [ approval, schedule_workspace_broadcast_approval_path(@workspace, @draft, approval) ]

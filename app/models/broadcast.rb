@@ -27,16 +27,27 @@ class Broadcast < ApplicationRecord
   end
 
   def status
-    if started?
-      statuses = deliveries.where(marketing: true).distinct.pluck(:status)
-      return "sending" if statuses.empty? || statuses.include?("claiming")
-      return "awaiting_confirmation" if statuses.include?("unknown")
-      return "completed_with_failures" if statuses.include?("failed")
-      return statuses == [ "suppressed" ] ? "suppressed" : "sent"
+    if (dispatch = broadcast_approvals.find_by(schedule_state: "sending"))
+      return self.class.submission_status(dispatch, dispatch.delivery_rows.distinct.pluck(:status))
     end
     return "scheduled" if broadcast_approvals.exists?(status: "approved", schedule_state: "scheduled")
 
     "draft"
+  end
+
+  # A submission is distinct from any later delivery, bounce or complaint.
+  def self.submission_status(approval, statuses)
+    return "sending" unless approval.intent["marketing"]
+
+    if statuses.empty? || statuses.include?("claiming")
+      return "sending" if approval.status == "approved"
+      return "stopped" unless statuses.include?("unknown")
+    end
+    return "awaiting_confirmation" if statuses.include?("unknown")
+    return "completed_with_failures" if statuses.include?("failed")
+    return "suppressed" if statuses == [ "suppressed" ]
+
+    statuses.include?("suppressed") ? "partially_submitted" : "sent"
   end
 
   def add_recipient!(contact_id:, identity_id:, expected_address_version: nil)
