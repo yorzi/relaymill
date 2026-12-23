@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261224-01 — Stop SES preflight when a hold starts or the saved sender changes
+
+[Repeat the interrupted checks](SES_QUALIFICATION.md#stop-a-preflight-between-ses-reads). Recheck the saved sender and both holds before each provider read and before returning a report or identity preview. The channel tests passed 157 cases. The Rails suite passed 616 tests and 13,468 assertions with synthetic fixtures. No live provider access.
+
 ### WORK-20261223-25 — Verify two offline builds of the review controls
 
 [Check the archive and images](LOCAL_PREVIEW.md#verify-the-review-controls-build). Two clean Linux amd64 builds from `b5e3fc223c66` matched byte for byte. Verified 357 committed files, 23 generated public files, both image IDs and recovery of the archive from a retained delta. No release or deployment.

@@ -139,6 +139,70 @@ class SesPreflightTest < ActionDispatch::IntegrationTest
     ENV["RELAYMILL_PAUSE_DISPATCH"] = previous
   end
 
+  %w[RELAYMILL_PAUSE_DISPATCH RELAYMILL_RESTORE_REVIEW].each do |hold|
+    test "#{hold} during any preflight read stops the remaining reads and clears the report" do
+      previous = ENV[hold]
+      sign_in
+      @user.update!(locale: "zh-CN") if hold == "RELAYMILL_RESTORE_REVIEW"
+      1.upto(4) do |limit|
+        ENV[hold] = "0"
+        reads = interrupt_preflight_at(limit) { ENV[hold] = "1" }
+        assert_no_difference %w[Delivery.count DeliveryAttempt.count SolidQueue::Job.count] do
+          post @path, params: @params
+        end
+        assert_equal (0...limit).to_a, reads
+        assert_response :success
+        assert_select "#ses-preflight [role=alert]", text: /paused|暂停投递/
+        assert_select "#ses-preflight li, #ses-preflight button", count: 0
+      end
+    ensure
+      ENV[hold] = previous
+    end
+  end
+
+  test "rotating the saved sender during a read stops all later requests with the old settings" do
+    sign_in
+    1.upto(3) do |limit|
+      revision = @account.reload.updated_at.utc.iso8601(6)
+      @settings[:channel_revision] = revision
+      reads = interrupt_preflight_at(limit) { ChannelAccount.find(@account.id).touch }
+      post @path, params: @params.merge(channel_revision: revision)
+      assert_equal (0...limit).to_a, reads
+      assert_response :conflict
+      assert_select "#ses-preflight li", count: 0
+      assert_select "#ses-preflight input[name=channel_revision][value=?]", @account.reload.updated_at.utc.iso8601(6)
+    end
+  end
+
+  test "a stale account instance cannot initiate preflight or an identity preview" do
+    stale = ChannelAccount.find(@account.id)
+    ChannelAccount.find(@account.id).touch
+    stub_account
+    stub_request(:get, IDENTITY).to_return_json(body: @identity)
+    stub_feedback([])
+    assert_equal :stale, public_identity
+    assert_equal :stale, RelayMill::Senders::AwsSes.preflight(account: stale, revision: @revision)
+    assert_not_requested :any, /.*/
+  end
+
+  test "removing the channel during a read discards the report and stops further requests" do
+    reads = interrupt_preflight_at(2) { ChannelAccount.find(@account.id).destroy! }
+    assert_equal :stale, RelayMill::Senders::AwsSes.preflight(account: @account, revision: @revision)
+    assert_equal [ 0, 1 ], reads
+  end
+
+  test "identity preview discards a response if restore review started during the lookup" do
+    previous = ENV["RELAYMILL_RESTORE_REVIEW"]
+    stub_request(:get, IDENTITY).to_return do
+      ENV["RELAYMILL_RESTORE_REVIEW"] = "1"
+      { status: 403, body: "{}" }
+    end
+    assert_equal :paused, public_identity
+    assert_requested :get, IDENTITY, times: 1
+  ensure
+    ENV["RELAYMILL_RESTORE_REVIEW"] = previous
+  end
+
   test "incomplete identity, sandbox, fallback, paused set and misrouted events stay distinct" do
     stub_account(production: false)
     @identity[:VerificationStatus] = "PENDING"
@@ -335,6 +399,18 @@ class SesPreflightTest < ActionDispatch::IntegrationTest
     get workspace_ses_channel_path(@workspace)
     @path = preflight_workspace_ses_channel_path(@workspace)
     @params = { authenticity_token: css_select('meta[name="csrf-token"]').sole["content"], channel_revision: @revision }
+  end
+
+  def interrupt_preflight_at(limit)
+    reads = []
+    [ "#{API}/account", IDENTITY, SET, "#{SET}/event-destinations" ].each_with_index do |url, index|
+      stub_request(:get, url).to_return do
+        reads << index
+        yield if reads.size == limit
+        { body: "{}" }
+      end
+    end
+    reads
   end
 
   def stub_account(quota: @quota, production: true)

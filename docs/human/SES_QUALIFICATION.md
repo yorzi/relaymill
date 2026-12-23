@@ -35,6 +35,22 @@ Each lookup uses the saved regional client once, with a two-second connect timeo
 
 Repeat the [offline tests](../../RE_ENTRY.md#inspect-a-saved-ses-sender) with synthetic credentials. Expect only intercepted reads during preflight, no job or delivery, separate findings for access failures, and a cleared report after leaving the page. The browser scenario then tests the existing message action with a simulated timeout.
 
+### Stop a preflight between SES reads
+
+A preflight can make up to four separate requests. Before each one and before showing the results, RelayMill checks the saved channel revision and both the operator pause and restore review. If a hold starts, the operator sees the pause message. If the sender changes, the page returns a conflict. Review the current settings before running a new check. A request already in flight can finish. The next check discards all findings and stops further reads if the hold or change is visible to this process.
+
+The same checks apply to the saved identity preview. The separate **Check SES account status** action can still make its single request during a hold. A provider error on its own still allows the remaining preflight checks.
+
+Run on a disposable test database with the test assets prepared. All SES requests in these tests are intercepted.
+
+```sh
+bin/rails test test/ses_preflight_test.rb --seed 48241
+bin/rails test test/ses_channel_test.rb test/ses_setup_test_email_test.rb test/smtp_channel_test.rb test/ses_preflight_test.rb test/marketing_delivery_test.rb test/diagnostic_sender_test.rb --seed 48241
+bin/rails test --seed 48241
+```
+
+WORK-20261224-01 · Cloud Linux amd64, Ruby 4.0.10. The first five regression cases failed before the fix. When the first read triggered a hold or rotation, all four requests still ran. The updated tests interrupt each read under both holds, rotate or remove a sender, reject a stale account before any request and discard an identity lookup error during review. The focused run passed 23 tests and 290 assertions. The channel run passed 157 tests and 2,514 assertions. The Rails suite passed 616 tests and 13,468 assertions, with no skips. These tests used synthetic messages and local fixtures. They provide no evidence of live SES configuration or delivery.
+
 ### Identify missing SNS events
 
 In **Email channel**, open the preflight results and check **SNS events** alongside **Configuration set**. SES can report a complete set of event routes even when sending is disabled. Keep the saved sender and revision fixed during the check.

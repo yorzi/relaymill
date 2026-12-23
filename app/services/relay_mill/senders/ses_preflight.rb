@@ -6,11 +6,24 @@ module RelayMill
       Check = Data.define(:state, :values)
       PublicIdentity = Data.define(:domain, :region, :mail_from_domain, :dkim_targets)
 
-      def initialize(client, account)
+      class Paused < StandardError; end
+      class Stale < StandardError; end
+
+      def initialize(client, account, revision:)
+        @revision = revision
         @client = client
         @account = account
         @domain = account.from_address.split("@").last.downcase
         @checks = {}
+      end
+
+      # A request already in flight may finish. Recheck before each read and
+      # before returning any findings, even when the provider reported an error.
+      def verify_channel!
+        raise Paused if Broadcasts.dispatch_paused?
+        raise Stale unless @account.reload.updated_at.utc.iso8601(6) == @revision
+      rescue ActiveRecord::RecordNotFound
+        raise Stale
       end
 
       def call
@@ -134,6 +147,7 @@ module RelayMill
       end
 
       def provider_read
+        verify_channel!
         yield
       rescue Aws::SESV2::Errors::ServiceError => error
         case error.context.http_response.status_code
