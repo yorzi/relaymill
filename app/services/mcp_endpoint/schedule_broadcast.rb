@@ -3,7 +3,7 @@
 class McpEndpoint
   class ScheduleBroadcast < BroadcastAction
     tool_name "schedule_broadcast"
-    description "Register the approved email version at its saved time. Without a segment, explicitly confirm the frozen audience."
+    description "Register the approved email version for its saved future time. If due, a person must confirm in the web app. Without a segment, explicitly confirm the frozen audience."
     annotations(read_only_hint: false, destructive_hint: true, idempotent_hint: true, open_world_hint: true)
     input_schema(type: "object", properties: {
       workspace_id: { type: "integer", minimum: 1 }, broadcast_id: { type: "integer", minimum: 1 },
@@ -25,7 +25,10 @@ class McpEndpoint
 
         # The shared scheduler rechecks the entire intent and every frozen
         # identity under this same lock. It never starts a worker here.
-        result = Broadcasts::Schedule.new(approval).register!(current.membership.user)
+        result = Broadcasts::Schedule.new(approval).register!(current.membership.user) do
+          broadcast.scheduled_at > Time.current
+        end
+        next failure("human_review_required") if result == :review
         next failure("approval_required") unless result == :ok
 
         response({ approval_id: approval.id, state: "scheduled" })

@@ -510,7 +510,9 @@ Check the saved version after an unchanged save, a real edit and a conflicting s
 
 ### Schedule an approved contact broadcast
 
-Save a UTC time before submitting the draft. After approval, a workspace editor or administrator can choose **Schedule broadcast** on the request. For a saved segment the scheduler rechecks the approved list directly. Without a segment, the first click opens **Confirm recipients**. Compare the workspace, request number, broadcast name, topic, UTC time, list size and current eligible and blocked counts. Only explicitly selected identities are included. Confirming cannot add later contacts.
+Save a UTC time before submitting the draft. After approval, a workspace editor or administrator can choose **Schedule broadcast** on the request. The first click opens **Confirm recipients** for both saved segments and manual selections. Compare the workspace, request number, broadcast name, topic, saved UTC time, browser local time, list size and current eligible and blocked counts. Check the UTC time if local time is unavailable. Confirming cannot add later contacts.
+
+Review within five minutes. If the approved time has arrived, acknowledge that processing could start immediately when dispatch is enabled. A review that crosses the due time must be repeated. An agent cannot grant this acknowledgement.
 
 **Cancel** returns to the approval without scheduling. **Confirm schedule** checks the approval and each frozen identity again under the registration lock. If the eligible identities change, even at the same totals, review the new counts and confirm again. A stale or revoked approval cannot be scheduled. A paused installation can still save schedules. Due work can begin when dispatch resumes.
 

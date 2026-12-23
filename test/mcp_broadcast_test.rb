@@ -331,13 +331,38 @@ class McpBroadcastTest < ActiveSupport::TestCase
     assert_nil untimed.reload.schedule_state
   end
 
+  test "a due broadcast needs a person even with a fresh grant and explicit full-list confirmation" do
+    allow_schedule
+    @draft.update!(scheduled_at: 1.minute.ago)
+    approval = approve
+    @workspace.contacts.sole.channel_identities.sole.update!(subscribed: false)
+    assert_no_activity do
+      error "confirmation_required", schedule(approval_id: approval.id)
+      error "human_review_required", schedule(approval_id: approval.id, confirm_all_contacts: true)
+      assert_equal "approved", approval.reload.status
+      assert_nil approval.schedule_state
+      assert_nil approval.scheduled_by_id
+    end
+  end
+
+  test "a segment that reaches its approved time also needs web confirmation" do
+    allow_schedule
+    @draft.update!(scheduled_at: 1.minute.from_now.change(usec: 0), segment: @workspace.segments.create!(name: "Readers",
+      predicate: { op: "AND", rules: [ { field: "contacts.locale", operator: "eq", value: "en" } ] }))
+    approval = approve
+    travel_to @draft.scheduled_at do
+      assert_no_activity { error "human_review_required", schedule(approval_id: approval.id) }
+      assert_nil approval.reload.schedule_state
+    end
+  end
+
   test "the original actor and time survive a repeat and a started schedule is never restarted" do
     allow_schedule
     approval = approve
     @args.merge!(confirm_all_contacts: true, approval_id: approval.id)
     assert_equal "scheduled", payload(schedule)["state"]
     first = approval.reload.updated_at
-    travel 1.minute do
+    travel_to @draft.scheduled_at + 1.second do
       assert_equal "scheduled", payload(schedule)["state"]
       assert_equal first, approval.reload.updated_at
       approval.update!(schedule_state: "sending")

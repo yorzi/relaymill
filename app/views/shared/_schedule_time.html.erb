@@ -1,0 +1,9 @@
+<%# The approved timestamp remains authoritative, even without JavaScript. %>
+<% if timestamp.to_s.match?(/\A\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z\z/) %>
+  <time datetime="<%= timestamp %>"><%= timestamp.first(19).tr("T", " ") %> UTC</time>
+  <span class="schedule-local" data-controller="schedule-time"
+        data-schedule-time-timestamp-value="<%= timestamp %>"
+        data-schedule-time-label-value="<%= t("schedule_review.local") %>"><%= t("schedule_review.unavailable") %></span>
+<% else %>
+  <%= timestamp %>
+<% end %>

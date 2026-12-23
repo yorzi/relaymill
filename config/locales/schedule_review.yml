@@ -1,0 +1,14 @@
+en:
+  schedule_review:
+    segment: "Segment #%{id}. Only the approved list is included. New contacts will not be added."
+    local: "Your local time"
+    unavailable: "Local time unavailable. Check the UTC time above."
+    elapsed: "The approved time has arrived."
+    acknowledge: "I understand processing may begin immediately when dispatch is enabled."
+zh-CN:
+  schedule_review:
+    segment: "分群 #%{id}。仅包含已审批名单，不会新增联系人。"
+    local: "你的本地时间"
+    unavailable: "无法显示本地时间，请核对上方的 UTC 时间。"
+    elapsed: "已到批准的排期时间。"
+    acknowledge: "我已知晓，允许投递时任务可能立即开始处理。"

@@ -59,7 +59,16 @@
       <% else %>
         <div class="identity-row"><dt><%= t("approval.delivery") %></dt><dd><%= t("approval.local_hint") %></dd></div>
       <% end %>
-      <div class="identity-row"><dt><%= t("approval.time") %></dt><dd><%= @approval.intent["scheduled_at_iso8601"] || t("approval.unscheduled") %></dd></div>
+      <div class="identity-row">
+        <dt><%= t("approval.time") %></dt>
+        <dd>
+          <% if (timestamp = @approval.intent["scheduled_at_iso8601"]) %>
+            <%= render "shared/schedule_time", timestamp: timestamp %>
+          <% else %>
+            <%= t("approval.unscheduled") %>
+          <% end %>
+        </dd>
+      </div>
     </dl>
   </section>
   <%= render "scope", scope: approval_scope, page: @recipients_page || 1 %>

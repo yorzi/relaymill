@@ -23,13 +23,13 @@ en:
       submit: IDs for MCP review submission
       submit_help: "Save your edits first. Use preview_broadcast_approval to check the recipient count for the saved draft. With the same connection, use the latest preview to request human approval through request_broadcast_approval."
       schedule: IDs for MCP scheduling
-      schedule_help: "Check the approved time. Use schedule_broadcast only with a connection granted scheduling access. If the time has passed, delivery can start as soon as dispatch is enabled."
+      schedule_help: "Check the approved time. Use schedule_broadcast only with a connection granted scheduling access. If the time has arrived, a person must confirm in the web app."
       confirm: "This broadcast has no segment. Check and explicitly confirm the entire selected list before proceeding."
       unsaved: "Save your edits to see the MCP IDs for the updated draft."
     require_write: Choose “Read counts and suggest drafts” to enable these options.
     submit: Preview the eligible count and request human approval for a saved broadcast
-    schedule: Schedule an approved broadcast at its saved time
-    impact: Each choice is independent. Scheduling may start delivery immediately if the saved time has arrived. Revoking access does not cancel an existing schedule.
+    schedule: Schedule an approved broadcast for its saved future time
+    impact: Each choice is independent. Agents can schedule only for a future time. If the time has arrived, a person must confirm in the web app. Revoking access does not cancel an existing schedule.
     invalid: No token was created. Check the selected access and email permissions.
     limited: Your current role suspends write permissions. They can resume if your role changes.
     create: Create token
@@ -47,7 +47,7 @@ en:
       suggest_email_draft: Suggest email copy for your review
       preview_broadcast_approval: Check how many recipients qualify for a saved broadcast
       request_broadcast_approval: Submit a saved broadcast for a person to review
-      schedule_broadcast: Queue a previously approved broadcast for its saved time
+      schedule_broadcast: Queue a previously approved broadcast for its saved future time
     expires: Expires
     revoke: "Revoke token #%{id}"
     revoked: "Token #%{id} revoked."
@@ -81,13 +81,13 @@ zh-CN:
       submit: MCP 提审所需编号
       submit_help: 请先保存修改。用 preview_broadcast_approval 核对已保存草稿的收件人数。沿用同一连接和最新预览结果，通过 request_broadcast_approval 提交人工审批。
       schedule: MCP 排期所需编号
-      schedule_help: 请核对已批准的时间。仅用获准排期的连接调用 schedule_broadcast。若已到发送时间，允许投递时可能立即开始发送。
+      schedule_help: 请核对已批准的时间。仅用获准排期的连接调用 schedule_broadcast。若已到发送时间，须由人工在网页上确认排期。
       confirm: 这份广播未使用分群。继续前请逐一核对并明确确认全部已选收件人。
       unsaved: 请先保存修改，再查看新版草稿的 MCP 编号。
     require_write: 选择「查看数量并提出草稿建议」后可分别勾选。
     submit: 预览符合条件的人数，并将已保存的广播提交给人工审批
-    schedule: 按已保存的时间为已批准的广播排期
-    impact: 两项权限分别生效。若已到发送时间，排期后可能立即开始投递。撤销访问不会取消已有排期。
+    schedule: 按已保存的时间为已批准的广播排期（仅限未来时间）
+    impact: 两项权限分别生效。智能体只能登记未来的排期。若已到发送时间，须由人工在网页上确认排期。撤销访问不会取消已有排期。
     invalid: 未创建令牌。请核对所选的令牌权限和邮件权限。
     limited: 当前角色暂停了写入权限。角色变更后，已授予的写入权限可能恢复。
     create: 创建令牌
@@ -105,7 +105,7 @@ zh-CN:
       suggest_email_draft: 提出邮件草稿建议，供你审阅
       preview_broadcast_approval: 查看已保存广播中符合条件的收件人数
       request_broadcast_approval: 将已保存的广播提交给人工审批
-      schedule_broadcast: 按已保存的时间将已批准的广播加入队列
+      schedule_broadcast: 按已保存的未来时间将已批准的广播加入队列
     expires: 到期时间
     revoke: "撤销令牌 #%{id}"
     revoked: "已撤销令牌 #%{id}。"

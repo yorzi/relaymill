@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261223-21 — Confirm the approved time and audience for every web schedule
+
+[Confirm both audience modes](../../RE_ENTRY.md#schedule-an-approved-contact-broadcast) within five minutes. Show UTC and local time and recheck if the approved time has arrived. The [agent](ASSISTED_DRAFTS.md#check-scheduling-in-the-isolated-mcp-candidate) refers new elapsed registrations to a human. Verified 186 tests, 3,385 assertions, three browser flows including Shanghai time, and the synthetic log check.
+
 ### WORK-20261223-20 — Compare a request with the previous approved email audience
 
 [Check the workspace, settings and saved recipients](../../RE_ENTRY.md#compare-an-email-approval). Show additions, removals, identity and address version changes, incomplete evidence and a paged snapshot. Verified 62 tests with 1,079 assertions, the first broadcast, approval and marketing browser flows and the log check.

@@ -339,13 +339,79 @@ class BroadcastApprovalAccessTest < ActionDispatch::IntegrationTest
     assert_empty Delivery.all
   end
 
-  test "an approved segment still registers directly against the frozen list" do
+  test "an approved segment needs its own confirmation against the frozen list" do
     @draft.update!(segment: @workspace.segments.create!(name: "Readers",
       predicate: { op: "AND", rules: [ { field: "contacts.locale", operator: "eq", value: "en" } ] }))
     approval, schedule = ready_to_schedule
+    path = workspace_broadcast_approval_path(@workspace, @draft, approval)
+    get path
+    timestamp = approval.intent.fetch("scheduled_at_iso8601")
+    assert_select "time[datetime=?]", timestamp, text: @draft.scheduled_at.utc.strftime("%F %T UTC")
+    assert_select ".schedule-local[data-schedule-time-timestamp-value=?]", timestamp
     post schedule, params: { authenticity_token: @token }
-    assert_redirected_to workspace_broadcast_approval_path(@workspace, @draft, approval)
+    assert_response :ok
+    assert_select ".schedule-source", text: /Review studio/
+    assert_select "#schedule-scope", text: /Segment ##{@draft.segment_id}\./
+    assert_select "#schedule-time time[datetime=?]", timestamp
+    assert_select "button[name=confirm_segment][value='1']", text: "Confirm schedule"
+    assert_select "[name=confirm_all_contacts], [name=confirm_elapsed]", count: 0
+    post schedule, params: confirmation
+    assert_response :conflict
+    assert_nil approval.reload.schedule_state
+    assert_empty Delivery.all
+    accepted = confirmation.except(:confirm_all_contacts).merge(confirm_segment: "1")
+    2.times do
+      post schedule, params: accepted
+      assert_redirected_to path
+    end
     assert_equal "scheduled", approval.reload.schedule_state
+  end
+
+  test "crossing the approved instant requires a new warning and separate acknowledgement" do
+    approval, schedule = ready_to_schedule(at: 1.minute.from_now.change(usec: 0))
+    post schedule, params: { authenticity_token: @token }
+    assert_select "[name=confirm_elapsed]", count: 0
+    future = confirmation
+    travel_to @draft.scheduled_at do
+      assert_no_difference %w[Delivery.count DeliveryAttempt.count SolidQueue::Job.count] do
+        post schedule, params: future.merge(confirm_elapsed: "1")
+        assert_response :conflict
+        assert_select "#schedule-time strong", text: "The approved time has arrived."
+        assert_select "input[type=checkbox][name=confirm_elapsed][required]:not([checked])"
+        refute_equal future[:review_digest], confirmation[:review_digest]
+        post schedule, params: confirmation
+        assert_response :conflict
+        assert_nil approval.reload.schedule_state
+        post schedule, params: confirmation.merge(confirm_elapsed: "1")
+        assert_redirected_to workspace_broadcast_approval_path(@workspace, @draft, approval)
+        assert_equal "scheduled", approval.reload.schedule_state
+      end
+    end
+  end
+
+  test "returning to a workspace, changing membership or waiting out the review requires confirmation again" do
+    other = Workspace.create!(name: "Second studio")
+    other.memberships.create!(user: @member.user, role: "editor")
+    approval, schedule = ready_to_schedule
+    post schedule, params: { authenticity_token: @token }
+    original = confirmation
+    post select_workspace_path(other), params: { authenticity_token: @token }
+    post schedule, params: original
+    assert_response :not_found
+    post select_workspace_path(@workspace), params: { authenticity_token: @token }
+    post schedule, params: original
+    assert_response :conflict
+    before_change = confirmation
+    @member.update!(role: "admin")
+    post schedule, params: before_change
+    assert_response :conflict
+    current = confirmation
+    travel 6.minutes do
+      post schedule, params: current
+      assert_response :conflict
+      assert_nil approval.reload.schedule_state
+      assert_empty Delivery.all
+    end
   end
 
   test "manual preview pages only eligible selections in contact order and identifies off-page samples" do

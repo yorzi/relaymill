@@ -47,7 +47,7 @@ class BroadcastApprovalsController < ApplicationController
   def schedule
     no_store
     result = Broadcasts::Schedule.new(@approval).register!(current_user) do |checks|
-      @approval.intent["segment_id"].present? || confirmed_recipients?(checks)
+      confirmed_recipients?(checks)
     end
     if result == :review
       render :confirm_schedule, status: @changed_review ? :conflict : :ok
@@ -91,19 +91,43 @@ class BroadcastApprovalsController < ApplicationController
   end
 
   def confirmed_recipients?(checks)
-    # The approval digest binds identities and their order. Include each
-    # current outcome so even a swap with identical totals requires review.
-    @review_digest = Broadcasts::Intent.digest([ current_membership.id.to_s, @approval.id.to_s,
-      @approval.intent_digest, checks.map { |row| row.fetch(:status).to_s } ])
+    # Run inside the scheduler lock after rechecking the frozen identities.
+    # Include each outcome so equal totals cannot hide a permission swap.
+    member = current_membership.reload
+    raise BroadcastApproval::Forbidden unless member.workspace_id == @workspace.id &&
+      member.user_id == current_user.id && member.role.in?(%w[admin editor])
+
+    @segment_id = @approval.intent["segment_id"]
+    @dispatch_paused = Broadcasts.dispatch_paused?
+    scope = Broadcasts::Intent.digest([ current_session.id.to_s, current_user.id.to_s,
+      member.cache_key_with_version, member.role, @workspace.id.to_s, @approval.id.to_s,
+      @approval.intent_digest, @approval.sender, @dispatch_paused,
+      checks.map { |row| row.fetch(:status).to_s } ])
     previous = session.delete(:broadcast_review)
-    if params[:confirm_all_contacts] == "1" && previous == @review_digest && params[:review_digest] == @review_digest
+    form = request.request_parameters
+    now = Time.current
+    @elapsed = @broadcast.scheduled_at <= now
+    if previous.is_a?(Hash) && previous["scope"] == scope && previous["expires"] > now.to_i &&
+        previous["elapsed"] == @elapsed && previous["token"] == form["review_digest"] &&
+        schedule_confirmation?(form)
       return true
     end
 
-    @changed_review = params.key?(:confirm_all_contacts) || params.key?(:review_digest)
+    @changed_review = params.keys.intersect?(%w[confirm_all_contacts confirm_segment confirm_elapsed review_digest])
     @eligible = checks.count { |row| row[:status] == :permission_recorded }
-    session[:broadcast_review] = @review_digest
+    @review_digest = SecureRandom.hex(32)
+    session[:broadcast_review] = { token: @review_digest, scope: scope, elapsed: @elapsed,
+      expires: (now + 5.minutes).to_i }
     false
+  end
+
+  def schedule_confirmation?(form)
+    return false unless request.query_string.empty? && request.media_type == "application/x-www-form-urlencoded"
+
+    button = @segment_id ? "confirm_segment" : "confirm_all_contacts"
+    expected = { button => "1" }
+    expected["confirm_elapsed"] = "1" if @elapsed
+    form.except("authenticity_token", "utf8", "review_digest") == expected
   end
 
   def load_broadcast
