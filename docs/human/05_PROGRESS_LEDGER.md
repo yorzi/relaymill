@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261223-23 — Enforce an optional independent broadcast reviewer policy
+
+[Check independent decisions](../../RE_ENTRY.md#verify-independent-broadcast-decisions) without changing the default reviewer rule. Preserve earlier evidence and the revocation path. Verified 210 tests with 4,462 assertions and the synthetic log check.
+
 ### WORK-20261223-22 — Separate current channel records from the email schedule summary
 
 [Read the paused guide](../../RE_ENTRY.md#check-other-channels-while-dispatch-is-paused). Show visible workspace counts and mark incomplete information. Verified 57 tests with 1,342 assertions, the guide browser and the synthetic log check.

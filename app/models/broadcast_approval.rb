@@ -42,7 +42,12 @@ class BroadcastApproval < ApplicationRecord
     with_review(broadcast, user) do |request|
       yield request if block_given?
       active = broadcast.broadcast_approvals.current.first
-      next active if active && active.intent_digest == request.intent_digest && active.sender == request.sender
+      if active && active.intent_digest == request.intent_digest && active.sender == request.sender
+        # An earlier decision stays on record until explicitly withdrawn.
+        raise InvalidSubmission, I18n.t("review_policy.previous") if active.requires_new_decision?
+
+        next active
+      end
 
       active&.update!(status: "superseded")
       request.save!
@@ -119,10 +124,15 @@ class BroadcastApproval < ApplicationRecord
     :changed
   end
 
+  def requires_new_decision?
+    status == "approved" && (!decided_by_id || !decided_at || submitted_by_id == decided_by_id) &&
+      RelayMill::Reviews.separate_reviewer?(broadcast.workspace_id)
+  end
+
   def check_frozen_recipients!(only_contact_id: nil)
     broadcast.with_lock do
       reload
-      return unless status == "approved"
+      return unless status == "approved" && !requires_new_decision?
       started = attempted?
       unless intent_current?(started)
         update!(status: "superseded")

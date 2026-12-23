@@ -997,6 +997,42 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_not_requested :post, ENDPOINT
   end
 
+  test "a separate reviewer policy holds self approved schedules, old claims" do
+    rule = Object.new
+    rule.define_singleton_method(:separate_reviewer?) { |_| true }
+    rules = RelayMill::ExtensionRegistry.new
+    rules.register(:review, rule)
+    @approval = schedule_broadcast
+    stub_const(RelayMill::Reviews, :DecisionRules, rules) do
+      DispatchScheduledBroadcastsJob.perform_now
+      assert_empty @broadcast.deliveries
+      assert_equal "scheduled", @approval.reload.schedule_state
+    end
+    DispatchScheduledBroadcastsJob.perform_now
+    @delivery = @broadcast.deliveries.sole
+    stub_const(RelayMill::Reviews, :DecisionRules, rules) do
+      submit
+      assert_empty @delivery.delivery_attempts
+      assert_equal "suppressed", @delivery.reload.status
+      assert_not_requested :post, ENDPOINT
+    end
+  end
+
+  test "a refused attempt stays recorded when a second reviewer is newly required" do
+    reject_delivery
+    rules = RelayMill::ExtensionRegistry.new
+    rules.register(:unavailable, Object.new)
+    stub_const(RelayMill::Reviews, :DecisionRules, rules) do
+      sign_in_for_report
+      get @report_path
+      assert_select ".retry-delivery", count: 0
+      assert_nil retry_rejected
+      assert_equal @attempt, @delivery.reload.delivery_attempts.sole
+      assert_equal "failed", @delivery.status
+      assert_requested :post, ENDPOINT, times: 1
+    end
+  end
+
   test "a claimed studio letter cannot inherit approval for the previous layout" do
     stub_const(Broadcasts::StudioLetter, :REVISION, Digest::SHA256.hexdigest("previous layout")) do
       prepare_delivery

@@ -9,6 +9,9 @@ module Broadcasts
       broadcast.with_lock do
         raise BroadcastApproval::Forbidden unless broadcast.workspace.memberships.exists?(user: user, approver: true)
         reload
+        if submitted_by_id == user.id && RelayMill::Reviews.separate_reviewer?(broadcast.workspace_id)
+          raise BroadcastApproval::Forbidden
+        end
         return :conflict unless %w[pending approved].include?(status)
         unless matches_draft?
           update!(status: "superseded")

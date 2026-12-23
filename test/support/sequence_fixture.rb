@@ -50,7 +50,15 @@ module SequenceFixture
       subject: "Test issue", body_markdown: "Field notes", scheduled_at: 1.minute.ago)
     identities.each { |identity| broadcast.add_recipient!(contact_id: identity.contact_id, identity_id: identity.id) }
     approval = BroadcastApproval.submit!(broadcast, @user)
-    raise unless approval.decide!(@user, "approved") == :ok
+    reviewer = @user
+    if RelayMill::Reviews.separate_reviewer?(@workspace.id)
+      unless @email_reviewer && @workspace.memberships.exists?(user: @email_reviewer, approver: true)
+        @email_reviewer = User.create!(email_address: "review-#{SecureRandom.hex(8)}@example.test", password: SecureRandom.hex(16))
+        @workspace.memberships.create!(user: @email_reviewer, role: "viewer", approver: true)
+      end
+      reviewer = @email_reviewer
+    end
+    raise unless approval.decide!(reviewer, "approved") == :ok
     schedule = Broadcasts::Schedule.new(approval)
     raise unless schedule.register!(@user) == :ok
     schedule.start_if_due!(Time.current)

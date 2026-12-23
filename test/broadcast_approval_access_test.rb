@@ -1,8 +1,11 @@
 require_relative "../config/environment"
 require "rails/test_help"
+require "active_support/testing/constant_stubbing"
 require_relative "support/test_log_audit"
 
 class BroadcastApprovalAccessTest < ActionDispatch::IntegrationTest
+  include ActiveSupport::Testing::ConstantStubbing
+
   setup do
     @workspace = Workspace.create!(name: "Review studio")
     password = SecureRandom.hex(16)
@@ -29,6 +32,61 @@ class BroadcastApprovalAccessTest < ActionDispatch::IntegrationTest
     assert_redirected_to @path
     follow_redirect!
     @token = css_select('meta[name="csrf-token"]').first["content"]
+  end
+
+  test "the submitting reviewer cannot decide through either action in a workspace requiring a second person" do
+    @member.update!(approver: true)
+    rules = RelayMill::ExtensionRegistry.new
+    id = @workspace.id
+    rule = Object.new
+    rule.define_singleton_method(:separate_reviewer?) { |workspace_id| workspace_id == id }
+    rules.register(:local, rule)
+    stub_const(RelayMill::Reviews, :DecisionRules, rules) do
+      assert_not RelayMill::Reviews.separate_reviewer?(id + 1)
+      get @path
+      assert_select ".guide-warning", text: /another designated reviewer/
+      assert_no_difference %w[Delivery.count SolidQueue::Job.count] do
+        %w[approve reject].each do |verb|
+          assert_select "form[action=?]", "#{@path}/#{verb}", count: 0
+          post "#{@path}/#{verb}", params: { authenticity_token: @token }
+          assert_response :forbidden
+          assert_equal "pending", @approval.reload.status
+          assert_nil @approval.decided_by_id
+          get @path
+        end
+      end
+      other = User.create!(email_address: "second@example.test", password: SecureRandom.hex(16))
+      reviewer = @workspace.memberships.create!(user: other, role: "viewer", approver: true)
+      assert_equal :ok, @approval.decide!(other, "approved")
+      assert_raises(BroadcastApproval::Forbidden) { @approval.decide!(@member.user, "approved") }
+      assert_equal other, @approval.reload.decided_by
+      assert @approval.check_frozen_recipients!
+      reviewer.update!(approver: false)
+      assert_raises(BroadcastApproval::Forbidden) { @approval.revoke!(other) }
+      assert_equal :ok, @approval.revoke!(@member.user)
+      assert_equal other, @approval.reload.decided_by
+    end
+  end
+
+  test "a policy cannot turn a historic self decision into a new schedule" do
+    approval, action = ready_to_schedule(at: 1.minute.ago)
+    old = approval.attributes
+    rules = RelayMill::ExtensionRegistry.new
+    rules.register(:unavailable, Object.new)
+    stub_const(RelayMill::Reviews, :DecisionRules, rules) do
+      path = workspace_broadcast_approval_path(@workspace, @draft, approval)
+      get path
+      assert_select "p[role=alert]", text: /separate reviewer/
+      assert_select "form[action=?]", action, count: 0
+      assert_select "form[action=?]", "#{path}/revoke"
+      post action, params: { authenticity_token: @token }
+      assert_response :conflict
+      assert_nil approval.reload.schedule_state
+      assert_raises(BroadcastApproval::InvalidSubmission) { BroadcastApproval.submit!(@draft, @member.user) }
+      assert_equal old, approval.reload.attributes
+      assert_equal :ok, approval.revoke!(@member.user)
+      assert_equal "pending", BroadcastApproval.submit!(@draft, @member.user).status
+    end
   end
 
   test "Chinese draft and review preserve the submitted version and separate review permission" do

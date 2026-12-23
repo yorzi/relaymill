@@ -3,6 +3,19 @@
 module RelayMill
   module Reviews
     Registry = ExtensionRegistry.new
+    DecisionRules = ExtensionRegistry.new
+
+    # Registered by trusted extensions at boot. Failure to establish a rule
+    # cannot allow the submitter to act as an independent reviewer.
+    def self.separate_reviewer?(workspace_id)
+      DecisionRules.implementations.any? do |rule|
+        !rule.separate_reviewer?(workspace_id).equal?(false)
+      end
+    rescue StandardError
+      Rails.logger.warn("Review policy unavailable")
+      true
+    end
+
     Event = Data.define(:kind, :request_id, :stage)
 
     def self.requested(kind, id)

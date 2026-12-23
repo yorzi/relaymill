@@ -11,7 +11,9 @@
     <% if layout_changed %>
       <p role="alert"><%= t("approval.layout_changed") %></p>
     <% end %>
-    <p><%= if layout_changed && @approval.status == "approved" &&
+    <p><%= if @approval.requires_new_decision?
+      t("delivery.inactive")
+    elsif layout_changed && @approval.status == "approved" &&
         (@approval.schedule_state == "scheduled" || report.current.fetch("claiming", 0).positive?)
       t("delivery.layout_schedule")
     elsif @approval.schedule_state == "sending" && @approval.intent["marketing"]

@@ -41,6 +41,14 @@ Verify the change, record its scope in the acceptance matrix and add one new pro
 
 Compare the full local and remote IDs. Expect equal tips and zero ahead and behind. A dry run cannot confirm a write. On rejection or an interrupted push, preserve the commit and report the error without credentials. Repeat the remote read, fetch and ancestry check first. If remote main already contains the commit, reconcile any newer work. Otherwise retry only after access is confirmed and the parent still matches. On divergence, review both sides and rerun the checks after reconciliation. Never force push. Git synchronization does not authorize a release.
 
+### Verify independent broadcast decisions
+
+Core retains the existing approval rule. A trusted host extension can require a separate reviewer through `RelayMill::Reviews::DecisionRules`. The rule receives the workspace ID. Only an explicit negative answer opts out. A failed policy read cannot give the author a second role. The policy is independent of notification availability and applies to broadcast decisions, including rejection. Sequence decisions retain their existing rules.
+
+When this restriction applies, another designated member must decide. An earlier self-approval remains visible but cannot authorize a new registration, due start, claim or retry. Check historical outcomes before an authorized reviewer revokes the decision. An unstarted broadcast can then be submitted again. The agent continues to treat an existing active decision as occupied. Do not repeat a delivery whose outcome is unknown.
+
+In isolated storage run `bin/rails test test/{broadcast_approval_access,broadcast_approval,mcp_broadcast,mcp_oauth,marketing_delivery,registry}_test.rb --seed 61275`. Check both policies, a failing rule, an already registered broadcast, an old claim, a refusal and an independent reviewer who loses access. Check the human-only decision boundary and both separate agent grants.
+
 ### Check other channels while dispatch is paused
 
 Open the broadcast guide in the selected workspace. The waiting list covers email. When other channels supply recovery counts, review the records visible to your current membership. A channel can report approved scheduled and processing versions alongside unresolved deliveries. A registration history instead shows all recorded versions, including inactive ones, the subset without attempts and the number of unresolved attempts.
