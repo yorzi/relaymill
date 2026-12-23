@@ -88,15 +88,8 @@ class BroadcastApproval < ApplicationRecord
         return
       end
 
-      snapshot.filter_map do |contact_id, identity_id, version|
-        next if only_contact_id && contact_id.to_i != only_contact_id
-
-        status = frozen_status(contact_id, identity_id, version)
-        if started && status == :permission_recorded
-          status = remaining_status(contact_id, identity_id, version)
-        end
-        { contact_id: contact_id, identity_id: identity_id, version: version, status: status }
-      end
+      rows = only_contact_id ? snapshot.select { |row| row.first.to_i == only_contact_id } : snapshot
+      Broadcasts::FrozenRecipients.new(broadcast).check(rows, remaining_inputs: (recipient_input_digests if started))
     end
   end
 
@@ -126,27 +119,6 @@ class BroadcastApproval < ApplicationRecord
     false
   end
 
-  # Once an attempt exists, the snapshot is a ceiling. A new match cannot
-  # join it and a change to one eligible reader cannot stop another reader.
-  def remaining_status(contact_id, identity_id, version)
-    if (segment = broadcast.segment)
-      members = Segments::PredicateCompiler.new(segment.predicate).matches(broadcast.workspace)
-      return :outside_segment unless members.exists?(id: contact_id)
-    end
-    unless recipient_input_digests.empty?
-      current = Broadcasts::Intent.input_digests(broadcast, [ [ contact_id, identity_id, version ] ])
-      return :personalization_changed unless current[contact_id] == recipient_input_digests.fetch(contact_id)
-    end
-    :permission_recorded
-  rescue Broadcasts::ContactText::Invalid
-    :personalization_changed
-  end
-
-  def frozen_status(contact_id, identity_id, version)
-    identity = BroadcastRecipient.frozen_identity(broadcast, contact_id, identity_id)
-    identity&.recipient_status(topic: broadcast.topic, version: version.to_i) || :identity_removed
-  end
-
   def audience_still_current?
     unless (segment = broadcast.segment)
       rows = broadcast.broadcast_recipients.order(:contact_id).pluck(:contact_id, :channel_identity_id, :address_version)
@@ -159,9 +131,9 @@ class BroadcastApproval < ApplicationRecord
 
     # A later consent withdrawal can remove members from an active-channel segment.
     # Only eligibility loss may shrink an existing approval without changing its intent.
-    snapshot.all? do |contact_id, identity_id, version|
-      next true if members.include?(contact_id.to_i)
-      frozen_status(contact_id, identity_id, version) != :permission_recorded
-    end
+    missing = snapshot.reject { |row| members.include?(row.first.to_i) }
+    return true if missing.empty?
+
+    Broadcasts::FrozenRecipients.new(broadcast).check(missing).none? { |row| row[:status] == :permission_recorded }
   end
 end

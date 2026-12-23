@@ -45,6 +45,12 @@ module Broadcasts
       inputs
     end
 
+    def self.input_matches?(identity, fields, expected)
+      fingerprint(identity, fields - [ "email" ], fields.include?("email"), nil) == expected
+    rescue ContactText::Invalid
+      false
+    end
+
     # Recheck eligibility here only for changed or missing inputs. A blocked
     # reader retains the approved digest. A claim separately checks consent
     # even when the personalized inputs still match.

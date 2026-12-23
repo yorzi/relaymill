@@ -375,6 +375,15 @@ class BroadcastApprovalTest < ActiveSupport::TestCase
     assert_raises(Broadcast::InvalidRecipient) { submit }
     review = audience.segment_review
     assert_equal [ 501, 500, { unsubscribed: 1 }, [ [ ids.last, "Reader 499", :unsubscribed ] ] ], review.deconstruct
+    assert_equal :ok, approval.decide!(@reviewer, "approved")
+    queries = 0
+    ActiveSupport::Notifications.subscribed(capture, "sql.active_record") do
+      checks = approval.check_frozen_recipients!
+      assert_equal approval.snapshot.map(&:first), checks.pluck(:contact_id)
+      assert_equal({ permission_recorded: 500, unsubscribed: 1 }, checks.pluck(:status).tally)
+      assert_equal [ targets.last.to_s, :unsubscribed ], checks.last.values_at(:identity_id, :status)
+    end
+    assert_operator queries, :<=, 28
     assert_equal 1, BroadcastApproval.count
     assert_empty Delivery.all
   end

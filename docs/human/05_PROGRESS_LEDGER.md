@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261223-07 — Read frozen recipient permissions in batches
+
+[Reproduce the nine contention cases](SES_QUALIFICATION.md#measure-broadcast-write-contention) and [check the 501st reader](SES_QUALIFICATION.md#batched-eligibility). Registration and the due scan now read up to 500 selected identities at a time. The 5,000-reader fixed case passed with three concurrent writers. All 161 regression checks passed across two runs. Large personalized letters remain a separate check.
+
 ### WORK-20261223-06 — Freeze the broadcast audience after the first persisted attempt
 
 [Check eligibility and delivery results](SES_QUALIFICATION.md#check-the-first-persisted-broadcast-attempt) before and after an attempt. On the previous implementation five of six focused cases failed. The updated [acceptance checks](../agent/06_ACCEPTANCE_MATRIX.md) passed across 161 tests and 2,754 assertions. A withdrawal takes priority over changed personal inputs. No live provider was used.

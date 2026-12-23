@@ -41,12 +41,9 @@ module Broadcasts
           rows << [ contact.id, identity.id, identity.address_version ]
         end
       else
-        @broadcast.broadcast_recipients.each do |selected|
-          unless selected.review.status == :permission_recorded
-            raise Broadcast::InvalidRecipient, I18n.t("broadcast_error.unavailable", id: selected.contact_id)
-          end
-          rows << [ selected.contact_id, selected.channel_identity_id, selected.address_version ]
-        end
+        rows = @broadcast.broadcast_recipients.pluck(:contact_id, :channel_identity_id, :address_version)
+        blocked = FrozenRecipients.new(@broadcast).check(rows).find { |row| row[:status] != :permission_recorded }
+        raise Broadcast::InvalidRecipient, I18n.t("broadcast_error.unavailable", id: blocked[:contact_id]) if blocked
       end
       raise Broadcast::InvalidRecipient, I18n.t("broadcast_error.empty") if rows.empty?
 

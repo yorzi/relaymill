@@ -1,0 +1,341 @@
+# frozen_string_literal: true
+
+# Run one cell from the Core root with the test assets already built:
+#   bundle exec ruby test/performance/broadcast_review.rb 500 fixed
+# Repeat with 500, 2000, 5000 and fixed, personalized, letter. Each invocation
+# uses four new SQLite files. No server, worker, real sender or browser.
+#
+# Each measured operation opens the gate for three in-process Rails POSTs
+# after SQLite grants its first immediate transaction. No sleep in the writer.
+# A failed POST or missing write fails the cell after reporting all six rows.
+# Check *_contended before claiming that a write actually raced the lock.
+exit 2 unless $PROGRAM_NAME == __FILE__ && RUBY_VERSION == "4.0.10"
+exit 2 unless ARGV.size == 2 && %w[500 2000 5000].include?(ARGV[0]) && %w[fixed personalized letter].include?(ARGV[1])
+exit 2 unless File.file?("config/application.rb") && File.file?("test/support/signed_notification.rb")
+
+# Never forward request bodies, SQL, server diagnostics or exception messages.
+output = STDOUT.dup
+output.sync = true
+STDOUT.reopen(File::NULL, "w")
+STDERR.reopen(File::NULL, "w")
+File.umask(0o077)
+require "tmpdir"
+require "tempfile"
+require "securerandom"
+require "json"
+
+module ReviewRun
+  PHASES = %i[submit approve register start claim_first claim_next].freeze
+  POSTS = { unsubscribe: 200, receipt: 204, login: 303 }.freeze
+
+  def self.prepare(dir)
+    ENV.delete_if { |key, _| key.start_with?("RELAYMILL_", "AWS_") || key.end_with?("DATABASE_URL") }
+    %w[SCHEMA SCHEMA_FORMAT RAILS_MASTER_KEY SECRET_KEY_BASE_DUMMY].each { |key| ENV.delete(key) }
+    ENV.update("RAILS_ENV" => "test", "RACK_ENV" => "test", "RAILS_MAX_THREADS" => "8",
+      "RELAYMILL_STORAGE_DIR" => dir, "RELAYMILL_PAUSE_DISPATCH" => "1", "SECRET_KEY_BASE" => SecureRandom.hex(64),
+      "TMPDIR" => dir, "AWS_EC2_METADATA_DISABLED" => "true", "VERBOSE" => "false")
+    require File.expand_path("config/application")
+    require "webmock"
+    WebMock.enable!
+    WebMock.disable_net_connect!
+    Rails.application.config.logger = ActiveSupport::TaggedLogging.new(ActiveSupport::Logger.new(nil))
+    Rails.application.initialize!
+    require "action_dispatch/testing/integration"
+    require "nokogiri"
+    require File.expand_path("test/support/signed_notification")
+    raise unless Rails.env.test? && Broadcasts.dispatch_paused?
+    configs = ActiveRecord::Base.configurations.configs_for(env_name: "test")
+    raise unless configs.map(&:name).sort == %w[cable cache primary queue]
+    configs.each do |config|
+      raise unless config.adapter == "sqlite3" && config.database == File.join(dir, "test_#{config.name}.sqlite3")
+    end
+    ActiveRecord::Tasks::DatabaseTasks.load_schema_current(:ruby, nil, "test")
+    raise unless Workspace.none? && DeliveryAttempt.none? && Session.none? && SolidQueue::Job.none?
+    ActiveRecord::Base.connection_pool.with_connection do |db|
+      raise unless db.select_value("PRAGMA journal_mode") == "wal"
+    end
+    # Claims durably reserve a local attempt. Do not call the sender or the
+    # submission loop, even for the small, separate receipt fixture.
+    Broadcasts::MarketingSubmission.define_singleton_method(:submit) { raise "Unexpected submission" }
+    RelayMill::Senders::AwsSes.define_singleton_method(:submit_marketing) { |**| raise "Unexpected transport" }
+  end
+
+  class Measurement
+    def initialize
+      @owner = Thread.current
+      @gate = Queue.new
+      @windows = []
+      @begin_times = {}
+    end
+
+    def measure(actions)
+      ready = Queue.new
+      jobs = actions.transform_values do |action|
+        Thread.new do
+          ready << true
+          @gate.pop
+          next unless @released
+
+          time = now
+          status = begin
+            action.call
+          rescue StandardError
+            0
+          end
+          [ Thread.current, time, now, status ]
+        end
+      end
+      jobs.size.times { ready.pop }
+      subscription = ActiveSupport::Notifications.monotonic_subscribe("sql.active_record", method(:observe))
+      started = now
+      yield
+      finished = now
+      @gate.close
+      results = jobs.transform_values(&:value)
+      raise if @locked || @windows.empty?
+
+      metrics = { elapsed_ms: ms(finished - started), transactions: @windows.size,
+        max_writer_ms: ms(@windows.map { |a, b| b - a }.max), writer_ms: ms(@windows.sum { |a, b| b - a }) }
+      results.each do |name, (thread, first, last, status)|
+        times = @begin_times[thread] || []
+        metrics[:"#{name}_ms"] = ms(last - first)
+        metrics[:"#{name}_overlap"] = @windows.any? { |a, b| first < b && a < last } ? 1 : 0
+        metrics[:"#{name}_contended"] = times.any? { |t| @windows.any? { |a, b| a <= t && t < b } } ? 1 : 0
+        metrics[:"#{name}_5xx"] = (500..599).cover?(status) ? 1 : 0
+        metrics[:"#{name}_exception"] = status == 0 ? 1 : 0
+        metrics[:"#{name}_ok"] = status == POSTS.fetch(name) ? 1 : 0
+      end
+      metrics
+    ensure
+      @gate.close
+      jobs&.each_value(&:join)
+      ActiveSupport::Notifications.unsubscribe(subscription) if subscription
+    end
+
+    private
+
+    def now
+      Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    end
+
+    def ms(seconds)
+      (seconds * 1000).round(3)
+    end
+
+    # With Rails 8.1 SQLite uses BEGIN IMMEDIATE for writes. Estimate the
+    # writer window from successful BEGIN completion through COMMIT/ROLLBACK
+    # completion. Exclude time waiting for the writer slot, other DBs and
+    # after_commit work. A failed competing BEGIN is still a contention sample.
+    def observe(_name, start, finish, _id, event)
+      return unless event[:name] == "TRANSACTION" && event[:connection].pool.db_config.name == "primary"
+
+      statement = event[:sql]
+      if statement.match?(/\ABEGIN IMMEDIATE TRANSACTION\z/i)
+        (@begin_times[Thread.current] ||= []) << start
+        return unless Thread.current == @owner && !event[:exception]
+
+        raise if @locked
+        @locked = finish
+        @released = true
+        @gate.close
+      elsif @locked && Thread.current == @owner && statement.match?(/\A(?:COMMIT|ROLLBACK) TRANSACTION\z/i)
+        @windows << [ @locked, finish ]
+        @locked = nil
+      end
+    end
+  end
+
+  class Fixture
+    def initialize(size, shape, output)
+      @size, @shape, @output = size, shape, output
+      @failures = 0
+    end
+
+    def run
+      setup_workspace
+      with_certificate do
+        # Rehearse all writers once without contention. Distinct readers in
+        # the same workspace are outside the segment under measurement.
+        probes = prepare_probes
+        @phase = :warmup
+        actions(*probes.shift).each { |name, action| raise unless action.call == POSTS.fetch(name) }
+        raise unless Session.count == 1 && DeliveryReceipt.count == 1 && Suppression.count == 1
+
+        @phase = :seed
+        seed_segment
+        PHASES.each do |phase|
+          @phase = phase
+          sample(phase, *probes.shift)
+        end
+        raise unless probes.empty? && Broadcasts.dispatch_paused? && SolidQueue::Job.none?
+        raise unless @draft.deliveries.where(status: "unknown").count == 2 &&
+          @draft.deliveries.ready_for_submission.count == @size - 2 &&
+          DeliveryAttempt.count == PHASES.size + 3
+      end
+      @failures.zero?
+    end
+
+    attr_reader :phase
+
+    private
+
+    def setup_workspace
+      @workspace = Workspace.create!(name: "Synthetic studio")
+      @password = SecureRandom.hex(24)
+      @author = User.create!(email_address: "author@example.test", password: @password)
+      @reviewer = User.create!(email_address: "review@example.test", password: SecureRandom.hex(24))
+      @workspace.memberships.create!(user: @author, role: "editor")
+      @workspace.memberships.create!(user: @reviewer, role: "viewer", approver: true)
+      @account = @workspace.configure_ses!(region: "eu-west-1", from_address: "studio@example.test",
+        access_key_id: SecureRandom.hex(10), secret_access_key: SecureRandom.hex(20))
+      @settings = { enabled: true, workspace_id: @workspace.id, from_address: @account.from_address,
+        region: @account.region, channel_revision: @account.updated_at.utc.iso8601(6),
+        postal_address: "45 River Lane, Bay City", public_origin: "https://studio.example.test",
+        dkim_headers_verified: true, postal_address_verified: true,
+        topic_arn: "arn:aws:sns:eu-west-1:123456789012:studio", configuration_set: "studio" }
+      Rails.application.config.x.ses_marketing = { "channel_#{@account.id}".to_sym => @settings }
+    end
+
+    def readers(count, locale, offset = 0)
+      ids = Contact.insert_all!(count.times.map do |index|
+        number = offset + index
+        { workspace_id: @workspace.id, name: "Reader #{number}", locale: locale, external_id: "#{locale}-#{number}" }
+      end, returning: %w[id]).rows.flatten
+      targets = ChannelIdentity.insert_all!(ids.map do |id|
+        address = "reader#{id}@example.test"
+        { contact_id: id, workspace_id: @workspace.id, channel_type: "email", subscribed: true, address: address,
+          address_digest: ChannelIdentity.digest_for(@workspace.id, "email", address) }
+      end, returning: %w[id]).rows.flatten
+      MarketingPermission.insert_all!(targets.map do |id|
+        { channel_identity_id: id, address_version: 1, topic: "notes", recorded_by_id: @author.id,
+          granted_at: 1.day.ago, source: "Synthetic signup" }
+      end)
+      targets
+    end
+
+    def draft(name, body, segment: nil, format: "plain_text")
+      @workspace.broadcasts.create!(name: name, topic: "notes", channel_type: "email", subject: "Studio update",
+        body_markdown: body, email_format: format, scheduled_at: 1.minute.ago, channel_account: @account, segment: segment)
+    end
+
+    def seed_segment
+      (@size / 500).times { |batch| readers(500, "en", 500 * batch) }
+      segment = @workspace.segments.create!(name: "English readers", predicate: {
+        op: "AND", rules: [ { field: "contacts.locale", operator: "eq", value: "en" } ]
+      })
+      body = @shape == "fixed" ? "Hello reader." : "Hello {{ contact.name }}."
+      @draft = draft("Studio", body, segment: segment, format: @shape == "letter" ? "studio_letter" : "plain_text")
+    end
+
+    def prepare_probes
+      other = draft("Receipt fixture", "Synthetic receipt.")
+      ChannelIdentity.where(id: readers(PHASES.size + 1, "zh-CN")).each do |identity|
+        other.add_recipient!(contact_id: identity.contact_id, identity_id: identity.id)
+      end
+      approval = BroadcastApproval.submit!(other, @author)
+      raise unless approval.decide!(@reviewer, "approved") == :ok
+      schedule = Broadcasts::Schedule.new(approval)
+      raise unless schedule.register!(@author) == :ok
+      local_claim { schedule.start_if_due!(Time.current) }
+      other.deliveries.order(:id).map do |delivery|
+        attempt, = local_claim { Broadcasts::SubmitDelivery.new(delivery).claim }
+        raise unless attempt&.outcome == "unknown"
+        [ ChannelIdentity.find(delivery.channel_identity_id), attempt ]
+      end
+    end
+
+    def local_claim
+      raise unless Rails.env.test? && Broadcasts.dispatch_paused?
+      ENV["RELAYMILL_PAUSE_DISPATCH"] = "0"
+      yield
+    ensure
+      ENV["RELAYMILL_PAUSE_DISPATCH"] = "1"
+    end
+
+    def browser
+      ActionDispatch::Integration::Session.new(Rails.application).tap do |client|
+        client.host! "localhost"
+        client.https!
+      end
+    end
+
+    # Capture the existing signed notification fixture as a Rack request
+    # before opening the write window. No request leaves this process.
+    def post(path, params:, headers:)
+      client = browser
+      lambda do
+        client.post(path, params: params, headers: headers)
+        client.response.status
+      end
+    end
+
+    def actions(identity, attempt)
+      @identity, @attempt = identity, attempt
+      event = receipt("Delivery")
+      event["mail"]["messageId"] = SecureRandom.uuid
+      notification = post_notification(event)
+      unsubscribe = post("/unsubscribe", params: { token: TopicUnsubscribe.issue(identity, topic: "notes"),
+        "List-Unsubscribe" => "One-Click" }, headers: {})
+      client = browser
+      client.get("/session/new")
+      raise unless client.response.status == 200
+      token = Nokogiri::HTML(client.response.body).at_css("meta[name='csrf-token']")["content"]
+      login = lambda do
+        client.post("/session", params: { email_address: @author.email_address, password: @password, authenticity_token: token })
+        client.response.status
+      end
+      { unsubscribe: unsubscribe, receipt: notification, login: login }
+    end
+
+    def sample(phase, identity, attempt)
+      requests = actions(identity, attempt)
+      previous = Session.count
+      record = Measurement.new.measure(requests) { perform(phase) }
+      record[:unsubscribe_written] = identity.reload.topic_opted_out?("notes") ? 1 : 0
+      record[:receipt_written] = attempt.delivery_receipts.where(event: "delivered").count
+      record[:login_written] = Session.count - previous
+      success = POSTS.keys.all? { |name| record[:"#{name}_ok"] == 1 && record[:"#{name}_written"] == 1 }
+      @failures += 1 unless success
+      @output.puts JSON.generate({ size: @size, shape: @shape, phase: phase }.merge(record))
+    end
+
+    def perform(phase)
+      case phase
+      when :submit
+        @approval = BroadcastApproval.submit!(@draft, @author)
+        raise unless @approval.snapshot.size == @size
+      when :approve
+        raise unless @approval.decide!(@reviewer, "approved") == :ok
+      when :register
+        @schedule = Broadcasts::Schedule.new(@approval)
+        raise unless @schedule.register!(@author) == :ok
+      when :start
+        local_claim { @schedule.start_if_due!(Time.current) }
+        raise unless @approval.reload.schedule_state == "sending"
+      when :claim_first, :claim_next
+        delivery = @draft.deliveries.ready_for_submission.order(:id).first!
+        attempt, = local_claim { Broadcasts::SubmitDelivery.new(delivery).claim }
+        raise unless attempt&.outcome == "unknown"
+      end
+    end
+  end
+end
+
+phase = :prepare
+ok = false
+begin
+  Dir.mktmpdir("relaymill-review-") do |dir|
+    ReviewRun.prepare(dir)
+    ReviewRun::Fixture.include(SignedNotification)
+    phase = :fixtures
+    fixture = ReviewRun::Fixture.new(Integer(ARGV[0]), ARGV[1], output)
+    ok = fixture.run
+  ensure
+    phase = fixture.phase if fixture&.phase
+    ActiveRecord::Base.connection_handler.clear_all_connections! if defined?(ActiveRecord::Base)
+  end
+rescue StandardError, LoadError
+  ok = false
+  output.puts JSON.generate(phase: phase, aborted: 1)
+end
+exit(ok ? 0 : 1)

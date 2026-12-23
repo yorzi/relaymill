@@ -154,6 +154,44 @@ In the three-reader fixture, the first attempt can be accepted or remain unknown
 
 This check covers synthetic behavior and the bilingual explanations. It does not establish throughput or provider acceptance.
 
+## Measure broadcast write contention
+
+Run one case per process from the project root with the test assets built. The script creates disposable SQLite files and disables network calls. It claims the first two attempts without calling a sender. Use the same script for both builds and keep the data sets separate.
+
+```sh
+for size in 500 2000 5000; do
+  for shape in fixed personalized letter; do
+    bundle exec ruby test/performance/broadcast_review.rb "$size" "$shape" || echo "Check $size $shape"
+  done
+done
+```
+
+Each operation starts three in-process requests as soon as the primary writer acquires its first immediate transaction. A separate reader unsubscribes, a signed fixture records a receipt and an operator signs in. Check the response **and** the write. Each case needs six JSON rows and a successful exit. A request may start too late to compete. Check `*_contended` before attributing any delay to the writer. There are no real provider requests.
+
+### Before batching
+
+Linux amd64, Ruby 4.0.10, test mode, Core `739b2de`, one sample per combination. Values are the longest observed primary write window in milliseconds from successful BEGIN completion through COMMIT or ROLLBACK. The last column counts failed requests out of 18. Other test processes shared the machine for part of this run.
+
+| Readers | Body | Submit | Approve | Register | Due scan | First claim | Next claim | HTTP 5xx |
+|---|---|---|---|---|---|---|---|---|
+| 500 | fixed | 46 | 11 | 1154 | 1105 | 16 | 18 | 0 |
+| 500 | personalized | 190 | 242 | 1127 | 1215 | 55 | 77 | 0 |
+| 500 | letter | 3970 | 64 | 1137 | 1060 | 78 | 62 | 0 |
+| 2000 | fixed | 230 | 28 | 4060 | 4275 | 32 | 22 | 0 |
+| 2000 | personalized | 633 | 231 | 4372 | 4591 | 211 | 190 | 0 |
+| 2000 | letter | 18252 | 298 | 5581 | 5160 | 226 | 301 | 8 |
+| 5000 | fixed | 685 | 54 | 16272 | 15014 | 34 | 53 | 6 |
+| 5000 | personalized | 1849 | 546 | 13556 | 17633 | 517 | 768 | 6 |
+| 5000 | letter | 56704 | 821 | 23707 | 21087 | 742 | 1000 | 9 |
+
+Of 162 requests, 29 returned 5xx without a write. Ten withdrawals, ten receipts and nine logins failed. The remaining 133 wrote successfully.
+
+### Batched eligibility
+
+The 501-reader regression checks for a withdrawal in the second batch, stable recipient order and at most 28 application SELECTs during recheck. Run `bin/rails test test/broadcast_approval_test.rb` with disposable storage. Both the due scan and registration use new permission reads. Each claim still checks its own identity and permission.
+
+In the 5,000-reader fixed case registration took 512 ms of writer time and the due scan took 1,293 ms. All three competing writers contended in both operations and all 18 requests in the case committed. This does not establish a production capacity. The personalized letter submit still needs separate verification.
+
 ## Find recipients awaiting submission
 
 In the broadcast summary, select the **awaiting submission** count. From an approval, expand **Recipient results** and choose **Show only recipients awaiting submission**. This view lists local claims before an attempt. Eligibility can still change. A withdrawal may suppress a pending submission.
