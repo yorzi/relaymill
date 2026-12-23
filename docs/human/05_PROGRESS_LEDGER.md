@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261224-15 — Distinguish scheduler access from approval in both SDK workflows
+
+[Recheck an existing schedule after two withdrawals](ASSISTED_DRAFTS.md#withdraw-access-and-then-approval). Both Python SDK workflows now check the due list after the scheduler revokes app access and again after the reviewer revokes approval. Repeated both workflows and checked the concurrent and team browser controls on loopback.
+
 ### WORK-20261224-14 — Explain why a pending suggestion can no longer be saved
 
 [Review suggestions after access changes](ASSISTED_DRAFTS.md#check-a-suggestion-after-access-changes). An expired or revoked MCP grant leaves its pending suggestions readable and discardable. Confirming from an old tab shows the current list with an explanation. Verified 629 tests, both drafting and consent in Chromium, and three Python SDK checks.

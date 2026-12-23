@@ -66,6 +66,7 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
       TestLogAudit.verify!
       puts "PASS one recipient replaced, stale preview refused and only the new recipient approved" if segmented
       puts "PASS two Python SDK grants, browser approval, one future schedule, overdue held, no jobs or sends"
+      puts "PASS removing scheduler access preserved the plan until the reviewer withdrew approval"
       next
     end
 

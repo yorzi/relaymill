@@ -51,9 +51,32 @@ class McpPythonBroadcastFixture
       [ "POST", "/oauth/authorize", 303 ], [ "POST", "/oauth/token", 200 ] ].each do |request|
       raise unless observed.count(request) == 2
     end
+
+    phase.call("scheduler access and approval withdrawal")
+    verify_withdrawal!
   end
 
   private
+
+  def verify_withdrawal!
+    before = @approval.attributes
+    at = @approval.broadcast.scheduled_at
+    due = -> { BroadcastApproval.due(at).exists?(id: @approval.id) }
+    raise unless due.call
+
+    author = McpToken.active.where(membership: @author).sole
+    scheduler = McpToken.active.where(membership: @scheduler).sole
+    scheduler.revoke!
+    raise unless scheduler.oauth_access_token.reload.revoked? && McpToken.active.sole == author
+    raise unless due.call && @approval.reload.attributes == before
+
+    raise unless @approval.revoke!(@reviewer.user) == :ok
+    fields = %w[submitted_by_id decided_by_id scheduled_by_id schedule_state decided_at]
+    raise unless @approval.reload.status == "revoked" && @approval.revoked_by_id == @reviewer.user_id
+    raise unless @approval.attributes.slice(*fields) == before.slice(*fields) && @approval.broadcast.reload.scheduled_at == at
+    raise if due.call || @overdue.reload.schedule_state || @overdue.scheduled_by_id
+    raise unless Broadcasts.dispatch_paused? && SolidQueue::Job.none? && Delivery.none? && DeliveryAttempt.none?
+  end
 
   def member(name, reviewer: false)
     password = SecureRandom.hex(24)

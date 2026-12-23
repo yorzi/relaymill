@@ -338,6 +338,17 @@ With the [same Python and browser setup](#submit-and-schedule-with-two-independe
 
 WORK-20261224-11 · Cloud Linux amd64, Ruby 4.0.10, Python 3.12.14, MCP 1.29.0 and Chromium. Both segment runs and the unsegmented run passed, each with seven synthetic log values checked. The three other Python modes passed and combining the two team modes returned usage only. Six MCP test files passed 96 tests with 2,962 assertions and 223 synthetic log values checked. All team runs stayed paused with no jobs, deliveries or attempts. This source check does not exercise a desktop application or an installed package.
 
+### Withdraw access and then approval
+
+Revoking the scheduling app leaves an existing schedule in place. To stop that approved version, ask the reviewer to withdraw approval. Check the scheduled broadcasts and approval history in the workspace.
+
+Run `bundle exec bin/test-mcp-host --python-team-browser` and `bundle exec bin/test-mcp-host --python-segment-browser` with the [two-client setup](#submit-and-schedule-with-two-independent-sdk-clients). After the browser approval and scheduling checks, the fixture uses the member and reviewer models for the two withdrawals.
+
+1. Check the due list at the agreed UTC time without starting a worker. Revoke the scheduler's grant. Only the author's grant should remain active. The OAuth access token for scheduling should be revoked. The approval record should be unchanged and still due at that time.
+2. Withdraw approval as the original reviewer. The request must leave the due list and keep its approval and scheduling history. The overdue control stays unscheduled. Check for zero jobs, deliveries and attempts.
+
+WORK-20261224-15 · Cloud Linux amd64, Python MCP SDK 1.29.0. Two fresh runs per workflow passed the log check for seven synthetic values each. The separate `--concurrent` and `--team-browser` controls passed. All hosts used disposable source checkouts with dispatch paused.
+
 ### Check scheduling alone in one SDK session
 
 Use the same [test host, Chromium and Python SDK](#follow-an-sdk-redirect-through-chromium) with empty storage. Run `bundle exec bin/test-mcp-host --python-browser-schedule` twice. Start a fresh process for each run. Repeat with `--python-browser` to check submission alone.
