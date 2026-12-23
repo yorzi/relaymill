@@ -18,7 +18,7 @@ class WorkspaceLink < Data.define(:page, :ids, :filters)
         "inactive" => %w[1], "before" => POSITIVE },
         ->(workspace, filters) { helpers.workspace_reviews_path(workspace, **filters) }, nil)
     when %w[broadcast_approvals show]
-      Route.new(%i[broadcast_id id], { "results" => RESULTS, "after" => ->(n) { n == "0" || POSITIVE.call(n) } },
+      Route.new(%i[broadcast_id id], { "recipients_page" => POSITIVE, "results" => RESULTS, "after" => ->(n) { n == "0" || POSITIVE.call(n) } },
         ->(workspace, broadcast, id, filters) { helpers.workspace_broadcast_approval_path(workspace, broadcast, id, **filters) },
         ->(member, broadcast, id) {
           BroadcastApproval.joins(:broadcast).exists?(id:, broadcast_id: broadcast, broadcasts: { workspace_id: member.workspace_id })

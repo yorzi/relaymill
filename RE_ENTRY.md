@@ -41,6 +41,14 @@ Verify the change, record its scope in the acceptance matrix and add one new pro
 
 Compare the full local and remote IDs. Expect equal tips and zero ahead and behind. A dry run cannot confirm a write. On rejection or an interrupted push, preserve the commit and report the error without credentials. Repeat the remote read, fetch and ancestry check first. If remote main already contains the commit, reconcile any newer work. Otherwise retry only after access is confirmed and the parent still matches. On divergence, review both sides and rerun the checks after reconciliation. Never force push. Git synchronization does not authorize a release.
 
+### Compare an email approval
+
+Check the workspace and the request number before deciding. Open the previous approved request to compare saved content. The comparison uses the last earlier approval of this broadcast with a recorded decision and actor, including a later withdrawal or replacement. A rejected or undecided request cannot become the comparison base. Missing history is labelled separately.
+
+Review additions, removals and changes of identity or address version. The page shows up to five removed contact IDs. Open the earlier request for the complete original list. Expand the saved recipients to page through 50 rows at a time. These identifiers describe the request at submission. They do not report current contact names, today’s eligibility or delivery status.
+
+Run `bin/rails test test/{broadcast_scope,broadcast_approval_access,workspace_switch,broadcast_approval}_test.rb --seed 61271` with isolated test storage. With 128 synthetic recipients, replace one, change an identity and update an address version. Check all three pages, previous and next links, settings, missing data, prior decisions and workspace boundaries. Run `bundle exec bin/test-browser-s0` separately with `--first-broadcast`, `--approval` and `--marketing` after building test assets.
+
 ### Preview an eligible reader
 
 Choose the broadcast preview. The default list uses eligible selections or eligible segment members in contact order, eight at a time. After submission starts, the lookup stays inside the original snapshot and checks the stored inputs. A preview can show a qualifying subset even when another contact blocks the whole request. Eligibility is checked again before delivery.

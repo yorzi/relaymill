@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261223-20 — Compare a request with the previous approved email audience
+
+[Check the workspace, settings and saved recipients](../../RE_ENTRY.md#compare-an-email-approval). Show additions, removals, identity and address version changes, incomplete evidence and a paged snapshot. Verified 62 tests with 1,079 assertions, the first broadcast, approval and marketing browser flows and the log check.
+
 ### WORK-20261223-19 — Preview the eligible audience and identify a broken personalized subject
 
 [Review an actual selection or an explicitly marked example](../../RE_ENTRY.md#preview-an-eligible-reader). The web error links the relevant contact, while the agent response remains generic. Verified 178 tests with 3,211 assertions, draft and approval browsers and the synthetic log check.

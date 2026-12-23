@@ -1,4 +1,5 @@
 class BroadcastApprovalsController < ApplicationController
+  helper_method :approval_scope
   before_action :require_workspace_member
   around_action :use_member_language
   before_action :load_broadcast
@@ -9,6 +10,12 @@ class BroadcastApprovalsController < ApplicationController
     no_store
     if @approval.schedule_state
       return render partial: "delivery_report" if request.headers["X-RelayMill-Report"] == "refresh"
+    end
+    if params.key?(:recipients_page)
+      page = WorkspaceLink.read(request)&.filters&.fetch("recipients_page", nil)
+      return head :bad_request unless page && page.to_i <= approval_scope.pages
+
+      @recipients_page = page.to_i
     end
     if @approval.status == "pending" && current_membership.approver?
       @preview = @approval.pending_message
@@ -78,6 +85,10 @@ class BroadcastApprovalsController < ApplicationController
   end
 
   private
+
+  def approval_scope
+    @approval_scope ||= Broadcasts::ApprovalScope.new(@approval)
+  end
 
   def confirmed_recipients?(checks)
     # The approval digest binds identities and their order. Include each

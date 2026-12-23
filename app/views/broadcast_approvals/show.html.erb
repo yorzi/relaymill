@@ -4,6 +4,7 @@
 <% content_for :page_language, I18n.locale.to_s %>
 <% content_for :page_title, "#{t("approval.title")} · RelayMill" %>
 <main lang="<%= I18n.locale %>" class="contact-detail approval-review">
+  <span class="approval-workspace"><%= t("approval_scope.workspace") %> <bdi><%= @workspace.name %></bdi></span> ·
   <%= link_to @broadcast.name, workspace_broadcast_path(@workspace, @broadcast) %>
   <h1><%= t("approval.title") %></h1>
   <%= link_to t("guide.title"), workspace_guide_path(@workspace), lang: current_user.locale %>
@@ -61,6 +62,7 @@
       <div class="identity-row"><dt><%= t("approval.time") %></dt><dd><%= @approval.intent["scheduled_at_iso8601"] || t("approval.unscheduled") %></dd></div>
     </dl>
   </section>
+  <%= render "scope", scope: approval_scope, page: @recipients_page || 1 %>
   <% if @approval.status == "pending" && current_membership.approver? && !changed %>
     <div class="review-actions">
       <%= button_to t("approval.approve"), approve_workspace_broadcast_approval_path(@workspace, @broadcast, @approval) %>
@@ -100,10 +102,4 @@
       <% end %>
     </section>
   <% end %>
-  <details><summary><%= t("approval.fingerprint") %></summary>
-    <p><code><%= @approval.intent_digest %></code></p>
-    <ul><% @approval.snapshot.each do |contact_id, identity_id, version| %>
-      <li><%= t("approval.contact", id: contact_id) %> · <%= t("approval.identity", id: identity_id, version: version) %></li>
-    <% end %></ul>
-  </details>
 </main>

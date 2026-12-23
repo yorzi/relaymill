@@ -1,0 +1,68 @@
+<section id="approval-comparison" aria-labelledby="audience-heading">
+  <h2 id="audience-heading"><%= t("approval_scope.title") %></h2>
+  <% if @approval.intent.key?("segment_id") %>
+    <p><%= @approval.intent["segment_id"] ? t("approval_scope.segment", id: @approval.intent["segment_id"]) : t("broadcast.manual") %></p>
+  <% end %>
+  <% if scope.previous %>
+    <p><%= link_to t("approval_scope.previous", number: scope.previous.id),
+      workspace_broadcast_approval_path(@workspace, @broadcast, scope.previous) %></p>
+    <% if scope.original %>
+      <p class="scope-counts"><strong><%= t("approval_scope.counts", added: scope.added.size, removed: scope.removed.size) %></strong>
+        · <%= t("approval_scope.changed", identities: scope.identities, versions: scope.versions) %></p>
+      <% if scope.removed.any? %>
+        <p class="field-help"><%= t("approval_scope.removed", ids: scope.removed.take(5).map { |id| "##{id}" }.join(", ")) %></p>
+      <% end %>
+    <% else %>
+      <p><%= t("approval_scope.unavailable") %></p>
+    <% end %>
+    <% if scope.changes.any? %>
+      <p class="scope-settings"><%= t("approval_scope.changes", fields: scope.changes.map { |key| t("approval_scope.fields.#{key}") }.join(" · ")) %></p>
+    <% elsif scope.missing.empty? %>
+      <p><%= t("approval_scope.same") %></p>
+    <% end %>
+    <% if scope.missing.any? %>
+      <p class="field-help"><%= t("approval_scope.missing", fields: scope.missing.map { |key| t("approval_scope.fields.#{key}") }.join(" · ")) %></p>
+    <% end %>
+  <% else %>
+    <p><%= t("approval_scope.first") %></p>
+  <% end %>
+
+  <details id="frozen-recipients" <%= "open" if @recipients_page %>>
+    <summary><%= t("approval.fingerprint") %></summary>
+    <p class="field-help"><%= t("approval_scope.saved") %></p>
+    <p><code><%= @approval.intent_digest %></code></p>
+    <% if scope.pages > 1 %>
+      <p><%= t("approval_scope.page", page:, total: scope.pages) %></p>
+    <% end %>
+    <ul class="contact-directory">
+      <% scope.page(page).each do |contact, identity, version| %>
+        <li>
+          <strong><%= t("approval.contact", id: contact) %></strong>
+          <div><%= t("approval.identity", id: identity, version:) %>
+            <% if scope.original %>
+              <% prior = scope.original[contact.to_s] %>
+              <% if !prior %>
+                <strong><%= t("approval_scope.added") %></strong>
+              <% elsif prior != [ identity.to_s, version.to_s ] %>
+                <span><%= t("approval_scope.was", identity: prior.first, version: prior.last) %></span>
+              <% end %>
+            <% end %>
+          </div>
+        </li>
+      <% end %>
+    </ul>
+    <% if scope.pages > 1 %>
+      <% filters = WorkspaceLink.read(request)&.filters&.slice("results", "after") || {} %>
+      <nav class="review-pages" aria-label="<%= t("approval_scope.pages") %>" data-turbo-prefetch="false">
+        <% if page > 1 %>
+          <%= link_to t("approval_scope.back"), workspace_broadcast_approval_path(@workspace, @broadcast, @approval,
+            **filters, recipients_page: page - 1, anchor: "frozen-recipients"), rel: "prev" %>
+        <% end %>
+        <% if page < scope.pages %>
+          <%= link_to t("approval_scope.next"), workspace_broadcast_approval_path(@workspace, @broadcast, @approval,
+            **filters, recipients_page: page + 1, anchor: "frozen-recipients"), rel: "next" %>
+        <% end %>
+      </nav>
+    <% end %>
+  </details>
+</section>
