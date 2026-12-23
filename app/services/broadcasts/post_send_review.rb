@@ -29,7 +29,8 @@ module Broadcasts
     end
 
     def self.load(member, broadcast_id)
-      Delivery.transaction do
+      # Read every comparison on one snapshot without reserving the SQLite writer.
+      Delivery.transaction(joinable: false) do
         broadcast = member.workspace.broadcasts.find(broadcast_id)
         approval = broadcast.broadcast_approvals.find_by!(schedule_state: "sending")
         report = DeliveryReport.new(approval, details: false, links: false)

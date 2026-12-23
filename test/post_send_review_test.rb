@@ -80,6 +80,32 @@ class PostSendReviewTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "a late receipt can commit while the report keeps the same counts and filtered page" do
+    path = workspace_broadcast_approval_path(@workspace, @issue, @issue.broadcast_approvals.sole, results: "delivered")
+    refresh = -> { get path, headers: { "X-RelayMill-Report" => "refresh" } }
+    during_receipt_commit(@issue, &refresh)
+    assert_response :success
+    assert_select "#delivery-report span", text: I18n.t("delivery.delivered", total: 2)
+    assert_select "#delivery-report article", count: 2
+
+    refresh.call
+    assert_response :success
+    assert_select "#delivery-report span", text: I18n.t("delivery.delivered", total: 3)
+    assert_select "#delivery-report article", count: 3
+  end
+
+  test "a late receipt can commit without mixing current and earlier broadcasts in one review" do
+    during_receipt_commit(@issue, @older) { get @path }
+    assert_response :success
+    assert_select "tr[data-metric=delivered] td:first-of-type small", text: /2 \/ 7/
+    assert_select "tr[data-metric=delivered] td:nth-of-type(2) small", text: /5 \/ 7/
+
+    get @path
+    assert_response :success
+    assert_select "tr[data-metric=delivered] td:first-of-type small", text: /3 \/ 7/
+    assert_select "tr[data-metric=delivered] td:nth-of-type(2) small", text: /6 \/ 7/
+  end
+
   test "a later retry stays with its original campaign and only adds one acceptance" do
     failed = @older.deliveries.find_by!(status: "failed")
     first = failed.delivery_attempt
@@ -188,6 +214,38 @@ class PostSendReviewTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  # Commit on another connection after reading delivery totals and before
+  # reading receipts. The report must neither block the writer nor mix reads.
+  def during_receipt_commit(*broadcasts)
+    ids = broadcasts.map { |broadcast| broadcast.deliveries.find_by!(status: "provider_accepted").id }
+    reader = Thread.current
+    committed = false
+    observe = lambda do |*args|
+      next if committed || Thread.current != reader
+      event = args.last
+      next if event[:cached] || !event[:sql].include?('FROM "deliveries"') || !event[:sql].include?("GROUP BY")
+
+      Thread.new do
+        Delivery.connection_pool.with_connection do
+          Delivery.transaction do
+            ids.each do |id|
+              delivery = Delivery.find(id)
+              delivery.delivery_attempt.delivery_receipts.create!(notification_id: SecureRandom.uuid,
+                event: "delivered", received_at: Time.current)
+              delivery.update!(status: "delivered")
+            end
+          end
+        end
+      end.value
+      committed = true
+    end
+    ActiveSupport::Notifications.subscribed(observe, "sql.active_record") { yield }
+    assert committed
+    # Rails runs this entire test inside one executor. A browser refresh gets
+    # a fresh request cache, even when another connection did the writing.
+    ActiveRecord::Base.clear_query_caches_for_current_thread
+  end
 
   def load_review
     Broadcasts::PostSendReview.load(@member, @issue.id)

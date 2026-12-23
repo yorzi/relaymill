@@ -12,8 +12,8 @@ module Broadcasts
       @filter = filter if filters.key?(filter) || %w[retried unsubscribed].include?(filter) || (!smtp? && RECEIPT_EVENTS.include?(filter))
       @after = after.to_s.to_i.clamp(0, 2**63 - 1)
       scope = approval.delivery_rows
-      # Keep counts and details on the same snapshot while callbacks arrive.
-      Delivery.transaction do
+      # Keep counts and details on one deferred snapshot so callbacks can commit.
+      Delivery.transaction(joinable: false) do
         @read_at = at || Time.current
         @current = scope.group(:status).count
         if approval.intent["marketing"]

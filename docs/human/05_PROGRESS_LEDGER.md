@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261224-05 — Allow late receipts during delivery reports and post-send comparisons
+
+[Reproduce the overlapping receipt](../../RE_ENTRY.md#review-delivery-results). Both pages hold a consistent read without reserving the SQLite writer. Verified refresh, four browser flows and 620 Rails tests with 13,543 assertions. Synthetic feedback only.
+
 ### WORK-20261224-04 — Exercise submission and scheduling from separate Python SDK clients
 
 [Run both actions with an independent browser reviewer](ASSISTED_DRAFTS.md#submit-and-schedule-with-two-independent-sdk-clients). Both loopback runs checked the author, approver and scheduler separately. Repeated calls produced one future schedule. Eight existing host modes and 96 MCP tests passed. The source check leaves dispatch paused and adds no product permissions.
