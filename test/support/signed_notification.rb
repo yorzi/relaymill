@@ -1,27 +1,36 @@
 module SignedNotification
+  Signer = Data.define(:url, :pem, :key)
+
   private
 
-  def with_certificate
+  def with_certificate(count: 1)
     original = ENV["SSL_CERT_FILE"]
-    @key = OpenSSL::PKey::RSA.new(2048)
-    cert = OpenSSL::X509::Certificate.new
-    cert.version = 2
-    cert.serial = 1
-    cert.subject = cert.issuer = OpenSSL::X509::Name.parse("/CN=sns.eu-west-1.amazonaws.com")
-    cert.public_key = @key.public_key
-    cert.not_before = Time.current - 5.minutes
-    cert.not_after = Time.current + 5.minutes
-    cert.sign(@key, OpenSSL::Digest::SHA256.new)
-    @cert_url = "https://sns.eu-west-1.amazonaws.com/SimpleNotificationService-local.pem"
-    @settings[:signing_certificates] = { @cert_url => cert.to_pem }
+    signers = (1..count).map { |serial| synthetic_signer(serial) }
+    @signer = signers.first
+    @settings[:signing_certificates] = signers.to_h { |signer| [ signer.url, signer.pem ] }
     Tempfile.create("synthetic-trust") do |file|
-      file.write(cert.to_pem)
+      signers.each { |signer| file.write(signer.pem) }
       file.flush
       ENV["SSL_CERT_FILE"] = file.path
-      yield
+      yield(*signers)
     end
   ensure
     ENV["SSL_CERT_FILE"] = original
+    @signer = nil
+  end
+
+  def synthetic_signer(serial)
+    key = OpenSSL::PKey::RSA.new(2048)
+    cert = OpenSSL::X509::Certificate.new
+    cert.version = 2
+    cert.serial = serial
+    cert.subject = cert.issuer = OpenSSL::X509::Name.parse("/OU=fixture#{serial}/CN=sns.eu-west-1.amazonaws.com")
+    cert.public_key = key.public_key
+    cert.not_before = Time.current - 5.minutes
+    cert.not_after = Time.current + 5.minutes
+    cert.sign(key, OpenSSL::Digest::SHA256.new)
+    url = "https://sns.eu-west-1.amazonaws.com/SimpleNotificationService-local#{serial}.pem"
+    Signer.new(url, cert.to_pem, key)
   end
 
   def receipt(type)
@@ -32,12 +41,12 @@ module SignedNotification
       "bounce" => { "bounceType" => "Permanent", "bouncedRecipients" => [ { "emailAddress" => @identity.address } ] } }
   end
 
-  def post_notification(event, id: SecureRandom.uuid, account: @account)
+  def post_notification(event, id: SecureRandom.uuid, account: @account, signer: @signer)
     body = { "Message" => event.to_json, "MessageId" => id, "Timestamp" => Time.current.iso8601,
       "TopicArn" => @settings[:topic_arn], "Type" => "Notification" }
     signed = body.flatten.join("\n") + "\n"
-    body.merge!("SignatureVersion" => "2", "SigningCertURL" => @cert_url,
-      "Signature" => Base64.strict_encode64(@key.sign("SHA256", signed)))
+    body.merge!("SignatureVersion" => "2", "SigningCertURL" => signer.url,
+      "Signature" => Base64.strict_encode64(signer.key.sign("SHA256", signed)))
     yield body if block_given?
     post "/ses/notifications/#{account.id}", params: body.to_json, headers: { "Content-Type" => "text/plain" }
   end

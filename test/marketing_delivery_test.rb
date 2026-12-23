@@ -1787,6 +1787,51 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "SNS certificate rotation preserves the original attempt and late complaint across the overlap" do
+    prepare_delivery
+    stub_request(:post, ENDPOINT).to_timeout
+    submit
+    @attempt = @delivery.reload.delivery_attempt
+    assert_equal "unknown", @delivery.status
+
+    with_certificate(count: 2) do |previous, current|
+      # Both signers remain trusted by the fixture throughout. Only the
+      # regional certificates provisioned for this account change.
+      certificates = @settings.fetch(:signing_certificates)
+      certificates.delete(current.url)
+      post_notification(receipt("Send"), signer: previous)
+      assert_response :no_content
+      assert_equal "provider_accepted", @delivery.reload.status
+
+      certificates[current.url] = current.pem
+      [ current, previous ].each do |signer|
+        post_notification(receipt("Delivery"), id: "overlap", signer: signer)
+        assert_response :no_content
+      end
+      assert_equal 1, @attempt.delivery_receipts.where(notification_id: "overlap").count
+      assert_equal "delivered", @delivery.reload.status
+
+      certificates.delete(previous.url)
+      post_notification(receipt("Complaint"), id: "late", signer: previous)
+      assert_response :forbidden
+      assert_equal 2, @attempt.delivery_receipts.count
+      assert_empty AddressSuppression.for_identity(@identity)
+      post_notification(receipt("Complaint"), id: "late", signer: current)
+      assert_response :no_content
+      post_notification(receipt("Delivery"), signer: current)
+      assert_response :no_content
+    end
+
+    submit
+    assert_equal "complained", @delivery.reload.status
+    assert_equal "complaint", AddressSuppression.for_identity(@identity).sole.reason
+    assert_equal @attempt.id, @delivery.delivery_attempts.sole.id
+    assert_equal "msg-1", @attempt.reload.provider_message_id
+    assert_equal 4, @attempt.delivery_receipts.count
+    assert_requested :post, ENDPOINT, times: 1
+    assert_not_requested :get, /.*/
+  end
+
   test "hard bounce applies to the original address even after an edit" do
     prepare_delivery
     stub_request(:post, ENDPOINT).to_return_json(body: { MessageId: "msg-1" })

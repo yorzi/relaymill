@@ -9,6 +9,16 @@ bundle exec bin/test-browser-s0 --marketing
 
 The request tests feed the actual unsubscribe fields from an intercepted SES request into the offline checker with a synthetic signature header. They separately exercise a topic opt-out, signed synthetic notifications, a timeout and an early delivery confirmation. The browser requires precompiled assets. Neither run uses a real provider.
 
+## Rehearse SNS certificate rotation
+
+Run `bin/rails test test/marketing_delivery_test.rb -n /SNS_certificate_rotation/` with a disposable test database. The fixture trusts both synthetic regional signing certificates for the whole test. Only the certificates configured for the saved account change.
+
+1. Start with the original certificate. After the single intercepted send times out, match a signed acceptance to its existing attempt.
+2. Configure both certificates. Process a delivery twice under the same notification ID, once from each signer. Expect one delivery receipt.
+3. Remove the original certificate. Expect its late complaint to return 403 with no receipt or suppression. Submit the same complaint ID with the replacement certificate. Expect 204 and one address suppression. A later delivery must leave the complaint in effect. Run the job again and check for exactly one attempt, one intercepted send overall and no certificate fetch.
+
+WORK-20261224-02 · Cloud Linux amd64, Ruby 4.0.10, seed 48241. The rotation case passed 22 assertions. The marketing delivery, sequence dispatch and SES preflight files passed 164 tests and 2,962 assertions. The Rails suite passed 617 tests and 13,490 assertions with no skips. This checks the receipt path with in-memory configuration changes. Live trust material, rollout across processes and actual SNS delivery still need independent checks.
+
 ## Review the local marketing settings
 
 After saving a channel, an instance operator who administers that workspace can open **Email channel** and read **Marketing email checks**. Other workspace administrators retain their existing channel controls without this operator panel. A setup email is independent of the marketing profile.

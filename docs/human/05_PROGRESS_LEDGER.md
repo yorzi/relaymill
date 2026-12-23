@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261224-02 — Verify late SES feedback through an SNS certificate change
+
+[Exercise the original signer, overlap and retirement](SES_QUALIFICATION.md#rehearse-sns-certificate-rotation) with a timed-out submission. Checked deduplication, attribution and suppression without another send. Passed 164 channel tests and the Rails suite of 617 tests with 13,490 assertions. Only fixtures, tests and evidence changed.
+
 ### WORK-20261224-01 — Stop SES preflight when a hold starts or the saved sender changes
 
 [Repeat the interrupted checks](SES_QUALIFICATION.md#stop-a-preflight-between-ses-reads). Recheck the saved sender and both holds before each provider read and before returning a report or identity preview. The channel tests passed 157 cases. The Rails suite passed 616 tests and 13,468 assertions with synthetic fixtures. No live provider access.
