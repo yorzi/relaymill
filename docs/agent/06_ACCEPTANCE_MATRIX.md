@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| Development workflow · Core and Pro | Compare the [joint development instructions](../../AGENTS.md#joint-core-and-pro-development) in both checkouts and verify the Cloud commands. | WORK-20261224-27 · Matching text, valid local links and Bash syntax. No new runtime coverage. |
 | S5 · NFR-05 · offline review build | [Verify the review controls build](../human/LOCAL_PREVIEW.md#verify-the-review-controls-build). Match the input revision and both image IDs. | WORK-20261223-25 · Two Linux amd64 builds at `b5e3fc223c66` and one reconstruction matched `be35c0fe42e0`. Installation is a separate check. |
 | S1/S3 · FR-04, FR-07, FR-10, NFR-05 · review controls | [Check the review controls](../../RE_ENTRY.md#check-the-review-controls). Read status, verify action priority, focus, keyboard order and reflow. | WORK-20261223-24 · Six synthetic browser flows, eleven additional static native zoom checks. All 58 top-level Ruby test files passed, 610 tests and 13368 assertions. |
 | S1/S3 · FR-07, FR-10 · independent broadcast reviewer | [Verify independent broadcast decisions](../../RE_ENTRY.md#verify-independent-broadcast-decisions). Enforce the workspace policy under lock and on subsequent dispatch checks. | WORK-20261223-23 · 210 tests, 4,462 assertions, seed 61275. Synthetic log check for 222 values in nine categories. No external provider. |

@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261224-27 — Default joint Core and Pro work to RelayMill Cloud
+
+The [joint development instructions](../../AGENTS.md#joint-core-and-pro-development) cover revision checks, dependency reuse and isolated host tests. Both repositories use the same instructions. Checked the links and Bash syntax against the published workflow. This change affects documentation only.
+
 ### WORK-20261224-26 — Verify both withdrawals in the browser after SDK scheduling
 
 [Revoke scheduling access and withdraw approval separately](ASSISTED_DRAFTS.md#withdraw-access-and-approval-by-keyboard). Four paused runs checked the saved time from the draft through both decisions. Both concurrency controls and 99 MCP tests passed. No change to grants or dispatch behavior.
