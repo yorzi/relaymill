@@ -360,12 +360,22 @@ WORK-20261224-11 · Cloud Linux amd64, Ruby 4.0.10, Python 3.12.14, MCP 1.29.0 a
 
 Revoking the scheduling app leaves an existing schedule in place. To stop that approved version, ask the reviewer to withdraw approval. Check the scheduled broadcasts and approval history in the workspace.
 
-Run `bundle exec bin/test-mcp-host --python-team-browser` and `bundle exec bin/test-mcp-host --python-segment-browser` with the [two-client setup](#submit-and-schedule-with-two-independent-sdk-clients). After the browser approval and scheduling checks, the fixture uses the member and reviewer models for the two withdrawals.
+Run `bundle exec bin/test-mcp-host --python-team-browser` and `bundle exec bin/test-mcp-host --python-segment-browser` with the [two-client setup](#submit-and-schedule-with-two-independent-sdk-clients). After the browser approval and scheduling checks, use [separate browser sessions for both withdrawals](#withdraw-access-and-approval-by-keyboard).
 
 1. Check the due list at the agreed UTC time without starting a worker. Revoke the scheduler's grant. Only the author's grant should remain active. The OAuth access token for scheduling should be revoked. The approval record should be unchanged and still due at that time.
 2. Withdraw approval as the original reviewer. The request must leave the due list and keep its approval and scheduling history. The overdue control stays unscheduled. Check for zero jobs, deliveries and attempts.
 
 WORK-20261224-15 · Cloud Linux amd64, Python MCP SDK 1.29.0. Two fresh runs per workflow passed the log check for seven synthetic values each. The separate `--concurrent` and `--team-browser` controls passed. All hosts used disposable source checkouts with dispatch paused.
+
+### Withdraw access and approval by keyboard
+
+Repeat each [two-client workflow](#withdraw-access-and-then-approval) twice with fresh synthetic storage. Keep dispatch paused. Record the saved UTC time before the first preview. Check it again on submission, after the browser decision, after both scheduling replies and after each withdrawal.
+
+1. In the scheduler's session, open **MCP access**. The revoke button must refer to the warning that revoking a token does not cancel existing schedules. Revoke only this grant. Use **Review saved broadcast schedules** in the confirmation to find the original request and time. The scheduler cannot withdraw approval.
+2. In the reviewer's Chinese session, open **审批请求**, then **审批历史**. Find the same request and time. Choose **撤回批准**. Check for **已撤回** with the time still visible.
+3. Check eligibility at the saved time before and after each action. The request stays due after the first action and leaves the due list after the second. Its actors, approval time and schedule record stay intact. The author's separate grant stays active.
+
+WORK-20261224-26 · Cloud Linux amd64, Python MCP SDK 1.29.0 and Chromium. Both workflows passed twice, each with seven synthetic log values checked. The separate `--team-browser` and `--concurrent` controls passed. Running `bin/rails test test/mcp*test.rb --seed 49265` passed 99 tests and 3,068 assertions with 237 synthetic log values checked. No delivery jobs, attempts or sends in the two-client workflows. This checks the source host. Installed images and desktop clients need separate evidence.
 
 ### Check scheduling alone in one SDK session
 

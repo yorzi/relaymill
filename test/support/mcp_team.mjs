@@ -5,7 +5,7 @@ import { chromium } from "playwright"
 // Keep synthetic logins in the parent pipe. No trace or screenshot.
 let browser
 async function exercise() {
-  const [origin, target, author, reviewer] = JSON.parse(readFileSync(0, "utf8"))
+  const [origin, target, actor, reviewer] = JSON.parse(readFileSync(0, "utf8"))
   assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/)
   browser = await chromium.launch({ timeout: 10000 })
   let external = 0
@@ -24,8 +24,49 @@ async function exercise() {
     return page
   }
 
+  if (target.action === "revoke") {
+    const page = await login(actor, 390)
+    await page.getByRole("link", { name: "MCP access", exact: true }).press("Enter")
+    const revoke = page.getByRole("button", { name: "Revoke token #" + target.grant, exact: true })
+    await revoke.waitFor()
+    assert.equal(await revoke.getAttribute("aria-describedby"), "schedule-reminder")
+    const warning = "Revoking a token does not cancel existing schedules."
+    assert((await page.locator("#schedule-reminder").innerText()).includes(warning))
+    await revoke.press("Enter")
+    const notice = page.getByRole("status").filter({ hasText: "Token #" + target.grant + " revoked." })
+    await notice.waitFor()
+    assert((await notice.innerText()).includes(warning))
+    await page.getByText("You have no active tokens in this workspace.", { exact: true }).waitFor()
+    await notice.getByRole("link", { name: "Review saved broadcast schedules" }).press("Enter")
+    const list = page.locator("#scheduled-broadcasts")
+    const request = list.getByRole("link", { name: "Request #" + target.approval, exact: true })
+    await request.waitFor()
+    assert.equal(await list.locator("li time").innerText(), target.timestamp.slice(0, 16).replace("T", " ") + " UTC")
+    await request.press("Enter")
+    await page.locator('[data-review-status="approved"]').waitFor()
+    assert.equal(await page.locator('time[datetime="' + target.timestamp + '"]').count(), 1)
+    assert.equal(await page.getByRole("button", { name: "Revoke approval" }).count(), 0)
+    assert.equal(external, 0)
+    return
+  }
+
+  if (target.action === "withdraw") {
+    const page = await login(actor, 390)
+    await page.getByRole("link", { name: "审批请求", exact: true }).press("Enter")
+    await page.getByRole("link", { name: "审批历史", exact: true }).press("Enter")
+    await page.getByRole("link", { name: "Winter · 审批单 #" + target.approval, exact: true }).press("Enter")
+    await page.locator('[data-review-status="approved"]').waitFor()
+    const time = page.locator('time[datetime="' + target.timestamp + '"]')
+    assert(await time.isVisible())
+    await page.getByRole("button", { name: "撤回批准", exact: true }).press("Enter")
+    await page.locator('.approval-version [data-review-status="revoked"]').filter({ hasText: "已撤回" }).waitFor()
+    assert(await time.isVisible())
+    assert.equal(external, 0)
+    return
+  }
+
   if (!reviewer) {
-    const page = await login(author, 320)
+    const page = await login(actor, 320)
     await page.getByRole("link", { name: "Email broadcasts", exact: true }).press("Enter")
     await page.getByRole("link", { name: "Winter", exact: true }).press("Enter")
     const guide = page.locator('#mcp-broadcast-reference[data-operation="submit"]')
@@ -53,6 +94,7 @@ async function exercise() {
     return
   }
 
+  const author = actor
   const id = target
   assert(Number.isSafeInteger(id))
   assert.notEqual(author[0], reviewer[0])

@@ -22,6 +22,7 @@ class McpPythonBroadcastFixture
         predicate: { op: "AND", rules: [ { field: "contacts.locale", operator: "eq", value: "en" } ] })
     end
     @draft = McpBroadcastFixture.draft(@author, segment:)
+    @scheduled_at = @draft.reload.scheduled_at.utc
   end
 
   def exercise!(observed, &phase)
@@ -52,28 +53,38 @@ class McpPythonBroadcastFixture
       raise unless observed.count(request) == 2
     end
 
-    phase.call("scheduler access and approval withdrawal")
-    verify_withdrawal!
+    verify_withdrawal!(&phase)
   end
 
   private
 
+  def verify_time!
+    raise unless @approval.reload.intent.fetch("scheduled_at_iso8601") == @scheduled_at.iso8601(6)
+    raise unless @approval.broadcast.scheduled_at == @scheduled_at
+  end
+
   def verify_withdrawal!
+    verify_time!
     before = @approval.attributes
-    at = @approval.broadcast.scheduled_at
-    due = -> { BroadcastApproval.due(at).exists?(id: @approval.id) }
+    due = -> { BroadcastApproval.due(@scheduled_at).exists?(id: @approval.id) }
     raise unless due.call
+    raise if BroadcastApproval.due(@scheduled_at - 1.second).exists?(id: @approval.id)
 
     author = McpToken.active.where(membership: @author).sole
     scheduler = McpToken.active.where(membership: @scheduler).sole
-    scheduler.revoke!
+    yield "scheduler revokes access in Chromium"
+    target = { approval: @approval.id, timestamp: @scheduled_at.iso8601(6) }
+    McpTeamBrowser.check!(@origin, target.merge(action: "revoke", grant: scheduler.id), login(@scheduler))
     raise unless scheduler.oauth_access_token.reload.revoked? && McpToken.active.sole == author
     raise unless due.call && @approval.reload.attributes == before
 
-    raise unless @approval.revoke!(@reviewer.user) == :ok
+    verify_time!
+    yield "reviewer withdraws approval in Chromium"
+    McpTeamBrowser.check!(@origin, target.merge(action: "withdraw"), login(@reviewer))
     fields = %w[submitted_by_id decided_by_id scheduled_by_id schedule_state decided_at]
     raise unless @approval.reload.status == "revoked" && @approval.revoked_by_id == @reviewer.user_id
-    raise unless @approval.attributes.slice(*fields) == before.slice(*fields) && @approval.broadcast.reload.scheduled_at == at
+    raise unless @approval.attributes.slice(*fields) == before.slice(*fields) && McpToken.active.sole == author
+    verify_time!
     raise if due.call || @overdue.reload.schedule_state || @overdue.scheduled_by_id
     raise unless Broadcasts.dispatch_paused? && SolidQueue::Job.none? && Delivery.none? && DeliveryAttempt.none?
   end
@@ -115,6 +126,7 @@ class McpPythonBroadcastFixture
     id = client.gets(32)
     @approval = BroadcastApproval.sole
     raise unless id == "#{@approval.id}\n" && @approval.broadcast_id == @draft.id
+    verify_time!
     raise unless @approval.status == "pending" && @approval.decided_by_id.nil? && @approval.schedule_state.nil?
   end
 
@@ -138,6 +150,7 @@ class McpPythonBroadcastFixture
     McpTeamBrowser.check!(@origin, @approval.id, login(@author), login(@reviewer))
     raise unless @approval.reload.status == "approved" && @approval.decided_by_id == @reviewer.user_id
 
+    verify_time!
     yield "overdue and future schedules"
     @overdue = overdue_control
     client.puts JSON.generate(workspace_id: @workspace.id, broadcast_id: @overdue.broadcast_id, approval_id: @overdue.id)

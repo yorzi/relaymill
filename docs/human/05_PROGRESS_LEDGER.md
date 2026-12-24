@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261224-26 — Verify both withdrawals in the browser after SDK scheduling
+
+[Revoke scheduling access and withdraw approval separately](ASSISTED_DRAFTS.md#withdraw-access-and-approval-by-keyboard). Four paused runs checked the saved time from the draft through both decisions. Both concurrency controls and 99 MCP tests passed. No change to grants or dispatch behavior.
+
 ### WORK-20261224-25 — Identify blocked schedules in the broadcast guide
 
 [Check the original request and time](UPGRADE_DRILL.md#check-saved-schedules-against-the-current-review-rule) after a workspace requires independent approval. The [return link from MCP access](ASSISTED_DRAFTS.md#check-saved-schedules-after-revoking-access) now describes saved schedules. The guide initially omitted two warnings. Passed 24 focused tests with 666 assertions, five loopback browser flows and 642 Rails tests with 14,167 assertions. Approval and delivery behavior are unchanged.
