@@ -32,11 +32,16 @@ def check_protocol(requests)
     [ "GET", "/oauth/authorize", 200 ], [ "POST", "/oauth/authorize", 303 ], [ "POST", "/oauth/token", 200 ] ]
 end
 
-def check_exchange(origin, member, grant, operation)
+def check_client(client, origin, operation, node_operation)
+  expected = operation == node_operation ? "Local Node SDK" : "Local Python SDK"
+  raise unless client.issuer == origin && !client.confidential? && client.name == expected
+end
+
+def check_exchange(origin, member, grant, operation, node_operation)
   client = Doorkeeper::Application.sole
   code = Doorkeeper::AccessGrant.sole
   access = Doorkeeper::AccessToken.sole
-  raise unless client.issuer == origin && !client.confidential? && client.name == "Local Python SDK"
+  check_client(client, origin, operation, node_operation)
   raise unless code.revoked? && code.code_challenge_method == "S256" && code.redirect_uri == client.redirect_uri
   raise unless access.expires_in == 900 && access.accessible? && access == grant.oauth_access_token
   [ code, access ].each do |record|
@@ -79,12 +84,13 @@ begin
   line = STDIN.gets(256)
   raise unless line&.end_with?("\n")
   settings = JSON.parse(line)
-  raise unless settings.is_a?(Array) && settings.length == 3
-  email, password, operation = settings
+  raise unless settings.is_a?(Array) && settings.length == 4
+  email, password, operation, node_operation = settings
+  raise unless node_operation.nil? || (%w[submit schedule].include?(node_operation) && [ "team", node_operation ].include?(operation))
   raise unless email == "studio@example.test"
   if operation == "team"
     require_relative "mcp_team_server"
-    team = PackagedMcpTeam.new(password)
+    team = PackagedMcpTeam.new(password, node_operation)
   else
     raise unless password.is_a?(String) && password.match?(/\A[a-f0-9]{48}\z/) &&
       %w[submit schedule].include?(operation)
@@ -142,7 +148,7 @@ begin
   unless team
     phase = "exchange"
     check_protocol(requests)
-    check_exchange(origin, gallery, grant, operation)
+    check_exchange(origin, gallery, grant, operation, node_operation)
     phase = "revocation"
     grant.revoke!
     raise unless grant.reload.revoked_at && grant.oauth_access_token.revoked? && McpToken.count == 2 &&

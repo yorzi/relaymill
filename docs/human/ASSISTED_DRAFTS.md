@@ -303,6 +303,26 @@ After the scheduling client confirms, read the saved approval again. Require one
 
 WORK-20261225-01 · Cloud Linux amd64, Ruby 4.0.10, Python MCP SDK 1.29.0 and Chromium. All three commands passed on the application from `7695f2daf4ba88cdb24347ba291a99bfa194e60f` and its proxy. The initial team check stopped with a stale in-memory approval. The corrected check reads the committed row at each step. Six source checks also passed with `bundle exec bin/test-mcp-host` using `--python-team-browser`, `--python-segment-browser`, `--team-browser`, `--python-browser`, `--python-browser-schedule` and `--python-reconnect-browser` separately. All callbacks were local. A desktop client and live delivery remain unverified.
 
+### Use the TypeScript SDK through the packaged proxy
+
+Start with the [disposable proxy, Python SDK and Chromium](#complete-one-sdk-callback-through-the-packaged-proxy). Set `web` and `proxy` to the verified local image IDs. Use Node 24.5 or newer for the optional HTTPS client. Install the locked dependencies before starting the local checks. Keep the client, server and browser files from one test checkout together.
+
+```sh
+npm ci --prefix tools/verify-mcp --ignore-scripts --no-audit --no-fund
+ruby test/upgrade/packaged_mcp.rb --node-submit "$web" "$proxy"
+ruby test/upgrade/packaged_mcp.rb --node-schedule "$web" "$proxy"
+ruby test/upgrade/packaged_mcp.rb --node-author "$web" "$proxy"
+ruby test/upgrade/packaged_mcp.rb --node-scheduler "$web" "$proxy"
+```
+
+The test verifies the proxy certificate for `localhost`. It passes the temporary issuer over a private pipe. Only the Node client process uses this trust setting. Keep the system trust store unchanged. Leave hostname verification enabled.
+
+1. In the first two runs, grant only the requested operation in Gallery. Reconnect with the same grant. A repeated suggestion must keep its original ID. Check the viewer and editor tools in the browser, then revoke access and verify the separate personal grant.
+2. In the last two runs, give the selected role to the TypeScript SDK and the other role to the Python SDK. Check the registered client name on each grant. Require a third person to approve by keyboard. Keep the overdue example under human review. Confirm one future schedule, then revoke access and withdraw approval separately.
+3. Repeat the [three Python checks](#submit-and-schedule-through-the-packaged-proxy) on the same images. Use a fresh instance each time. Require paused dispatch and verify that the original Docker inventory returns after cleanup.
+
+WORK-20261226-09 · Linux amd64, Ruby 4.0.10, Node 24.22.3, TypeScript SDK 1.32.3, Python SDK 1.29.0 and Chromium. All seven commands passed on the Core image built from `e0902725fb8131a5db0a567f7bf1cb111dbfa685` with its original proxy. The 28 output lines in command order, including final newlines, had SHA-256 `7cb6ab19b3562eb8fadb4676630c1683a23c80237afee1a4c0c9bcaaedf9d753`. The ten source host checks passed, including both client assignments with a changed segment. The Rails suite passed 675 tests and 14,685 assertions. These tests cover synthetic loopback clients. Real desktop interoperability and delivery remain unverified.
+
 ### Check native OAuth with the host tools
 
 The protected resource is the exact issuer plus `/mcp`. Its bearer challenge links to `/.well-known/oauth-protected-resource/mcp`. Follow the advertised authorization server to `/.well-known/oauth-authorization-server`. Both documents require the configured origin. Keep the origin unset on other installations. The test profile accepts an IPv4 loopback client with no client secret. No third-party desktop integration or managed redirect service has been qualified.

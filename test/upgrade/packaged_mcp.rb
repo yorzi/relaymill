@@ -34,8 +34,13 @@ class PackagedMcp
     @web, @proxy = web, proxy
   end
 
-  def run(operation: :submit)
+  def run(operation: :submit, node_operation: nil)
     raise ArgumentError, "Choose a supported rehearsal" unless %i[submit schedule team].include?(operation)
+    choices = operation == :team ? %i[submit schedule] : [ operation ]
+    unless node_operation.nil? || choices.include?(node_operation)
+      raise ArgumentError, "Choose one client for the matching grant"
+    end
+    @node_operation = node_operation
 
     @operation = operation
     @stage = "setup"
@@ -66,6 +71,7 @@ class PackagedMcp
       cleanup
     end
     puts "PASS #{@platform} packaged discovery, registration, Chromium consent and direct SDK callback over loopback"
+    puts "PASS Node SDK #{@node_operation} grant through the packaged HTTPS proxy" if @node_operation
     if @operation == :team
       puts "PASS two separate SDK grants, keyboard approval and one saved schedule, overdue control held"
       puts "PASS scheduler revoked access before the reviewer withdrew approval, original UTC time preserved"
@@ -141,7 +147,7 @@ class PackagedMcp
       else
         @password = SecureRandom.hex(24)
       end
-      @commands.puts JSON.generate([ EMAIL, @password, @operation ])
+      @commands.puts JSON.generate([ EMAIL, @password, @operation, @node_operation ])
       @members = JSON.parse(receive(@events, seconds: 180))
       raise unless @members.is_a?(Array) && @members.uniq.size == 2 && @members.size == 2 &&
         @members.all? { |id| id.is_a?(Integer) && id.positive? }
@@ -193,13 +199,18 @@ class PackagedMcp
       line.chomp
     end
 
-    # Only the isolated team fixture accepts these commands. Each SDK
-    # process gets one grant. All review actions run in a separate browser.
-    def team_grant(operation, login)
+    # Each process receives only its own grant. In the team check, the
+    # other operation stays with Python and approval stays in the browser.
+    def with_grant(operation, login)
       @stage = "#{operation} consent"
-      McpLocalClient.with_sdk(@origin, nil, *@members, ca: @ca, operation: "team_#{operation}") do |client, url|
-        McpLocalClient.browser!(@origin, @members.first, *login, url:, pin: @pin, operation:)
-        yield client
+      sdk = @node_operation == operation ? :node : :python
+      team = @operation == :team
+      mode = team && sdk == :python ? "team_#{operation}" : operation
+      choice = sdk == :node ? "node_#{operation}" : operation
+      McpLocalClient.with_sdk(@origin, nil, *@members, ca: @ca, sdk:, operation: mode) do |client, url|
+        McpLocalClient.browser!(@origin, @members.first, *login, url:, pin: @pin, operation: choice)
+        client.puts(team ? "broadcast" : "suggest") if sdk == :node
+        yield client, choice
       end
     end
 
@@ -222,7 +233,7 @@ class PackagedMcp
       draft = JSON.parse(receive(@events))
       raise unless draft.fetch("workspace_id") == @members.first && draft.fetch("segmented") == false
       approval = nil
-      team_grant(:submit, author) do |client|
+      with_grant(:submit, author) do |client|
         @stage = "submission preview"
         client.puts JSON.generate(draft)
         raise unless receive(client) == "preview"
@@ -233,7 +244,7 @@ class PackagedMcp
         raise unless approval.positive?
         checkpoint("submitted #{approval}", "submitted")
       end
-      team_grant(:schedule, scheduler) do |client|
+      with_grant(:schedule, scheduler) do |client|
         @stage = "pending approval"
         client.puts JSON.generate(draft.merge("approval_id" => approval))
         raise unless receive(client) == "pending"
@@ -256,9 +267,7 @@ class PackagedMcp
     end
 
     def run_client
-      McpLocalClient.with_sdk(@origin, nil, *@members, ca: @ca, operation: @operation) do |client, url|
-        @stage = "consent"
-        McpLocalClient.browser!(@origin, @members.first, EMAIL, @password, url:, pin: @pin, operation: @operation)
+      with_grant(@operation, [ EMAIL, @password ]) do |client, choice|
         @stage = "exchange"
         raise unless receive(client) == "ready"
 
@@ -268,7 +277,7 @@ class PackagedMcp
           raise unless receive(@events) == role
           client.puts role
           raise unless receive(client) == role
-          McpLocalClient.browser!(@origin, @members.first, EMAIL, @password, role:, pin: @pin, operation: @operation)
+          McpLocalClient.browser!(@origin, @members.first, EMAIL, @password, role:, pin: @pin, operation: choice)
         end
       end
     end
@@ -290,9 +299,13 @@ class PackagedMcp
 end
 
 if $PROGRAM_NAME == __FILE__
-  operation = { "--schedule" => :schedule, "--team" => :team }.fetch(ARGV.first, :submit)
-  ARGV.shift unless operation == :submit
-  abort "Usage: ruby test/upgrade/packaged_mcp.rb [--schedule | --team] CORE_IMAGE_ID PROXY_IMAGE_ID" unless
+  modes = {
+    "--schedule" => [ :schedule, nil ], "--team" => [ :team, nil ],
+    "--node-submit" => [ :submit, :submit ], "--node-schedule" => [ :schedule, :schedule ],
+    "--node-author" => [ :team, :submit ], "--node-scheduler" => [ :team, :schedule ]
+  }
+  operation, node_operation = modes.key?(ARGV.first) ? modes.fetch(ARGV.shift) : [ :submit, nil ]
+  abort "Usage: ruby test/upgrade/packaged_mcp.rb [#{modes.keys.join(' | ')}] CORE_IMAGE_ID PROXY_IMAGE_ID" unless
     ARGV.size == 2 && ARGV.uniq.size == 2 && ARGV.all? { |id| id.match?(/\Asha256:[a-f0-9]{64}\z/) }
-  PackagedMcp.new(*ARGV).run(operation:)
+  PackagedMcp.new(*ARGV).run(operation:, node_operation:)
 end

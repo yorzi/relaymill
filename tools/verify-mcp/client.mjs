@@ -1,11 +1,12 @@
-// Optional client for the Node modes of bin/test-mcp-host. The only peer is the
-// disposable Rails host. Registration, callbacks and tokens stay in memory.
+// Only the disposable Rails host or its packaged loopback proxy may participate.
+// Registration, callbacks and tokens stay in memory.
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { once } from "node:events"
 import { createServer } from "node:http"
 import { Socket } from "node:net"
 import { createInterface } from "node:readline"
+import tls from "node:tls"
 import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { UnauthorizedError } from "@modelcontextprotocol/sdk/client/auth.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js"
@@ -47,8 +48,18 @@ async function browserCallback(origin, state) {
 }
 
 async function exercise() {
-  const [origin, bridge, selected, other, operation] = await receive()
-  assert.match(origin, /^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/)
+  const [origin, bridge, selected, other, operation, ...roots] = await receive()
+  if (roots.length) {
+    // Only this SDK process trusts the CA from the verified disposable proxy.
+    // Keep hostname verification and the same-origin check on every request.
+    assert.equal(roots.length, 1)
+    assert.equal(bridge, null)
+    const match = /^https:\/\/localhost:([1-9]\d{3,4})$/.exec(origin)
+    assert(match && Number(match[1]) >= 1024 && Number(match[1]) <= 65535)
+    tls.setDefaultCACertificates(roots)
+  } else {
+    assert.match(origin, /^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/)
+  }
   assert.equal(new URL(origin).origin, origin)
   if (bridge) {
     assert.equal(bridge, "http://127.0.0.1:43210/return")

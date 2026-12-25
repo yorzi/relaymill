@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261226-09 — Exercise separate TypeScript grants through the packaged HTTPS proxy
+
+[Run the TypeScript client](ASSISTED_DRAFTS.md#use-the-typescript-sdk-through-the-packaged-proxy) for submission or scheduling alone, then swap it with the Python client around a human approval. Keep the original image and the three Python checks. Verify each application name, role and workspace in a fresh paused instance.
+
 ### WORK-20261226-08 — Check Docker storage separately before a Linux trial
 
 [Read both storage figures](LOCAL_PREVIEW.md#read-both-storage-figures-before-transfer) before moving a kit. The source probe reports VFS copy costs, flags a full filesystem and marks a hidden Docker root as unchecked. No image or installation changed.

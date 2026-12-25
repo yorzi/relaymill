@@ -3,7 +3,8 @@
 # Loaded only by mcp_server.rb in its empty, paused, disposable instance.
 # Each acknowledgement follows a database check while the client waits.
 class PackagedMcpTeam
-  def initialize(passwords)
+  def initialize(passwords, node_operation)
+    @node_operation = node_operation
     raise unless Rails.env.production? && Broadcasts.dispatch_paused? && ENV["RELAYMILL_PAUSE_DISPATCH"] == "1"
     raise unless passwords.is_a?(Array) && passwords.size == 3 && passwords.uniq.size == 3 &&
       passwords.all? { |value| value.is_a?(String) && value.match?(/\A[a-f0-9]{48}\z/) }
@@ -109,7 +110,7 @@ class PackagedMcpTeam
       client = Doorkeeper::Application.find(access.application_id)
       code = Doorkeeper::AccessGrant.where(application_id: client.id).sole
       origin = ENV.fetch("RELAYMILL_MCP_ORIGIN")
-      raise unless client.issuer == origin && !client.confidential? && client.name == "Local Python SDK"
+      check_client(client, origin, operation, @node_operation)
       raise unless code.revoked? && code.code_challenge_method == "S256" && code.redirect_uri == client.redirect_uri
       raise unless access.expires_in == 900 && access.accessible?
       [ code, access ].each do |record|
