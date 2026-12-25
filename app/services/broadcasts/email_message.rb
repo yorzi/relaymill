@@ -10,7 +10,8 @@ module Broadcasts
     end
 
     class Template
-      def initialize(broadcast)
+      def initialize(broadcast, review: false)
+        @review = review
         @subject = ContactText.new(broadcast.subject)
         @source = broadcast.body_markdown
         @studio = broadcast.email_format == "studio_letter"
@@ -37,7 +38,12 @@ module Broadcasts
       def render_body(identity)
         return { text: body.render(identity), html: nil } unless @studio
 
-        letter = StudioLetter.render(@source, identity)
+        letter = if @review && body.fields.any?
+          @letter ||= ReviewLetter.new(@source, body.fields)
+          @letter.render(identity)
+        else
+          StudioLetter.render(@source, identity)
+        end
         { text: letter.text, html: letter.html }
       end
     end

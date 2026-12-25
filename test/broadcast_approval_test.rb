@@ -295,6 +295,64 @@ class BroadcastApprovalTest < ActiveSupport::TestCase
     assert_equal submit.recipient_input_digests, inputs
   end
 
+  test "personalized letters inline styles once per review and match separate renders for every reader" do
+    readers = [ @first, add_reader("birch"), add_reader("cedar"), add_reader("maple") ]
+    readers[0].contact.update!(name: "你好 <img src=x> & 🥕")
+    readers[1].contact.update!(name: "Tree " * 40)
+    readers[2].contact.update!(name: "https://example.test/")
+    @draft.update!(email_format: "studio_letter", subject: "For {{ contact.name }}", body_markdown: <<~BODY)
+      ## {{ contact.name }}
+
+      - **{{ contact.locale }}** {{ contact.email }}
+      - [{{ contact.name }}](https://example.test/)
+      - [Fixed](https://example.test/{{ contact.name }})
+
+      RMLabc {{ contact.name }}
+    BODY
+    snapshot = Broadcasts::Audience.new(@draft).snapshot
+    2.times do
+      expected = readers.map { |reader| Broadcasts::EmailMessage.render(@draft, reader) }
+      actual = []
+      inlines = 0
+      trace = TracePoint.new(:call) do |frame|
+        inlines += 1 if frame.method_id == :to_inline_css && frame.self.is_a?(Premailer)
+      end
+      trace.enable(target_thread: Thread.current) do
+        Broadcasts::Intent.input_digests(@draft, snapshot) { |message| actual << message }
+      end
+      assert_equal expected, actual
+      assert_equal 1, inlines
+      refute_includes actual.first.html, "<img src=x>"
+      assert_equal [ "https://example.test/" ], Nokogiri::HTML5(actual.last.html).css("a[href]").map { |a| a["href"] }
+      refute_includes actual.last.text, "你好"
+      readers.last.contact.update!(name: "更新")
+    end
+  end
+
+  test "an invisible field cannot add a destination or hide missing input in a later reader" do
+    other = add_reader("birch")
+    @draft.update!(email_format: "studio_letter", body_markdown: "[Read](https://example.test/{{ contact.name }})")
+    snapshot = Broadcasts::Audience.new(@draft).snapshot
+    messages = []
+    Broadcasts::Intent.input_digests(@draft, snapshot) { |message| messages << message }
+    assert_equal [ @first, other ].map { |reader| Broadcasts::EmailMessage.render(@draft, reader) }, messages
+    messages.each { |message| assert_empty Nokogiri::HTML5(message.html).css("a[href]") }
+    other.contact.update!(name: nil)
+    assert_raises(BroadcastApproval::InvalidSubmission) { submit }
+    assert_empty @draft.broadcast_approvals
+  end
+
+  test "a control character in a later body uses the independent rendering and leaves the next reader intact" do
+    readers = [ @first, add_reader("birch"), add_reader("cedar") ]
+    readers[1].contact.update!(name: "Birch\r\nTree")
+    @draft.update!(email_format: "studio_letter", body_markdown: "## Hi {{ contact.name }}")
+    snapshot = Broadcasts::Audience.new(@draft).snapshot
+    messages = []
+    Broadcasts::Intent.input_digests(@draft, snapshot) { |message| messages << message }
+    assert_equal readers.map { |reader| Broadcasts::EmailMessage.render(@draft, reader) }, messages
+    assert_equal 3, submit.snapshot.length
+  end
+
   test "a fixed subject with a tab stays editable and a corrected draft retains its original digest format" do
     @draft.update!(subject: "Winter\tnotes")
     assert_raises(BroadcastApproval::InvalidSubmission) { submit }

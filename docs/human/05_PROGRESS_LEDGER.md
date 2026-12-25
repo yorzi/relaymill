@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261225-06 — Inline letter styles once per personalized review
+
+[Compare each reader’s copy and the cost of submitting for approval](SES_QUALIFICATION.md#measure-personalized-studio-letters-during-review). Review restores the original text nodes between readers and falls back to an independent render when necessary. In two 5,000-reader trials, the mean for a short studio letter fell from 29.99 to 3.63 seconds. The final locked check, delivery renderer and approved template revision are unchanged.
+
 ### WORK-20261225-05 — Read only the approved fields for unchanged personalized inputs
 
 [Compare the first claim and the approval locks](SES_QUALIFICATION.md#recheck-personalized-inputs-before-the-first-attempt). Each batch still checks every contact and identity pair. A difference triggers the full eligibility check for that batch. All 14 focused checks and 658 suite tests passed, including a change beside a withdrawal and a second batch with a changed locale. Each build completed 18 isolated runs. No sender ran in the comparison.

@@ -287,6 +287,41 @@ Both runs wrote all 162 expected changes. Each observed 76 requests trying to wr
 
 There is no demonstrated end-to-end speedup. The longest competing unsubscribe, receipt and login requests during the two claim phases took 353, 352 and 347 ms before and 523, 501 and 494 ms after, respectively. The longest primary write window across all phases was 1,178 ms before and 1,042 ms after. The 5,000-reader letter still took about 26 seconds to submit for review. Repeat under sustained load before setting latency expectations.
 
+### Measure personalized studio letters during review
+
+Use a disposable checkout with test assets built. Run the following checks with the locked dependencies.
+
+```sh
+bin/rails test test/broadcast_approval_test.rb test/broadcast_approval_access_test.rb test/mcp_broadcast_test.rb test/marketing_delivery_test.rb -n '/letter|rendering|personalized|invisible_field|control_character_in_a_later_body|later_reader|fixed_subject|input_checks_cover|Chinese_submission|web_submission|draft_during|approval_preview_rejects/' --seed 61251
+bundle exec bin/test-browser-s0 --approval
+bundle exec bin/test-browser-s0 --marketing
+bundle exec bin/test-browser-s0 --retry-delivery
+```
+
+For four readers, compare each subject, HTML body and plain-text part with an independent render. Change the last name and repeat. Each review should inline the styles once. Check a heading, a long name, Chinese text, a link label equal to its destination, markup in a name and a contact field in a link destination. A missing field on a later reader must still block review. Changing a draft or a permission during rendering must still be caught at the locked check.
+
+The review uses a fresh document per scan. Only matching text nodes can receive values. The original placeholders are restored after each reader. If the document does not round-trip, if no text slot survives or if a placeholder appears outside the allowed text, review renders the letter independently. An input with a control character also gets an independent render. Each subject and both message parts are still produced for every personalized reader. Single-reader previews, delivery and the approved template revision are unchanged.
+
+The four-reader test first measured four style passes. With the change, all 30 focused tests passed with 428 assertions. The full suite passed 661 tests and 14,349 assertions. Chromium verified a saved schedule, invalidation on editing, competing workers, suppression, simulated acceptance, an authorized retry and revocation. No provider was contacted.
+
+For the timing comparison, run the [six concurrent phases](#measure-broadcast-write-contention) without `--page` on `89ce62b8611ce32a17d26e77b31980e18f7d314a` and this version. Run each pair twice, reversing the order. Use separate databases for each process. Values are means in milliseconds. Submit includes rendering and the final locked check. Lock measures the longest primary write transaction during submission. Claim includes the final permission read for the first local attempt.
+
+| Readers | Message | Submit before | Submit after | Lock before | Lock after | Claim before | Claim after |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 500 | fixed | 141.887 | 83.754 | 64.395 | 33.404 | 41.097 | 37.349 |
+| 500 | personalized | 267.602 | 303.097 | 78.706 | 155.923 | 46.544 | 59.229 |
+| 500 | letter | 3757.055 | 560.749 | 89.755 | 75.153 | 77.346 | 66.002 |
+| 2000 | fixed | 420.729 | 367.709 | 263.135 | 163.062 | 57.787 | 35.227 |
+| 2000 | personalized | 702.264 | 687.808 | 310.661 | 330.483 | 125.794 | 188.048 |
+| 2000 | letter | 13030.530 | 1871.548 | 383.471 | 350.171 | 126.059 | 158.608 |
+| 5000 | fixed | 578.930 | 671.498 | 307.872 | 335.908 | 91.169 | 52.592 |
+| 5000 | personalized | 1630.562 | 1685.414 | 733.686 | 867.511 | 194.886 | 198.763 |
+| 5000 | letter | 29992.805 | 3632.072 | 789.736 | 683.548 | 275.239 | 234.154 |
+
+For 5,000 readers, letter submission took 29723.652 and 30261.958 ms before, then 4043.984 and 3220.159 ms after. The mean fell about 88%. The letter fixture is a short personalized greeting. Longer letters and templates that fall back to individual rendering can take longer. The review remains synchronous. Both control formats had slower samples. Neither the timing nor the first claim measures delivery throughput.
+
+Across all shapes and phases each version completed 324 competing writes for unsubscribe, receipt and login. Of those, 125 before and 124 after tried to write while the primary writer held its lock. The longest individual request took 955 ms before and 1,016 ms after. No request failed. Two runs per case do not bound tail latency under sustained load.
+
 ### Recheck personalized inputs before the first attempt
 
 Run `bin/rails test test/broadcast_approval_test.rb test/marketing_delivery_test.rb --seed 61250`. For a draft that uses a name, locale or email, render every personalized message before submission. An unchanged review should select just the contact and identity IDs, the referenced contact fields and, for email, the address digest. Keep workspace and channel filters on every batch. Check both sides of the 500-row boundary.

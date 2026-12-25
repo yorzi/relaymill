@@ -19,7 +19,7 @@ module Broadcasts
     # Only a new review needs the rendered message. Reuse the fingerprint
     # scan for personalized drafts and render a fixed message just once.
     def self.input_digests(broadcast, snapshot, previous: nil)
-      template = EmailMessage::Template.new(broadcast)
+      template = EmailMessage::Template.new(broadcast, review: block_given? && snapshot.size > 1)
       fields = template.fields
       if fields.empty?
         yield template.render(nil) if block_given?
