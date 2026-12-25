@@ -7,15 +7,16 @@ module Broadcasts
       segment: %w[segment_id segment_predicate_json]
     }.freeze
 
-    attr_reader :previous, :changes, :missing, :original, :added, :removed, :identities, :versions
+    attr_reader :previous, :changes, :missing, :original, :added, :removed, :identities, :versions, :input_changes
 
     def initialize(approval)
       @approval = approval
+      @input_changes = {}
       # Rejection also records a decision, but is terminal. Only pending and
       # approved requests can be superseded, and pending has no decision.
       @previous = approval.broadcast.broadcast_approvals.where(id: ...approval.id, status: %w[approved revoked superseded])
         .where.not(decided_by_id: nil).where.not(decided_at: nil)
-        .select(:id, :snapshot, :intent, :sender).order(id: :desc).first
+        .select(:id, :snapshot, :intent, :sender, :recipient_input_digests).order(id: :desc).first
       return unless previous
 
       compare_settings
@@ -24,6 +25,7 @@ module Broadcasts
       return unless before && current
 
       @original = before
+      compare_inputs(current)
       @added = current.keys - before.keys
       @removed = before.keys - current.keys
       @identities = @versions = 0
@@ -35,6 +37,11 @@ module Broadcasts
           @versions += 1
         end
       end
+    end
+
+    def next_input_page(page)
+      input_changes.each_value.find { |number| number > page.to_i } ||
+        input_changes.each_value.find { |number| number != page }
     end
 
     def pages
@@ -58,6 +65,43 @@ module Broadcasts
 
         index[contact] = [ identity, version ]
       end
+    end
+
+    # Compare only what the two requests saved. A change of fields alone
+    # would change every fingerprint, even if no reader had been edited.
+    def compare_inputs(current)
+      fields = [ previous, @approval ].map do |request|
+        %w[subject body_markdown].flat_map do |key|
+          source = request.intent[key]
+          return @missing << :personalization unless source.is_a?(String)
+
+          ContactText.new(source).fields
+        end.uniq.sort
+      end
+      return @changes << :personalization if fields.first != fields.last
+      return if fields.first.empty? || current.none? { |id, _| original.key?(id) }
+
+      before = verified_inputs(previous, original)
+      after = verified_inputs(@approval, current)
+      return @missing << :personalization unless before && after
+
+      current.each_key.with_index do |contact, index|
+        next unless original.key?(contact) && before[contact] != after[contact]
+
+        @input_changes[contact] = index / PAGE_SIZE + 1
+      end
+    rescue ContactText::Invalid
+      @missing << :personalization
+    end
+
+    def verified_inputs(request, recipients)
+      inputs = request.recipient_input_digests
+      return unless inputs.is_a?(Hash) && inputs.size == recipients.size
+      return unless inputs.all? { |id, value| recipients.key?(id) && value.is_a?(String) && /\A[0-9a-f]{64}\z/.match?(value) }
+      return unless Intent.digest(inputs) == request.intent["rendered_inputs_digest"]
+      return unless Intent.digest(request.snapshot) == request.intent["recipient_snapshot_digest"]
+
+      inputs
     end
 
     def compare_settings

@@ -3,12 +3,22 @@
   <% if @approval.intent.key?("segment_id") %>
     <p><%= @approval.intent["segment_id"] ? t("approval_scope.segment", id: @approval.intent["segment_id"]) : t("broadcast.manual") %></p>
   <% end %>
+  <% filters = WorkspaceLink.read(request)&.filters&.slice("results", "after") || {} %>
   <% if scope.previous %>
     <p><%= link_to t("approval_scope.previous", number: scope.previous.id),
       workspace_broadcast_approval_path(@workspace, @broadcast, scope.previous) %></p>
     <% if scope.original %>
       <p class="scope-counts"><strong><%= t("approval_scope.counts", added: scope.added.size, removed: scope.removed.size) %></strong>
         · <%= t("approval_scope.changed", identities: scope.identities, versions: scope.versions) %></p>
+      <% if scope.input_changes.any? %>
+        <p class="scope-inputs">
+          <strong><%= t("approval_scope.inputs", count: scope.input_changes.size) %></strong>
+          <% if (target = scope.next_input_page(@recipients_page)) %>
+            <%= link_to t("approval_scope.jump", page: target), workspace_broadcast_approval_path(@workspace, @broadcast, @approval,
+              **filters, recipients_page: target, anchor: "frozen-recipients") %>
+          <% end %>
+        </p>
+      <% end %>
       <% if scope.removed.any? %>
         <p class="field-help"><%= t("approval_scope.removed", ids: scope.removed.take(5).map { |id| "##{id}" }.join(", ")) %></p>
       <% end %>
@@ -17,7 +27,7 @@
     <% end %>
     <% if scope.changes.any? %>
       <p class="scope-settings"><%= t("approval_scope.changes", fields: scope.changes.map { |key| t("approval_scope.fields.#{key}") }.join(" · ")) %></p>
-    <% elsif scope.missing.empty? %>
+    <% elsif scope.missing.empty? && scope.input_changes.empty? %>
       <p><%= t("approval_scope.same") %></p>
     <% end %>
     <% if scope.missing.any? %>
@@ -46,13 +56,15 @@
               <% elsif prior != [ identity.to_s, version.to_s ] %>
                 <span><%= t("approval_scope.was", identity: prior.first, version: prior.last) %></span>
               <% end %>
+              <% if scope.input_changes.key?(contact.to_s) %>
+                <strong class="input-change"><%= t("approval_scope.input_change") %></strong>
+              <% end %>
             <% end %>
           </div>
         </li>
       <% end %>
     </ul>
     <% if scope.pages > 1 %>
-      <% filters = WorkspaceLink.read(request)&.filters&.slice("results", "after") || {} %>
       <nav class="review-pages" aria-label="<%= t("approval_scope.pages") %>" data-turbo-prefetch="false">
         <% if page > 1 %>
           <%= link_to t("approval_scope.back"), workspace_broadcast_approval_path(@workspace, @broadcast, @approval,

@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261225-09 — Show changed personalization on the submitted audience
+
+[Review saved changes by page](../../RE_ENTRY.md#compare-personalized-values-across-requests). A reader’s name can change without changing the template, audience, first sample or address versions. The bilingual comparison now counts matching contacts with changed values and links to the affected pages. It distinguishes different template fields from missing evidence. The approval and dispatch rules are unchanged.
+
 ### WORK-20261225-08 — Read only the fields used by the final review
 
 [Check the inputs again under the write lock](SES_QUALIFICATION.md#recheck-the-rendered-inputs-under-the-write-lock). The new review still recomputes every personalized input and rejects stale copies. For 5,000 article readers this check used 10 queries instead of 20. Across two runs the mean longest write transaction during article submission fell from 1,103 to 759 ms. Some smaller cases took longer.

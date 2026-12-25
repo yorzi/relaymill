@@ -12,6 +12,7 @@ when [ "--restored-access" ] then [ "node", "test/s0/restored_access.mjs" ]
 when %w[--held-broadcasts], %w[--held-broadcasts-independent] then [ "node", "test/s0/held_broadcasts.mjs", ARGV.first ]
 when [ "--workspace-guide" ] then [ "node", "test/s0/workspace_guide.mjs" ]
 when [ "--first-broadcast" ] then [ "node", "test/s0/first_broadcast.mjs" ]
+when [ "--approval-comparison" ] then [ "node", "test/s0/approval_comparison.mjs" ]
 when [ "--ses-channel" ], [ "--ses-channel-zh" ] then [ "node", "test/s0/ses_channel.mjs", ARGV.first ]
 when [ "--unsubscribe" ] then [ "node", "test/s0/unsubscribe.mjs" ]
 when [ "--broadcast-draft" ] then [ "node", "test/s0/broadcast_draft.mjs" ]
@@ -31,11 +32,11 @@ when [ "--post-send-review" ], [ "--post-send-review-zh" ] then [ "node", "test/
 when [ "--mcp-consent" ] then [ "node", "test/s0/mcp_consent.mjs" ]
 when [ "--assistant" ] then [ "node", "test/s0/assistant.mjs" ]
 when [ "--ios-safari" ] then [ RbConfig.ruby, "test/s0/ios_navigation.rb" ]
-else abort "Usage: bin/test-browser-s0 [--first-broadcast | --model-settings | --model-settings-zh | --restored-access | --workspace-guide | --held-broadcasts | --held-broadcasts-independent | --held-steps | --held-steps-zh | --ios-safari | --ses-channel | --ses-channel-zh | --contacts | --contacts-zh | --permissions-zh | --password-recovery | --password-recovery-zh | --unsubscribe | --broadcast-draft | --segments | --segments-zh | --segment-ai | --segment-ai-zh | --approval | --marketing | --retry-delivery | --admin-resources | --contact-import | --contact-export-zh | --steps | --steps-zh | --sequence | --sequence-zh | --assistant | --mcp-consent | --post-send-review | --post-send-review-zh]"
+else abort "Usage: bin/test-browser-s0 [--first-broadcast | --approval-comparison | --model-settings | --model-settings-zh | --restored-access | --workspace-guide | --held-broadcasts | --held-broadcasts-independent | --held-steps | --held-steps-zh | --ios-safari | --ses-channel | --ses-channel-zh | --contacts | --contacts-zh | --permissions-zh | --password-recovery | --password-recovery-zh | --unsubscribe | --broadcast-draft | --segments | --segments-zh | --segment-ai | --segment-ai-zh | --approval | --marketing | --retry-delivery | --admin-resources | --contact-import | --contact-export-zh | --steps | --steps-zh | --sequence | --sequence-zh | --assistant | --mcp-consent | --post-send-review | --post-send-review-zh]"
 end
 ENV["RAILS_ENV"] = "test"
 held_broadcasts = %w[--held-broadcasts --held-broadcasts-independent].include?(ARGV.first)
-ENV["RELAYMILL_PAUSE_DISPATCH"] = "1" if held_broadcasts || %w[--workspace-guide --restored-access --permissions-zh].include?(ARGV.first)
+ENV["RELAYMILL_PAUSE_DISPATCH"] = "1" if held_broadcasts || %w[--approval-comparison --workspace-guide --restored-access --permissions-zh].include?(ARGV.first)
 ENV["RELAYMILL_BROWSER_PASSWORD"] = SecureRandom.hex(32)
 %w[DATABASE_URL PRIMARY_DATABASE_URL QUEUE_DATABASE_URL CACHE_DATABASE_URL CABLE_DATABASE_URL SCHEMA].each { |key| ENV.delete(key) }
 
@@ -58,6 +59,19 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
   end
   if ARGV == [ "--mcp-consent" ]
     Workspace.create!(name: "Gallery").memberships.create!(user: User.sole, role: "editor")
+  end
+  if ARGV == [ "--approval-comparison" ]
+    require "webmock"
+    require_relative "../test/support/approval_comparison"
+    WebMock.enable!
+    WebMock.disable_net_connect!
+    Membership.sole.update!(approver: true)
+    ApprovalComparison.seed(Workspace.sole, User.sole)
+    comparison_state = -> {
+      [ BroadcastApproval.order(:id).pluck(:status, :intent_digest, :updated_at),
+        Delivery.count, DeliveryAttempt.count, SolidQueue::Job.count ]
+    }
+    before_comparison = comparison_state.call
   end
   if ARGV == [ "--restored-access" ]
     # Model an existing personal grant in the temporary database before review starts.
@@ -387,6 +401,10 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
   end
   abort "HTTP errors: #{failed_requests.size} (first: #{failed_requests.pop})" unless failed_requests.empty?
   abort "Browser checks failed" unless success
+  if comparison_state
+    abort "Comparison changed a decision or delivery" unless Broadcasts.dispatch_paused? && comparison_state.call == before_comparison &&
+      WebMock::RequestRegistry.instance.requested_signatures.hash.empty?
+  end
   if model_settings
     WebMock.assert_requested(metadata, times: 1)
     WebMock.assert_requested(unavailable, times: 1)

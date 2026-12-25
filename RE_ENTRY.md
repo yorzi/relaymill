@@ -79,6 +79,21 @@ Review additions, removals and changes of identity or address version. The page 
 
 Run `bin/rails test test/{broadcast_scope,broadcast_approval_access,workspace_switch,broadcast_approval}_test.rb --seed 61271` with isolated test storage. With 128 synthetic recipients, replace one, change an identity and update an address version. Check all three pages, previous and next links, settings, missing data, prior decisions and workspace boundaries. Run `bundle exec bin/test-browser-s0` separately with `--first-broadcast`, `--approval` and `--marketing` after building test assets.
 
+### Compare personalized values across requests
+
+If the first sample looks unchanged, check **Submitted audience** before deciding. The summary counts recipients on both lists whose saved personalization values changed. Follow the page link to see the marked contact IDs. If changes span several pages, the link advances to the next page with changes and wraps to the first. Newly added and removed contacts are counted separately. The comparison never displays individual fingerprints or looks up current names or addresses.
+
+A change in the set of fields, such as replacing the reader’s name with their language, is listed under **Personalization fields**. In that case there is no per-reader count. If the saved values for the same fields are incomplete or inconsistent, review both requests separately. The comparison cannot establish current permission.
+
+Run these checks with isolated test storage and compiled assets.
+
+```sh
+bin/rails test test/broadcast_scope_test.rb --seed 61273
+bundle exec bin/test-browser-s0 --approval-comparison
+```
+
+Approve the original letter for 51 synthetic readers, change only the last reader’s name and submit again. Both lists and the first sample stay the same. The earlier page missed the change. Now the keyboard link opens page two and returning to page one clears the row marker. Check English and Chinese at 360, 768 and 1,440 pixels. Reverting the live name must preserve the historical difference. The additional 102-reader check skips an unchanged middle page. Viewing the comparison leaves the decision and delivery records untouched.
+
 ### Preview an eligible reader
 
 Choose the broadcast preview. The default list uses eligible selections or eligible segment members in contact order, eight at a time. After submission starts, the lookup stays inside the original snapshot and checks the stored inputs. A preview can show a qualifying subset even when another contact blocks the whole request. Eligibility is checked again before delivery.

@@ -7,6 +7,11 @@ en:
     previous: "Compare with previously approved request #%{number}"
     counts: "+%{added} added · −%{removed} removed"
     changed: "Identity changes %{identities} · Address version changes %{versions}"
+    inputs:
+      one: Personalized values changed for 1 recipient on both lists.
+      other: "Personalized values changed for %{count} recipients on both lists."
+    jump: "See changes on page %{page}"
+    input_change: Personalized values changed
     removed: "Removed contacts (up to five) · %{ids}"
     unavailable: The saved lists are incomplete. Review the original requests separately.
     changes: "Changed · %{fields}"
@@ -21,6 +26,7 @@ en:
     was: "Previously identity #%{identity} · Version %{version}"
     fields:
       message: Subject or body
+      personalization: Personalization fields
       layout: Format or layout
       sender: Sender
       time: Scheduled time
@@ -35,6 +41,9 @@ zh-CN:
     previous: "与上次获批的审批单 #%{number} 对比"
     counts: "+%{added} 新增 · −%{removed} 移除"
     changed: "身份变更 %{identities} 人 · 地址版本变更 %{versions} 人"
+    inputs: "两次名单中有 %{count} 人的个性化字段值发生变化。"
+    jump: "查看第 %{page} 页的变化"
+    input_change: 个性化字段值有变
     removed: "已移除的联系人（最多显示 5 位） · %{ids}"
     unavailable: 原始名单信息不完整，请分别核对两份审批单。
     changes: "已变更 · %{fields}"
@@ -49,6 +58,7 @@ zh-CN:
     was: "原身份 #%{identity} · 版本 %{version}"
     fields:
       message: 标题或正文
+      personalization: 个性化字段
       layout: 格式或版式
       sender: 发件人
       time: 排期时间
