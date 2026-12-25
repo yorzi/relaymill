@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261226-08 — Check Docker storage separately before a Linux trial
+
+[Read both storage figures](LOCAL_PREVIEW.md#read-both-storage-figures-before-transfer) before moving a kit. The source probe reports VFS copy costs, flags a full filesystem and marks a hidden Docker root as unchecked. No image or installation changed.
+
 ### WORK-20261226-07 — Recheck due work after a paused queue reopens
 
 [Exercise the two holds in the packaged worker](UPGRADE_DRILL.md#check-withdrawals-and-expired-steps-after-a-backlog). Claim real scan jobs, enqueue 30 duplicates of each, then reopen with a withdrawal and an expired step. Both runs left one eligible broadcast claim and made zero transport calls. Scope and unconfirmed-attempt comparisons also passed under both holds.

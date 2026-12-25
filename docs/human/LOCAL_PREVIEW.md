@@ -500,10 +500,18 @@ ssh -T VPS_ALIAS 'sh -s -- 18443 /approved/parent linux/amd64' < bin/check-previ
 | Exit | Action |
 |---|---|
 | 0 | No selected conflict observed. Review memory, CPU, trial and Docker storage, existing service health, site ownership and available capacity before proceeding. |
-| 1 | Review the reported conflict. Leave existing containers, networks and volumes in place. A previous trial retains volumes after stopping. Only reinstall from its original directory once ownership is confirmed. |
-| 2 | Incomplete check. Verify the requested path, local Docker access and required commands. |
+| 1 | Review conflicts, including a filesystem with no free space. Leave existing containers, networks and volumes in place. A previous trial retains volumes after stopping. Only reinstall from its original directory once ownership is confirmed. |
+| 2 | Incomplete check. Verify the requested path, local Docker access and required commands. If the Docker root is hidden or unreadable, check its filesystem on the engine host. Keep any earlier warnings in view. |
 
 The check never installs software, loads images, contacts a remote Docker engine, reserves the port or removes existing resources. Recheck the port and the existing site's health at install time. Use `test/preview-host.sh` for synthetic host states. The ARM64 branch has simulated coverage only.
+
+#### Read both storage figures before transfer
+
+The two KiB readings cover the trial directory and the path reported by the local Docker engine. They can refer to the same filesystem. Never add them. Confirm the engine uses that path in the same mount namespace. Check any separate containerd storage, volume mounts and quotas independently.
+
+Allow for the compressed kit, extracted files and backups on the trial filesystem. Budget separately for image layers, runtime copies and simultaneous containers on the engine filesystem. VFS uses full copies. When both paths share a filesystem, compare the combined peak requirement with the available space once. The probe takes a snapshot and makes no space reservation. A positive reading alone cannot establish that an installation will fit.
+
+WORK-20261226-08 · Run `test/preview-host.sh` and `test/preview-check.sh` with local command doubles. The earlier probe failed the new two-path assertion. The updated scripts passed 33 host cases and eight installer groups under both Dash and Bash. Cases include separate free-space readings, full filesystems, inaccessible paths, malformed output and VFS. On Cloud Linux amd64 the source probe identified VFS, reported existing volumes and exited 2 because the Docker root was hidden. No transfer, installation or VPS check took place.
 
 ### On the trial machine
 

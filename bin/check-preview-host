@@ -7,6 +7,13 @@ export LC_ALL=C
 review=0
 notice() { printf 'REVIEW %s\n' "$1"; review=1; }
 unknown() { printf 'UNCHECKED %s\n' "$1" >&2; exit 2; }
+available_kib() {
+  # A failed df must not look like zero free space. Reject shifted columns.
+  usage=$(df -Pk "$1" 2>/dev/null) || return 1
+  printf '%s\n' "$usage" | awk '
+    NR == 2 && $4 ~ /^-?[0-9]+$/ && $5 ~ /^[0-9]+%$/ { free = $4 }
+    END { if (NR != 2 || free == "") exit 1; print free }'
+}
 [ "$#" -le 3 ] || unknown 'Usage: sh bin/check-preview-host [port] [existing-parent] [linux/amd64|linux/arm64]'
 port=${1-18443}
 parent=${2-.}
@@ -23,10 +30,9 @@ done
 case "$parent" in -*) unknown 'Use an absolute path or a path beginning with ./.' ;; esac
 [ -d "$parent" ] && [ -x "$parent" ] || unknown 'The proposed parent is not accessible.'
 [ -w "$parent" ] || notice 'The current user cannot write to the proposed parent.'
-space=$(df -Pk "$parent" 2>/dev/null) || unknown 'Cannot read filesystem availability.'
-free=$(printf '%s\n' "$space" | awk 'NR==2 {print $4}')
-case "$free" in ''|*[!0-9]*) unknown 'Cannot interpret available storage.' ;; esac
+free=$(available_kib "$parent") || unknown 'Cannot read trial filesystem availability.'
 printf 'Trial filesystem available KiB: %s\n' "$free"
+case "$free" in 0|-*) notice 'No free space for trial files.' ;; esac
 if [ -r /proc/meminfo ]; then
   awk '/^MemAvailable:/ {print "Host MemAvailable KiB: " $2}' /proc/meminfo
 fi
@@ -68,5 +74,21 @@ for name in $networks; do
     relaymill-local_default|relaymill-local_preview) notice "Network $name already exists. Verify ownership before first install." ;;
   esac
 done
-printf 'Review Docker storage, resource headroom and current site health separately. Nothing was installed.\n'
+# The engine and the transfer directory can be on different filesystems.
+# Do not disclose a private daemon path or substitute the trial reading.
+storage=$(docker info --format '{{.Driver}} {{.DockerRootDir}}' 2>/dev/null) ||
+  unknown 'Cannot read Docker storage settings.'
+driver=${storage%% *}
+root=${storage#* }
+case "$driver" in ''|*[!a-zA-Z0-9_.-]*) unknown 'Cannot interpret Docker storage settings.' ;; esac
+case "$root" in /*) ;; *) unknown 'Cannot interpret Docker storage settings.' ;; esac
+printf 'Docker storage driver: %s\n' "$driver"
+if [ "$driver" = vfs ]; then
+  printf 'VFS uses full copies. Allow for all layers and concurrent containers.\n'
+fi
+[ -d "$root" ] || unknown 'Docker root is not visible. Check storage directly on the engine host.'
+engine_free=$(available_kib "$root") || unknown 'Cannot read Docker root filesystem availability.'
+printf 'Docker root filesystem available KiB: %s\n' "$engine_free"
+case "$engine_free" in 0|-*) notice 'No free space at the Docker root.' ;; esac
+printf 'Do not add the two readings. Check storage, quotas and site health before transfer. Nothing was installed.\n'
 exit "$review"

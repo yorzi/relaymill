@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 probe="$PWD/bin/check-preview-host"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-mkdir "$work/trial parent"
+mkdir "$work/trial parent" "$work/engine data"
 cd "$work"
 cat >docker <<'END'
 #!/bin/sh
@@ -21,11 +21,30 @@ case "$1" in
     *) echo '29.9.2' ;;
   esac ;;
   compose) echo "2.40.3" ;;
+  info)
+    [ "$2" = --format ] && [ "$3" = '{{.Driver}} {{.DockerRootDir}}' ] || exit 1
+    [ "${NO_INFO-}" != 1 ] || exit 1
+    printf '%s %s\n' "${DRIVER-overlay2}" "${ENGINE_DIR-$PWD/engine data}"
+    ;;
   ps) echo "${CONTAINERS-}" ;;
   volume) [ "${NO_VOLUMES-}" != 1 ] || exit 1; echo "${VOL-}" ;;
   network) echo "${NET-}" ;;
   *) exit 1 ;;
 esac
+END
+cat >df <<'END'
+#!/bin/sh
+[ "$#" = 2 ] && [ "$1" = -Pk ] || exit 1
+case "$2" in
+  "$PWD/engine data")
+    [ "${NO_ENGINE_DF-}" != 1 ] || exit 1
+    free=${ENGINE_FREE-654321}
+    ;;
+  .|"$PWD/trial parent") free=${TRIAL_FREE-123456} ;;
+  *) exit 1 ;;
+esac
+echo 'Filesystem 1024-blocks Used Available Capacity Mounted on'
+printf 'device 900000 200000 %s 23%% /mounted folder\n' "$free"
 END
 cat >ss <<'END'
 #!/bin/sh
@@ -41,19 +60,35 @@ cat >sha256sum <<'END'
 #!/bin/sh
 exit 1
 END
-chmod 700 docker ss uname sha256sum
+chmod 700 docker df ss uname sha256sum
 export PATH="$PWD:$PATH" CALLS="$PWD/calls"
 unset DOCKER_HOST DOCKER_CONTEXT
 unset LISTENER NO_DOCKER NO_SS NO_VOLUMES VOL NET CONTAINERS ENDPOINT PLATFORM
+unset DRIVER ENGINE_DIR ENGINE_FREE TRIAL_FREE NO_ENGINE_DF NO_INFO
 expect_probe() {
   expected=$1; pattern=$2; shift 2
   : > "$CALLS"
   code=0
   sh -s -- "$@" < "$probe" >log 2>&1 || code=$?
+  if grep -Fq "$PWD" log; then echo 'Unexpected private path in report'; exit 1; fi
   if [ "$code" != "$expected" ] || ! grep -Fq "$pattern" log; then cat log; exit 1; fi
   echo "PASS $pattern ($code)"
 }
 expect_probe 0 'No local TCP listener' 18443 "$PWD/trial parent"
+grep -Fxq 'Trial filesystem available KiB: 123456' log
+grep -Fxq 'Docker root filesystem available KiB: 654321' log
+grep -Fxq 'Docker storage driver: overlay2' log
+( DRIVER=vfs expect_probe 0 'VFS uses full copies' )
+( TRIAL_FREE=0 expect_probe 1 'No free space for trial files' )
+( ENGINE_FREE=0 expect_probe 1 'No free space at the Docker root' )
+( ENGINE_FREE=-1 expect_probe 1 'No free space at the Docker root' )
+( TRIAL_FREE=unknown expect_probe 2 'Cannot read trial filesystem' )
+( ENGINE_FREE='10 100' expect_probe 2 'Cannot read Docker root filesystem' )
+( NO_INFO=1 expect_probe 2 'Cannot read Docker storage settings' )
+( NO_ENGINE_DF=1 expect_probe 2 'Cannot read Docker root filesystem' )
+( ENGINE_DIR="$PWD/unmounted" expect_probe 2 'Docker root is not visible' )
+( ENGINE_DIR=relative expect_probe 2 'Cannot interpret Docker storage settings' )
+( DRIVER= expect_probe 2 'Cannot interpret Docker storage settings' )
 expect_probe 2 'decimal' 018443
 test ! -s "$CALLS"
 expect_probe 2 'outside' 70000
