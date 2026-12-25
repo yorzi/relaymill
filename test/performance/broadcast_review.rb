@@ -17,8 +17,11 @@
 # Warmup and the six phases already use seven of the 12 logins per minute.
 # Withdrawals target the next page. Verify those exact claims after all
 # requests finish, with the original approval and audience cache.
+# --busy-scan follows the same approval across ten pages. The first
+# nine withdraw the first 16 readers of the following page. The first
+# five also include one login each. Each invocation uses a fresh store.
 exit 2 unless $PROGRAM_NAME == __FILE__ && RUBY_VERSION == "4.0.10"
-page = %w[--page --busy-page].include?(ARGV.last) ? ARGV.last : nil
+page = %w[--page --busy-page --busy-scan].include?(ARGV.last) ? ARGV.last : nil
 ARGV.pop if page
 exit 2 unless ARGV.size == 2 && %w[500 2000 5000].include?(ARGV[0]) && %w[fixed personalized letter article].include?(ARGV[1])
 exit 2 unless File.file?("config/application.rb") && File.file?("test/support/signed_notification.rb")
@@ -37,6 +40,7 @@ require "json"
 module ReviewRun
   STREAM_SIZE = 16
   PAGE_LOGINS = 5
+  SCAN_PAGES = 10
   PHASES = %i[submit approve register start claim_first claim_next].freeze
   POSTS = { unsubscribe: 200, receipt: 204, login: 303 }.freeze
 
@@ -115,7 +119,7 @@ module ReviewRun
         max_writer_ms: ms(@windows.map { |a, b| b - a }.max), writer_ms: ms(@windows.sum { |a, b| b - a }) }
       results.each do |name, rows|
         durations = rows.map { |first, last, _, _| last - first }
-        if rows.one?
+        if rows.one? && !actions.fetch(name).is_a?(Array)
           metrics[:"#{name}_ms"] = ms(durations.first)
         else
           metrics[:"#{name}_requests"] = rows.size
@@ -198,7 +202,11 @@ module ReviewRun
       with_certificate do
         # Rehearse all writers once without contention. Distinct readers in
         # the same workspace are outside the segment under measurement.
-        extra = page == "--busy-page" ? STREAM_SIZE : 0
+        extra = case page
+        when "--busy-page" then STREAM_SIZE
+        when "--busy-scan" then STREAM_SIZE * (SCAN_PAGES - 1)
+        else 0
+        end
         probes = prepare_probes(extra)
         stream = probes.pop(extra)
         @phase = :warmup
@@ -215,7 +223,15 @@ module ReviewRun
         raise unless @draft.deliveries.where(status: "unknown").count == 2 &&
           @draft.deliveries.ready_for_submission.count == @size - 2 &&
           DeliveryAttempt.count == PHASES.size + 3 + extra
-        finish_page(stream) if page
+        if page == "--busy-scan"
+          SCAN_PAGES.times do |number|
+            finish_page(stream.shift(STREAM_SIZE), number: number)
+            return false unless @failures.zero?
+          end
+          raise unless stream.empty?
+        elsif page
+          finish_page(stream)
+        end
         check_article if @shape == "article"
       end
       @failures.zero?
@@ -396,42 +412,55 @@ module ReviewRun
       OutboundCalls.check_transactions!
     end
 
-    def finish_page(stream)
-      @phase = stream.empty? ? :page : :busy_page
-      deliveries = @draft.deliveries.ready_for_submission.order(:id).limit(48 + stream.size).to_a
+    def finish_page(stream, number: nil)
+      @phase = number ? :scan_page : (stream.empty? ? :page : :busy_page)
+      # Two readers already have attempts. For later pages we have
+      # already checked the first 16 positions after their withdrawal.
+      previous = number.to_i
+      covered = previous.zero? ? 2 : STREAM_SIZE
+      count = 50 - covered
+      logins = number ? (previous < PAGE_LOGINS ? 1 : 0) : PAGE_LOGINS
+      deliveries = @draft.deliveries.ready_for_submission.order(:id).limit(count + stream.size).to_a
       waiting = deliveries.pop(stream.size)
-      raise unless deliveries.size == 48 && waiting.size == stream.size
+      raise unless deliveries.size == count && waiting.size == stream.size
 
       # Prebuild independent clients and receipt events outside the timer.
       # Each worker sends its next POST as soon as its previous one returns.
       groups = waiting.zip(stream).map.with_index do |(delivery, (identity, attempt)), index|
-        actions(identity, attempt, withdraw: ChannelIdentity.find(delivery.channel_identity_id), with_login: index < PAGE_LOGINS)
+        actions(identity, attempt, withdraw: ChannelIdentity.find(delivery.channel_identity_id), with_login: index < logins)
       end
-      requests = groups.empty? ? {} : POSTS.keys.to_h { |name| [ name, groups.filter_map { |set| set[name] } ] }
+      requests = POSTS.keys.to_h { |name| [ name, groups.filter_map { |set| set[name] } ] }
+      requests.delete_if { |_, actions| actions.empty? }
       sessions = Session.count
       started = Process.clock_gettime(Process::CLOCK_THREAD_CPUTIME_ID)
       record = Measurement.new.measure(requests) do |measurement|
         local_claim { deliveries.each { |delivery| claim_and_check(delivery, measurement) } }
       end
       cpu = Process.clock_gettime(Process::CLOCK_THREAD_CPUTIME_ID) - started
+      processed = (previous + 1) * 50
+      withdrawn = previous * STREAM_SIZE
+      probes = number ? STREAM_SIZE * (SCAN_PAGES - 1) : stream.size
       raise unless Broadcasts.dispatch_paused? && SolidQueue::Job.none? &&
-        @draft.deliveries.where(status: "unknown").count == 50 &&
-        @draft.deliveries.ready_for_submission.count == @size - 50 &&
-        DeliveryAttempt.count == PHASES.size + 51 + stream.size
+        @draft.deliveries.where(status: "unknown").count == processed - withdrawn &&
+        @draft.deliveries.where(status: "suppressed").count == withdrawn &&
+        @draft.deliveries.ready_for_submission.count == @size - processed &&
+        DeliveryAttempt.count == PHASES.size + 1 + probes + processed - withdrawn
 
-      check_withdrawals(record, waiting, stream, sessions) if stream.any?
+      record[:page] = previous + 1 if number
+      check_withdrawals(record, waiting, stream, sessions, logins, processed) if stream.any?
 
       @output.puts JSON.generate({ size: @size, shape: @shape, phase: @phase, claims: deliveries.size,
         audience_cache: @options.key?(:audience_cache), thread_cpu_ms: (cpu * 1000).round(3) }.merge(record))
     end
 
-    def check_withdrawals(record, waiting, stream, sessions)
+    def check_withdrawals(record, waiting, stream, sessions, logins, processed)
       record[:unsubscribe_written] = waiting.count { |row| ChannelIdentity.find(row.channel_identity_id).topic_opted_out?("notes") }
       record[:receipt_written] = stream.count { |_, attempt| attempt.delivery_receipts.where(event: "delivered").count == 1 }
       record[:login_written] = Session.count - sessions
       complete = POSTS.keys.all? do |name|
-        expected = name == :login ? PAGE_LOGINS : STREAM_SIZE
-        %w[requests ok written].all? { |metric| record[:"#{name}_#{metric}"] == expected }
+        expected = name == :login ? logins : STREAM_SIZE
+        record[:"#{name}_written"] == expected &&
+          %w[requests ok].all? { |metric| record.fetch(:"#{name}_#{metric}", 0) == expected }
       end
       unless complete
         @failures += 1
@@ -449,7 +478,7 @@ module ReviewRun
       end
       raise unless Broadcasts.dispatch_paused? && SolidQueue::Job.none? && DeliveryAttempt.count == before &&
         DeliveryAttempt.where(delivery: waiting).none? && @approval.reload.status == "approved" &&
-        @draft.deliveries.ready_for_submission.count == @size - 50 - STREAM_SIZE
+        @draft.deliveries.ready_for_submission.count == @size - processed - STREAM_SIZE
       record[:suppressed_without_attempt] = waiting.size
     end
   end

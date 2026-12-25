@@ -416,6 +416,35 @@ First claims in those 12 samples took about 38% less time in total. Second claim
 
 Each build recorded 36 local attempts and 324 successful competing writes across all phases. Of those requests, 157 before and 123 after tried to write while the primary writer held its lock. The 5,000-reader letter took 27.6–36.2 seconds before and 30.4–33.3 seconds after to submit for review. Rendering is still synchronous. Two samples per case do not establish sustainable throughput or an upper bound on request latency. No provider ran.
 
+### Check ten pages with next-page withdrawals
+
+Use disposable test databases and built test assets. Run each combination in a new process. The script blocks external requests and stops at the final local permission check.
+
+```sh
+for body in fixed article; do
+  for readers in 500 2000 5000; do
+    bundle exec ruby test/performance/broadcast_review.rb "$readers" "$body" --busy-scan || exit 1
+  done
+done
+```
+
+After the [six initial phases](#measure-broadcast-write-contention), expect ten `scan_page` rows numbered 1 through 10. Follow one approval and one audience cache across the first 500 positions, in order. Two claims already ran in the initial phases. Time 48 more on page one and 34 on each subsequent page.
+
+On pages one through nine, start 16 one-click withdrawals for the next page and 16 receipts for separate attempts outside the segment. Add one login on each of the first five pages within the existing limit. Check request counts, responses and database writes for each stream. After each group finishes, check the exact 16 waiting deliveries outside the timer. All must have reason `unsubscribed`, no attempt and an unchanged approval. The tenth page has no competing requests. Each case must finish with 356 local attempts of unknown outcome, 144 suppressed deliveries and any positions beyond 500 still waiting.
+
+WORK-20261226-11 · Cloud Linux amd64, Ruby 4.0.10, Core `d89cb84` with this measurement script. Each row sums thread CPU and primary writer windows across the ten timed pages (354 claims with handoff checks). Longest write is one window. A contended request tried to start a primary write during a measured window. Count it once even on retry. Exclude fixture setup, the earlier phases and the separate suppression checks.
+
+| Readers | Body | Thread CPU ms | Writer sum ms | Longest write ms | Contended requests | Longest request ms |
+|---:|---|---:|---:|---:|---:|---:|
+| 500 | fixed | 9699.095 | 5981.925 | 174.780 | 25 | 962.450 |
+| 500 | article | 18230.730 | 13238.063 | 245.302 | 33 | 1282.173 |
+| 2000 | fixed | 10368.273 | 6524.010 | 352.263 | 19 | 782.199 |
+| 2000 | article | 18154.154 | 13227.452 | 357.967 | 34 | 1398.573 |
+| 5000 | fixed | 11339.207 | 6842.946 | 212.566 | 22 | 814.322 |
+| 5000 | article | 27121.872 | 17982.322 | 238.094 | 26 | 1322.111 |
+
+All 1,758 page requests wrote successfully. Of these, 236 overlapped a primary writer window and 159 attempted a write during one. The six initial phases added 108 verified writes. All 864 withdrawals prevented an attempt. At 500 readers the six phases alone, [quiet page](#measure-later-claims-in-one-submission-scan) and [single busy page](#withdraw-next-page-permissions-during-a-scan) also passed. These are single runs on a shared host. Larger lists exercise approval size while covering the same 500 positions. Full queue drain, sustained service latency and provider delivery remain open.
+
 ### Withdraw next-page permissions during a scan
 
 Use disposable test storage with the test assets built. Run each case in its own process. No external traffic or delivery worker is needed.

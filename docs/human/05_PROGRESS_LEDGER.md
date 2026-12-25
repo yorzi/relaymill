@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261226-11 — Follow the first 500 readers of one approval through ten pages
+
+[Run ten pages with concurrent writes](SES_QUALIFICATION.md#check-ten-pages-with-next-page-withdrawals). Check the next 16 withdrawals on each of nine page boundaries, count committed writes separately from responses and report the final page without competitors. Keep all three shorter runs available.
+
 ### WORK-20261226-10 — Recheck the next 16 withdrawals while three request streams share a broadcast scan
 
 [Measure the first page under concurrent writes](SES_QUALIFICATION.md#withdraw-next-page-permissions-during-a-scan). Keep each request’s write timing separate. Confirm all three write types in the database and check that the next 16 opt-outs suppress those exact deliveries without attempts. Leave the normal six phases and quiet page available.
