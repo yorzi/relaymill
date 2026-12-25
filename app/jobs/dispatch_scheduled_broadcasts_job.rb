@@ -1,7 +1,7 @@
-class DispatchScheduledBroadcastsJob < ApplicationJob
-  def perform
-    return if Broadcasts.dispatch_paused?
+class DispatchScheduledBroadcastsJob < DispatchScanJob
+  private
 
+  def scan
     now = Time.current.utc
     BroadcastApproval.due(now).find_each do |approval|
       return if Broadcasts.dispatch_paused?

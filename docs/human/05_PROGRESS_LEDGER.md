@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261226-04 — Keep one waiting scan for each kind of dispatch
+
+[Run the three recurring jobs against a backlog](SES_QUALIFICATION.md#check-all-three-dispatch-scans-under-load). Broadcast and sequence ticks now use the same claim-order check as submission, with separate slots. Check old unkeyed jobs, expiry, both holds and a withdrawal before the next tick. Existing schedules and sequence steps remain in the primary database. Upgrade workers together.
+
 ### WORK-20261226-03 — Pass a reviewed broadcast between Python and TypeScript clients
 
 [Switch the author and scheduler SDKs](ASSISTED_DRAFTS.md#switch-the-author-and-scheduler-between-sdks) on four disposable hosts and repeat with fresh data. Both clients required a human decision. A same-size audience change invalidated the old preview. Repeating the schedule created one plan. Removing access preserved that plan until the reviewer withdrew approval. No delivery jobs or attempts.

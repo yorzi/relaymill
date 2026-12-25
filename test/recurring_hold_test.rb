@@ -103,6 +103,52 @@ class RecurringHoldTest < ActiveSupport::TestCase
     assert_equal %w[claiming claiming], Delivery.where(broadcast_approval: approvals).pluck(:status)
   end
 
+  test "a fresh tick after a coalesced hold rechecks due broadcasts and sequence steps" do
+    approve
+    travel 1.minute
+    @attempts.first(2).each { |attempt| assert record_event(attempt) }
+    travel 5.minutes
+    draft = @workspace.broadcasts.create!(name: "News", topic: "news", channel_type: "email",
+      channel_account: @account, subject: "Notes", body_markdown: "News", scheduled_at: 1.minute.ago)
+    @readers.first(2).each { |reader| draft.add_recipient!(contact_id: reader.contact_id, identity_id: reader.id) }
+    approval = BroadcastApproval.submit!(draft, @user)
+    assert_equal :ok, approval.decide!(@user, "approved")
+    assert_equal :ok, Broadcasts::Schedule.new(approval).register!(@user)
+
+    queue = "due-#{SecureRandom.hex(6)}"
+    jobs = [ DispatchScheduledBroadcastsJob, DispatchSequenceStepsJob ]
+    jobs.each { |job| assert job.set(queue: queue).perform_later }
+    owners = SolidQueue::ReadyExecution.claim([ queue ], 2, nil)
+    assert_equal 2, owners.size
+    jobs.each { |job| job.set(queue: queue).perform_later }
+    assert_equal 2, SolidQueue::Job.where(queue_name: queue).count
+    ENV[REVIEW] = "1"
+    owners.each(&:perform)
+    assert_equal "scheduled", approval.reload.schedule_state
+    assert_empty draft.deliveries
+    assert_equal 2, entries.open_records.count
+
+    %w[news welcome].each do |topic|
+      token = TopicUnsubscribe.issue(@readers.first, topic: topic)
+      TopicUnsubscribe.record!(TopicUnsubscribe.resolve(token), token: token)
+    end
+    ENV[REVIEW] = "0"
+    endpoint = "https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails"
+    stub_request(:post, endpoint).to_return { { body: { MessageId: SecureRandom.uuid }.to_json } }
+    2.times do
+      jobs.each { |job| assert job.set(queue: queue).perform_later }
+      SolidQueue::ReadyExecution.claim([ queue ], 2, nil).each(&:perform)
+    end
+    assert_equal "sending", approval.reload.schedule_state
+    assert_equal %w[suppressed claiming], draft.deliveries.order(:channel_identity_id).pluck(:status)
+    assert_empty entries.first.deliveries
+    assert_equal "provider_accepted", entries.second.deliveries.sole.status
+    assert_requested :post, endpoint, times: 1
+    assert_equal 6, SolidQueue::Job.where(queue_name: queue).finished.count
+  ensure
+    SolidQueue::Job.where(queue_name: queue).finished.delete_all if queue
+  end
+
   test "a hold inside an order adapter prevents invoking the next adapter" do
     registry = RelayMill::ExtensionRegistry.new
     calls = []

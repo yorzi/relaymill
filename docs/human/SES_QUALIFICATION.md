@@ -571,6 +571,26 @@ The two integration tests first reproduced the missing reminders. Both now pass 
 
 On Cloud Linux amd64 the marketing tests passed 74 cases and 1,185 assertions. The full suite passed 415 tests and 8,736 assertions without failures, errors or skips. RuboCop passed both Ruby files. The first-broadcast browser check still passed with one intercepted SES request. No external delivery or live restart was tested.
 
+## Check all three dispatch scans under load
+
+Broadcast starts, sequence steps and email submission each have an independent queue slot. A duplicate minute tick carries no recipient or schedule data. The next scan reads due work from the primary database and checks current permissions. An item that becomes due during an active scan may wait for the next tick.
+
+Use fresh test storage, built assets, the locked bundle and loopback SMTP. Keep HTTP intercepted. Run these commands in Core.
+
+```sh
+bin/rails test test/dispatch_scan_test.rb test/recurring_hold_test.rb test/marketing_scan_test.rb --seed 49231
+bin/rails test test/dispatch_scan_test.rb test/marketing_scan_test.rb test/recurring_hold_test.rb test/marketing_delivery_test.rb test/sequence_dispatch_test.rb --seed 49230
+bin/rails test --seed 49230
+```
+
+1. Simulate 30 consecutive ticks per class before a worker claims any. Count persisted jobs in the three test queues. Claim them and repeat another 30 ticks per class. Expect three jobs in total at both checkpoints, no blocked backlog and one scan each. A fresh tick after completion must run.
+2. Queue an older job with no concurrency key and a current job. Try both claim orders. Only the first claim may enter a scan. Repeat after expiring a semaphore, then check both dispatch pause and restore review.
+3. Start two due sequence entries and one approved broadcast for those readers. Claim the two scan jobs, enqueue duplicate ticks and enable restore review. No new delivery should start. Withdraw both topics for one reader before clearing the hold. After two more scans, expect one suppressed and one waiting broadcast delivery. Only the other reader should have a sequence attempt, with one intercepted acceptance.
+
+WORK-20261226-04 · Cloud Linux amd64, Ruby 4.0.10. Before the change the first checkpoint held 30 broadcast ticks, 30 sequence ticks and one submission tick. All five queue cases failed. After the change the focused checks passed 16 tests and 400 assertions. The wider checks passed 179 tests and 3,381 assertions. The full suite passed 672 tests and 14,644 assertions without failures, errors or skips. The fixture uses simulated minutes. It does not measure real delivery latency or sustained worker throughput.
+
+Stop and upgrade all workers together. A worker running older code can bypass the ownership check. A stranded claim can delay its class until queue recovery. Inspect worker state before intervening. [Submission scan details](#check-overlapping-submission-scans) cover how pending deliveries survive interruptions.
+
 ## Check overlapping submission scans
 
 The recurring submission job carries no recipient IDs. A second tick while a scan is waiting or running can be discarded. Pending delivery rows stay in the primary store. Once the scan finishes, the next tick can pick up outstanding work. Registration and due scans run separately.

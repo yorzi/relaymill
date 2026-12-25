@@ -1,7 +1,7 @@
-class DispatchSequenceStepsJob < ApplicationJob
-  def perform
-    return if Broadcasts.dispatch_paused?
+class DispatchSequenceStepsJob < DispatchScanJob
+  private
 
+  def scan
     # A due enrollment is itself the durable intent. Capture the step ID
     # before claiming, so stale jobs cannot submit a newly advanced step.
     due = SequenceEnrollment.where(status: "running", due_at: ..Time.current).where(<<~SQL)
