@@ -2,8 +2,8 @@
 
 # Run one cell from the Core root with the test assets already built:
 #   bundle exec ruby test/performance/broadcast_review.rb 500 fixed
-# Repeat with 500, 2000, 5000 and fixed, personalized, letter. Each invocation
-# uses four new SQLite files. No server, worker, real sender or browser.
+# Repeat with 500, 2000, 5000 and fixed, personalized, letter, article.
+# Each invocation uses four new SQLite files. No server, worker, real sender or browser.
 #
 # Each measured operation opens the gate for three in-process Rails POSTs
 # after SQLite grants its first immediate transaction. No sleep in the writer.
@@ -16,7 +16,7 @@
 exit 2 unless $PROGRAM_NAME == __FILE__ && RUBY_VERSION == "4.0.10"
 page = ARGV.last == "--page"
 ARGV.pop if page
-exit 2 unless ARGV.size == 2 && %w[500 2000 5000].include?(ARGV[0]) && %w[fixed personalized letter].include?(ARGV[1])
+exit 2 unless ARGV.size == 2 && %w[500 2000 5000].include?(ARGV[0]) && %w[fixed personalized letter article].include?(ARGV[1])
 exit 2 unless File.file?("config/application.rb") && File.file?("test/support/signed_notification.rb")
 
 # Never forward request bodies, SQL, server diagnostics or exception messages.
@@ -194,6 +194,7 @@ module ReviewRun
           @draft.deliveries.ready_for_submission.count == @size - 2 &&
           DeliveryAttempt.count == PHASES.size + 3
         finish_page if page
+        check_article if @shape == "article"
       end
       @failures.zero?
     end
@@ -246,8 +247,29 @@ module ReviewRun
       segment = @workspace.segments.create!(name: "English readers", predicate: {
         op: "AND", rules: [ { field: "contacts.locale", operator: "eq", value: "en" } ]
       })
-      body = @shape == "fixed" ? "Hello reader." : "Hello {{ contact.name }}."
-      @draft = draft("Studio", body, segment: segment, format: @shape == "letter" ? "studio_letter" : "plain_text")
+      body = case @shape
+      when "fixed" then "Hello reader."
+      when "article" then File.read(File.join(__dir__, "studio_article.md"))
+      else "Hello {{ contact.name }}."
+      end
+      format = %w[letter article].include?(@shape) ? "studio_letter" : "plain_text"
+      @draft = draft("Studio", body, segment: segment, format: format)
+    end
+
+    # Outside the timed phases, check both edges of the first 500-reader
+    # slice and the last reader against delivery and the original approval.
+    def check_article
+      @phase = :check_article
+      rows = [ 0, 499, 500, @size - 1 ].uniq.filter_map { |index| @approval.snapshot[index] }
+      messages = []
+      inputs = Broadcasts::Intent.input_digests(@draft, rows) { |message| messages << message }
+      raise unless inputs == @approval.recipient_input_digests.slice(*rows.map(&:first))
+
+      rows.zip(messages) do |(_, identity_id, _), message|
+        reader = ChannelIdentity.find(identity_id)
+        raise unless message == Broadcasts::EmailMessage.render(@draft, reader)
+        raise unless message.html.include?("河岸观察笔记") && message.text.include?(reader.address)
+      end
     end
 
     def prepare_probes

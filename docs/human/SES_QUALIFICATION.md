@@ -287,6 +287,35 @@ Both runs wrote all 162 expected changes. Each observed 76 requests trying to wr
 
 There is no demonstrated end-to-end speedup. The longest competing unsubscribe, receipt and login requests during the two claim phases took 353, 352 and 347 ms before and 523, 501 and 494 ms after, respectively. The longest primary write window across all phases was 1,178 ms before and 1,042 ms after. The 5,000-reader letter still took about 26 seconds to submit for review. Repeat under sustained load before setting latency expectations.
 
+### Check a longer personalized newsletter
+
+The [article](../../test/performance/studio_article.md) has 2,038 characters including its final newline. It contains English and Chinese text, three links, a quote and a list. It uses the reader’s name twice, email address and language. Keep both files in `test/performance` together. To compare versions, copy just the [runner](../../test/performance/broadcast_review.rb) and article from this commit into asset-ready, disposable checkouts of `89ce62b8611ce32a17d26e77b31980e18f7d314a` and `e970990d5fe7e3d70c7da41a251802323c304daa`. From each root, run each size once per process.
+
+```sh
+for n in 500 2000 5000; do
+  bundle exec ruby test/performance/broadcast_review.rb "$n" article || exit 1
+done
+```
+
+Use the [six concurrent phases](#measure-broadcast-write-contention). Require six rows and exit status zero. After timing, the runner checks the first and last readers and positions 500 and 501 where present, counting each position once. It compares the selected fingerprints to the original approval and the messages to separate delivery renders. Reversing the message list or omitting one fingerprint in disposable copies both caused a final `check_article` failure even though the six rows had been printed.
+
+Each row shows one pair in milliseconds. Run 1 used the older host first and run 2 used the newer host first. Submit includes both rendering and the locked check. Lock measures the longest primary write transaction within that submission. Other isolated tests shared the Cloud machine during part of this comparison.
+
+| Readers | Run | Submit before | Submit after | Lock before | Lock after |
+|---:|---:|---:|---:|---:|---:|
+| 500 | 1 | 8366.216 | 1488.009 | 130.414 | 228.942 |
+| 500 | 2 | 7095.282 | 1516.173 | 138.920 | 72.329 |
+| 2000 | 1 | 28117.157 | 5753.661 | 478.652 | 520.424 |
+| 2000 | 2 | 27734.032 | 5285.020 | 551.778 | 433.975 |
+| 5000 | 1 | 73251.970 | 12250.426 | 956.616 | 989.309 |
+| 5000 | 2 | 71547.701 | 12765.662 | 920.942 | 957.600 |
+
+For 5,000 readers the mean submission time was 72.40 seconds before and 12.51 seconds after. Across those two submissions, the mean of the longest primary write windows increased from 939 to 973 ms. The time saved was largely outside that lock.
+
+Each build completed 108 competing writes over six runs. Of those, 60 before and 55 after tried to write while the writer held its lock. The longest unsubscribe, receipt and login requests across all phases took 1055, 1035, 1014 ms before and 984, 967, 969 ms after, respectively.
+
+This fixture needs more time than the [short greeting](#measure-personalized-studio-letters-during-review). The request remains synchronous. Timing two runs on this machine cannot set a safe timeout on another host. No worker or provider ran.
+
 ### Measure personalized studio letters during review
 
 Use a disposable checkout with test assets built. Run the following checks with the locked dependencies.

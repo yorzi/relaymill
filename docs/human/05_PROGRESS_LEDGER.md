@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261225-07 — Measure a bilingual newsletter across the first batch boundary
+
+[Run the longer article against both hosts](SES_QUALIFICATION.md#check-a-longer-personalized-newsletter). The 5,000-reader mean changed from 72.40 to 12.51 seconds. Each run also checks sampled copies and approval inputs after timing. All 216 competing requests committed. The benchmark changes only test files and documentation.
+
 ### WORK-20261225-06 — Inline letter styles once per personalized review
 
 [Compare each reader’s copy and the cost of submitting for approval](SES_QUALIFICATION.md#measure-personalized-studio-letters-during-review). Review restores the original text nodes between readers and falls back to an independent render when necessary. In two 5,000-reader trials, the mean for a short studio letter fell from 29.99 to 3.63 seconds. The final locked check, delivery renderer and approved template revision are unchanged.
