@@ -4,14 +4,15 @@ require_relative "mcp_local_client"
 
 # The optional client only receives synthetic fixture data over an inherited
 # socket. Never put consent or callback values on a terminal or command line.
-module McpPythonFixture
-  def self.exercise!(origin, callback, member, other, password:, operation:, reconnect: false)
+module McpSdkFixture
+  def self.exercise!(origin, callback, member, other, password:, operation:, sdk:, reconnect: false)
     raise unless Rails.env.test? && Broadcasts.dispatch_paused?
     raise unless callback ? operation.nil? : %i[submit schedule].include?(operation)
 
-    raise if reconnect && (callback || operation != :submit)
+    raise if reconnect && (sdk != :python || callback || operation != :submit)
+    name = { python: "Python", node: "Node" }.fetch(sdk)
     mode = reconnect ? :reconnect : operation
-    McpLocalClient.with_sdk(origin, callback, member.workspace_id, other.workspace_id, operation: mode) do |parent, url|
+    McpLocalClient.with_sdk(origin, callback, member.workspace_id, other.workspace_id, operation: mode, sdk:) do |parent, url|
       url = decline_then_restart!(parent, origin, member, password, url) if reconnect
       result = yield(url)
       # In browser mode the client owns the loopback listener and receives
@@ -19,17 +20,18 @@ module McpPythonFixture
       if callback
         parent.puts JSON.generate(result)
       else
-        review_roles!(parent, origin, member, password, operation)
+        review_roles!(parent, origin, member, password, operation, sdk)
       end
     end
     raise unless DraftProposal.where(membership: member).count == 1
 
+    puts "PASS Node SDK reconnected with the same grant and suggestion" if sdk == :node
     if callback
-      puts "PASS Python SDK native OAuth, two default tools, workspace isolation and one suggestion"
+      puts "PASS #{name} SDK native OAuth, two default tools, workspace isolation and one suggestion"
     else
       choice = operation == :schedule ? "scheduling" : "submission"
       puts "PASS cleared both optional operations on the way from Studio to Gallery"
-      puts "PASS Python SDK and Chromium, direct loopback callback, #{choice} only, isolated suggestions"
+      puts "PASS #{name} SDK and Chromium, direct loopback callback, #{choice} only, isolated suggestions"
       puts "PASS same client across role changes, viewer counts only, #{choice} restored, separate personal grant"
     end
   end
@@ -55,7 +57,7 @@ module McpPythonFixture
       grant.broadcast_allowed?(:schedule) == (editor && operation == :schedule)
   end
 
-  def self.review_roles!(client, origin, member, password, operation)
+  def self.review_roles!(client, origin, member, password, operation, sdk)
     raise unless client.gets(16) == "ready\n" && member.role == "editor"
 
     grant = McpToken.active.where(membership: member).sole
@@ -69,13 +71,14 @@ module McpPythonFixture
       raise unless current == grant
       check_access!(current, operation, role)
 
-      browser!(origin, member, password, role:, operation:)
+      browser!(origin, member, password, role:, operation:, sdk:)
     end
   end
 
-  def self.browser!(origin, member, password, operation:, url: nil, role: nil)
+  def self.browser!(origin, member, password, operation:, sdk: :python, url: nil, role: nil)
     raise unless Rails.env.test? && Broadcasts.dispatch_paused?
 
+    operation = "node_#{operation}" if sdk == :node
     McpLocalClient.browser!(origin, member.workspace_id, member.user.email_address, password, url:, role:, operation:)
   end
 end

@@ -9,7 +9,7 @@ const tools = {
   schedule: ["schedule_broadcast"]
 }
 
-async function reviewAccess(page, origin, role, operation) {
+async function reviewAccess(page, origin, role, operation, client) {
   assert(["viewer", "editor"].includes(role))
   const open = async (name, methods, source) => {
     await page.getByRole("link", { name: "MCP access", exact: true }).press("Enter")
@@ -30,7 +30,7 @@ async function reviewAccess(page, origin, role, operation) {
   await page.getByRole("heading", { name: "Gallery", exact: true }).waitFor()
   const methods = ["workspace_summary"]
   if (role === "editor") methods.push("suggest_email_draft", ...tools[operation])
-  await open("Gallery", methods, /OAuth · Local Python SDK · Issued /)
+  await open("Gallery", methods, new RegExp(`OAuth · ${client} · Issued `))
   await checkToolPreview(page, "en", ["workspace_summary"])
   const choices = page.getByRole("checkbox")
   assert.equal(await choices.count(), role === "viewer" ? 0 : 2)
@@ -40,7 +40,7 @@ async function reviewAccess(page, origin, role, operation) {
     await page.locator(`input[name=${field}]`).press("Space")
     await checkToolPreview(page, "en", methods)
   }
-  assert.equal(await page.locator("li bdi").innerText(), "Local Python SDK")
+  assert.equal(await page.locator("li bdi").innerText(), client)
   const operations = page.locator("li .mcp-operations")
   assert.deepEqual(await operations.locator("dt").allInnerTexts(), ["Submit for review", "Schedule"])
   const status = role === "viewer" ? "unavailable" : "granted"
@@ -66,7 +66,10 @@ try {
   const [origin, url, workspace, email, password, role, choice, ...pins] = JSON.parse(readFileSync(0, "utf8"))
   const deny = choice === "deny_schedule"
   if (deny) assert(!role && pins.length === 0)
-  const operation = deny ? "schedule" : choice
+  const node = choice === "node_submit" || choice === "node_schedule"
+  if (node) assert.equal(pins.length, 0)
+  const client = node ? "Local Node SDK" : "Local Python SDK"
+  const operation = node ? choice.slice(5) : deny ? "schedule" : choice
   assert(["submit", "schedule"].includes(operation))
   const options = launchOptions(origin, pins)
   assert(role ? url === null : typeof url === "string")
@@ -84,11 +87,11 @@ try {
   await page.getByLabel("Password").fill(password)
   await page.getByRole("button", { name: "Sign in" }).press("Enter")
   if (role) {
-    await reviewAccess(page, origin, role, operation)
+    await reviewAccess(page, origin, role, operation, client)
   } else {
     await page.getByRole("heading", { name: "Review MCP access" }).waitFor()
     assert.equal(await page.locator("main code").innerText(), new URL(receiver).origin)
-    await page.getByText("Local Python SDK", { exact: true }).waitFor()
+    await page.getByText(client, { exact: true }).waitFor()
     const select = page.getByLabel("Workspace", { exact: true })
     assert.equal(await select.inputValue(), "")
     const submit = page.locator("input[name=broadcast_submission]")

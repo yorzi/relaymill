@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261226-02 — Follow both TypeScript SDK choices through the browser
+
+[Check the direct callback and a temporary role change](ASSISTED_DRAFTS.md#follow-the-typescript-sdk-redirect-through-chromium). Test submission and scheduling independently on a disposable host. The client declines another authorization after a viewer write is refused. Returning to editor restores only the original choice and the same suggestion. Python and Ruby regressions passed.
+
 ### WORK-20261226-01 — Reconnect a native TypeScript client without repeating consent or drafts
 
 [Check the second connection](ASSISTED_DRAFTS.md#reconnect-the-typescript-sdk-with-the-original-grant) using the optional SDK and a disposable host. Both runs retained one grant and one suggestion across two connections. Submission and scheduling stayed off. The other workspace refused both tools. Ruby, Python, grant and scheduling checks passed. The client runs outside the application bundle.

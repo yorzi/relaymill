@@ -6,17 +6,17 @@ require "tmpdir"
 require "securerandom"
 
 browser_choices = { "--python-browser" => :submit, "--python-browser-schedule" => :schedule,
-  "--python-reconnect-browser" => :submit }
+  "--python-reconnect-browser" => :submit, "--node-browser" => :submit, "--node-browser-schedule" => :schedule }
 reconnect = ARGV.first == "--python-reconnect-browser"
 modes = %w[--grants --schedules --concurrent --team-browser --node --python --python-team-browser --python-segment-browser] + browser_choices.keys
 abort "Usage: bin/test-mcp-host [#{modes.join(' | ')}]" unless ARGV.empty? || (ARGV.one? && modes.include?(ARGV.first))
 grants = ARGV.first == "--grants"
 schedules = ARGV.first == "--schedules"
-python_browser = browser_choices[ARGV.first]
+sdk_browser = browser_choices[ARGV.first]
 segmented = ARGV.first == "--python-segment-browser"
 python_team = segmented || ARGV.first == "--python-team-browser"
-node = ARGV.first == "--node"
-python = python_browser || ARGV.first == "--python"
+sdk = ARGV.first&.start_with?("--node") ? :node : :python
+independent = sdk_browser || %w[--node --python].include?(ARGV.first)
 team_browser = ARGV.first == "--team-browser"
 concurrent = %w[--concurrent --team-browser].include?(ARGV.shift)
 Dir.chdir(File.expand_path("..", __dir__))
@@ -48,7 +48,7 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
   server = Puma::Server.new(lambda do |env|
     pairs&.arrive(env["HTTP_X_TEST_PAIR"])
     result = Rails.application.call(env)
-    if (python_browser || python_team) && env["PATH_INFO"] == "/oauth/authorize" && env["REQUEST_METHOD"] == "POST" && result.first == 303
+    if (sdk_browser || python_team) && env["PATH_INFO"] == "/oauth/authorize" && env["REQUEST_METHOD"] == "POST" && result.first == 303
       response = URI.decode_www_form(URI(result[1]["location"]).query).to_h
       if reconnect && response["error"] == "access_denied"
         TestLogAudit.watch(:callback, response.fetch("state"))
@@ -118,7 +118,7 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
     unless concurrent || grants
       exercise.call(MCP::Client::HTTP.new(url: resource, headers: { "Authorization" => "Bearer #{personal}" }), first, second)
     end
-    unless python_browser
+    unless sdk_browser
       phase = "member login"
       browser = Rack::Test::Session.new(Rack::MockSession.new(Rails.application, URI(origin).authority))
       browser.get("#{origin}/session/new")
@@ -128,7 +128,7 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
     end
 
     phase = "SDK discovery and registration"
-    callback = "http://127.0.0.1:43210/return" unless python_browser
+    callback = "http://127.0.0.1:43210/return" unless sdk_browser
     result = nil
     consent = lambda do |url, permissions = nil|
       phase = "member consent"
@@ -172,31 +172,15 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
       TestLogAudit.verify!
       puts "PASS 5 personal and 7 native grants, 12 role changes and revocations, no approvals, jobs or sends"
       next
-    elsif node
-      require_relative "../test/support/mcp_local_client"
-      McpLocalClient.with_sdk(origin, callback, second.workspace_id, first.workspace_id, sdk: :node) do |pipe, url|
-        pipe.puts JSON.generate(consent.call(url))
-      end
-      phase = "Node SDK reconnection"
-      raise unless observed.count { |_, path, _| path == "/oauth/register" } == 1 &&
-        observed.count { |_, path, _| path == "/oauth/token" } == 1
-      grant = McpToken.active.where(membership: second).sole
-      [ Doorkeeper::AccessGrant.sole, grant.oauth_access_token, grant ].each do |record|
-        raise unless record.membership_id == second.id && record.workspace_id == second.workspace_id
-        raise if record.broadcast_submission? || record.broadcast_scheduling?
-      end
-      raise unless DraftProposal.where(membership: second, mcp_token: grant).count == 1 && SolidQueue::Job.none?
-      puts "PASS Node SDK, one registration and exchange, two connections, same suggestion and no broadcast tools"
-    elsif python
-      phase = "Python SDK"
-      require_relative "../test/support/mcp_python_fixture"
-      McpPythonFixture.exercise!(origin, callback, second, first, password:, operation: python_browser, reconnect:) do |url|
-        if python_browser
-          phase = "Chromium consent and Python callback"
-          McpPythonFixture.browser!(origin, second, password, url:, operation: python_browser)
+    elsif independent
+      phase = "independent SDK"
+      require_relative "../test/support/mcp_sdk_fixture"
+      McpSdkFixture.exercise!(origin, callback, second, first, password:, operation: sdk_browser, reconnect:, sdk:) do |url|
+        if sdk_browser
+          phase = "Chromium consent and SDK callback"
+          McpSdkFixture.browser!(origin, second, password, url:, operation: sdk_browser, sdk:)
         else
           consent.call(url)
-          result
         end
       end
     elsif concurrent
@@ -221,23 +205,26 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
     raise unless (expected - observed).empty? && Delivery.none? && DeliveryAttempt.none?
     raise unless Doorkeeper::AccessGrant.sole.revoked? && Doorkeeper::AccessToken.sole.membership_id == second.id
 
-    if python_browser
+    if sdk_browser
       requests = observed.filter_map { |method, path, status| [ method, status ] if path == "/oauth/authorize" }
       visits = [ [ "GET", 302 ], [ "GET", 200 ], [ "POST", 303 ] ]
       raise unless requests == visits * (reconnect ? 2 : 1)
-      if reconnect
-        raise unless observed.count { |_, path, _| path == "/oauth/token" } == 1 &&
-          observed.count { |_, path, _| path == "/oauth/register" } == 1
-        puts "PASS declined scheduling, reconnected explicitly, one registration, one exchange for submission only"
+      if sdk == :node
+        raise unless observed.count([ "POST", "/mcp", 403 ]) == 1
+        puts "PASS viewer write refused, SDK declined a second authorization, original grant retained"
       end
-      raise unless observed.count([ "POST", "/oauth/register", 201 ]) == 1 &&
-        observed.count([ "POST", "/oauth/token", 200 ]) == 1
+    end
+    if independent
+      raise unless observed.count { |_, path, _| path == "/oauth/register" } == 1 &&
+        observed.count { |_, path, _| path == "/oauth/token" } == 1
+      puts "PASS declined scheduling, reconnected explicitly, one registration, one exchange for submission only" if reconnect
       issued = McpToken.active.where(membership: second).sole
       raise unless issued.oauth_access_token.expires_in == 900 && SolidQueue::Job.none?
+      raise unless DraftProposal.where(membership: second, mcp_token: issued).count == 1
       [ Doorkeeper::AccessGrant.sole, issued.oauth_access_token, issued ].each do |record|
         raise unless record.membership_id == second.id && record.workspace_id == second.workspace_id &&
-          record.broadcast_submission? == (python_browser == :submit) &&
-          record.broadcast_scheduling? == (python_browser == :schedule)
+          record.broadcast_submission? == (sdk_browser == :submit) &&
+          record.broadcast_scheduling? == (sdk_browser == :schedule)
       end
     end
 
@@ -264,7 +251,7 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
       phase = "isolated restoration review"
       require_relative "../test/support/mcp_restore_probe"
       McpRestoreProbe.verify!(dir, second.id)
-      if python_browser
+      if independent
         retained = McpToken.active.sole
         raise unless retained.membership_id == first.id && retained.read_allowed? && retained.write_allowed? &&
           !retained.broadcast_allowed?(:submit) && !retained.broadcast_allowed?(:schedule)

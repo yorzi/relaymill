@@ -344,6 +344,22 @@ bundle exec bin/test-mcp-host --node
 
 WORK-20261226-01 · Linux amd64, Node 24.22.3, TypeScript SDK 1.32.3, protocol `2025-11-25`. Two new stores passed after fixing the client shutdown to close the private socket after the last write. Each log check covered four synthetic values in three categories. The Ruby and Python clients, twelve grant combinations and explicit scheduling also passed. The six `test/mcp*_test.rb` files and `test/log_privacy_test.rb` passed 100 tests and 3,074 assertions with seed 71326. This covers the source host. Packaged and desktop TypeScript clients remain open.
 
+### Follow the TypeScript SDK redirect through Chromium
+
+Use the same [optional Node installation](#reconnect-the-typescript-sdk-with-the-original-grant), built test assets and Playwright Chromium. Run each command twice on the source host. Each run creates a new store and binds the application and the client callback to separate ephemeral IPv4 loopback ports.
+
+```sh
+bundle exec bin/test-mcp-host --node-browser
+bundle exec bin/test-mcp-host --node-browser-schedule
+```
+
+1. In Chromium, verify the name **Local Node SDK** and the exact callback origin. Check that both boxes are clear. Select both in Studio and change the workspace to Gallery. Both choices must clear. Select only submission in the first command and only scheduling in the second.
+2. Let the client receive the redirect directly. It checks the issuer and state before the S256 exchange. Reconnect with the same grant. Verify counts, the original draft suggestion and both cross-workspace refusals. Confirm the chosen tools in the application and SDK. Neither command invokes submission or scheduling.
+3. Keep the second connection open through an editor to viewer to editor role change. A viewer can still count records. Discovery retains the two legacy names, but repeating the draft request must return HTTP 403. The SDK proposes another authorization for `mcp:write`. The test client declines it without opening a second consent page. Check that the original grant and suggestion return with the editor role and that only the initial operation is available.
+4. Require one registration, one consent decision and one exchange. Compare the personal grant separately. Check zero approvals, jobs, attempts and deliveries. Stop the host before reviewing the isolated snapshot.
+
+WORK-20261226-02 · Cloud Linux amd64, Ruby 4.0.10, Node 24.22.3, TypeScript SDK 1.32.3. The first browser run exposed the second authorization request after the role change. The updated client checks that request and stops there. Both choices passed twice, with four synthetic values checked against the log per run. The Python consent, scheduling and decline workflows, Ruby client, grant combinations and explicit scheduling also passed. The six MCP test files and log privacy test passed 100 tests and 3,074 assertions. Desktop and packaged TypeScript clients remain open.
+
 ### Follow an SDK redirect through Chromium
 
 Use the [Python client environment](#check-a-second-sdk-with-native-oauth) with the locked Playwright dependency, Chromium and prepared assets. Run `bundle exec bin/test-mcp-host --python-browser` from Core. Use an isolated test checkout. The host and the Python client each choose a separate temporary IPv4 loopback port. The client owns the callback listener. Chromium receives the test inputs through a private pipe and starts signed out. Do not enable browser traces, screenshots or request logging.

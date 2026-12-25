@@ -1,7 +1,9 @@
-// Optional client for bin/test-mcp-host --node. The only peer is the
+// Optional client for the Node modes of bin/test-mcp-host. The only peer is the
 // disposable Rails host. Registration, callbacks and tokens stay in memory.
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
+import { once } from "node:events"
+import { createServer } from "node:http"
 import { Socket } from "node:net"
 import { createInterface } from "node:readline"
 import { Client } from "@modelcontextprotocol/sdk/client/index.js"
@@ -12,17 +14,56 @@ const pipe = new Socket({ fd: 3, readable: true, writable: true })
 const lines = createInterface({ input: pipe, crlfDelay: Infinity })[Symbol.asyncIterator]()
 const receive = async () => JSON.parse((await lines.next()).value)
 
+const listener = createServer({ requestTimeout: 5000, headersTimeout: 5000 })
+
+async function browserCallback(origin, state) {
+  const result = Promise.withResolvers()
+  listener.listen(0, "127.0.0.1")
+  await once(listener, "listening")
+  const receiver = new URL("http://127.0.0.1:" + listener.address().port + "/return")
+  let received = false
+  listener.on("request", (request, response) => {
+    response.setHeader("Cache-Control", "no-store")
+    response.setHeader("Connection", "close")
+    try {
+      assert(!received && request.method === "GET" && request.headers.host === receiver.host)
+      const url = new URL(request.url, receiver)
+      assert.equal(url.origin + url.pathname, receiver.href)
+      const query = url.searchParams
+      assert.deepEqual([...query.keys()].sort(), ["code", "iss", "state"])
+      assert.equal(query.get("iss"), origin)
+      assert.equal(query.get("state"), state)
+      assert(query.get("code"))
+      received = true
+      response.setHeader("Content-Type", "text/plain")
+      response.end("Returned")
+      result.resolve([query.get("code"), query.get("state")])
+    } catch {
+      response.writeHead(400).end()
+    }
+  })
+  return { callback: receiver.href, result: result.promise }
+}
+
 async function exercise() {
-  const [origin, callback, selected, other, operation] = await receive()
+  const [origin, bridge, selected, other, operation] = await receive()
   assert.match(origin, /^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/)
   assert.equal(new URL(origin).origin, origin)
-  assert.equal(callback, "http://127.0.0.1:43210/return")
-  assert.equal(operation, null)
+  if (bridge) {
+    assert.equal(bridge, "http://127.0.0.1:43210/return")
+    assert.equal(operation, null)
+  } else {
+    assert(["submit", "schedule"].includes(operation))
+  }
   assert([selected, other].every(id => Number.isSafeInteger(id) && id > 0))
   assert.notEqual(selected, other)
   const resource = new URL("/mcp", origin)
   const state = randomUUID()
+  const direct = bridge ? null : await browserCallback(origin, state)
+  const callback = bridge ?? direct.callback
   let registration, verifier, tokens, authorization
+  let checkingViewerWrite = false
+  let declined = false
   const provider = {
     redirectUrl: callback,
     clientMetadata: {
@@ -30,7 +71,7 @@ async function exercise() {
       grant_types: ["authorization_code"], response_types: ["code"],
       token_endpoint_auth_method: "none", scope: "mcp:read mcp:write"
     },
-    state: () => state,
+    state: () => authorization ? randomUUID() : state,
     clientInformation: () => registration,
     saveClientInformation(value) {
       assert(!registration && value.client_id && !value.client_secret)
@@ -45,10 +86,19 @@ async function exercise() {
       tokens = value
     },
     redirectToAuthorization(url) {
-      assert(!authorization && registration && verifier)
+      assert(registration && verifier)
       assert.equal(url.origin, origin)
       assert.equal(url.pathname, "/oauth/authorize")
       const query = url.searchParams
+      // A viewer's write gets an insufficient_scope challenge. The SDK
+      // proposes another authorization. Never open that URL or change grants.
+      if (authorization) {
+        assert(checkingViewerWrite && tokens && !declined)
+        assert.deepEqual(query.getAll("scope"), ["mcp:write"])
+        assert.deepEqual(query.getAll("resource"), [resource.href])
+        declined = true
+        return
+      }
       for (const [key, value] of Object.entries({
         state, redirect_uri: callback, client_id: registration.client_id, resource: resource.href,
         response_type: "code", code_challenge_method: "S256", scope: this.clientMetadata.scope
@@ -69,24 +119,31 @@ async function exercise() {
     await assert.rejects(initial.connect(challenge), UnauthorizedError)
     assert(authorization && !tokens)
     pipe.write(JSON.stringify(authorization.href) + "\n")
-    const [code, returnedState] = await receive()
+    const [code, returnedState] = await (direct ? direct.result : receive())
     assert(code && returnedState === state)
     await challenge.finishAuth(code)
     assert(tokens)
   } finally {
+    if (listener.listening) listener.close()
     await initial.close()
   }
 
   // Start two distinct transports, with only the first grant. Reconnect
   // after the draft call without allocating a new operation or suggestion.
-  async function suggest() {
+  const defaults = ["suggest_email_draft", "workspace_summary"]
+  const expected = [...defaults]
+  if (operation === "submit") expected.push("preview_broadcast_approval", "request_broadcast_approval")
+  if (operation === "schedule") expected.push("schedule_broadcast")
+  expected.sort()
+
+  async function suggest(checkRoles) {
     const session = client()
     const http = transport()
     try {
       await session.connect(http)
       assert.equal(http.protocolVersion, "2025-11-25")
-      const { tools } = await session.listTools()
-      assert.deepEqual(tools.map(tool => tool.name).sort(), ["suggest_email_draft", "workspace_summary"])
+      const names = async () => (await session.listTools()).tools.map(tool => tool.name).sort()
+      assert.deepEqual(await names(), expected)
       const call = (name, workspace_id, extra = {}) => session.callTool({ name, arguments: { workspace_id, ...extra } })
       const read = await call("workspace_summary", selected)
       assert(!read.isError)
@@ -98,13 +155,34 @@ async function exercise() {
       assert(!result.isError)
       const { proposal_id } = JSON.parse(result.content[0].text)
       assert(Number.isSafeInteger(proposal_id) && proposal_id > 0)
+      if (checkRoles) {
+        pipe.write("ready\n")
+        for (const role of ["viewer", "editor"]) {
+          assert.equal((await lines.next()).value, role)
+          assert.deepEqual(await names(), role === "viewer" ? defaults : expected)
+          const summary = await call("workspace_summary", selected)
+          assert(!summary.isError)
+          assert.deepEqual(summary.content, read.content)
+          if (role === "viewer") {
+            checkingViewerWrite = true
+            await assert.rejects(call("suggest_email_draft", selected, draft), UnauthorizedError)
+            assert(declined)
+            checkingViewerWrite = false
+          } else {
+            const retry = await call("suggest_email_draft", selected, draft)
+            assert(!retry.isError)
+            assert.equal(JSON.parse(retry.content[0].text).proposal_id, proposal_id)
+          }
+          pipe.write(role + "\n")
+        }
+      }
       return proposal_id
     } finally {
       await session.close()
     }
   }
-  const first = await suggest()
-  assert.equal(await suggest(), first)
+  const first = await suggest(false)
+  assert.equal(await suggest(Boolean(direct)), first)
 }
 
 try {
@@ -114,4 +192,6 @@ try {
   // HTTP failures can include form fields. Do not print the error.
   pipe.destroy()
   process.exitCode = 1
+} finally {
+  if (listener.listening) listener.close()
 }

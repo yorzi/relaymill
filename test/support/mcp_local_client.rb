@@ -13,7 +13,9 @@ module McpLocalClient
     when :python
       [ "python3", "-I", "-B", File.join(__dir__, "mcp_client.py") ]
     when :node
-      raise unless callback && !operation && !ca
+      raise if ca
+      raise unless callback ? operation.nil? : %i[submit schedule].include?(operation)
+
       [ "node", File.expand_path("../../tools/verify-mcp/client.mjs", __dir__) ]
     else
       raise ArgumentError
