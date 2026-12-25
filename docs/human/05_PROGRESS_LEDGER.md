@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261226-05 — Carry pending dispatch scans across a restart and a fallback
+
+[Verify five paused boots with the original and updated workers](UPGRADE_DRILL.md#carry-scan-jobs-across-a-stopped-upgrade). Check older unkeyed ticks, newer queue slots, an independent four-store restore and 50,000 unrelated jobs. The original worker used twice fails the upgrade control. Both complete source runs passed without delivery attempts.
+
 ### WORK-20261226-04 — Keep one waiting scan for each kind of dispatch
 
 [Run the three recurring jobs against a backlog](SES_QUALIFICATION.md#check-all-three-dispatch-scans-under-load). Broadcast and sequence ticks now use the same claim-order check as submission, with separate slots. Check old unkeyed jobs, expiry, both holds and a withdrawal before the next tick. Existing schedules and sequence steps remain in the primary database. Upgrade workers together.

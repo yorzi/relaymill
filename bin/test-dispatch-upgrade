@@ -1,0 +1,67 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "fileutils"
+require "open3"
+require "tmpdir"
+
+# Read each revision from Git. Neither child uses the caller's databases.
+abort "Usage: bin/test-dispatch-upgrade" unless ARGV.empty?
+Dir.chdir(File.expand_path("..", __dir__))
+previous = "ec14d4422afcc57deedae69935a7559f63b4fddd"
+candidate = IO.popen(%w[git rev-parse --verify HEAD], &:read).strip
+abort "Core HEAD required" unless $?.success?
+probe = File.expand_path("test/upgrade/dispatch_scan.rb")
+
+File.umask(0o077)
+Dir.mktmpdir("relaymill-dispatch-upgrade-") do |root|
+  %w[live restored].each { |name| Dir.mkdir(File.join(root, name)) }
+  { "previous" => previous, "candidate" => candidate }.each do |name, revision|
+    archive = File.join(root, "#{name}.tar")
+    path = File.join(root, name)
+    Dir.mkdir(path)
+    system("git", "archive", "-o", archive, revision, exception: true)
+    system("tar", "-xf", archive, "-C", path, exception: true)
+    puts "#{name} #{revision}"
+  end
+
+  background = nil
+  run = lambda do |version, store, phase, expected|
+    path = File.join(root, version)
+    env = {
+      "BUNDLE_GEMFILE" => File.join(path, "Gemfile"), "BUNDLE_FROZEN" => "true",
+      "RAILS_ENV" => "test", "RELAYMILL_PAUSE_DISPATCH" => "1",
+      "RELAYMILL_STORAGE_DIR" => File.join(root, store),
+      "SCHEMA" => nil, "DATABASE_URL" => nil, "PRIMARY_DATABASE_URL" => nil,
+      "QUEUE_DATABASE_URL" => nil, "CACHE_DATABASE_URL" => nil, "CABLE_DATABASE_URL" => nil
+    }
+    _, status = Open3.capture2e(env, "bin/rails", "db:prepare", chdir: path)
+    abort "Database preparation failed during #{phase}" unless status.success?
+    output, status = Open3.capture2e(env, RbConfig.ruby, probe, phase, chdir: path)
+    result = output.match(/\Ascan (\d+) (\d+) ([a-f0-9]{64}) ([a-f0-9]{64}) ([a-f0-9]{64})\n\z/) if status.success?
+    abort "Incomplete dispatch check during #{phase}" unless result
+    before, after, rows, incoming, outgoing = result.captures
+    background ||= rows
+    abort "Other queue rows changed during #{phase}" unless rows == background
+    abort "Pending scans changed before #{phase}" if expected && incoming != expected
+    puts "PASS #{phase} pending #{before} to #{after}"
+    outgoing
+  end
+
+  initial = run.call("previous", "live", "seed", nil)
+  checkpoint = run.call("candidate", "live", "upgrade", initial)
+  # Copy all four stores only after the writers close. The fallback branch
+  # never opens a database from the subsequent candidate restart.
+  %w[primary queue cache cable].each do |role|
+    file = "test_#{role}.sqlite3"
+    source = File.join(root, "live", file)
+    copy = File.join(root, "restored", file)
+    abort "Open #{role} store" if %w[-wal -journal].any? { |suffix| File.size?(source + suffix) }
+    FileUtils.cp(source, copy)
+    abort "Invalid #{role} copy" unless FileUtils.compare_file(source, copy)
+  end
+  run.call("candidate", "live", "restart", checkpoint)
+  restored = run.call("previous", "restored", "fallback", checkpoint)
+  run.call("candidate", "restored", "reapply", restored)
+  puts "PASS four closed stores, 45000 waiting and 5000 claimed background jobs, no deliveries"
+end

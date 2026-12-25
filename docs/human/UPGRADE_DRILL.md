@@ -42,6 +42,24 @@ Queue migration `20261217010000` adds a non-unique index for unfinished jobs wit
 
 On 2026-12-17, all five snapshots matched on Linux amd64 with Ruby 4.0.10 and SQLite. Fresh storage passed four tests with 107 assertions. Three consecutive concurrent runs passed four tests with 109 assertions each. The application suite passed 402 tests with 8,554 assertions. These results do not establish production throughput or the space required for a live upgrade.
 
+## Carry scan jobs across a stopped upgrade
+
+Run `bin/test-dispatch-upgrade` directly from a Core checkout with the locked gems, Git, tar and history back to `ec14d4422afcc57deedae69935a7559f63b4fddd`. The command uses that revision and the committed HEAD. It creates fresh SQLite databases in a temporary directory, holds dispatch on every boot and removes the copies on exit. No background worker is needed.
+
+Each phase compares the pending job records with the previous checkpoint. Only the three dispatch scan classes in the test queue are claimed. After those jobs finish, the drill checks that their concurrency slots are available. It then enqueues 30 more ticks per class. The counts below include only pending scan jobs.
+
+| Boot | Incoming | After 30 ticks per class | Expected behavior |
+|---|---:|---:|---|
+| Previous | 0 | 61 | Broadcast starts and sequence steps each queue 30 jobs. Email submission keeps one. |
+| Upgrade | 61 | 3 | The new worker accepts earlier jobs without a key. All three classes now keep one tick each. |
+| Restart | 3 | 3 | The same revision reopens the live copies. |
+| Fallback | 3 | 61 | The previous revision opens a separate copy of all four closed stores from the upgrade. It releases the newer slots. |
+| Reapply | 61 | 3 | The new worker reads the fallback queue and limits each class again. |
+
+WORK-20261226-05 · Cloud Linux amd64 with Ruby 4.0.10, earlier Core `ec14d44` and updated worker `c855784`. Both runs passed all five boots. Background records for 45,000 waiting and 5,000 claimed jobs retained the same digest. No deliveries or attempts were created. Running the old revision in both roles stopped at the upgrade check because it retained the old tick counts.
+
+Keep workers stopped together during a version change. These are synthetic, paused source boots. They do not exercise a rolling update, recover a lost worker or authorize resuming delivery. [Check due work and opt-outs after a hold](SES_QUALIFICATION.md#check-all-three-dispatch-scans-under-load) separately.
+
 ## Measure the index on a stopped queue
 
 Run `bin/test-queue-upgrade` on a development checkout. Without arguments it runs the source rehearsal. It creates private test databases, clears database URL and schema overrides, and starts no workers. It first reverses queue migration `20261217010000` on an empty database. It then creates 50,000 unfinished jobs with long keys (45,000 ready and 5,000 claimed), 5,000 completed jobs and 500 ready jobs without keys. These synthetic rows have no executable payloads.

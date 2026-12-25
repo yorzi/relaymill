@@ -439,6 +439,8 @@ bin/test-upgrade
 bundle exec bin/test-browser-s0
 ```
 
+For changes to recurring dispatch, [reopen the queue across a restart and a fallback](docs/human/UPGRADE_DRILL.md#carry-scan-jobs-across-a-stopped-upgrade) with `bin/test-dispatch-upgrade`.
+
 If you set `RELAYMILL_TEST_SMTP_DKIM=1`, install the [separate offline verifier dependencies](docs/human/SMTP_QUALIFICATION.md#check-synthetic-dkim-on-loopback-smtp) in this checkout before running the Rails suite.
 
 On a relocated Ruby installation, verify the loaded JSON implementation before running approval tests. A standard library directory placed first in `RUBYLIB` can load JSON 2.18.3 even when Bundler selected 3.2.0. Correct the runtime load path if this check fails. Build Vite assets before running the browser-facing Rails tests. The test host does not build a missing manifest automatically.
