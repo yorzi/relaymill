@@ -198,7 +198,7 @@ A worker saves an unknown attempt before contacting the sender. A reader can uns
 Run in disposable test storage with synthetic readers and intercepted requests. The commit callback changes the saved state before the worker can call the adapter.
 
 ```sh
-REPORT_DISPATCH_QUERIES=1 bin/rails test test/marketing_delivery_test.rb test/sequence_dispatch_test.rb --seed 49258 -n '/between_commit_and_transport|second_submission_batch|sharing_a_backlog|pause_during_submission/'
+REPORT_DISPATCH_QUERIES=1 bin/rails test test/marketing_delivery_test.rb test/sequence_dispatch_test.rb --seed 49258 -i '/between_commit_and_transport|second_submission_batch|sharing_a_backlog|pause_during_submission/'
 ```
 
 | Change after commit | Expected result |
@@ -253,6 +253,39 @@ done
 ```
 
 Each operation starts three in-process requests as soon as the primary writer acquires its first immediate transaction. A separate reader unsubscribes, a signed fixture records a receipt and an operator signs in. Check the response **and** the write. Each case needs six JSON rows and a successful exit. A request may start too late to compete. Check `*_contended` before attributing any delay to the writer. There are no real provider requests.
+
+### Include the last permission check
+
+In WORK-20261225-03 the two claim rows include the final check after each attempt commits. For each row, `handoff_ms` measures the check itself. `handoff_writer_ms` measures time inside its immediate write transactions, which is also part of `writer_ms`. A zero here means the check did not reserve a writer. The earlier claim still has to write. The historical measurements below used the original claim-only script.
+
+For a broadcast the worker now opens a deferred snapshot. It compares SQLite `PRAGMA data_version` on the same connection before and after the snapshot. If another connection committed during an otherwise successful check, the worker reads current state once more while holding the writer lock. This extra check cannot resubmit a message. An ineligible result stays on hold. Sequence checks still need a writer because they can stop an enrollment.
+
+Run these cases with intercepted requests and disposable storage. They also cover a withdrawal that commits from a second connection while the worker is checking permission. A plain snapshot alone missed that withdrawal in a local control. The revised worker blocked the request. An unrelated commit allowed exactly one request. Without competition the check opened one deferred transaction.
+
+```sh
+REPORT_DISPATCH_QUERIES=1 bin/rails test test/marketing_delivery_test.rb test/sequence_dispatch_test.rb --seed 49268 -i '/handoff_snapshot|between_commit_and_transport|second_submission_batch|sharing_a_backlog|pause_during_submission/'
+```
+
+The focused run passed 13 tests and 154 assertions. The initial quiet-read check treated SQL keyword case as significant. With a case-insensitive comparison, the full suite passed 652 tests and 14,258 assertions with no skips.
+
+For the timing comparison, run the nine cases above with the updated measurement script on Core `e5d0b79` and on this revision. Each row totals two handoffs, in milliseconds, in one process per version. The check ran on Cloud Linux amd64 with Ruby 4.0.10 and SQLite WAL.
+
+| Readers | Body | Prior writer | Prior elapsed | New writer | New elapsed |
+|---|---|---|---|---|---|
+| 500 | fixed | 16.306 | 17.728 | 0.000 | 21.801 |
+| 500 | personalized | 18.881 | 20.685 | 0.000 | 52.422 |
+| 500 | letter | 23.671 | 28.495 | 0.000 | 30.101 |
+| 2000 | fixed | 20.779 | 22.360 | 0.000 | 23.289 |
+| 2000 | personalized | 31.742 | 33.054 | 0.000 | 36.399 |
+| 2000 | letter | 31.304 | 33.552 | 0.000 | 28.083 |
+| 5000 | fixed | 22.153 | 23.349 | 0.000 | 27.727 |
+| 5000 | personalized | 50.866 | 52.180 | 0.000 | 60.024 |
+| 5000 | letter | 61.342 | 63.199 | 0.000 | 58.172 |
+| Total | 18 handoffs | 277.044 | 294.602 | 0.000 | 338.018 |
+
+Both runs wrote all 162 expected changes. Each observed 76 requests trying to write while the measured operation held the writer. The new checks did not need an immediate transaction in these 18 samples. The forced overlap test above covers the fallback. No external sender was called.
+
+There is no demonstrated end-to-end speedup. The longest competing unsubscribe, receipt and login requests during the two claim phases took 353, 352 and 347 ms before and 523, 501 and 494 ms after, respectively. The longest primary write window across all phases was 1,178 ms before and 1,042 ms after. The 5,000-reader letter still took about 26 seconds to submit for review. Repeat under sustained load before setting latency expectations.
 
 ### Before batching
 

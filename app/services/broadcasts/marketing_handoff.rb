@@ -5,14 +5,30 @@ module Broadcasts
   # can stop the handoff, but cannot make a durable attempt available again.
   class MarketingHandoff
     def self.allowed?(attempt, account, consent)
-      Delivery.uncached do
-        Delivery.transaction { new(attempt, account, consent).allowed? }
-      end
+      Delivery.uncached { new(attempt, account, consent).confirmed? }
     end
 
     def initialize(attempt, account, consent)
       @attempt, @account, @consent = attempt, account, consent
     end
+
+    def confirmed?
+      # Sequence eligibility can stop an enrollment and needs a writer.
+      return Delivery.transaction { allowed? } unless @attempt.delivery.broadcast_id
+
+      # Compare SQLite's commit counter on the same connection, outside the
+      # read snapshot. A concurrent writer may have withdrawn this grant.
+      # Reread once with the writer lock in that case, never in a retry loop.
+      Delivery.with_connection do |db|
+        version = db.select_value("PRAGMA data_version")
+        next false unless Delivery.transaction(joinable: false) { allowed? }
+        next true if version && db.select_value("PRAGMA data_version") == version
+
+        Delivery.transaction { allowed? }
+      end
+    end
+
+    private
 
     def allowed?
       @delivery = Delivery.find_by(id: @attempt.delivery_id)
@@ -28,8 +44,6 @@ module Broadcasts
 
       @delivery.broadcast_id ? broadcast_allowed? : sequence_allowed?
     end
-
-    private
 
     def broadcast_allowed?
       approval = @delivery.broadcast_approval

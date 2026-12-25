@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261225-03 — Let a withdrawal commit during the final broadcast check
+
+[Read the grant on a deferred snapshot](SES_QUALIFICATION.md#include-the-last-permission-check) and check again under the writer lock if another connection committed. The two 9-case runs each wrote all 162 expected changes. Three additional controls cover a quiet read, a withdrawal during the read and an unrelated write. The 13 focused tests passed with 154 assertions.
+
 ### WORK-20261225-02 — Recheck permission before handing off a saved marketing attempt
 
 [Seven changes after commit](SES_QUALIFICATION.md#check-permission-after-the-attempt-commits) held the affected messages without replay. The unaffected reader was submitted once. [Sequence checks](SEQUENCES.md#check-a-step-after-its-attempt-is-saved) covered withdrawal and lost retry authority. The focused suite passed 10 tests and 134 assertions using intercepted requests.

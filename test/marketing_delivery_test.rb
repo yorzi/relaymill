@@ -66,6 +66,45 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     @user.destroy!
   end
 
+  test "a quiet handoff snapshot reads an eligible broadcast without reserving a writer" do
+    prepare_delivery
+    attempt, account, _, consent = Broadcasts::SubmitDelivery.new(@delivery).claim
+    starts = []
+    watch = lambda do |event|
+      sql = event.payload[:sql]
+      starts << sql.upcase if event.payload[:name] == "TRANSACTION" && /\ABEGIN/i.match?(sql)
+    end
+    allowed = ActiveSupport::Notifications.subscribed(watch, "sql.active_record") do
+      Broadcasts::MarketingHandoff.allowed?(attempt, account, consent)
+    end
+    assert allowed
+    assert_equal [ "BEGIN DEFERRED TRANSACTION" ], starts
+    assert_equal "unknown", attempt.reload.outcome
+    OutboundCalls.check_transactions!
+  end
+
+  test "a withdrawal committed during the handoff snapshot stops the call without replay" do
+    prepare_delivery
+    stub_request(:post, ENDPOINT).to_return_json(body: { MessageId: "unexpected" })
+    withdraw_during_handoff(@identity)
+    submit
+    assert_not_requested :post, ENDPOINT
+    assert_equal "unknown", @delivery.reload.status
+    assert_equal "unknown", @delivery.delivery_attempts.sole.outcome
+    refute @delivery.retryable?
+  end
+
+  test "an unrelated commit during the handoff snapshot preserves one eligible request" do
+    other = add_sample(1, select_recipient: false)
+    prepare_delivery
+    stub_request(:post, ENDPOINT).to_return_json(body: { MessageId: "eligible" })
+    withdraw_during_handoff(other)
+    submit
+    assert_requested :post, ENDPOINT, times: 1
+    assert_equal "provider_accepted", @delivery.reload.status
+    assert_equal "provider_accepted", @delivery.delivery_attempts.sole.outcome
+  end
+
   test "a new sender between commit and transport keeps the original attempt unknown" do
     prepare_delivery
     stub_request(:post, ENDPOINT).to_return_json(body: { MessageId: "unexpected" })
@@ -3091,6 +3130,27 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     path = File.join(dir, name)
     Delivery.connection_pool.with_connection { |db| db.raw_connection.execute("VACUUM INTO ?", [ path ]) }
     path
+  end
+
+  # Commit through a separate connection after the snapshot is open. A
+  # second read on the original snapshot would still see the old consent.
+  def withdraw_during_handoff(identity)
+    token = TopicUnsubscribe.issue(identity, topic: "notes")
+    owner = Thread.current
+    changed = false
+    watch = lambda do |event|
+      next unless Thread.current == owner && !changed && event.payload[:sql].include?('JOIN "marketing_permissions"')
+
+      changed = true
+      Thread.new do
+        ApplicationRecord.connection_pool.with_connection do
+          TopicUnsubscribe.record!(TopicUnsubscribe.resolve(token))
+        end
+      end.value
+    end
+    ActiveSupport::Notifications.subscribed(watch, "sql.active_record") { submit }
+    assert changed
+    assert identity.reload.topic_opted_out?("notes")
   end
 
   def prepare_delivery

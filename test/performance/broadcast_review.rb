@@ -9,6 +9,8 @@
 # after SQLite grants its first immediate transaction. No sleep in the writer.
 # A failed POST or missing write fails the cell after reporting all six rows.
 # Check *_contended before claiming that a write actually raced the lock.
+# Both claims include the final permission check, timed separately. No
+# transport runs. The receipt fixtures use only the local claim.
 exit 2 unless $PROGRAM_NAME == __FILE__ && RUBY_VERSION == "4.0.10"
 exit 2 unless ARGV.size == 2 && %w[500 2000 5000].include?(ARGV[0]) && %w[fixed personalized letter].include?(ARGV[1])
 exit 2 unless File.file?("config/application.rb") && File.file?("test/support/signed_notification.rb")
@@ -68,6 +70,17 @@ module ReviewRun
       @begin_times = {}
     end
 
+    def handoff
+      raise if @locked || @handoff || @windows.empty?
+      previous = @windows.size
+      started = now
+      raise unless yield
+      elapsed = now - started
+      raise if @locked
+      @handoff = { handoff_ms: ms(elapsed),
+        handoff_writer_ms: ms(@windows.drop(previous).sum { |a, b| b - a }) }
+    end
+
     def measure(actions)
       ready = Queue.new
       jobs = actions.transform_values do |action|
@@ -88,7 +101,7 @@ module ReviewRun
       jobs.size.times { ready.pop }
       subscription = ActiveSupport::Notifications.monotonic_subscribe("sql.active_record", method(:observe))
       started = now
-      yield
+      yield self
       finished = now
       @gate.close
       results = jobs.transform_values(&:value)
@@ -105,7 +118,7 @@ module ReviewRun
         metrics[:"#{name}_exception"] = status == 0 ? 1 : 0
         metrics[:"#{name}_ok"] = status == POSTS.fetch(name) ? 1 : 0
       end
-      metrics
+      metrics.merge(@handoff || {})
     ensure
       @gate.close
       jobs&.each_value(&:join)
@@ -290,7 +303,7 @@ module ReviewRun
     def sample(phase, identity, attempt)
       requests = actions(identity, attempt)
       previous = Session.count
-      record = Measurement.new.measure(requests) { perform(phase) }
+      record = Measurement.new.measure(requests) { |measurement| perform(phase, measurement) }
       record[:unsubscribe_written] = identity.reload.topic_opted_out?("notes") ? 1 : 0
       record[:receipt_written] = attempt.delivery_receipts.where(event: "delivered").count
       record[:login_written] = Session.count - previous
@@ -299,7 +312,7 @@ module ReviewRun
       @output.puts JSON.generate({ size: @size, shape: @shape, phase: phase }.merge(record))
     end
 
-    def perform(phase)
+    def perform(phase, measurement)
       case phase
       when :submit
         @approval = BroadcastApproval.submit!(@draft, @author)
@@ -314,8 +327,13 @@ module ReviewRun
         raise unless @approval.reload.schedule_state == "sending"
       when :claim_first, :claim_next
         delivery = @draft.deliveries.ready_for_submission.order(:id).first!
-        attempt, = local_claim { Broadcasts::SubmitDelivery.new(delivery).claim }
-        raise unless attempt&.outcome == "unknown"
+        local_claim do
+          attempt, account, _, consent = Broadcasts::SubmitDelivery.new(delivery).claim
+          raise unless attempt&.outcome == "unknown"
+          OutboundCalls.check_transactions!
+          measurement.handoff { Broadcasts::MarketingHandoff.allowed?(attempt, account, consent) }
+          OutboundCalls.check_transactions!
+        end
       end
     end
   end
