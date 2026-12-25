@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261225-08 — Read only the fields used by the final review
+
+[Check the inputs again under the write lock](SES_QUALIFICATION.md#recheck-the-rendered-inputs-under-the-write-lock). The new review still recomputes every personalized input and rejects stale copies. For 5,000 article readers this check used 10 queries instead of 20. Across two runs the mean longest write transaction during article submission fell from 1,103 to 759 ms. Some smaller cases took longer.
+
 ### WORK-20261225-07 — Measure a bilingual newsletter across the first batch boundary
 
 [Run the longer article against both hosts](SES_QUALIFICATION.md#check-a-longer-personalized-newsletter). The 5,000-reader mean changed from 72.40 to 12.51 seconds. Each run also checks sampled copies and approval inputs after timing. All 216 competing requests committed. The benchmark changes only test files and documentation.

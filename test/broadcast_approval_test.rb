@@ -398,13 +398,36 @@ class BroadcastApprovalTest < ActiveSupport::TestCase
         sql = event.payload[:sql]
         projections << sql.split(" FROM ").first if event.payload[:name] != "SCHEMA" && sql.start_with?("SELECT")
       end
-      ActiveSupport::Notifications.subscribed(capture, "sql.active_record") do
-        assert_equal inputs, Broadcasts::Intent.input_digests(@draft, snapshot, previous: inputs)
+      [ nil, inputs ].each do |previous|
+        projections.clear
+        ActiveSupport::Notifications.subscribed(capture, "sql.active_record") do
+          assert_equal inputs, Broadcasts::Intent.input_digests(@draft, snapshot, previous: previous)
+        end
+        assert_equal 1, projections.size
+        columns = projections.sole.scan(/"([a-z_]+)"\."([a-z_]+)"/).map(&:last)
+        assert_equal (%w[contact_id id] + fields.map { |key| key == "email" ? "address_digest" : key }).sort, columns.sort
       end
-      assert_equal 1, projections.size
-      columns = projections.sole.scan(/"([a-z_]+)"\."([a-z_]+)"/).map(&:last)
-      assert_equal (%w[contact_id id] + fields.map { |key| key == "email" ? "address_digest" : key }).sort, columns.sort
     end
+  end
+
+  test "a fresh review cannot retain a withdrawn reader’s previous input" do
+    other = add_reader("birch")
+    @draft.update!(body_markdown: "{{ contact.name }} at {{ contact.email }}", email_format: "studio_letter")
+    approval = submit
+    snapshot = approval.snapshot
+    original = approval.recipient_input_digests
+    other.update!(subscribed: false)
+    other.contact.update!(name: "Updated")
+    current = Broadcasts::Intent.input_digests(@draft, snapshot)
+    assert_equal original.fetch(@first.contact_id.to_s), current.fetch(@first.contact_id.to_s)
+    assert_equal Broadcasts::Intent.digest("name" => "Updated", "email_digest" => other.address_digest),
+      current.fetch(other.contact_id.to_s)
+    refute_equal original, current
+    assert_equal original, Broadcasts::Intent.input_digests(@draft, snapshot, previous: original)
+
+    other.contact.update!(name: nil)
+    assert_raises(Broadcasts::ContactText::Invalid) { Broadcasts::Intent.input_digests(@draft, snapshot) }
+    assert_equal original, Broadcasts::Intent.input_digests(@draft, snapshot, previous: original)
   end
 
   test "a blocked reader cannot mask a second changed input in the same batch" do
@@ -437,6 +460,7 @@ class BroadcastApprovalTest < ActiveSupport::TestCase
     assert_equal inputs, Broadcasts::Intent.input_digests(@draft, snapshot, previous: inputs)
     last.contact.update!(locale: "zh-CN")
     changed = Broadcasts::Intent.input_digests(@draft, snapshot, previous: inputs)
+    assert_equal changed, Broadcasts::Intent.input_digests(@draft, snapshot)
     assert_equal inputs.keys, changed.keys
     assert_equal [ last.contact_id.to_s ], inputs.keys.select { |id| inputs[id] != changed[id] }
     last.contact.update!(name: nil)

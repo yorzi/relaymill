@@ -32,10 +32,10 @@ module Broadcasts
       inputs = {}
       snapshot.each_slice(500) do |rows|
         batch = scope.where(id: rows.map(&:second))
-        if previous && !block_given?
-          matching = matching_inputs(batch, rows, contact_fields, include_email, previous)
-          if matching
-            inputs.merge!(matching)
+        unless block_given?
+          projected = projected_inputs(batch, rows, contact_fields, include_email, previous)
+          if projected
+            inputs.merge!(projected)
             next
           end
         end
@@ -54,10 +54,11 @@ module Broadcasts
       inputs
     end
 
-    # Recompute every approved input from the current rows. Only an exact
-    # match can skip model loading. A changed, blank or missing input needs
-    # the full check above to distinguish edits from lost permission.
-    def self.matching_inputs(batch, rows, contact_fields, include_email, previous)
+    # A new review compares fresh digests with the rendered request under
+    # the lock. Only an existing approval may retain a changed input after
+    # permission loss. Use the full model check for that decision and for
+    # any missing or blank value.
+    def self.projected_inputs(batch, rows, contact_fields, include_email, previous)
       batch = batch.joins(:contact) if contact_fields.any?
       columns = contact_fields.map { |field| Contact.arel_table[field] }
       columns << :address_digest if include_email
@@ -71,12 +72,12 @@ module Broadcasts
         return if !values || values.any?(&:blank?)
 
         current = digest(keys.zip(values).to_h)
-        return unless previous[contact_id] == current
+        return if previous && previous[contact_id] != current
 
         [ contact_id, current ]
       end
     end
-    private_class_method :matching_inputs
+    private_class_method :projected_inputs
 
     def self.input_matches?(identity, fields, expected)
       fingerprint(identity, fields - [ "email" ], fields.include?("email"), nil) == expected

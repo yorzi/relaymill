@@ -287,6 +287,45 @@ Both runs wrote all 162 expected changes. Each observed 76 requests trying to wr
 
 There is no demonstrated end-to-end speedup. The longest competing unsubscribe, receipt and login requests during the two claim phases took 353, 352 and 347 ms before and 523, 501 and 494 ms after, respectively. The longest primary write window across all phases was 1,178 ms before and 1,042 ms after. The 5,000-reader letter still took about 26 seconds to submit for review. Repeat under sustained load before setting latency expectations.
 
+### Recheck the rendered inputs under the write lock
+
+A submission renders every personalized copy before taking the write lock. Under the lock it checks the editor’s role, sender, draft and audience again. For the second pass over personalized inputs, read only the contact and identity IDs, the referenced name or locale and the address digest if the template uses email. Recompute the inputs for every reader in batches of 500. A changed value must prevent saving an outdated review. A missing identity or blank value still goes through the full check. Only an existing approval can retain an old input when the reader has lost permission. Delivery checks permission separately.
+
+Run the [edits during rendering](#change-a-draft-during-rendering) tests with compiled assets and isolated storage. The column check in `test/broadcast_approval_test.rb` failed on the original full row read. It now checks fresh reviews and existing approvals, including email alone and all fields together. The focused run passed 29 tests and 413 assertions. The full suite passed 662 tests and 14,368 assertions. Chromium exercised scheduling, a later edit, suppression, simulated acceptance, a manual retry at 360 px and revocation.
+
+For a separate count, use the [article fixture](#check-a-longer-personalized-newsletter) with 5,000 readers. In a disposable copy of the runner, after `seed_segment`, build the snapshot and call `Broadcasts::Intent.input_digests` with a rendering block. Inside `@draft.with_lock`, repeat the call uncached with the same snapshot and no block or prior inputs. Compare every digest with the rendered result. Count uncached SELECTs and sum `record_count` by model from `sql.active_record` and `instantiation.active_record` on that thread only during the second call. Stop before timing any requests. All 5,000 digests matched on each version. This second call went from 20 queries and 5,000 instances each of Contact and ChannelIdentity to 10 queries and zero instances of either model.
+
+For timing, use the unmodified [six-phase runner](#measure-broadcast-write-contention) on `f1504aca8d6c5a62531d562474b9db27bc10bd18` and this version. Run each pair twice with a fresh database per process, alternating which version runs first in the second round. Include all four shapes.
+
+```sh
+for n in 500 2000 5000; do
+  for shape in fixed personalized letter article; do
+    bundle exec ruby test/performance/broadcast_review.rb "$n" "$shape" || exit 1
+  done
+done
+```
+
+Values are means in milliseconds. Submit covers the entire submission. Lock is the longest primary write transaction during submission. Claim is the first local attempt including the final permission check.
+
+| Readers | Message | Submit before | Submit after | Lock before | Lock after | Claim before | Claim after |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 500 | fixed | 129.253 | 76.111 | 61.764 | 33.481 | 55.087 | 27.706 |
+| 500 | personalized | 151.581 | 293.552 | 71.619 | 115.779 | 51.507 | 52.760 |
+| 500 | letter | 572.744 | 485.343 | 140.802 | 48.734 | 59.338 | 55.766 |
+| 500 | article | 1536.842 | 1439.466 | 161.080 | 134.234 | 69.974 | 68.630 |
+| 2000 | fixed | 347.976 | 414.698 | 186.685 | 247.418 | 68.557 | 99.210 |
+| 2000 | personalized | 816.208 | 716.727 | 405.928 | 366.106 | 131.993 | 81.070 |
+| 2000 | letter | 1943.138 | 1911.757 | 368.216 | 245.062 | 148.668 | 158.555 |
+| 2000 | article | 5161.028 | 5473.135 | 317.014 | 265.519 | 176.000 | 160.945 |
+| 5000 | fixed | 927.794 | 1105.932 | 460.875 | 578.734 | 65.942 | 70.515 |
+| 5000 | personalized | 1674.320 | 1783.057 | 793.165 | 728.703 | 433.315 | 308.594 |
+| 5000 | letter | 4343.054 | 3725.718 | 879.731 | 613.874 | 327.035 | 351.916 |
+| 5000 | article | 12977.620 | 11881.963 | 1103.027 | 758.988 | 276.701 | 297.777 |
+
+Across 18 personalized submissions per version, the mean of the longest write transactions fell from 471 to 364 ms. For the 5,000-reader article, the two lock windows were 1,311 and 895 ms before, then 906 and 612 ms after. The second article submission took longer overall. The 500-reader personalized plain message also held the lock longer on average. Fixed messages bypass this change and their times also varied.
+
+Each version completed 432 writes across all six phases. Of those, 176 before and 183 after tried to write while the primary writer held the lock. The longest competing request took 1,238 ms before and 1,233 ms after. All 96 local claims passed. This synchronous review can still take several seconds. Two rounds on one machine leave sustained load and actual provider delivery untested.
+
 ### Check a longer personalized newsletter
 
 The [article](../../test/performance/studio_article.md) has 2,038 characters including its final newline. It contains English and Chinese text, three links, a quote and a list. It uses the reader’s name twice, email address and language. Keep both files in `test/performance` together. To compare versions, copy just the [runner](../../test/performance/broadcast_review.rb) and article from this commit into asset-ready, disposable checkouts of `89ce62b8611ce32a17d26e77b31980e18f7d314a` and `e970990d5fe7e3d70c7da41a251802323c304daa`. From each root, run each size once per process.
