@@ -3,21 +3,22 @@ module Broadcasts
     RetryRequest = Data.define(:attempt_id, :user)
     private_constant :RetryRequest
 
-    def self.call(delivery)
-      new(delivery).submit
+    def self.call(delivery, audience_cache: nil)
+      new(delivery, audience_cache: audience_cache).submit
     end
 
     def self.retry_failed(delivery, attempt_id:, user:)
       new(delivery, request: RetryRequest.new(attempt_id, user)).submit
     end
 
-    def initialize(delivery, request: nil)
+    def initialize(delivery, request: nil, audience_cache: nil)
+      @audience_cache = audience_cache
       @delivery = delivery
       @request = request
     end
 
     def submit
-      MarketingSubmission.submit { claim }
+      MarketingSubmission.submit(audience_cache: @audience_cache) { claim }
     end
 
     def claim
@@ -38,7 +39,7 @@ module Broadcasts
           return suppress(:inactive_schedule)
         end
 
-        checks = approval.check_frozen_recipients!(only_contact_id: @delivery.contact_id)
+        checks = approval.check_frozen_recipients!(only_contact_id: @delivery.contact_id, audience_cache: @audience_cache)
         return suppress(:approval_invalid) unless checks
 
         recipient = checks.find do |row|

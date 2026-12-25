@@ -287,6 +287,47 @@ Both runs wrote all 162 expected changes. Each observed 76 requests trying to wr
 
 There is no demonstrated end-to-end speedup. The longest competing unsubscribe, receipt and login requests during the two claim phases took 353, 352 and 347 ms before and 523, 501 and 494 ms after, respectively. The longest primary write window across all phases was 1,178 ms before and 1,042 ms after. The 5,000-reader letter still took about 26 seconds to submit for review. Repeat under sustained load before setting latency expectations.
 
+### Measure later claims in one submission scan
+
+The first durable claim still requires the full review. Once a persisted attempt exists, the worker compares the entire stored recipient list and all stored personalization fingerprints with the last pair it read in this scan. Only an exact match can reuse the two computed digests. The worker keeps one independent copy for the lifetime of the scan. It still rechecks current approval, sender, schedule, segment, personal fields and permission. An unchanged approved list cannot authorize a withdrawn address.
+
+Use the measurement script from WORK-20261225-04 on both Core `7029598` and the revised application. Use an isolated checkout with test assets built. Run each case in a fresh process. In addition to the [six concurrent phases](#measure-broadcast-write-contention), `--page` measures the next 48 claims and final permission reads in the same scan. For this last row no competing requests are started. Confirm `phase` is `page`, `claims` is 48 and `audience_cache` is false on the control and true on the revised application. Check all six earlier rows for three successful writes each. No sender runs.
+
+```sh
+for n in 500 2000 5000; do
+  for form in fixed personalized letter; do
+    bundle exec ruby test/performance/broadcast_review.rb "$n" "$form" --page || exit 1
+  done
+done
+```
+
+With disposable test databases and intercepted requests, run the focused cases and both browser checks separately.
+
+```sh
+REPORT_DISPATCH_QUERIES=1 bundle exec bin/rails test test/marketing_delivery_test.rb test/sequence_dispatch_test.rb --seed 49317 -i '/each_audience_digest|after_the_first_handoff|unchanged_stored_audience|handoff_snapshot|between_commit_and_transport|second_submission_batch|sharing_a_backlog|pause_during_submission|first_claim|after_the_first_attempt|after_the_first_accepted_submission|committed_unknown_freezes|rolled_back_first_attempt/'
+bundle exec bin/test-browser-s0 --marketing
+bundle exec bin/test-browser-s0 --retry-delivery
+```
+
+The three-reader control computed each digest six times. The revised worker computed each twice. A change to either stored collection stopped the remaining claims even when its size stayed the same. A late withdrawal on the second attempt held that reader while the third proceeded. The focused run passed 23 tests and 249 assertions. Run `bin/rails test test/marketing_scan_test.rb --seed 49317` to verify scan boundaries. The first suite run caught a test double with the old signature. The updated double also verifies that each scan uses its own cache across pages at 500, 2,000 and 5,000 deliveries. All six scan tests passed with 129 assertions. The two-page check saw 51 final grant reads for 51 simulated requests. Chromium checked suppression, a message-specific withdrawal, a refusal and one authorized retry. The full suite passed 656 tests and 14,299 assertions with no skips.
+
+On Cloud Linux amd64 with Ruby 4.0.10, each version recorded 450 local attempts. All 162 concurrent writes per version succeeded. Each line below shows elapsed time and total primary writer time for **claims 3 through 50**, in milliseconds.
+
+| Readers | Body | Prior elapsed | Revised elapsed | Prior writer | Revised writer |
+|---|---|---:|---:|---:|---:|
+| 500 | fixed | 1039.093 | 997.855 | 619.411 | 620.487 |
+| 500 | personalized | 1618.932 | 1415.378 | 955.956 | 881.751 |
+| 500 | letter | 1822.391 | 1781.618 | 1203.104 | 1216.789 |
+| 2000 | fixed | 1529.502 | 1363.765 | 863.993 | 727.524 |
+| 2000 | personalized | 2943.949 | 1691.496 | 1699.314 | 1045.732 |
+| 2000 | letter | 3393.993 | 3047.210 | 1962.773 | 1509.306 |
+| 5000 | fixed | 2276.872 | 1682.004 | 1333.830 | 918.797 |
+| 5000 | personalized | 4543.709 | 2558.015 | 2607.809 | 1213.325 |
+| 5000 | letter | 5101.912 | 2473.652 | 2641.429 | 1506.382 |
+| Total | 432 later claims | 24270.353 | 17010.993 | 13887.619 | 9640.093 |
+
+Across nine independent cases the later claims took about 30% less time in total. Two small cases held the writer slightly longer. The nine first claims together took 2486.736 ms before and 2789.634 ms after. The longest claim write window rose from 822.664 to 1146.872 ms. In the two runs, 84 and 76 competing requests respectively tried to write while the writer was held. These are single samples on a machine also running an isolated recovery drill. The 5,000-reader letter took approximately 35.3 seconds to submit for review. Rendering time, first-claim latency and sustained delivery capacity remain open.
+
 ### Before batching
 
 Linux amd64, Ruby 4.0.10, test mode, Core `739b2de`, one sample per combination. Values are the longest observed primary write window in milliseconds from successful BEGIN completion through COMMIT or ROLLBACK. The last column counts failed requests out of 18. Other test processes shared the machine for part of this run.

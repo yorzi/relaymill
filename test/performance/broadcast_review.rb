@@ -11,7 +11,11 @@
 # Check *_contended before claiming that a write actually raced the lock.
 # Both claims include the final permission check, timed separately. No
 # transport runs. The receipt fixtures use only the local claim.
+# Add --page to measure the remaining 48 claims in a 50-row scan after
+# the six concurrent cases. No extra competing requests run in this row.
 exit 2 unless $PROGRAM_NAME == __FILE__ && RUBY_VERSION == "4.0.10"
+page = ARGV.last == "--page"
+ARGV.pop if page
 exit 2 unless ARGV.size == 2 && %w[500 2000 5000].include?(ARGV[0]) && %w[fixed personalized letter].include?(ARGV[1])
 exit 2 unless File.file?("config/application.rb") && File.file?("test/support/signed_notification.rb")
 
@@ -71,14 +75,14 @@ module ReviewRun
     end
 
     def handoff
-      raise if @locked || @handoff || @windows.empty?
+      raise if @locked || @windows.empty?
       previous = @windows.size
       started = now
       raise unless yield
       elapsed = now - started
       raise if @locked
-      @handoff = { handoff_ms: ms(elapsed),
-        handoff_writer_ms: ms(@windows.drop(previous).sum { |a, b| b - a }) }
+      @handoff_time = @handoff_time.to_f + elapsed
+      @handoff_writer = @handoff_writer.to_f + @windows.drop(previous).sum { |a, b| b - a }
     end
 
     def measure(actions)
@@ -118,7 +122,10 @@ module ReviewRun
         metrics[:"#{name}_exception"] = status == 0 ? 1 : 0
         metrics[:"#{name}_ok"] = status == POSTS.fetch(name) ? 1 : 0
       end
-      metrics.merge(@handoff || {})
+      if @handoff_time
+        metrics.merge!(handoff_ms: ms(@handoff_time), handoff_writer_ms: ms(@handoff_writer))
+      end
+      metrics
     ensure
       @gate.close
       jobs&.each_value(&:join)
@@ -164,7 +171,9 @@ module ReviewRun
       @failures = 0
     end
 
-    def run
+    def run(page: false)
+      # Use the same script on the earlier revision, which takes no keyword.
+      @options = defined?(Broadcasts::Intent::AudienceDigests) ? { audience_cache: Broadcasts::Intent::AudienceDigests.new } : {}
       setup_workspace
       with_certificate do
         # Rehearse all writers once without contention. Distinct readers in
@@ -184,6 +193,7 @@ module ReviewRun
         raise unless @draft.deliveries.where(status: "unknown").count == 2 &&
           @draft.deliveries.ready_for_submission.count == @size - 2 &&
           DeliveryAttempt.count == PHASES.size + 3
+        finish_page if page
       end
       @failures.zero?
     end
@@ -327,14 +337,35 @@ module ReviewRun
         raise unless @approval.reload.schedule_state == "sending"
       when :claim_first, :claim_next
         delivery = @draft.deliveries.ready_for_submission.order(:id).first!
-        local_claim do
-          attempt, account, _, consent = Broadcasts::SubmitDelivery.new(delivery).claim
-          raise unless attempt&.outcome == "unknown"
-          OutboundCalls.check_transactions!
-          measurement.handoff { Broadcasts::MarketingHandoff.allowed?(attempt, account, consent) }
-          OutboundCalls.check_transactions!
-        end
+        local_claim { claim_and_check(delivery, measurement) }
       end
+    end
+
+    def claim_and_check(delivery, measurement)
+      attempt, account, _, consent = Broadcasts::SubmitDelivery.new(delivery, **@options).claim
+      raise unless attempt&.outcome == "unknown"
+      OutboundCalls.check_transactions!
+      measurement.handoff { Broadcasts::MarketingHandoff.allowed?(attempt, account, consent, **@options) }
+      OutboundCalls.check_transactions!
+    end
+
+    def finish_page
+      @phase = :page
+      deliveries = @draft.deliveries.ready_for_submission.order(:id).limit(48).to_a
+      raise unless deliveries.size == 48
+
+      started = Process.clock_gettime(Process::CLOCK_THREAD_CPUTIME_ID)
+      record = Measurement.new.measure({}) do |measurement|
+        local_claim { deliveries.each { |delivery| claim_and_check(delivery, measurement) } }
+      end
+      cpu = Process.clock_gettime(Process::CLOCK_THREAD_CPUTIME_ID) - started
+      raise unless Broadcasts.dispatch_paused? && SolidQueue::Job.none? &&
+        @draft.deliveries.where(status: "unknown").count == 50 &&
+        @draft.deliveries.ready_for_submission.count == @size - 50 &&
+        DeliveryAttempt.count == PHASES.size + 51
+
+      @output.puts JSON.generate({ size: @size, shape: @shape, phase: @phase, claims: deliveries.size,
+        audience_cache: @options.key?(:audience_cache), thread_cpu_ms: (cpu * 1000).round(3) }.merge(record))
     end
   end
 end
@@ -347,7 +378,7 @@ begin
     ReviewRun::Fixture.include(SignedNotification)
     phase = :fixtures
     fixture = ReviewRun::Fixture.new(Integer(ARGV[0]), ARGV[1], output)
-    ok = fixture.run
+    ok = fixture.run(page: page)
   ensure
     phase = fixture.phase if fixture&.phase
     ActiveRecord::Base.connection_handler.clear_all_connections! if defined?(ActiveRecord::Base)

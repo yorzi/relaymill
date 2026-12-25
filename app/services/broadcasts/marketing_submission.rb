@@ -1,6 +1,6 @@
 module Broadcasts
   class MarketingSubmission
-    def self.submit
+    def self.submit(audience_cache: nil)
       OutboundCalls.check_transactions!
       submission = yield
       return unless submission
@@ -11,7 +11,7 @@ module Broadcasts
       # dispatch. Keep the unknown outcome and never reopen the claim.
       return attempt if Broadcasts.dispatch_paused?
 
-      return attempt unless MarketingHandoff.allowed?(attempt, account, consent)
+      return attempt unless MarketingHandoff.allowed?(attempt, account, consent, audience_cache: audience_cache)
       return attempt if Broadcasts.dispatch_paused?
 
       OutboundCalls.check_transactions!

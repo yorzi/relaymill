@@ -97,7 +97,9 @@ class MarketingScanTest < ActiveSupport::TestCase
       original = Array.new(size / 50) { append.call }.flatten
       arrivals = []
       visited = []
-      sink = lambda do |delivery|
+      caches = Set.new
+      sink = lambda do |delivery, audience_cache:|
+        caches << audience_cache
         visited << delivery.id
         if (visited.size % 50).zero?
           Delivery.where(id: visited.last(50)).update_all(status: "suppressed", suppression_reason: "unsubscribed")
@@ -111,9 +113,14 @@ class MarketingScanTest < ActiveSupport::TestCase
         assert visited == original, "The first scan changed delivery order or crossed into new work"
         assert_equal size, arrivals.size
         assert Delivery.ready_for_submission.order(:id).ids == arrivals, "The next scan lost pending deliveries"
+        original_cache = caches.sole
+        assert_instance_of Broadcasts::Intent::AudienceDigests, original_cache
+        caches.clear
         visited.clear
         assert tick.successfully_enqueued?
         claim.perform
+        assert_instance_of Broadcasts::Intent::AudienceDigests, caches.sole
+        refute_same original_cache, caches.sole
         assert visited == arrivals, "The second scan missed or repeated a delivery"
         assert_empty Delivery.ready_for_submission
       end

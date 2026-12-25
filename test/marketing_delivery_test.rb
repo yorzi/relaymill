@@ -66,6 +66,73 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     @user.destroy!
   end
 
+  test "one scan recomputes each audience digest only for the first claim and first handoff" do
+    prepare_segment_claims
+    snapshot = @approval.snapshot
+    inputs = @approval.recipient_input_digests
+    counts = Hash.new(0)
+    trace = TracePoint.new(:call) do |frame|
+      next unless frame.method_id == :digest && frame.self == Broadcasts::Intent
+
+      value = frame.binding.local_variable_get(:value)
+      counts[:snapshot] += 1 if snapshot.eql?(value)
+      counts[:inputs] += 1 if inputs.eql?(value)
+    end
+    trace.enable(target_thread: Thread.current) { submit }
+
+    assert_equal @readers.map(&:address), @submitted
+    assert_equal({ snapshot: 2, inputs: 2 }, counts)
+  end
+
+  %i[snapshot recipient_input_digests].each do |column|
+    test "a change in the stored #{column} after the first handoff stops the remaining claims" do
+      prepare_segment_claims
+      replacement = @approval.public_send(column).deep_dup
+      if column == :snapshot
+        replacement.last[2] = "2"
+      else
+        replacement[@readers.last.contact_id.to_s] = "f" * 64
+      end
+      refute_equal @approval.public_send(column), replacement
+      assert_equal @approval.public_send(column).size, replacement.size
+      stub_request(:post, ENDPOINT).to_return do
+        # Simulate a different stored copy without changing the approval ID,
+        # its recorded intent or the next reader's own approved fields.
+        BroadcastApproval.where(id: @approval.id).update_all(column => replacement)
+        { body: { MessageId: "first" }.to_json }
+      end
+      submit
+      assert_requested :post, ENDPOINT, times: 1
+      assert_equal "superseded", @approval.reload.status
+      assert_equal %w[provider_accepted suppressed suppressed], @claims.map { |delivery| delivery.reload.status }
+      assert_empty DeliveryAttempt.where(delivery: @claims.drop(1))
+    end
+  end
+
+  test "an unchanged stored audience still checks the next reader after the attempt commits" do
+    prepare_segment_claims
+    target = TopicUnsubscribe.resolve(TopicUnsubscribe.issue(@readers.second, topic: "notes"))
+    second = @claims.second.id
+    withdraw = lambda do |attempt|
+      next unless attempt.delivery_id == second
+
+      OutboundCalls.check_transactions!
+      TopicUnsubscribe.record!(target)
+    end
+    DeliveryAttempt.after_create_commit(withdraw)
+    begin
+      submit
+    ensure
+      DeliveryAttempt.skip_callback(:commit, :after, withdraw)
+    end
+    submit
+
+    assert_equal [ @readers.first.address, @readers.third.address ], @submitted
+    assert_equal "unknown", @claims.second.reload.delivery_attempts.sole.outcome
+    assert @readers.second.reload.topic_opted_out?("notes")
+    assert_equal "approved", @approval.reload.status
+  end
+
   test "a quiet handoff snapshot reads an eligible broadcast without reserving a writer" do
     prepare_delivery
     attempt, account, _, consent = Broadcasts::SubmitDelivery.new(@delivery).claim

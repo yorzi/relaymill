@@ -4,11 +4,12 @@ module Broadcasts
   # Read committed state on the sending side of the claim. A late withdrawal
   # can stop the handoff, but cannot make a durable attempt available again.
   class MarketingHandoff
-    def self.allowed?(attempt, account, consent)
-      Delivery.uncached { new(attempt, account, consent).confirmed? }
+    def self.allowed?(attempt, account, consent, audience_cache: nil)
+      Delivery.uncached { new(attempt, account, consent, audience_cache).confirmed? }
     end
 
-    def initialize(attempt, account, consent)
+    def initialize(attempt, account, consent, audience_cache)
+      @audience_cache = audience_cache
       @attempt, @account, @consent = attempt, account, consent
     end
 
@@ -49,7 +50,8 @@ module Broadcasts
       approval = @delivery.broadcast_approval
       return false unless approval&.status == "approved" && approval.schedule_state == "sending" && !approval.requires_new_decision?
       broadcast = approval.broadcast
-      return false unless broadcast.id == @delivery.broadcast_id && broadcast.scheduled_at && broadcast.scheduled_at <= Time.current && approval.matches_draft?
+      return false unless broadcast.id == @delivery.broadcast_id && broadcast.scheduled_at && broadcast.scheduled_at <= Time.current
+      return false unless approval.matches_draft?(audience_cache: @audience_cache)
 
       # Resolve this exact address version and its grant in one query. Never
       # substitute another address or enumerate the rest of the audience.

@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261225-04 — Reuse unchanged audience digests within a submission scan
+
+[Compare claims 3 through 50](SES_QUALIFICATION.md#measure-later-claims-in-one-submission-scan). The worker keeps one pair of digests and checks the latest stored values in full. Permission still comes from a fresh read. In nine synthetic cases 432 later claims took about 30% less time in total. The first claims were slower. All 23 focused tests and both browser flows passed.
+
 ### WORK-20261225-03 — Let a withdrawal commit during the final broadcast check
 
 [Read the grant on a deferred snapshot](SES_QUALIFICATION.md#include-the-last-permission-check) and check again under the writer lock if another connection committed. The two 9-case runs each wrote all 162 expected changes. Three additional controls cover a quiet read, a withdrawal during the read and an unrelated write. The 13 focused tests passed with 154 assertions.

@@ -151,12 +151,12 @@ class BroadcastApproval < ApplicationRecord
     separate ? missing.to_set : Set.new
   end
 
-  def check_frozen_recipients!(only_contact_id: nil)
+  def check_frozen_recipients!(only_contact_id: nil, audience_cache: nil)
     broadcast.with_lock do
       reload
       return unless status == "approved" && !requires_new_decision?
       started = attempted?
-      unless intent_current?(started)
+      unless intent_current?(started, audience_cache)
         update!(status: "superseded")
         return
       end
@@ -167,8 +167,8 @@ class BroadcastApproval < ApplicationRecord
   end
 
   # Read-only freshness check. Extensions need no recipient preview or decision.
-  def matches_draft?
-    intent_current?(attempted?)
+  def matches_draft?(audience_cache: nil)
+    intent_current?(attempted?, audience_cache)
   end
 
   private
@@ -180,9 +180,11 @@ class BroadcastApproval < ApplicationRecord
       .exists?(workspace_id: broadcast.workspace_id, broadcast_approval_id: id, marketing: true)
   end
 
-  def intent_current?(started)
+  def intent_current?(started, audience_cache)
+    # The first durable claim always needs a fresh full review.
+    audience_cache = nil unless started
     return false unless broadcast.channel_account&.sender_snapshot == sender &&
-      Broadcasts::Intent.fields(broadcast, snapshot, recipient_input_digests) == intent &&
+      Broadcasts::Intent.fields(broadcast, snapshot, recipient_input_digests, audience_cache: audience_cache) == intent &&
       Broadcasts::Intent.digest(intent) == intent_digest
     return true if started
 

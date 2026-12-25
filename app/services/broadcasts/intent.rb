@@ -70,16 +70,31 @@ module Broadcasts
     end
     private_class_method :fingerprint
 
-    def self.fields(broadcast, snapshot, input_digests)
+    # One entry per submission scan. Only the two immutable parts of the
+    # approval can repeat. Compare both freshly loaded values in full,
+    # including order and types. Never reuse a permission or a decision.
+    class AudienceDigests
+      def fetch(snapshot, inputs)
+        key = [ snapshot, inputs ]
+        return @digests if key.eql?(@key)
+
+        digests = key.map { |part| Intent.digest(part).freeze }.freeze
+        @key = key.deep_dup
+        @digests = digests
+      end
+    end
+
+    def self.fields(broadcast, snapshot, input_digests, audience_cache: nil)
+      recipients, rendered = audience_cache.fetch(snapshot, input_digests) if audience_cache
       fields = {
         "workspace_id" => broadcast.workspace_id.to_s, "broadcast_id" => broadcast.id.to_s,
         "channel_account_id" => broadcast.channel_account_id&.to_s, "channel_type" => broadcast.channel_type,
         "topic" => broadcast.topic, "subject" => broadcast.subject, "body_markdown" => broadcast.body_markdown,
         "template_id" => ("studio_letter" if broadcast.email_format == "studio_letter"),
         "template_revision_digest" => (StudioLetter::REVISION if broadcast.email_format == "studio_letter"),
-        "rendered_inputs_digest" => digest(input_digests),
+        "rendered_inputs_digest" => rendered || digest(input_digests),
         "segment_id" => broadcast.segment_id&.to_s, "segment_predicate_json" => broadcast.segment&.predicate,
-        "recipient_snapshot_digest" => digest(snapshot), "target_kind" => "contact",
+        "recipient_snapshot_digest" => recipients || digest(snapshot), "target_kind" => "contact",
         "channel_destination_snapshot_digest" => nil, "scheduled_at_iso8601" => broadcast.scheduled_at&.utc&.iso8601(6)
       }
       profile = MarketingProfile.for(broadcast.channel_account)
