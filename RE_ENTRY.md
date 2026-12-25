@@ -439,7 +439,7 @@ bin/test-upgrade
 bundle exec bin/test-browser-s0
 ```
 
-For changes to recurring dispatch, [reopen the queue across a restart and a fallback](docs/human/UPGRADE_DRILL.md#carry-scan-jobs-across-a-stopped-upgrade) with `bin/test-dispatch-upgrade`.
+For changes to recurring dispatch, [reopen the queue across a restart and a fallback](docs/human/UPGRADE_DRILL.md#carry-scan-jobs-across-a-stopped-upgrade) with `bin/test-dispatch-upgrade`. For packaged changes, [repeat with both verified Core image IDs](docs/human/UPGRADE_DRILL.md#repeat-the-dispatch-drill-with-two-core-images).
 
 If you set `RELAYMILL_TEST_SMTP_DKIM=1`, install the [separate offline verifier dependencies](docs/human/SMTP_QUALIFICATION.md#check-synthetic-dkim-on-loopback-smtp) in this checkout before running the Rails suite.
 

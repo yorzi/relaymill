@@ -4,9 +4,15 @@
 require "fileutils"
 require "open3"
 require "tmpdir"
+require_relative "../test/upgrade/dispatch_upgrade"
+
+if ARGV.size == 3 && ARGV.first == "--images"
+  DispatchUpgrade.images(*ARGV.drop(1))
+  exit
+end
 
 # Read each revision from Git. Neither child uses the caller's databases.
-abort "Usage: bin/test-dispatch-upgrade" unless ARGV.empty?
+abort "Usage: bin/test-dispatch-upgrade [--images PREVIOUS_ID CANDIDATE_ID]" unless ARGV.empty?
 Dir.chdir(File.expand_path("..", __dir__))
 previous = "ec14d4422afcc57deedae69935a7559f63b4fddd"
 candidate = IO.popen(%w[git rev-parse --verify HEAD], &:read).strip
@@ -25,8 +31,7 @@ Dir.mktmpdir("relaymill-dispatch-upgrade-") do |root|
     puts "#{name} #{revision}"
   end
 
-  background = nil
-  run = lambda do |version, store, phase, expected|
+  DispatchUpgrade.exercise do |phase, version, store|
     path = File.join(root, version)
     env = {
       "BUNDLE_GEMFILE" => File.join(path, "Gemfile"), "BUNDLE_FROZEN" => "true",
@@ -38,30 +43,18 @@ Dir.mktmpdir("relaymill-dispatch-upgrade-") do |root|
     _, status = Open3.capture2e(env, "bin/rails", "db:prepare", chdir: path)
     abort "Database preparation failed during #{phase}" unless status.success?
     output, status = Open3.capture2e(env, RbConfig.ruby, probe, phase, chdir: path)
-    result = output.match(/\Ascan (\d+) (\d+) ([a-f0-9]{64}) ([a-f0-9]{64}) ([a-f0-9]{64})\n\z/) if status.success?
-    abort "Incomplete dispatch check during #{phase}" unless result
-    before, after, rows, incoming, outgoing = result.captures
-    background ||= rows
-    abort "Other queue rows changed during #{phase}" unless rows == background
-    abort "Pending scans changed before #{phase}" if expected && incoming != expected
-    puts "PASS #{phase} pending #{before} to #{after}"
-    outgoing
+    abort "Incomplete dispatch check during #{phase}" unless status.success?
+    if phase == "upgrade"
+      # Copy all four stores only after the writers close.
+      %w[primary queue cache cable].each do |role|
+        file = "test_#{role}.sqlite3"
+        source = File.join(root, "live", file)
+        copy = File.join(root, "restored", file)
+        abort "Open #{role} store" if %w[-wal -journal].any? { |suffix| File.size?(source + suffix) }
+        FileUtils.cp(source, copy)
+        abort "Invalid #{role} copy" unless FileUtils.compare_file(source, copy)
+      end
+    end
+    output
   end
-
-  initial = run.call("previous", "live", "seed", nil)
-  checkpoint = run.call("candidate", "live", "upgrade", initial)
-  # Copy all four stores only after the writers close. The fallback branch
-  # never opens a database from the subsequent candidate restart.
-  %w[primary queue cache cable].each do |role|
-    file = "test_#{role}.sqlite3"
-    source = File.join(root, "live", file)
-    copy = File.join(root, "restored", file)
-    abort "Open #{role} store" if %w[-wal -journal].any? { |suffix| File.size?(source + suffix) }
-    FileUtils.cp(source, copy)
-    abort "Invalid #{role} copy" unless FileUtils.compare_file(source, copy)
-  end
-  run.call("candidate", "live", "restart", checkpoint)
-  restored = run.call("previous", "restored", "fallback", checkpoint)
-  run.call("candidate", "restored", "reapply", restored)
-  puts "PASS four closed stores, 45000 waiting and 5000 claimed background jobs, no deliveries"
 end

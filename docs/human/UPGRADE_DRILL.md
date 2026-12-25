@@ -60,6 +60,26 @@ WORK-20261226-05 · Cloud Linux amd64 with Ruby 4.0.10, earlier Core `ec14d44` a
 
 Keep workers stopped together during a version change. These are synthetic, paused source boots. They do not exercise a rolling update, recover a lost worker or authorize resuming delivery. [Check due work and opt-outs after a hold](SES_QUALIFICATION.md#check-all-three-dispatch-scans-under-load) separately.
 
+### Repeat the dispatch drill with two Core images
+
+Load the two trusted Core images on the same local Docker engine. Use complete image IDs from the verified builds. Both must target the same Linux architecture. With Ruby 4.0.10 run the following from the checkout containing the drill.
+
+```sh
+bin/test-dispatch-upgrade --images "$PREVIOUS_ID" "$CANDIDATE_ID"
+bin/rails test test/packaged_upgrade_test.rb --seed 2632
+```
+
+Each phase uses a fresh read-only container with networking disabled, no host mount and no scheduler. The drill supplies fresh synthetic key material through standard input. The child prepares four databases, verifies their paths, integrity and foreign keys, then runs only the three named scan jobs under dispatch pause. After the child exits, a nonempty journal or WAL stops the transfer. The driver keeps the closed upgrade snapshot outside both containers. Restart and fallback receive independent copies of that snapshot. Reapplication must consume the jobs returned by fallback.
+
+WORK-20261226-06 · Cloud Linux amd64. The images below passed all five rows in the preceding table. The source run at the same revisions matched. Each branch retained all 45,000 ready and 5,000 claimed background jobs with identical row digests. No delivery or attempt was created. The five focused tests passed with 52 assertions. They cover invalid stores, ambiguous results, nonmatching scan counts and a restart checkpoint substituted for the fallback input.
+
+| Core revision | Local image ID |
+|---|---|
+| `ec14d4422afcc57deedae69935a7559f63b4fddd` | `sha256:f8e0a11dd993066f265403268c960095e333acb6e654c717c93e9b49808b98a6` |
+| `e0902725fb8131a5db0a567f7bf1cb111dbfa685` | `sha256:51f4659906282e32d6885317dca9937dcd53f753af451b2ab572ba5c272e1568` |
+
+Keep dispatch paused when switching workers. The fixture has no live audience and does not establish safe mixed-version operation or permission to resume delivery.
+
 ## Measure the index on a stopped queue
 
 Run `bin/test-queue-upgrade` on a development checkout. Without arguments it runs the source rehearsal. It creates private test databases, clears database URL and schema overrides, and starts no workers. It first reverses queue migration `20261217010000` on an empty database. It then creates 50,000 unfinished jobs with long keys (45,000 ready and 5,000 claimed), 5,000 completed jobs and 500 ready jobs without keys. These synthetic rows have no executable payloads.

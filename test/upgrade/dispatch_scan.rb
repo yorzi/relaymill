@@ -4,21 +4,30 @@ require "digest"
 
 phase = ARGV.fetch(0)
 store = File.realpath(ENV.fetch("RELAYMILL_STORAGE_DIR"))
-root = File.dirname(store)
-abort "Expected disposable test storage" unless ARGV.one? && %w[seed upgrade restart fallback reapply].include?(phase) &&
-  ENV["RAILS_ENV"] == "test" && ENV["RELAYMILL_PAUSE_DISPATCH"] == "1" &&
-  File.basename(root).start_with?("relaymill-dispatch-upgrade-") && File.dirname(Dir.pwd) == root &&
-  File.basename(store) == (%w[fallback reapply].include?(phase) ? "restored" : "live")
+abort "Expected a paused dispatch drill" unless ENV["RELAYMILL_PAUSE_DISPATCH"] == "1" &&
+  ARGV.one? && %w[seed upgrade restart fallback reapply].include?(phase)
+if ENV["RAILS_ENV"] == "production"
+  abort "Expected an isolated dispatch drill" unless __dir__ == "/tmp/dispatch-drill" &&
+    Dir.pwd == "/rails" && store == "/tmp/dispatch-drill/stores" &&
+    ENV["RELAYMILL_KEY_FILE"] == "/tmp/dispatch-drill/instance.keys"
+else
+  root = File.dirname(store)
+  abort "Expected disposable test storage" unless ENV["RAILS_ENV"] == "test" &&
+    File.basename(root).start_with?("relaymill-dispatch-upgrade-") && File.dirname(Dir.pwd) == root &&
+    File.basename(store) == (%w[fallback reapply].include?(phase) ? "restored" : "live")
+end
 
 require File.expand_path("config/environment")
-require "webmock"
-WebMock.enable!
-WebMock.disable_net_connect!
-raise unless Rails.env.test? && Broadcasts.dispatch_paused?
+if Rails.env.test?
+  require "webmock"
+  WebMock.enable!
+  WebMock.disable_net_connect!
+end
+raise unless Rails.env == ENV.fetch("RAILS_ENV") && Broadcasts.dispatch_paused?
 
 %w[primary queue cache cable].each do |role|
-  config = ActiveRecord::Base.configurations.configs_for(env_name: "test", name: role)
-  raise unless File.realpath(config.database) == File.join(store, "test_#{role}.sqlite3")
+  config = ActiveRecord::Base.configurations.configs_for(env_name: Rails.env, name: role)
+  raise unless File.realpath(config.database) == File.join(store, "#{Rails.env}_#{role}.sqlite3")
   SQLite3::Database.open(config.database, readonly: true) do |db|
     raise unless db.get_first_value("PRAGMA integrity_check") == "ok" && db.execute("PRAGMA foreign_key_check").empty?
   end
@@ -46,7 +55,9 @@ class DispatchScanDrill
     after = %w[seed fallback].include?(phase) ? 61 : 3
     outgoing = verify(after)
     raise unless background == rows && Delivery.none? && DeliveryAttempt.none?
-    puts "scan #{before} #{after} #{rows} #{incoming} #{outgoing}"
+    result = Rails.env.production? ? IO.new(3, "w", autoclose: false) : $stdout
+    result.puts "scan #{phase} #{before} #{after} #{rows} #{incoming} #{outgoing}"
+    result.flush
   end
 
   private

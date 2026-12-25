@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261226-06 — Rehearse dispatch rollback in two installed Core images
+
+[Run the same five checkpoints in disconnected containers](UPGRADE_DRILL.md#repeat-the-dispatch-drill-with-two-core-images). Verify the 50,000 background jobs, the incoming scan records and the two branches from the stopped upgrade. Both the packaged and source runs passed. Five focused tests also passed, including rejection of a substituted fallback checkpoint.
+
 ### WORK-20261226-05 — Carry pending dispatch scans across a restart and a fallback
 
 [Verify five paused boots with the original and updated workers](UPGRADE_DRILL.md#carry-scan-jobs-across-a-stopped-upgrade). Check older unkeyed ticks, newer queue slots, an independent four-store restore and 50,000 unrelated jobs. The original worker used twice fails the upgrade control. Both complete source runs passed without delivery attempts.
