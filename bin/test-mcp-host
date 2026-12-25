@@ -8,13 +8,19 @@ require "securerandom"
 browser_choices = { "--python-browser" => :submit, "--python-browser-schedule" => :schedule,
   "--python-reconnect-browser" => :submit, "--node-browser" => :submit, "--node-browser-schedule" => :schedule }
 reconnect = ARGV.first == "--python-reconnect-browser"
-modes = %w[--grants --schedules --concurrent --team-browser --node --python --python-team-browser --python-segment-browser] + browser_choices.keys
+# The other role in each mixed pair uses the Python SDK.
+teams = {
+  "--python-team-browser" => :python, "--python-segment-browser" => :python,
+  "--node-author-browser" => :submit, "--node-author-segment-browser" => :submit,
+  "--node-scheduler-browser" => :schedule, "--node-scheduler-segment-browser" => :schedule
+}
+modes = %w[--grants --schedules --concurrent --team-browser --node --python] + browser_choices.keys + teams.keys
 abort "Usage: bin/test-mcp-host [#{modes.join(' | ')}]" unless ARGV.empty? || (ARGV.one? && modes.include?(ARGV.first))
 grants = ARGV.first == "--grants"
 schedules = ARGV.first == "--schedules"
 sdk_browser = browser_choices[ARGV.first]
-segmented = ARGV.first == "--python-segment-browser"
-python_team = segmented || ARGV.first == "--python-team-browser"
+team = teams[ARGV.first]
+segmented = team && ARGV.first.end_with?("-segment-browser")
 sdk = ARGV.first&.start_with?("--node") ? :node : :python
 independent = sdk_browser || %w[--node --python].include?(ARGV.first)
 team_browser = ARGV.first == "--team-browser"
@@ -48,7 +54,7 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
   server = Puma::Server.new(lambda do |env|
     pairs&.arrive(env["HTTP_X_TEST_PAIR"])
     result = Rails.application.call(env)
-    if (sdk_browser || python_team) && env["PATH_INFO"] == "/oauth/authorize" && env["REQUEST_METHOD"] == "POST" && result.first == 303
+    if (sdk_browser || team) && env["PATH_INFO"] == "/oauth/authorize" && env["REQUEST_METHOD"] == "POST" && result.first == 303
       response = URI.decode_www_form(URI(result[1]["location"]).query).to_h
       if reconnect && response["error"] == "access_denied"
         TestLogAudit.watch(:callback, response.fetch("state"))
@@ -65,14 +71,15 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
   server.run
 
   begin
-    if python_team
-      require_relative "../test/support/mcp_python_broadcast_fixture"
-      McpPythonBroadcastFixture.new(origin, segmented:).exercise!(observed) { |step| phase = step }
+    if team
+      require_relative "../test/support/mcp_sdk_broadcast_fixture"
+      McpSdkBroadcastFixture.new(origin, segmented:, node_operation: (team unless team == :python)).exercise!(observed) { |step| phase = step }
       server.stop(true)
       server = nil
       TestLogAudit.verify!
       puts "PASS one recipient replaced, stale preview refused and only the new recipient approved" if segmented
-      puts "PASS two Python SDK grants, browser approval, one future schedule, overdue held, no jobs or sends"
+      pair = { python: "two Python", submit: "Node author and Python scheduler", schedule: "Python author and Node scheduler" }
+      puts "PASS #{pair.fetch(team)} SDK grants, browser approval, one future schedule, overdue held, no jobs or sends"
       puts "PASS removing scheduler access preserved the plan until the reviewer withdrew approval"
       puts "PASS keyboard revocation and withdrawal preserved the original UTC time and approval history"
       next

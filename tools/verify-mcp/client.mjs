@@ -9,6 +9,7 @@ import { createInterface } from "node:readline"
 import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { UnauthorizedError } from "@modelcontextprotocol/sdk/client/auth.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js"
+import { checkBroadcast } from "./broadcast.mjs"
 
 const pipe = new Socket({ fd: 3, readable: true, writable: true })
 const lines = createInterface({ input: pipe, crlfDelay: Infinity })[Symbol.asyncIterator]()
@@ -128,15 +129,15 @@ async function exercise() {
     await initial.close()
   }
 
-  // Start two distinct transports, with only the first grant. Reconnect
-  // after the draft call without allocating a new operation or suggestion.
+  const scenario = direct ? (await lines.next()).value : "suggest"
+  assert(scenario === "suggest" || scenario === "broadcast")
   const defaults = ["suggest_email_draft", "workspace_summary"]
   const expected = [...defaults]
   if (operation === "submit") expected.push("preview_broadcast_approval", "request_broadcast_approval")
   if (operation === "schedule") expected.push("schedule_broadcast")
   expected.sort()
 
-  async function suggest(checkRoles) {
+  async function run(checkRoles) {
     const session = client()
     const http = transport()
     try {
@@ -144,6 +145,11 @@ async function exercise() {
       assert.equal(http.protocolVersion, "2025-11-25")
       const names = async () => (await session.listTools()).tools.map(tool => tool.name).sort()
       assert.deepEqual(await names(), expected)
+      if (scenario === "broadcast") {
+        const send = value => pipe.write(value + "\n")
+        const expect = async value => assert.equal((await lines.next()).value, value)
+        return await checkBroadcast({ session, operation, selected, other, receive, send, expect })
+      }
       const call = (name, workspace_id, extra = {}) => session.callTool({ name, arguments: { workspace_id, ...extra } })
       const read = await call("workspace_summary", selected)
       assert(!read.isError)
@@ -181,8 +187,9 @@ async function exercise() {
       await session.close()
     }
   }
-  const first = await suggest(false)
-  assert.equal(await suggest(Boolean(direct)), first)
+  const first = await run(false)
+  // Reconnect with the same grant and suggestion after a draft call.
+  if (scenario === "suggest") assert.equal(await run(Boolean(direct)), first)
 }
 
 try {

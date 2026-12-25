@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261226-03 — Pass a reviewed broadcast between Python and TypeScript clients
+
+[Switch the author and scheduler SDKs](ASSISTED_DRAFTS.md#switch-the-author-and-scheduler-between-sdks) on four disposable hosts and repeat with fresh data. Both clients required a human decision. A same-size audience change invalidated the old preview. Repeating the schedule created one plan. Removing access preserved that plan until the reviewer withdrew approval. No delivery jobs or attempts.
+
 ### WORK-20261226-02 — Follow both TypeScript SDK choices through the browser
 
 [Check the direct callback and a temporary role change](ASSISTED_DRAFTS.md#follow-the-typescript-sdk-redirect-through-chromium). Test submission and scheduling independently on a disposable host. The client declines another authorization after a viewer write is refused. Returning to editor restores only the original choice and the same suggestion. Python and Ruby regressions passed.

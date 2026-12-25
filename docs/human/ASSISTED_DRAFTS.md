@@ -393,6 +393,22 @@ Use the [local Python client and Chromium setup](#follow-an-sdk-redirect-through
 
 WORK-20261224-04 · Cloud Linux amd64, Ruby 4.0.10, Python 3.12.14, MCP 1.29.0 and Node 24.22.3. Both runs passed with seven synthetic log values checked per run. Also passed the default mode and `--python`, `--python-browser`, `--python-browser-schedule`, `--team-browser`, `--grants`, `--schedules` and `--concurrent`. Combining the new flag with `--python` returned usage only. The six MCP test files passed 96 tests and 2,962 assertions with seed 48249. This is a source test. Packaged callbacks still check optional tool discovery only. Desktop clients and live delivery remain separate checks.
 
+### Switch the author and scheduler between SDKs
+
+Install the [optional TypeScript client](#reconnect-the-typescript-sdk-with-the-original-grant) and [Python client](#check-a-second-sdk-with-native-oauth). Use Chromium and a disposable source host with built assets. Run each command twice. Each run starts with empty storage and dispatch paused.
+
+| Author | Scheduler | All contacts | Changed segment |
+|---|---|---|---|
+| Node | Python | `bundle exec bin/test-mcp-host --node-author-browser` | `bundle exec bin/test-mcp-host --node-author-segment-browser` |
+| Python | Node | `bundle exec bin/test-mcp-host --node-scheduler-browser` | `bundle exec bin/test-mcp-host --node-scheduler-segment-browser` |
+
+1. Verify the application name and callback in each consent screen. Changing workspaces clears both optional boxes. Grant submission to the author and scheduling to the other editor. Check exactly one registration, consent and exchange per application. Both clients must reject the other workspace.
+2. For all contacts, omit confirmation first and check that neither operation goes ahead. For a segment, [replace one reader](#replace-a-segment-member-between-sdk-previews) without changing its size. Only the new preview can be submitted. A repeat must leave one pending review.
+3. Try scheduling before a decision. Only the third user approves in Chromium. A separate overdue control must return `human_review_required`. Submit the future schedule twice and check one transition, the approved UTC time and three distinct users.
+4. [Revoke scheduler access, then withdraw approval](#check-saved-schedules-after-revoking-access). Only withdrawal removes the plan from the due list. Check that the author keeps access and that no jobs, attempts or deliveries exist.
+
+WORK-20261226-03 · Cloud Linux amd64, Ruby 4.0.10, Node 24.22.3, TypeScript SDK 1.32.3, Python SDK 1.29.0. The original test expected one discovery read per endpoint from each client. The pinned Node client reads each endpoint twice. The revised check counts reads and verifies the ordered OAuth writes separately for each client. All eight mixed runs passed, with seven synthetic log values checked per run. Both Python team runs, the single-client checks, grant combinations and schedule checks also passed. The MCP and log privacy suite passed 100 tests and 3,074 assertions. Installed desktop and packaged TypeScript clients remain unverified.
+
 ### Replace a segment member between SDK previews
 
 With the [same Python and browser setup](#submit-and-schedule-with-two-independent-sdk-clients), run `bundle exec bin/test-mcp-host --python-segment-browser` twice. Use a separate run of `--python-team-browser` for the unsegmented confirmation checks.

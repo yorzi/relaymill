@@ -6,10 +6,11 @@ require_relative "mcp_team_browser"
 
 # Separate native applications for the author and scheduler. The reviewer
 # only uses the UI. All three users and both workspaces are disposable.
-class McpPythonBroadcastFixture
-  def initialize(origin, segmented:)
+class McpSdkBroadcastFixture
+  def initialize(origin, segmented:, node_operation:)
     raise unless Rails.env.test? && Broadcasts.dispatch_paused?
 
+    @node_operation = node_operation
     @origin = origin
     @workspace = Workspace.create!(name: "Gallery")
     @other = Workspace.create!(name: "Studio")
@@ -26,17 +27,18 @@ class McpPythonBroadcastFixture
   end
 
   def exercise!(observed, &phase)
-    phase.call("Python submission and confirmation")
+    @observed = observed
+    phase.call("SDK submission and confirmation")
     grant(@author, :submit) { |client| submit!(client) }
 
     transitions = Queue.new
     BroadcastApproval.after_update_commit do
       transitions << id if saved_change_to_schedule_state?(from: nil, to: "scheduled")
     end
-    phase.call("Python scheduling before approval")
+    phase.call("SDK scheduling before approval")
     grant(@scheduler, :schedule) { |client| schedule!(client, &phase) }
 
-    phase.call("Python broadcast side effects")
+    phase.call("SDK broadcast side effects")
     raise unless transitions.size == 1 && transitions.pop == @approval.id
     raise unless @approval.reload.schedule_state == "scheduled" && @approval.scheduled_by_id == @scheduler.user_id
     raise unless !@replacement || @approval.snapshot == [ @replacement ]
@@ -46,12 +48,8 @@ class McpPythonBroadcastFixture
     raise unless Broadcast.count == 2 && BroadcastApproval.count == 2 && DraftProposal.none?
     raise unless Broadcasts.dispatch_paused? && SolidQueue::Job.none? && Delivery.none? && DeliveryAttempt.none?
     raise unless McpToken.active.count == 2 && Doorkeeper::Application.count == 2
-    raise unless Doorkeeper::AccessToken.distinct.count(:application_id) == 2
-    [ [ "GET", "/.well-known/oauth-protected-resource/mcp", 200 ],
-      [ "GET", "/.well-known/oauth-authorization-server", 200 ], [ "POST", "/oauth/register", 201 ],
-      [ "POST", "/oauth/authorize", 303 ], [ "POST", "/oauth/token", 200 ] ].each do |request|
-      raise unless observed.count(request) == 2
-    end
+    raise unless Doorkeeper::AccessToken.count == 2 && Doorkeeper::AccessToken.distinct.count(:application_id) == 2
+    raise unless Doorkeeper::AccessGrant.count == 2 && Doorkeeper::AccessGrant.where(revoked_at: nil).none?
 
     verify_withdrawal!(&phase)
   end
@@ -100,14 +98,32 @@ class McpPythonBroadcastFixture
   end
 
   def grant(actor, operation)
-    McpLocalClient.with_sdk(@origin, nil, @workspace.id, @other.id, operation: "invoke_#{operation}") do |client, url|
-      McpLocalClient.browser!(@origin, @workspace.id, *login(actor), url:, operation:)
+    sdk = @node_operation == operation ? :node : :python
+    mode = sdk == :node ? operation : "invoke_#{operation}"
+    choice = sdk == :node ? "node_#{operation}" : operation
+    start = @observed.size
+    McpLocalClient.with_sdk(@origin, nil, @workspace.id, @other.id, sdk:, operation: mode) do |client, url|
+      McpLocalClient.browser!(@origin, @workspace.id, *login(actor), url:, operation: choice)
+      client.puts "broadcast" if sdk == :node
       yield client
     end
+    check_oauth!(@observed.drop(start), sdk)
     issued = McpToken.active.where(membership: actor).sole
+    name = sdk == :node ? "Local Node SDK" : "Local Python SDK"
+    raise unless issued.oauth_access_token.application.name == name
     raise unless issued.oauth_access_token.expires_in == 900 && issued.workspace_id == @workspace.id
     raise unless issued.broadcast_allowed?(:submit) == (operation == :submit) &&
       issued.broadcast_allowed?(:schedule) == (operation == :schedule)
+  end
+
+  def check_oauth!(requests, sdk)
+    # The pinned TypeScript client repeats discovery when exchanging the code.
+    reads = sdk == :node ? 2 : 1
+    %w[/.well-known/oauth-protected-resource/mcp /.well-known/oauth-authorization-server].each do |path|
+      raise unless requests.count([ "GET", path, 200 ]) == reads
+    end
+    expected = [ [ "POST", "/oauth/register", 201 ], [ "POST", "/oauth/authorize", 303 ], [ "POST", "/oauth/token", 200 ] ]
+    raise unless requests.select { |method, path, _| method == "POST" && path.start_with?("/oauth/") } == expected
   end
 
   def login(actor)

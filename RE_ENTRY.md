@@ -461,6 +461,8 @@ Check [native client registration](docs/human/ASSISTED_DRAFTS.md#check-native-cl
 
 Use [the optional TypeScript client](docs/human/ASSISTED_DRAFTS.md#reconnect-the-typescript-sdk-with-the-original-grant) to check dynamic registration and a second connection with the original grant and draft request.
 
+[Switch the author and scheduler SDKs](docs/human/ASSISTED_DRAFTS.md#switch-the-author-and-scheduler-between-sdks) to verify a changed segment, human approval, one future schedule and both withdrawals in Chromium.
+
 Use the [direct TypeScript SDK callback](docs/human/ASSISTED_DRAFTS.md#follow-the-typescript-sdk-redirect-through-chromium) to check each optional operation through Chromium and the original grant after a role change.
 
 The S0 MCP qualification runs in a test-only Rails host with a temporary SQLite database. From the repository root, install the locked dependencies and run the checks:

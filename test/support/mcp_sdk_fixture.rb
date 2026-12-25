@@ -20,6 +20,7 @@ module McpSdkFixture
       if callback
         parent.puts JSON.generate(result)
       else
+        parent.puts "suggest" if sdk == :node
         review_roles!(parent, origin, member, password, operation, sdk)
       end
     end
