@@ -80,6 +80,22 @@ WORK-20261226-06 · Cloud Linux amd64. The images below passed all five rows in 
 
 Keep dispatch paused when switching workers. The fixture has no live audience and does not establish safe mixed-version operation or permission to resume delivery.
 
+### Check withdrawals and expired steps after a backlog
+
+Use the verified candidate ID from the preceding table on a local Docker engine. Keep any real installation paused. The commands below create separate disconnected containers. Only the synthetic test processes inside the containers change hold settings or advance their clocks.
+
+```sh
+ruby test/upgrade/packaged_due.rb "$CANDIDATE_ID"
+ruby test/upgrade/packaged_schedule.rb "$CANDIDATE_ID" --scope-review
+ruby test/upgrade/packaged_schedule.rb "$CANDIDATE_ID" --delivery-review
+```
+
+Each command covers operator pause and restore review separately. The due work check creates three historical mock acknowledgments, uses two of them to start a sequence and schedules a broadcast for the same two readers. Both scan jobs are already claimed when 30 duplicate ticks per class arrive. Only those two jobs may remain. Applying the hold before execution must leave both sequence entries open and the broadcast scheduled.
+
+On the next boot, advance beyond the first step's deadline. Withdraw both topics for the first reader while the hold is still in place. Allow two fresh rounds of scans inside the test only. Expect the first entry to stop for suppression and the second for expiry. No sequence delivery may exist. The first broadcast recipient must be suppressed for unsubscription. The other recipient must have exactly one waiting claim. The drill does not run a submission worker. Any call to the mail adapter fails the check.
+
+WORK-20261226-07 · Cloud Linux amd64, Ruby 4.0.10, Core `e090272`. All six combinations passed. In the due work runs the three historical attempt rows were unchanged and there were zero transport calls. The prior image `ec14d44` failed the new probe under operator pause. In separate scope checks both withdrawal scopes survived reopening. The guide and access pages prohibited storage. The delivery checks distinguished a waiting claim from an unconfirmed attempt after restart. These checks do not confirm any provider outcome or authorize a retry.
+
 ## Measure the index on a stopped queue
 
 Run `bin/test-queue-upgrade` on a development checkout. Without arguments it runs the source rehearsal. It creates private test databases, clears database URL and schema overrides, and starts no workers. It first reverses queue migration `20261217010000` on an empty database. It then creates 50,000 unfinished jobs with long keys (45,000 ready and 5,000 claimed), 5,000 completed jobs and 500 ready jobs without keys. These synthetic rows have no executable payloads.

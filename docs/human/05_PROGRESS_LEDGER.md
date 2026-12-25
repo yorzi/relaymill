@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261226-07 — Recheck due work after a paused queue reopens
+
+[Exercise the two holds in the packaged worker](UPGRADE_DRILL.md#check-withdrawals-and-expired-steps-after-a-backlog). Claim real scan jobs, enqueue 30 duplicates of each, then reopen with a withdrawal and an expired step. Both runs left one eligible broadcast claim and made zero transport calls. Scope and unconfirmed-attempt comparisons also passed under both holds.
+
 ### WORK-20261226-06 — Rehearse dispatch rollback in two installed Core images
 
 [Run the same five checkpoints in disconnected containers](UPGRADE_DRILL.md#repeat-the-dispatch-drill-with-two-core-images). Verify the 50,000 background jobs, the incoming scan records and the two branches from the stopped upgrade. Both the packaged and source runs passed. Five focused tests also passed, including rejection of a substituted fallback checkpoint.
