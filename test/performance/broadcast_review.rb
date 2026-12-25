@@ -13,8 +13,12 @@
 # transport runs. The receipt fixtures use only the local claim.
 # Add --page to measure the remaining 48 claims in a 50-row scan after
 # the six concurrent cases. No extra competing requests run in this row.
+# Use --busy-page for 16 opt-outs, 16 receipts and five more logins.
+# Warmup and the six phases already use seven of the 12 logins per minute.
+# Withdrawals target the next page. Verify those exact claims after all
+# requests finish, with the original approval and audience cache.
 exit 2 unless $PROGRAM_NAME == __FILE__ && RUBY_VERSION == "4.0.10"
-page = ARGV.last == "--page"
+page = %w[--page --busy-page].include?(ARGV.last) ? ARGV.last : nil
 ARGV.pop if page
 exit 2 unless ARGV.size == 2 && %w[500 2000 5000].include?(ARGV[0]) && %w[fixed personalized letter article].include?(ARGV[1])
 exit 2 unless File.file?("config/application.rb") && File.file?("test/support/signed_notification.rb")
@@ -31,6 +35,8 @@ require "securerandom"
 require "json"
 
 module ReviewRun
+  STREAM_SIZE = 16
+  PAGE_LOGINS = 5
   PHASES = %i[submit approve register start claim_first claim_next].freeze
   POSTS = { unsubscribe: 200, receipt: 204, login: 303 }.freeze
 
@@ -93,13 +99,7 @@ module ReviewRun
           @gate.pop
           next unless @released
 
-          time = now
-          status = begin
-            action.call
-          rescue StandardError
-            0
-          end
-          [ Thread.current, time, now, status ]
+          Array(action).map { |request| time_request(request) }
         end
       end
       jobs.size.times { ready.pop }
@@ -113,14 +113,21 @@ module ReviewRun
 
       metrics = { elapsed_ms: ms(finished - started), transactions: @windows.size,
         max_writer_ms: ms(@windows.map { |a, b| b - a }.max), writer_ms: ms(@windows.sum { |a, b| b - a }) }
-      results.each do |name, (thread, first, last, status)|
-        times = @begin_times[thread] || []
-        metrics[:"#{name}_ms"] = ms(last - first)
-        metrics[:"#{name}_overlap"] = @windows.any? { |a, b| first < b && a < last } ? 1 : 0
-        metrics[:"#{name}_contended"] = times.any? { |t| @windows.any? { |a, b| a <= t && t < b } } ? 1 : 0
-        metrics[:"#{name}_5xx"] = (500..599).cover?(status) ? 1 : 0
-        metrics[:"#{name}_exception"] = status == 0 ? 1 : 0
-        metrics[:"#{name}_ok"] = status == POSTS.fetch(name) ? 1 : 0
+      results.each do |name, rows|
+        durations = rows.map { |first, last, _, _| last - first }
+        if rows.one?
+          metrics[:"#{name}_ms"] = ms(durations.first)
+        else
+          metrics[:"#{name}_requests"] = rows.size
+          metrics[:"#{name}_max_ms"] = ms(durations.max)
+        end
+        metrics[:"#{name}_overlap"] = rows.count { |first, last, _, _| @windows.any? { |a, b| first < b && a < last } }
+        metrics[:"#{name}_contended"] = rows.count do |_, _, times, _|
+          times.any? { |t| @windows.any? { |a, b| a <= t && t < b } }
+        end
+        metrics[:"#{name}_5xx"] = rows.count { |row| (500..599).cover?(row.last) }
+        metrics[:"#{name}_exception"] = rows.count { |row| row.last == 0 }
+        metrics[:"#{name}_ok"] = rows.count { |row| row.last == POSTS.fetch(name) }
       end
       if @handoff_time
         metrics.merge!(handoff_ms: ms(@handoff_time), handoff_writer_ms: ms(@handoff_writer))
@@ -133,6 +140,19 @@ module ReviewRun
     end
 
     private
+
+    # A thread may serve multiple requests. Assign each attempted BEGIN
+    # only to the request that made it, including failed transactions.
+    def time_request(request)
+      times = @begin_times[Thread.current] = []
+      first = now
+      status = begin
+        request.call
+      rescue StandardError
+        0
+      end
+      [ first, now, times, status ]
+    end
 
     def now
       Process.clock_gettime(Process::CLOCK_MONOTONIC)
@@ -178,7 +198,9 @@ module ReviewRun
       with_certificate do
         # Rehearse all writers once without contention. Distinct readers in
         # the same workspace are outside the segment under measurement.
-        probes = prepare_probes
+        extra = page == "--busy-page" ? STREAM_SIZE : 0
+        probes = prepare_probes(extra)
+        stream = probes.pop(extra)
         @phase = :warmup
         actions(*probes.shift).each { |name, action| raise unless action.call == POSTS.fetch(name) }
         raise unless Session.count == 1 && DeliveryReceipt.count == 1 && Suppression.count == 1
@@ -192,8 +214,8 @@ module ReviewRun
         raise unless probes.empty? && Broadcasts.dispatch_paused? && SolidQueue::Job.none?
         raise unless @draft.deliveries.where(status: "unknown").count == 2 &&
           @draft.deliveries.ready_for_submission.count == @size - 2 &&
-          DeliveryAttempt.count == PHASES.size + 3
-        finish_page if page
+          DeliveryAttempt.count == PHASES.size + 3 + extra
+        finish_page(stream) if page
         check_article if @shape == "article"
       end
       @failures.zero?
@@ -272,9 +294,9 @@ module ReviewRun
       end
     end
 
-    def prepare_probes
+    def prepare_probes(extra)
       other = draft("Receipt fixture", "Synthetic receipt.")
-      ChannelIdentity.where(id: readers(PHASES.size + 1, "zh-CN")).each do |identity|
+      ChannelIdentity.where(id: readers(PHASES.size + 1 + extra, "zh-CN")).each do |identity|
         other.add_recipient!(contact_id: identity.contact_id, identity_id: identity.id)
       end
       approval = BroadcastApproval.submit!(other, @author)
@@ -314,22 +336,25 @@ module ReviewRun
       end
     end
 
-    def actions(identity, attempt)
+    def actions(identity, attempt, withdraw: identity, with_login: true)
       @identity, @attempt = identity, attempt
       event = receipt("Delivery")
       event["mail"]["messageId"] = SecureRandom.uuid
       notification = post_notification(event)
-      unsubscribe = post("/unsubscribe", params: { token: TopicUnsubscribe.issue(identity, topic: "notes"),
+      unsubscribe = post("/unsubscribe", params: { token: TopicUnsubscribe.issue(withdraw, topic: "notes"),
         "List-Unsubscribe" => "One-Click" }, headers: {})
+      requests = { unsubscribe: unsubscribe, receipt: notification }
+      return requests unless with_login
+
       client = browser
       client.get("/session/new")
       raise unless client.response.status == 200
       token = Nokogiri::HTML(client.response.body).at_css("meta[name='csrf-token']")["content"]
-      login = lambda do
+      requests[:login] = lambda do
         client.post("/session", params: { email_address: @author.email_address, password: @password, authenticity_token: token })
         client.response.status
       end
-      { unsubscribe: unsubscribe, receipt: notification, login: login }
+      requests
     end
 
     def sample(phase, identity, attempt)
@@ -371,23 +396,61 @@ module ReviewRun
       OutboundCalls.check_transactions!
     end
 
-    def finish_page
-      @phase = :page
-      deliveries = @draft.deliveries.ready_for_submission.order(:id).limit(48).to_a
-      raise unless deliveries.size == 48
+    def finish_page(stream)
+      @phase = stream.empty? ? :page : :busy_page
+      deliveries = @draft.deliveries.ready_for_submission.order(:id).limit(48 + stream.size).to_a
+      waiting = deliveries.pop(stream.size)
+      raise unless deliveries.size == 48 && waiting.size == stream.size
 
+      # Prebuild independent clients and receipt events outside the timer.
+      # Each worker sends its next POST as soon as its previous one returns.
+      groups = waiting.zip(stream).map.with_index do |(delivery, (identity, attempt)), index|
+        actions(identity, attempt, withdraw: ChannelIdentity.find(delivery.channel_identity_id), with_login: index < PAGE_LOGINS)
+      end
+      requests = groups.empty? ? {} : POSTS.keys.to_h { |name| [ name, groups.filter_map { |set| set[name] } ] }
+      sessions = Session.count
       started = Process.clock_gettime(Process::CLOCK_THREAD_CPUTIME_ID)
-      record = Measurement.new.measure({}) do |measurement|
+      record = Measurement.new.measure(requests) do |measurement|
         local_claim { deliveries.each { |delivery| claim_and_check(delivery, measurement) } }
       end
       cpu = Process.clock_gettime(Process::CLOCK_THREAD_CPUTIME_ID) - started
       raise unless Broadcasts.dispatch_paused? && SolidQueue::Job.none? &&
         @draft.deliveries.where(status: "unknown").count == 50 &&
         @draft.deliveries.ready_for_submission.count == @size - 50 &&
-        DeliveryAttempt.count == PHASES.size + 51
+        DeliveryAttempt.count == PHASES.size + 51 + stream.size
+
+      check_withdrawals(record, waiting, stream, sessions) if stream.any?
 
       @output.puts JSON.generate({ size: @size, shape: @shape, phase: @phase, claims: deliveries.size,
         audience_cache: @options.key?(:audience_cache), thread_cpu_ms: (cpu * 1000).round(3) }.merge(record))
+    end
+
+    def check_withdrawals(record, waiting, stream, sessions)
+      record[:unsubscribe_written] = waiting.count { |row| ChannelIdentity.find(row.channel_identity_id).topic_opted_out?("notes") }
+      record[:receipt_written] = stream.count { |_, attempt| attempt.delivery_receipts.where(event: "delivered").count == 1 }
+      record[:login_written] = Session.count - sessions
+      complete = POSTS.keys.all? do |name|
+        expected = name == :login ? PAGE_LOGINS : STREAM_SIZE
+        %w[requests ok written].all? { |metric| record[:"#{name}_#{metric}"] == expected }
+      end
+      unless complete
+        @failures += 1
+        return
+      end
+
+      # Outside the timed row, reuse the original cache. The next reader's
+      # current permission must still be checked after the first 50 claims.
+      before = DeliveryAttempt.count
+      local_claim do
+        waiting.each do |delivery|
+          raise if Broadcasts::SubmitDelivery.new(delivery, **@options).claim
+          raise unless delivery.reload.status == "suppressed" && delivery.suppression_reason == "unsubscribed"
+        end
+      end
+      raise unless Broadcasts.dispatch_paused? && SolidQueue::Job.none? && DeliveryAttempt.count == before &&
+        DeliveryAttempt.where(delivery: waiting).none? && @approval.reload.status == "approved" &&
+        @draft.deliveries.ready_for_submission.count == @size - 50 - STREAM_SIZE
+      record[:suppressed_without_attempt] = waiting.size
     end
   end
 end

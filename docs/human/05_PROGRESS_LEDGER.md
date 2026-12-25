@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261226-10 — Recheck the next 16 withdrawals while three request streams share a broadcast scan
+
+[Measure the first page under concurrent writes](SES_QUALIFICATION.md#withdraw-next-page-permissions-during-a-scan). Keep each request’s write timing separate. Confirm all three write types in the database and check that the next 16 opt-outs suppress those exact deliveries without attempts. Leave the normal six phases and quiet page available.
+
 ### WORK-20261226-09 — Exercise separate TypeScript grants through the packaged HTTPS proxy
 
 [Run the TypeScript client](ASSISTED_DRAFTS.md#use-the-typescript-sdk-through-the-packaged-proxy) for submission or scheduling alone, then swap it with the Python client around a human approval. Keep the original image and the three Python checks. Verify each application name, role and workspace in a fresh paused instance.

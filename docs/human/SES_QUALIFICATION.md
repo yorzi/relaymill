@@ -416,6 +416,37 @@ First claims in those 12 samples took about 38% less time in total. Second claim
 
 Each build recorded 36 local attempts and 324 successful competing writes across all phases. Of those requests, 157 before and 123 after tried to write while the primary writer held its lock. The 5,000-reader letter took 27.6–36.2 seconds before and 30.4–33.3 seconds after to submit for review. Rendering is still synchronous. Two samples per case do not establish sustainable throughput or an upper bound on request latency. No provider ran.
 
+### Withdraw next-page permissions during a scan
+
+Use disposable test storage with the test assets built. Run each case in its own process. No external traffic or delivery worker is needed.
+
+```sh
+for body in fixed article; do
+  for readers in 500 2000 5000; do
+    bundle exec ruby test/performance/broadcast_review.rb "$readers" "$body" --busy-page || exit 1
+  done
+done
+```
+
+Each run starts with the [six measured phases](#measure-broadcast-write-contention). For claims 3 through 50, three threads start at the first primary write window. Each immediately starts its next request when the prior one returns. Use 16 one-click withdrawals for readers waiting on the next page, 16 receipts for distinct local attempts outside the segment and five successful logins. Warmup and the six phases already use seven of the 12 identity submissions allowed per minute. No rate limits change.
+
+Read the final `busy_page` row. Require the expected request, response and database counts for each stream. Recheck the 16 waiting deliveries with the same audience cache after the requests finish. Each must record `unsubscribed` as the suppression reason without an attempt. The approval stays valid and the other waiting readers remain queued. The post-run check is outside the timing window.
+
+WORK-20261226-10 · Cloud Linux amd64, Ruby 4.0.10. Each example ran once alongside other Cloud tests. Page time covers 48 local claims and final permission checks. Longest write measures a single primary writer window. The three request columns count requests that tried to start a primary write during one of those windows. A request with several attempts counts at most once.
+
+| Readers | Body | Page ms | Longest write ms | Opt-outs | Receipts | Logins | Longest request ms |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 500 | fixed | 2397.855 | 238.124 | 1 | 1 | 4 | 573.151 |
+| 500 | article | 3957.717 | 282.748 | 1 | 2 | 2 | 531.562 |
+| 2000 | fixed | 3990.527 | 393.663 | 1 | 2 | 2 | 1577.919 |
+| 2000 | article | 4130.072 | 145.993 | 0 | 3 | 3 | 537.406 |
+| 5000 | fixed | 2744.386 | 77.095 | 1 | 1 | 3 | 522.195 |
+| 5000 | article | 5379.965 | 147.938 | 1 | 1 | 2 | 1173.686 |
+
+All 222 requests in the page rows wrote successfully. Of these, 52 overlapped a writer window and 31 attempted a write during one. The six preceding phases added 108 verified writes. All 96 next-page withdrawals stopped the individual delivery without an attempt. This short run does not establish sustained throughput, a latency target or provider delivery.
+
+For a negative control, use a disposable copy and replace the first request in one stream with a lambda returning its expected HTTP status without writing. Repeat separately for each stream. All three controls failed the run on the missing write. The standard six phases and [quiet page](#measure-later-claims-in-one-submission-scan) also passed at 500 readers. The full Rails suite passed 675 tests and 14,685 assertions.
+
 ### Measure later claims in one submission scan
 
 The first durable claim still requires the full review. Once a persisted attempt exists, the worker compares the entire stored recipient list and all stored personalization fingerprints with the last pair it read in this scan. Only an exact match can reuse the two computed digests. The worker keeps one independent copy for the lifetime of the scan. It still rechecks current approval, sender, schedule, segment, personal fields and permission. An unchanged approved list cannot authorize a withdrawn address.
