@@ -287,6 +287,22 @@ The first command checks submission alone. The second checks [scheduling alone](
 
 WORK-20261222-04 used the Linux amd64 application from `f97d993148da` and its matching proxy. Two submission-only runs with the earlier test checkout `bc5f62f0809a` passed. Both commands above passed with the updated test files on the same image. Each run left one unconfirmed suggestion in the chosen workspace. The personal grant survived application revocation. No approval, job, attempt or delivery was created. Temporary containers, socket volumes and networks were removed. This checks the packaged application with the Python SDK and Chromium on loopback.
 
+### Submit and schedule through the packaged proxy
+
+Follow the [isolated proxy setup](#complete-one-sdk-callback-through-the-packaged-proxy). Use the test files together from this checkout. Keep both image IDs fixed and give each command fresh storage.
+
+```sh
+ruby test/upgrade/packaged_mcp.rb --team "$web" "$proxy"
+ruby test/upgrade/packaged_mcp.rb "$web" "$proxy"
+ruby test/upgrade/packaged_mcp.rb --schedule "$web" "$proxy"
+```
+
+The first command exercises the [two-client workflow](#submit-and-schedule-with-two-independent-sdk-clients). An author grants only submission. A second editor grants only scheduling to a different application. Check both registrations, browser choices and S256 exchanges against their workspace and user. A third member approves by keyboard in a separate browser session. The SDK cannot approve. A pending request cannot be scheduled, and a separate overdue request needs human review.
+
+After the scheduling client confirms, read the saved approval again. Require one transition and three distinct actors. Check the original UTC time and eligibility at that time. Revoking the scheduler's grant in the browser leaves the author's grant and the schedule intact. When the reviewer withdraws approval, the schedule loses eligibility and the decision history remains. Keep dispatch paused and require zero jobs, delivery attempts and deliveries. The other two commands repeat the [individual choices](#check-scheduling-through-the-packaged-proxy) without submitting or scheduling.
+
+WORK-20261225-01 · Cloud Linux amd64, Ruby 4.0.10, Python MCP SDK 1.29.0 and Chromium. All three commands passed on the application from `7695f2daf4ba88cdb24347ba291a99bfa194e60f` and its proxy. The initial team check stopped with a stale in-memory approval. The corrected check reads the committed row at each step. Six source checks also passed with `bundle exec bin/test-mcp-host` using `--python-team-browser`, `--python-segment-browser`, `--team-browser`, `--python-browser`, `--python-browser-schedule` and `--python-reconnect-browser` separately. All callbacks were local. A desktop client and live delivery remain unverified.
+
 ### Check native OAuth with the host tools
 
 The protected resource is the exact issuer plus `/mcp`. Its bearer challenge links to `/.well-known/oauth-protected-resource/mcp`. Follow the advertised authorization server to `/.well-known/oauth-authorization-server`. Both documents require the configured origin. Keep the origin unset on other installations. The test profile accepts an IPv4 loopback client with no client secret. No third-party desktop integration or managed redirect service has been qualified.

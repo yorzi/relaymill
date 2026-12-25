@@ -64,12 +64,15 @@ async def exercise(pipe):
     if reconnect:
         assert not certificates
         operation = "submit"
-    invoke = operation in ("invoke_submit", "invoke_schedule")
+    # Keep the two disposable hosts explicit. Packaged team checks require
+    # a verified local HTTPS issuer and a direct callback. Source checks
+    # use HTTP loopback. Single-permission checks never invoke either tool.
+    packaged_team = operation in ("team_submit", "team_schedule")
+    invoke = packaged_team or operation in ("invoke_submit", "invoke_schedule")
     if invoke:
-        # Only the disposable source host prepares a broadcast and a reviewer.
-        if certificates:
-            raise ValueError("Broadcast rehearsal requires the local test host")
-        operation = operation.removeprefix("invoke_")
+        if packaged_team != bool(certificates):
+            raise ValueError("Wrong broadcast rehearsal host")
+        operation = operation.split("_", 1)[1]
     assert operation in ("submit", "schedule")
     # Keep the listener in the SDK process. A browser completes the redirect
     # on a second ephemeral loopback port without a callback bridge.

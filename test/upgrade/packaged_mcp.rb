@@ -35,7 +35,7 @@ class PackagedMcp
   end
 
   def run(operation: :submit)
-    raise ArgumentError, "Choose one optional operation" unless %i[submit schedule].include?(operation)
+    raise ArgumentError, "Choose a supported rehearsal" unless %i[submit schedule team].include?(operation)
 
     @operation = operation
     @stage = "setup"
@@ -56,7 +56,7 @@ class PackagedMcp
       @stage = "TLS"
       verify_tls
       @stage = "SDK"
-      run_client
+      @operation == :team ? run_team : run_client
       @stage = "revocation"
       @commands.puts "finish"
       raise unless receive(@events) == "ok" && @application.join(30)&.value&.success?
@@ -66,6 +66,12 @@ class PackagedMcp
       cleanup
     end
     puts "PASS #{@platform} packaged discovery, registration, Chromium consent and direct SDK callback over loopback"
+    if @operation == :team
+      puts "PASS two separate SDK grants, keyboard approval and one saved schedule, overdue control held"
+      puts "PASS scheduler revoked access before the reviewer withdrew approval, original UTC time preserved"
+      puts "PASS dispatch paused, no jobs, attempts or deliveries"
+      return
+    end
     choice = @operation == :schedule ? "scheduling" : "submission"
     puts "PASS #{choice} only in Gallery, one suggestion, live role changes and revocation with a separate personal grant"
     puts "PASS dispatch paused, no approvals, jobs, attempts or deliveries"
@@ -110,10 +116,12 @@ class PackagedMcp
     end
 
     def boot_files
-      {
+      files = {
         "mcp_server.rb" => File.binread(File.join(__dir__, "mcp_server.rb")),
         "instance.keys" => Array.new(4) { SecureRandom.hex(32) }.join("\n") + "\n"
       }
+      files["mcp_team_server.rb"] = File.binread(File.join(__dir__, "mcp_team_server.rb")) if @operation == :team
+      files
     end
 
     def start_app
@@ -127,7 +135,12 @@ class PackagedMcp
       @commands, @events, @application = Open3.popen2("docker", "start", "-ai", @host, err: File::NULL)
       @commands.binmode
       @commands.write(payload)
-      @password = SecureRandom.hex(24)
+      if @operation == :team
+        @logins = %w[author scheduler reviewer].map { |name| [ "#{name}@example.test", SecureRandom.hex(24) ] }
+        @password = @logins.map(&:last)
+      else
+        @password = SecureRandom.hex(24)
+      end
       @commands.puts JSON.generate([ EMAIL, @password, @operation ])
       @members = JSON.parse(receive(@events, seconds: 180))
       raise unless @members.is_a?(Array) && @members.uniq.size == 2 && @members.size == 2 &&
@@ -170,11 +183,76 @@ class PackagedMcp
     def receive(pipe, seconds: 45)
       line = Timeout.timeout(seconds) { pipe.gets(16_384) }
       raise unless line&.end_with?("\n")
-      if pipe == @events && (match = /\Afailed (start|fixture|listener|consent|viewer|editor|exchange|revocation)\n\z/.match(line))
+      if pipe == @events && (match = /\Afailed ([a-z-]+)\n\z/.match(line))
+        phases = %w[start fixture listener consent viewer editor exchange revocation
+          team-preview team-submission team-pending team-approved team-review team-scheduled team-revoked team-finish]
+        raise unless phases.include?(match[1])
         @stage = "server #{match[1]}"
         raise
       end
       line.chomp
+    end
+
+    # Only the isolated team fixture accepts these commands. Each SDK
+    # process gets one grant. All review actions run in a separate browser.
+    def team_grant(operation, login)
+      @stage = "#{operation} consent"
+      McpLocalClient.with_sdk(@origin, nil, *@members, ca: @ca, operation: "team_#{operation}") do |client, url|
+        McpLocalClient.browser!(@origin, @members.first, *login, url:, pin: @pin, operation:)
+        yield client
+      end
+    end
+
+    def team_browser(action, target, *logins)
+      @stage = "keyboard #{action}"
+      input = JSON.generate([ @origin, target.merge(action:, pin: @pin), *logins ])
+      settings = ENV.to_h.slice("PATH", "HOME", "TMPDIR", "PLAYWRIGHT_BROWSERS_PATH")
+      output, _, status = Open3.capture3(settings, "node", File.expand_path("../support/mcp_team.mjs", __dir__),
+        stdin_data: input, unsetenv_others: true)
+      raise unless status.success? && output == "ok\n"
+    end
+
+    def checkpoint(command, expected = command)
+      @commands.puts command
+      raise unless receive(@events) == expected
+    end
+
+    def run_team
+      author, scheduler, reviewer = @logins
+      draft = JSON.parse(receive(@events))
+      raise unless draft.fetch("workspace_id") == @members.first && draft.fetch("segmented") == false
+      approval = nil
+      team_grant(:submit, author) do |client|
+        @stage = "submission preview"
+        client.puts JSON.generate(draft)
+        raise unless receive(client) == "preview"
+        checkpoint("preview")
+        @stage = "confirmed submission"
+        client.puts "confirm"
+        approval = Integer(receive(client), 10)
+        raise unless approval.positive?
+        checkpoint("submitted #{approval}", "submitted")
+      end
+      team_grant(:schedule, scheduler) do |client|
+        @stage = "pending approval"
+        client.puts JSON.generate(draft.merge("approval_id" => approval))
+        raise unless receive(client) == "pending"
+        checkpoint("pending")
+        team_browser("approve", { approval: }, author, reviewer)
+        @stage = "overdue control"
+        @commands.puts "approved"
+        client.puts receive(@events)
+        raise unless receive(client) == "review"
+        checkpoint("review")
+        @stage = "confirmed schedule"
+        client.puts "confirm"
+      end
+      @commands.puts "scheduled"
+      target = JSON.parse(receive(@events))
+      raise unless target.fetch("approval") == approval
+      team_browser("revoke", target, scheduler)
+      checkpoint("revoked")
+      team_browser("withdraw", target.except("grant"), reviewer)
     end
 
     def run_client
@@ -212,9 +290,9 @@ class PackagedMcp
 end
 
 if $PROGRAM_NAME == __FILE__
-  operation = ARGV.first == "--schedule" ? :schedule : :submit
-  ARGV.shift if operation == :schedule
-  abort "Usage: ruby test/upgrade/packaged_mcp.rb [--schedule] CORE_IMAGE_ID PROXY_IMAGE_ID" unless
+  operation = { "--schedule" => :schedule, "--team" => :team }.fetch(ARGV.first, :submit)
+  ARGV.shift unless operation == :submit
+  abort "Usage: ruby test/upgrade/packaged_mcp.rb [--schedule | --team] CORE_IMAGE_ID PROXY_IMAGE_ID" unless
     ARGV.size == 2 && ARGV.uniq.size == 2 && ARGV.all? { |id| id.match?(/\Asha256:[a-f0-9]{64}\z/) }
   PackagedMcp.new(*ARGV).run(operation:)
 end

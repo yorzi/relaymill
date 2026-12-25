@@ -1,13 +1,15 @@
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { chromium } from "playwright"
+import { launchOptions } from "./mcp_launch.mjs"
 
 // Keep synthetic logins in the parent pipe. No trace or screenshot.
 let browser
 async function exercise() {
   const [origin, target, actor, reviewer] = JSON.parse(readFileSync(0, "utf8"))
-  assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/)
-  browser = await chromium.launch({ timeout: 10000 })
+  const packaged = Object.hasOwn(target, "pin")
+  if (packaged) assert(["approve", "revoke", "withdraw"].includes(target.action))
+  browser = await chromium.launch(launchOptions(origin, packaged ? [target.pin] : []))
   let external = 0
   const login = async ([email, password], width) => {
     const page = await browser.newPage({ serviceWorkers: "block", viewport: { width, height: 840 } })
@@ -37,7 +39,11 @@ async function exercise() {
     await notice.waitFor()
     assert((await notice.innerText()).includes(warning))
     await page.getByText("You have no active tokens in this workspace.", { exact: true }).waitFor()
-    await notice.getByRole("link", { name: "Review saved broadcast schedules" }).press("Enter")
+    // Earlier kits used the original link label for this same destination.
+    const name = packaged ? /^(Review saved broadcast schedules|Review broadcasts waiting to start)$/ : "Review saved broadcast schedules"
+    const schedules = notice.getByRole("link", { name })
+    assert((await schedules.getAttribute("href")).endsWith("#scheduled-broadcasts"))
+    await schedules.press("Enter")
     const list = page.locator("#scheduled-broadcasts")
     const request = list.getByRole("link", { name: "Request #" + target.approval, exact: true })
     await request.waitFor()
@@ -95,7 +101,7 @@ async function exercise() {
   }
 
   const author = actor
-  const id = target
+  const id = packaged ? target.approval : target
   assert(Number.isSafeInteger(id))
   assert.notEqual(author[0], reviewer[0])
   const request = "Winter · Request #" + id

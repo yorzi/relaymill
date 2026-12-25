@@ -81,17 +81,23 @@ begin
   settings = JSON.parse(line)
   raise unless settings.is_a?(Array) && settings.length == 3
   email, password, operation = settings
-  raise unless email == "studio@example.test" && password.is_a?(String) && password.match?(/\A[a-f0-9]{48}\z/) &&
-    %w[submit schedule].include?(operation)
-  InstanceBootstrap.claim!(token: InstanceBootstrap.issue!, email_address: "operator@example.test",
-    password: SecureRandom.hex(24), workspace_name: "Studio")
-  user = User.create!(email_address: email, password:)
-  studio = Workspace.sole.memberships.create!(user:, role: "editor")
-  gallery = Workspace.create!(name: "Gallery").memberships.create!(user:, role: "editor")
-  raise if [ studio, gallery ].any? { |member| member.workspace_id == member.id }
+  raise unless email == "studio@example.test"
+  if operation == "team"
+    require_relative "mcp_team_server"
+    team = PackagedMcpTeam.new(password)
+  else
+    raise unless password.is_a?(String) && password.match?(/\A[a-f0-9]{48}\z/) &&
+      %w[submit schedule].include?(operation)
+    InstanceBootstrap.claim!(token: InstanceBootstrap.issue!, email_address: "operator@example.test",
+      password: SecureRandom.hex(24), workspace_name: "Studio")
+    user = User.create!(email_address: email, password:)
+    studio = Workspace.sole.memberships.create!(user:, role: "editor")
+    gallery = Workspace.create!(name: "Gallery").memberships.create!(user:, role: "editor")
+    raise if [ studio, gallery ].any? { |member| member.workspace_id == member.id }
 
-  personal = McpToken.issue!(studio, writable: true)
-  original = McpToken.active.sole
+    personal = McpToken.issue!(studio, writable: true)
+    original = McpToken.active.sole
+  end
 
   phase = "listener"
   requests = []
@@ -106,22 +112,26 @@ begin
     listener = server.add_unix_listener(socket, 0o177, 0o600)
     raise unless File.socket?(socket) && File.stat(socket).owned? && File.stat(socket).mode & 0o777 == 0o600
     started = server.run
-    control.puts JSON.generate([ gallery.workspace_id, studio.workspace_id ])
+    control.puts JSON.generate(team ? team.members : [ gallery.workspace_id, studio.workspace_id ])
 
     phase = "consent"
-    raise unless STDIN.gets(16) == "viewer\n"
-    grant = check_role(gallery, "editor", operation)
-    %w[viewer editor].zip(%w[editor finish]).each do |role, command|
-      phase = role
-      gallery.update!(role:)
-      raise unless check_role(gallery, role, operation) == grant
-      offset = requests.length
-      control.puts role
-      raise unless STDIN.gets(16) == "#{command}\n"
-      recent = requests.drop(offset)
-      raise unless recent.count([ "POST", "/mcp", 200 ]) >= 2
-      [ studio, gallery ].each do |member|
-        raise unless recent.include?([ "GET", "/workspaces/#{member.workspace_id}/mcp_tokens", 200 ])
+    if team
+      team.run!(control, requests) { |step| phase = step }
+    else
+      raise unless STDIN.gets(16) == "viewer\n"
+      grant = check_role(gallery, "editor", operation)
+      %w[viewer editor].zip(%w[editor finish]).each do |role, command|
+        phase = role
+        gallery.update!(role:)
+        raise unless check_role(gallery, role, operation) == grant
+        offset = requests.length
+        control.puts role
+        raise unless STDIN.gets(16) == "#{command}\n"
+        recent = requests.drop(offset)
+        raise unless recent.count([ "POST", "/mcp", 200 ]) >= 2
+        [ studio, gallery ].each do |member|
+          raise unless recent.include?([ "GET", "/workspaces/#{member.workspace_id}/mcp_tokens", 200 ])
+        end
       end
     end
   ensure
@@ -129,17 +139,19 @@ begin
     File.unlink(socket) if listener && File.socket?(socket)
   end
 
-  phase = "exchange"
-  check_protocol(requests)
-  check_exchange(origin, gallery, grant, operation)
-  phase = "revocation"
-  grant.revoke!
-  raise unless grant.reload.revoked_at && grant.oauth_access_token.revoked? && McpToken.count == 2 &&
-    McpToken.active.sole == original && McpToken.authenticate(personal) == original && original.membership == studio
-  raise unless original.reload.read_allowed? && original.write_allowed? &&
-    !original.broadcast_allowed?(:submit) && !original.broadcast_allowed?(:schedule)
-  raise unless Broadcasts.dispatch_paused? && Broadcast.none? && BroadcastApproval.none? &&
-    Delivery.none? && DeliveryAttempt.none? && SolidQueue::Job.none?
+  unless team
+    phase = "exchange"
+    check_protocol(requests)
+    check_exchange(origin, gallery, grant, operation)
+    phase = "revocation"
+    grant.revoke!
+    raise unless grant.reload.revoked_at && grant.oauth_access_token.revoked? && McpToken.count == 2 &&
+      McpToken.active.sole == original && McpToken.authenticate(personal) == original && original.membership == studio
+    raise unless original.reload.read_allowed? && original.write_allowed? &&
+      !original.broadcast_allowed?(:submit) && !original.broadcast_allowed?(:schedule)
+    raise unless Broadcasts.dispatch_paused? && Broadcast.none? && BroadcastApproval.none? &&
+      Delivery.none? && DeliveryAttempt.none? && SolidQueue::Job.none?
+  end
   control.puts "ok"
 rescue StandardError
   control.puts "failed #{phase}"

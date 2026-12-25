@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261225-01 — Exercise separate SDK grants and a human decision in the packaged application
+
+[Run the team check and both individual choices](ASSISTED_DRAFTS.md#submit-and-schedule-through-the-packaged-proxy). Two applications, three browser users and a separate overdue request verified a single saved schedule and its withdrawal. Six source browser checks passed. This adds test tools only.
+
 ### WORK-20261224-27 — Default joint Core and Pro work to RelayMill Cloud
 
 The [joint development instructions](../../AGENTS.md#joint-core-and-pro-development) cover revision checks, dependency reuse and isolated host tests. Both repositories use the same instructions. Checked the links and Bash syntax against the published workflow. This change affects documentation only.
