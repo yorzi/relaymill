@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261225-05 — Read only the approved fields for unchanged personalized inputs
+
+[Compare the first claim and the approval locks](SES_QUALIFICATION.md#recheck-personalized-inputs-before-the-first-attempt). Each batch still checks every contact and identity pair. A difference triggers the full eligibility check for that batch. All 14 focused checks and 658 suite tests passed, including a change beside a withdrawal and a second batch with a changed locale. Each build completed 18 isolated runs. No sender ran in the comparison.
+
 ### WORK-20261225-04 — Reuse unchanged audience digests within a submission scan
 
 [Compare claims 3 through 50](SES_QUALIFICATION.md#measure-later-claims-in-one-submission-scan). The worker keeps one pair of digests and checks the latest stored values in full. Permission still comes from a fresh read. In nine synthetic cases 432 later claims took about 30% less time in total. The first claims were slower. All 23 focused tests and both browser flows passed.

@@ -326,6 +326,42 @@ class BroadcastApprovalTest < ActiveSupport::TestCase
     assert_equal 2, replacement.snapshot.size
   end
 
+  test "a full check of unchanged inputs reads only the referenced columns and no address" do
+    second = add_reader("birch")
+    snapshot = Broadcasts::Audience.new(@draft).snapshot
+    [ %w[email], %w[name], %w[locale], %w[locale email name] ].each do |fields|
+      @draft.update!(subject: fields.map { |field| "{{ contact.#{field} }}" }.join(" "))
+      rendered = []
+      inputs = Broadcasts::Intent.input_digests(@draft, snapshot) { |message| rendered << message }
+      assert_equal [ @first, second ].map { |reader| Broadcasts::EmailMessage.render(@draft, reader) }, rendered
+
+      projections = []
+      capture = ->(event) do
+        sql = event.payload[:sql]
+        projections << sql.split(" FROM ").first if event.payload[:name] != "SCHEMA" && sql.start_with?("SELECT")
+      end
+      ActiveSupport::Notifications.subscribed(capture, "sql.active_record") do
+        assert_equal inputs, Broadcasts::Intent.input_digests(@draft, snapshot, previous: inputs)
+      end
+      assert_equal 1, projections.size
+      columns = projections.sole.scan(/"([a-z_]+)"\."([a-z_]+)"/).map(&:last)
+      assert_equal (%w[contact_id id] + fields.map { |key| key == "email" ? "address_digest" : key }).sort, columns.sort
+    end
+  end
+
+  test "a blocked reader cannot mask a second changed input in the same batch" do
+    second = add_reader("birch")
+    @draft.update!(body_markdown: "{{ contact.email }} {{ contact.name }}")
+    approval = submit
+    @first.update!(subscribed: false)
+    @first.contact.update!(name: nil)
+    assert_predicate approval, :matches_draft?
+    second.contact.update!(name: "Birch Tree")
+    refute_predicate approval, :matches_draft?
+    assert_equal :conflict, approval.decide!(@reviewer, "approved")
+    assert_empty @draft.deliveries
+  end
+
   test "input checks cover the next slice and preserve the exact contact and identity pair" do
     @draft.update!(subject: "Hi {{ contact.name }}", body_markdown: "{{ contact.locale }} {{ contact.email }}")
     readers = [ @first ] + Array.new(500) { |index| add_reader("sample#{index}") }
@@ -340,6 +376,11 @@ class BroadcastApprovalTest < ActiveSupport::TestCase
     mismatched = [ [ @first.contact_id.to_s, last.id.to_s, "1" ] ]
     assert_raises(Broadcasts::ContactText::Invalid) { Broadcasts::Intent.input_digests(@draft, mismatched) }
 
+    assert_equal inputs, Broadcasts::Intent.input_digests(@draft, snapshot, previous: inputs)
+    last.contact.update!(locale: "zh-CN")
+    changed = Broadcasts::Intent.input_digests(@draft, snapshot, previous: inputs)
+    assert_equal inputs.keys, changed.keys
+    assert_equal [ last.contact_id.to_s ], inputs.keys.select { |id| inputs[id] != changed[id] }
     last.contact.update!(name: nil)
     assert_raises(Broadcasts::ContactText::Invalid) { Broadcasts::Intent.input_digests(@draft, snapshot, previous: inputs) }
     last.update!(subscribed: false)

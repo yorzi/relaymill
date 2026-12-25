@@ -287,6 +287,32 @@ Both runs wrote all 162 expected changes. Each observed 76 requests trying to wr
 
 There is no demonstrated end-to-end speedup. The longest competing unsubscribe, receipt and login requests during the two claim phases took 353, 352 and 347 ms before and 523, 501 and 494 ms after, respectively. The longest primary write window across all phases was 1,178 ms before and 1,042 ms after. The 5,000-reader letter still took about 26 seconds to submit for review. Repeat under sustained load before setting latency expectations.
 
+### Recheck personalized inputs before the first attempt
+
+Run `bin/rails test test/broadcast_approval_test.rb test/marketing_delivery_test.rb --seed 61250`. For a draft that uses a name, locale or email, render every personalized message before submission. An unchanged review should select just the contact and identity IDs, the referenced contact fields and, for email, the address digest. Keep workspace and channel filters on every batch. Check both sides of the 500-row boundary.
+
+The check recomputes every input digest. If one is missing, blank or different, recheck the whole affected batch with the existing permission rules. When one reader withdraws and loses their name and another eligible reader changes their name, the old approval must still fail. A withdrawal alone must keep the submitted fingerprint and block that reader. Sender, audience and permission checks still run. Each claim makes its own eligibility decision.
+
+Compare `fedcbccb786462db53658065253e92661ce6344a` and this change. Use the [six concurrent phases](#measure-broadcast-write-contention) without `--page` and fresh databases for each case. Run each pair twice in opposite orders. Each row shows means in milliseconds. The first claim includes the final permission read. The two lock columns per operation measure the longest primary write transaction within each run.
+
+| Readers | Message | Claim before | Claim after | Claim lock before | Claim lock after | Approval lock before | Approval lock after |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 500 | fixed | 42.911 | 33.104 | 16.288 | 16.316 | 27.139 | 9.486 |
+| 500 | personalized | 76.581 | 67.139 | 54.459 | 46.522 | 52.081 | 37.028 |
+| 500 | letter | 80.478 | 64.546 | 63.120 | 46.691 | 82.070 | 33.709 |
+| 2000 | fixed | 53.108 | 73.962 | 32.294 | 55.060 | 12.927 | 16.809 |
+| 2000 | personalized | 252.359 | 122.296 | 223.732 | 72.325 | 223.440 | 72.909 |
+| 2000 | letter | 184.425 | 162.472 | 160.831 | 81.243 | 200.471 | 67.978 |
+| 5000 | fixed | 70.319 | 64.203 | 38.434 | 38.552 | 31.629 | 35.056 |
+| 5000 | personalized | 599.344 | 358.629 | 558.125 | 195.455 | 414.925 | 178.617 |
+| 5000 | letter | 555.021 | 316.070 | 493.353 | 253.268 | 478.594 | 190.137 |
+
+Across the 12 personalized and letter samples per build, total first-claim time was 3496.416 ms before and 2182.304 ms after. The longest single write window in those first claims was 652.446 ms before and 288.621 ms after. The longest competing unsubscribe, receipt and login requests in the first claims across all shapes took 517.223, 495.821, 481.477 ms before and 352.695, 356.924, 352.381 ms after, respectively.
+
+First claims in those 12 samples took about 38% less time in total. Second claims in the same samples took 513.725 ms before and 574.418 ms after. They do not use the new input read. The 2,000-reader fixed message also had a slower mean first claim.
+
+Each build recorded 36 local attempts and 324 successful competing writes across all phases. Of those requests, 157 before and 123 after tried to write while the primary writer held its lock. The 5,000-reader letter took 27.6–36.2 seconds before and 30.4–33.3 seconds after to submit for review. Rendering is still synchronous. Two samples per case do not establish sustainable throughput or an upper bound on request latency. No provider ran.
+
 ### Measure later claims in one submission scan
 
 The first durable claim still requires the full review. Once a persisted attempt exists, the worker compares the entire stored recipient list and all stored personalization fingerprints with the last pair it read in this scan. Only an exact match can reuse the two computed digests. The worker keeps one independent copy for the lifetime of the scan. It still rechecks current approval, sender, schedule, segment, personal fields and permission. An unchanged approved list cannot authorize a withdrawn address.

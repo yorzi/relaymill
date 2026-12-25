@@ -29,10 +29,19 @@ module Broadcasts
       contact_fields = fields - [ "email" ]
       include_email = fields.include?("email")
       scope = ChannelIdentity.where(workspace_id: broadcast.workspace_id, channel_type: broadcast.channel_type)
-      scope = scope.preload(:contact) if contact_fields.any?
       inputs = {}
       snapshot.each_slice(500) do |rows|
-        identities = scope.where(id: rows.map(&:second)).index_by { |identity| [ identity.contact_id.to_s, identity.id.to_s ] }
+        batch = scope.where(id: rows.map(&:second))
+        if previous && !block_given?
+          matching = matching_inputs(batch, rows, contact_fields, include_email, previous)
+          if matching
+            inputs.merge!(matching)
+            next
+          end
+        end
+
+        batch = batch.preload(:contact) if contact_fields.any?
+        identities = batch.index_by { |identity| [ identity.contact_id.to_s, identity.id.to_s ] }
         rows.each do |contact_id, identity_id, version|
           identity = identities[[ contact_id, identity_id ]]
           original = previous&.[](contact_id)
@@ -44,6 +53,30 @@ module Broadcasts
       end
       inputs
     end
+
+    # Recompute every approved input from the current rows. Only an exact
+    # match can skip model loading. A changed, blank or missing input needs
+    # the full check above to distinguish edits from lost permission.
+    def self.matching_inputs(batch, rows, contact_fields, include_email, previous)
+      batch = batch.joins(:contact) if contact_fields.any?
+      columns = contact_fields.map { |field| Contact.arel_table[field] }
+      columns << :address_digest if include_email
+      keys = include_email ? contact_fields + [ "email_digest" ] : contact_fields
+      values_by_reader = batch.pluck(:contact_id, :id, *columns).to_h do |contact_id, id, *values|
+        [ [ contact_id.to_s, id.to_s ], values ]
+      end
+
+      rows.to_h do |contact_id, identity_id, _|
+        values = values_by_reader[[ contact_id, identity_id ]]
+        return if !values || values.any?(&:blank?)
+
+        current = digest(keys.zip(values).to_h)
+        return unless previous[contact_id] == current
+
+        [ contact_id, current ]
+      end
+    end
+    private_class_method :matching_inputs
 
     def self.input_matches?(identity, fields, expected)
       fingerprint(identity, fields - [ "email" ], fields.include?("email"), nil) == expected
