@@ -329,6 +329,21 @@ bundle exec bin/test-mcp-host --python
 
 For the [focused Rails tests](#check-simultaneous-submission-and-scheduling-requests), use a fresh test database and let the tests set the dispatch state. An inherited pause initially hid the two external-material forms expected by the draft tests. With the same seed (42734) and the normal test environment, all 51 tests and 1,228 assertions passed. The log check covered 147 synthetic values across seven categories. Leave deployed instances and the SDK harness paused during rehearsals.
 
+### Reconnect the TypeScript SDK with the original grant
+
+Use a disposable Core checkout with the locked Ruby bundle, prepared test assets, Node 22.12 or later and a Unix socket pair. Install this optional test client in its own directory. Keep the application dependencies unchanged.
+
+```sh
+npm ci --prefix tools/verify-mcp --ignore-scripts --no-audit --no-fund
+bundle exec bin/test-mcp-host --node
+```
+
+1. Start with an empty test store. The command pauses dispatch and starts the Rails host on IPv4 loopback. The official TypeScript SDK discovers the protected resource and authorization server, registers a public client and starts S256 authorization. The in-process form chooses the second workspace and leaves both broadcast operations off. The harness checks the issuer and relays the callback through a private socket. The client checks state and performs the exchange.
+2. Open two SDK connections in sequence with the same grant. Each lists only `workspace_summary` and `suggest_email_draft`, sees empty counts in the selected workspace and gets a refusal for both calls in the other workspace. Repeat the original draft request after reconnecting. Both responses must identify the same suggestion. Expect one registration, one exchange, one suggestion for this grant and a separate suggestion for the personal credential.
+3. Verify zero jobs, approvals, deliveries and attempts. After stopping the host, check that an older isolated snapshot holds the native grant and its suggestion until the later revocation is applied. Use the [Chromium check](#follow-an-sdk-redirect-through-chromium) for an actual loopback redirect.
+
+WORK-20261226-01 · Linux amd64, Node 24.22.3, TypeScript SDK 1.32.3, protocol `2025-11-25`. Two new stores passed after fixing the client shutdown to close the private socket after the last write. Each log check covered four synthetic values in three categories. The Ruby and Python clients, twelve grant combinations and explicit scheduling also passed. The six `test/mcp*_test.rb` files and `test/log_privacy_test.rb` passed 100 tests and 3,074 assertions with seed 71326. This covers the source host. Packaged and desktop TypeScript clients remain open.
+
 ### Follow an SDK redirect through Chromium
 
 Use the [Python client environment](#check-a-second-sdk-with-native-oauth) with the locked Playwright dependency, Chromium and prepared assets. Run `bundle exec bin/test-mcp-host --python-browser` from Core. Use an isolated test checkout. The host and the Python client each choose a separate temporary IPv4 loopback port. The client owns the callback listener. Chromium receives the test inputs through a private pipe and starts signed out. Do not enable browser traces, screenshots or request logging.

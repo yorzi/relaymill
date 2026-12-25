@@ -8,13 +8,14 @@ require "securerandom"
 browser_choices = { "--python-browser" => :submit, "--python-browser-schedule" => :schedule,
   "--python-reconnect-browser" => :submit }
 reconnect = ARGV.first == "--python-reconnect-browser"
-modes = %w[--grants --schedules --concurrent --team-browser --python --python-team-browser --python-segment-browser] + browser_choices.keys
+modes = %w[--grants --schedules --concurrent --team-browser --node --python --python-team-browser --python-segment-browser] + browser_choices.keys
 abort "Usage: bin/test-mcp-host [#{modes.join(' | ')}]" unless ARGV.empty? || (ARGV.one? && modes.include?(ARGV.first))
 grants = ARGV.first == "--grants"
 schedules = ARGV.first == "--schedules"
 python_browser = browser_choices[ARGV.first]
 segmented = ARGV.first == "--python-segment-browser"
 python_team = segmented || ARGV.first == "--python-team-browser"
+node = ARGV.first == "--node"
 python = python_browser || ARGV.first == "--python"
 team_browser = ARGV.first == "--team-browser"
 concurrent = %w[--concurrent --team-browser].include?(ARGV.shift)
@@ -171,6 +172,21 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
       TestLogAudit.verify!
       puts "PASS 5 personal and 7 native grants, 12 role changes and revocations, no approvals, jobs or sends"
       next
+    elsif node
+      require_relative "../test/support/mcp_local_client"
+      McpLocalClient.with_sdk(origin, callback, second.workspace_id, first.workspace_id, sdk: :node) do |pipe, url|
+        pipe.puts JSON.generate(consent.call(url))
+      end
+      phase = "Node SDK reconnection"
+      raise unless observed.count { |_, path, _| path == "/oauth/register" } == 1 &&
+        observed.count { |_, path, _| path == "/oauth/token" } == 1
+      grant = McpToken.active.where(membership: second).sole
+      [ Doorkeeper::AccessGrant.sole, grant.oauth_access_token, grant ].each do |record|
+        raise unless record.membership_id == second.id && record.workspace_id == second.workspace_id
+        raise if record.broadcast_submission? || record.broadcast_scheduling?
+      end
+      raise unless DraftProposal.where(membership: second, mcp_token: grant).count == 1 && SolidQueue::Job.none?
+      puts "PASS Node SDK, one registration and exchange, two connections, same suggestion and no broadcast tools"
     elsif python
       phase = "Python SDK"
       require_relative "../test/support/mcp_python_fixture"

@@ -5,12 +5,21 @@ require "open3"
 require "socket"
 require "timeout"
 
-# The host and packaged checks use the same client and the same private
-# pipes. No callback, session or synthetic password goes in process arguments.
+# The host and packaged checks use private pipes. Keep callbacks, sessions
+# and synthetic passwords out of process arguments.
 module McpLocalClient
-  def self.with_sdk(origin, callback, selected, other, ca: nil, operation: (callback ? nil : :submit))
+  def self.with_sdk(origin, callback, selected, other, ca: nil, sdk: :python, operation: (callback ? nil : :submit))
+    command = case sdk
+    when :python
+      [ "python3", "-I", "-B", File.join(__dir__, "mcp_client.py") ]
+    when :node
+      raise unless callback && !operation && !ca
+      [ "node", File.expand_path("../../tools/verify-mcp/client.mjs", __dir__) ]
+    else
+      raise ArgumentError
+    end
     parent, child = UNIXSocket.pair
-    pid = Process.spawn({ "PATH" => ENV.fetch("PATH") }, "python3", "-I", "-B", File.join(__dir__, "mcp_client.py"),
+    pid = Process.spawn({ "PATH" => ENV.fetch("PATH") }, *command,
       3 => child, unsetenv_others: true, in: File::NULL, out: File::NULL, err: File::NULL)
     child.close
     process = Process.detach(pid)

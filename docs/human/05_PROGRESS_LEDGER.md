@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261226-01 — Reconnect a native TypeScript client without repeating consent or drafts
+
+[Check the second connection](ASSISTED_DRAFTS.md#reconnect-the-typescript-sdk-with-the-original-grant) using the optional SDK and a disposable host. Both runs retained one grant and one suggestion across two connections. Submission and scheduling stayed off. The other workspace refused both tools. Ruby, Python, grant and scheduling checks passed. The client runs outside the application bundle.
+
 ### WORK-20261225-09 — Show changed personalization on the submitted audience
 
 [Review saved changes by page](../../RE_ENTRY.md#compare-personalized-values-across-requests). A reader’s name can change without changing the template, audience, first sample or address versions. The bilingual comparison now counts matching contacts with changed values and links to the affected pages. It distinguishes different template fields from missing evidence. The approval and dispatch rules are unchanged.
