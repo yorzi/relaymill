@@ -100,7 +100,8 @@ class BroadcastApproval < ApplicationRecord
       raise InvalidSubmission, I18n.t("broadcast_error.#{error}") if error
     end
     inputs = Broadcasts::Intent.input_digests(broadcast, snapshot, &(validate if render))
-    intent = Broadcasts::Intent.fields(broadcast, snapshot, inputs)
+    audience = Broadcasts::Intent::AudienceDigests.build(snapshot, inputs)
+    intent = Broadcasts::Intent.fields(broadcast, audience)
     digest = Broadcasts::Intent.digest(intent)
     sender = broadcast.channel_account.sender_snapshot
     new(broadcast: broadcast, submitted_by: user, intent: intent, snapshot: snapshot, recipient_input_digests: inputs,
@@ -156,19 +157,26 @@ class BroadcastApproval < ApplicationRecord
       reload
       return unless status == "approved" && !requires_new_decision?
       started = attempted?
-      unless intent_current?(started, audience_cache)
+      audience = matching_audience(started, audience_cache)
+      unless audience
         update!(status: "superseded")
         return
       end
 
-      rows = only_contact_id ? snapshot.select { |row| row.first.to_i == only_contact_id } : snapshot
-      Broadcasts::FrozenRecipients.new(broadcast).check(rows, remaining_inputs: (recipient_input_digests if started))
+      rows = audience.snapshot
+      rows = rows.select { |row| row.first.to_i == only_contact_id } if only_contact_id
+      Broadcasts::FrozenRecipients.new(broadcast).check(rows, remaining_inputs: (audience.inputs if started))
     end
   end
 
   # Read-only freshness check. Extensions need no recipient preview or decision.
   def matches_draft?(audience_cache: nil)
-    intent_current?(attempted?, audience_cache)
+    !matching_input_digests(audience_cache: audience_cache).nil?
+  end
+
+  # A fixed message has an empty map. A stale approval has no usable map.
+  def matching_input_digests(audience_cache: nil)
+    matching_audience(attempted?, audience_cache)&.inputs
   end
 
   private
@@ -180,18 +188,22 @@ class BroadcastApproval < ApplicationRecord
       .exists?(workspace_id: broadcast.workspace_id, broadcast_approval_id: id, marketing: true)
   end
 
-  def intent_current?(started, audience_cache)
-    # The first durable claim always needs a fresh full review.
-    audience_cache = nil unless started
-    return false unless broadcast.channel_account&.sender_snapshot == sender &&
-      Broadcasts::Intent.fields(broadcast, snapshot, recipient_input_digests, audience_cache: audience_cache) == intent &&
-      Broadcasts::Intent.digest(intent) == intent_digest
-    return true if started
+  def matching_audience(started, audience_cache)
+    return unless broadcast.channel_account&.sender_snapshot == sender
 
-    Broadcasts::Intent.input_digests(broadcast, snapshot, previous: recipient_input_digests) == recipient_input_digests &&
-      audience_still_current?
+    # The first durable claim always needs a fresh full review.
+    audience = if started && audience_cache
+      audience_cache.fetch(self)
+    else
+      Broadcasts::Intent::AudienceDigests.build(snapshot, recipient_input_digests)
+    end
+    return unless Broadcasts::Intent.fields(broadcast, audience) == intent && Broadcasts::Intent.digest(intent) == intent_digest
+    return audience if started
+
+    return unless Broadcasts::Intent.input_digests(broadcast, snapshot, previous: recipient_input_digests) == recipient_input_digests
+    audience if audience_still_current?
   rescue Broadcasts::ContactText::Invalid, InvalidSubmission
-    false
+    nil
   end
 
   def audience_still_current?

@@ -416,6 +416,52 @@ First claims in those 12 samples took about 38% less time in total. Second claim
 
 Each build recorded 36 local attempts and 324 successful competing writes across all phases. Of those requests, 157 before and 123 after tried to write while the primary writer held its lock. The 5,000-reader letter took 27.6–36.2 seconds before and 30.4–33.3 seconds after to submit for review. Rendering is still synchronous. Two samples per case do not establish sustainable throughput or an upper bound on request latency. No provider ran.
 
+### Reuse unchanged audience columns during a scan
+
+The first durable claim still requires a full review. For later claims and the last permission check, one scan keeps one immutable copy of the audience, its input fingerprints and their digests. Each lookup compares the approval ID and both fresh SQLite columns in full. Rebuild when either differs. A caller that has already read or edited a decoded column must use the current model values directly.
+
+A cache hit supplies only the approved data. Recheck the approval, sender, content, schedule, reviewer rule, membership, address version, personal fields and permission. A withdrawal after the attempt commits still stops handoff. The attempt remains unknown and automatic scans leave it alone.
+
+Run with built assets, intercepted requests and isolated test databases. To reproduce the old decode count, also run the first command on Core `efc0a9a` with just the revised test file.
+
+```sh
+bundle exec bin/rails test test/marketing_delivery_test.rb -n '/one_scan_decodes|a_loaded_audience|a_different_stored_audience/' --seed 49533
+bundle exec bin/rails test test/marketing_delivery_test.rb test/marketing_scan_test.rb test/broadcast_approval_test.rb test/broadcast_approval_access_test.rb --seed 49533
+bundle exec bin/rails test --seed 49533
+```
+
+WORK-20261226-12 · Cloud Linux amd64, Ruby 4.0.10. With three readers, each stored column was decoded six times on the earlier application and twice with this change, at the first claim and first handoff. Changing an equal-sized stored list after the second attempt committed blocked that handoff and the next claim. In-memory edits to either column failed the freshness check and left the clean entry usable. The four focused files passed 198 tests and 3,302 assertions. The full suite passed 678 tests and 14,709 assertions, with no skips.
+
+For a separate allocation sample, measure the change in `GC.stat(:total_allocated_objects)` around the [quiet page](#measure-later-claims-in-one-submission-scan), including its post-run counts. Use `5000 article --page`. In the same disposable process count JSON deserializations above 5,000 bytes by result type. The 48 later claims and handoffs went from 96 large arrays and 96 large maps to zero of each. The process allocated 3,218,956 objects before and 820,183 after in those instrumented samples. Peak memory was outside this measurement.
+
+Repeat the [ten-page check](#check-ten-pages-with-next-page-withdrawals) on `efc0a9a` and this change. Use the same script for both. CPU is the scan thread’s CPU time. Writer is the sum of its primary writer windows. Both cover 354 timed claims and handoff checks per row. Exclude the first two claims and the separate suppression checks.
+
+The initial runs shared the host with other test suites. All six revised cases passed with 1,758 successful page writes and 864 withdrawals without attempts. Five cases used more thread CPU and all six spent longer in writer windows.
+
+| Readers | Body | CPU before ms | CPU after ms | Writer before ms | Writer after ms |
+|---:|---|---:|---:|---:|---:|
+| 500 | fixed | 9699 | 14363 | 5982 | 8512 |
+| 500 | article | 18231 | 21758 | 13238 | 16131 |
+| 2000 | fixed | 10368 | 12285 | 6524 | 8000 |
+| 2000 | article | 18154 | 19795 | 13227 | 14857 |
+| 5000 | fixed | 11339 | 13119 | 6843 | 7965 |
+| 5000 | article | 27122 | 24784 | 17982 | 19037 |
+
+Repeat without overlapping the other test suites. Run one pair at a time with the revised application first, then reverse the order for both 5,000-reader cases. Use fresh databases for every run.
+
+| Readers | Body | CPU before ms | CPU after ms | Writer before ms | Writer after ms |
+|---:|---|---:|---:|---:|---:|
+| 500 | fixed | 8437 | 9921 | 5302 | 6048 |
+| 500 | article | 18451 | 16534 | 12956 | 12156 |
+| 2000 | fixed | 13429 | 12072 | 8079 | 7613 |
+| 2000 | article | 20789 | 21464 | 14278 | 15596 |
+| 5000 | fixed | 13330 | 10375 | 7676 | 6377 |
+| 5000 | article | 23739 | 19443 | 15808 | 13680 |
+| 5000 | fixed (reversed) | 13254 | 11338 | 8079 | 7072 |
+| 5000 | article (reversed) | 20120 | 16104 | 13708 | 11511 |
+
+All 4,688 page requests in the eight pairs wrote successfully. Of those, 694 overlapped a write window and 465 attempted a write during one. All 2,304 withdrawals stopped the corresponding claim without an attempt. The 5,000-reader samples in both orders used 14.5% to 22.2% less thread CPU and 12.5% to 16.9% less cumulative writer time. The 500-reader fixed case and the 2,000-reader article were slower. The longest request in the reversed 5,000-reader article pair rose from 1,050 to 1,573 ms. These samples support the reduction in repeated decoding. They give no latency guarantee.
+
 ### Check ten pages with next-page withdrawals
 
 Use disposable test databases and built test assets. Run each combination in a new process. The script blocks external requests and stops at the final local permission check.

@@ -51,7 +51,8 @@ module Broadcasts
       return false unless approval&.status == "approved" && approval.schedule_state == "sending" && !approval.requires_new_decision?
       broadcast = approval.broadcast
       return false unless broadcast.id == @delivery.broadcast_id && broadcast.scheduled_at && broadcast.scheduled_at <= Time.current
-      return false unless approval.matches_draft?(audience_cache: @audience_cache)
+      inputs = approval.matching_input_digests(audience_cache: @audience_cache)
+      return false unless inputs
 
       # Resolve this exact address version and its grant in one query. Never
       # substitute another address or enumerate the rest of the audience.
@@ -65,7 +66,6 @@ module Broadcasts
         members = Segments::PredicateCompiler.new(segment.predicate).matches(broadcast.workspace)
         return false unless members.exists?(id: identity.contact_id)
       end
-      inputs = approval.recipient_input_digests
       inputs.empty? || Intent.input_matches?(identity, EmailMessage::Template.new(broadcast).fields, inputs[identity.contact_id.to_s])
     end
 

@@ -104,31 +104,46 @@ module Broadcasts
     end
     private_class_method :fingerprint
 
-    # One entry per submission scan. Only the two immutable parts of the
-    # approval can repeat. Compare both freshly loaded values in full,
-    # including order and types. Never reuse a permission or a decision.
+    # A scan can reuse the decoded audience only when both freshly loaded
+    # SQLite columns match byte for byte. Keep a single immutable copy.
+    # Status, sender, message, membership and permission stay live.
     class AudienceDigests
-      def fetch(snapshot, inputs)
-        key = [ snapshot, inputs ]
-        return @digests if key.eql?(@key)
+      Entry = Data.define(:snapshot, :inputs, :snapshot_digest, :inputs_digest)
 
-        digests = key.map { |part| Intent.digest(part).freeze }.freeze
-        @key = key.deep_dup
-        @digests = digests
+      def self.build(snapshot, inputs)
+        Entry.new(snapshot, inputs, Intent.digest(snapshot), Intent.digest(inputs))
+      end
+
+      def fetch(approval)
+        rows = approval.snapshot_before_type_cast
+        inputs = approval.recipient_input_digests_before_type_cast
+        # An already read value may have been edited in place. Its original
+        # database bytes no longer describe the value the caller is checking.
+        unless rows.is_a?(String) && inputs.is_a?(String) && approval.persisted? &&
+            !approval.accessed_fields.intersect?(%w[snapshot recipient_input_digests])
+          return self.class.build(approval.snapshot, approval.recipient_input_digests)
+        end
+
+        key = [ approval.id, rows, inputs ]
+        return @entry if key.eql?(@key)
+
+        entry = self.class.build(approval.snapshot, approval.recipient_input_digests)
+        # Deep-freeze the private copy without freezing the model's attributes.
+        @key, @entry = Ractor.make_shareable([ key, entry ], copy: true)
+        @entry
       end
     end
 
-    def self.fields(broadcast, snapshot, input_digests, audience_cache: nil)
-      recipients, rendered = audience_cache.fetch(snapshot, input_digests) if audience_cache
+    def self.fields(broadcast, audience)
       fields = {
         "workspace_id" => broadcast.workspace_id.to_s, "broadcast_id" => broadcast.id.to_s,
         "channel_account_id" => broadcast.channel_account_id&.to_s, "channel_type" => broadcast.channel_type,
         "topic" => broadcast.topic, "subject" => broadcast.subject, "body_markdown" => broadcast.body_markdown,
         "template_id" => ("studio_letter" if broadcast.email_format == "studio_letter"),
         "template_revision_digest" => (StudioLetter::REVISION if broadcast.email_format == "studio_letter"),
-        "rendered_inputs_digest" => rendered || digest(input_digests),
+        "rendered_inputs_digest" => audience.inputs_digest,
         "segment_id" => broadcast.segment_id&.to_s, "segment_predicate_json" => broadcast.segment&.predicate,
-        "recipient_snapshot_digest" => recipients || digest(snapshot), "target_kind" => "contact",
+        "recipient_snapshot_digest" => audience.snapshot_digest, "target_kind" => "contact",
         "channel_destination_snapshot_digest" => nil, "scheduled_at_iso8601" => broadcast.scheduled_at&.utc&.iso8601(6)
       }
       profile = MarketingProfile.for(broadcast.channel_account)

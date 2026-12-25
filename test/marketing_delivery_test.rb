@@ -66,6 +66,60 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     @user.destroy!
   end
 
+  test "one scan decodes the two stored audience columns just for first claim and first handoff" do
+    prepare_segment_claims
+    @approval.reload
+    columns = { @approval.snapshot_before_type_cast => :rows, @approval.recipient_input_digests_before_type_cast => :inputs }
+    counts = Hash.new(0)
+    trace = TracePoint.new(:call) do |frame|
+      next unless frame.method_id == :deserialize && frame.self.is_a?(ActiveRecord::Type::Json)
+
+      name = columns[frame.binding.local_variable_get(:value)]
+      counts[name] += 1 if name
+    end
+    trace.enable(target_thread: Thread.current) { submit }
+
+    assert_equal @readers.map(&:address), @submitted
+    assert_equal({ rows: 2, inputs: 2 }, counts)
+  end
+
+  test "a loaded audience edited in memory cannot populate or reuse a scan entry" do
+    prepare_segment_claims
+    cache = Broadcasts::Intent::AudienceDigests.new
+    Broadcasts::SubmitDelivery.call(@claims.first, audience_cache: cache)
+    assert_equal [ @readers.first.address ], @submitted
+
+    %i[snapshot recipient_input_digests].each do |column|
+      copy = BroadcastApproval.find(@approval.id)
+      values = copy.public_send(column)
+      if column == :snapshot
+        values.last[2] = "2"
+      else
+        values[values.keys.last] = "f" * 64
+      end
+      refute copy.matches_draft?(audience_cache: cache)
+      assert BroadcastApproval.find(@approval.id).matches_draft?(audience_cache: cache)
+    end
+  end
+
+  test "a different stored audience after commit blocks the second handoff and all later claims" do
+    prepare_segment_claims
+    cache = Broadcasts::Intent::AudienceDigests.new
+    Broadcasts::SubmitDelivery.call(@claims.first, audience_cache: cache)
+    changed = @approval.snapshot.deep_dup
+    changed.last[2] = "2"
+    replace = -> { BroadcastApproval.where(id: @approval.id).update_all(snapshot: changed) }
+    after_marketing_attempt(replace) { Broadcasts::SubmitDelivery.call(@claims.second, audience_cache: cache) }
+    Broadcasts::SubmitDelivery.call(@claims.last, audience_cache: cache)
+    submit
+
+    assert_equal [ @readers.first.address ], @submitted
+    assert_equal "superseded", @approval.reload.status
+    assert_equal %w[provider_accepted unknown suppressed], @claims.map { |row| row.reload.status }
+    assert_equal "unknown", @claims.second.delivery_attempts.sole.outcome
+    assert_empty @claims.last.delivery_attempts
+  end
+
   test "one scan recomputes each audience digest only for the first claim and first handoff" do
     prepare_segment_claims
     snapshot = @approval.snapshot

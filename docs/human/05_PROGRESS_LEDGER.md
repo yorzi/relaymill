@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261226-12 — Reuse only an exact copy of the approved audience during one scan
+
+[Compare the current approval and both stored columns](SES_QUALIFICATION.md#reuse-unchanged-audience-columns-during-a-scan) before reusing the decoded rows and personalization fingerprints. Check each reader’s eligibility again at claim and handoff. Exercise changes after commit, compare both run orders and record the limits of the timing results.
+
 ### WORK-20261226-11 — Follow the first 500 readers of one approval through ten pages
 
 [Run ten pages with concurrent writes](SES_QUALIFICATION.md#check-ten-pages-with-next-page-withdrawals). Check the next 16 withdrawals on each of nine page boundaries, count committed writes separately from responses and report the final page without competitors. Keep all three shorter runs available.
