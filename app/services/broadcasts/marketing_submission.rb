@@ -5,12 +5,16 @@ module Broadcasts
       submission = yield
       return unless submission
 
-      attempt, account, payload = submission
+      attempt, account, payload, consent = submission
       sender = RelayMill::Senders::Registry.fetch(account.provider)
       # The operator's retry was recorded even if a hold now prevents
       # dispatch. Keep the unknown outcome and never reopen the claim.
       return attempt if Broadcasts.dispatch_paused?
 
+      return attempt unless MarketingHandoff.allowed?(attempt, account, consent)
+      return attempt if Broadcasts.dispatch_paused?
+
+      OutboundCalls.check_transactions!
       result, message_id, rejection = sender.submit_marketing(account: account, payload: payload)
       attempt.record_response!(result, message_id, rejection_code: rejection)
       attempt
@@ -44,7 +48,7 @@ module Broadcasts
       # claim, including a new sequence delivery or a manual retry.
       raise ActiveRecord::Rollback if Broadcasts.dispatch_paused?
 
-      [ attempt, account, payload ]
+      [ attempt, account, payload, consent ]
     end
   end
 end

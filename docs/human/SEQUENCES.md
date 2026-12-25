@@ -33,6 +33,10 @@ A verified acceptance received late can advance the original step once if it and
 
 An explicit retry requires a supported SES rejection or an SMTP 450, 451 or 452 refusal. The internal `Ses::ReconcileRejection` adapter can match a retained typed SES SendEmail refusal against the sender, destination, attempt reference, configuration set, region and account. It records a receipt while preserving the inconclusive response. No operator or HTTP action can manufacture this evidence. There is no live provider lookup or guarantee of later evidence after a timeout. Unresolved attempts can remain on hold indefinitely.
 
+## Check a step after its attempt is saved
+
+[Change the reader's permission or the retry operator's role](SES_QUALIFICATION.md#check-permission-after-the-attempt-commits) between saving the attempt and calling the sender. A late withdrawal stops the enrollment. Loss of retry authority leaves the step in place. In both cases the attempt stays unknown and a repeated scan makes no second request. Keep the original attempt history for reconciliation.
+
 ## Stop a recurring scan during a hold
 
 Use disposable test databases and the locked test dependencies. Run `bin/rails test test/recurring_hold_test.rb`. The fixture intercepts all sender requests and changes the hold in the running test process. In an installation, apply the intended settings to every worker. A hold cannot recall a request that already left the process.

@@ -189,6 +189,28 @@ done
 
 Check that a malformed account or identity field prevents a positive finding for that read while independent checks continue. In each three-recipient example the last submission succeeds, the batch makes exactly three requests and a later valid signed event can resolve one held attempt without another request. The browser flows cover the existing operator controls. Keep live account verification and delivery testing separate.
 
+## Check permission after the attempt commits
+
+A worker saves an unknown attempt before contacting the sender. A reader can unsubscribe as soon as that transaction releases its lock. The worker now reads the committed state again before handing off the prepared message. It checks the current attempt, sender, permission and approval, including the operator's rights on a manual retry. The sender runs outside the transaction. A withdrawal after that check cannot recall a request already in transit.
+
+**If an attempt stays unknown, keep it on hold.** An unknown result alone cannot tell you whether the sender received a request. Check for matching evidence before acting. Restarting the worker must never repeat that attempt. A changed address or another eligible contact cannot replace the original recipient.
+
+Run in disposable test storage with synthetic readers and intercepted requests. The commit callback changes the saved state before the worker can call the adapter.
+
+```sh
+REPORT_DISPATCH_QUERIES=1 bin/rails test test/marketing_delivery_test.rb test/sequence_dispatch_test.rb --seed 49258 -n '/between_commit_and_transport|second_submission_batch|sharing_a_backlog|pause_during_submission/'
+```
+
+| Change after commit | Expected result |
+|---|---|
+| Unsubscribe the broadcast reader, change the sender or withdraw tracking consent for a rendered message | Keep the attempt unknown. Make no request. |
+| Edit a personalized field | Hold only that reader. Submit the second reader once. |
+| Revoke approval on a broadcast retry | The first refusal stays linked. Do not call the adapter again. |
+| Unsubscribe during a sequence step | Stop the enrollment and keep one unknown attempt. |
+| Remove the sequence retry operator's rights | Keep the retry linked to the refusal. Do not submit or advance the step. |
+
+WORK-20261225-02 · Linux amd64, Ruby 4.0.10. Before the fix, intercepted requests reached the stub after broadcast and sequence withdrawals and after revocation on a retry. The seven changes above and three batch controls passed together (10 tests, 134 assertions). The [53-reader case](#check-withdrawals-between-submission-batches) counted 1,666 SELECTs including 51 direct permission reads and 51 targeted permission joins at handoff. The latter are counted separately. The full suite passed 649 tests with 14,238 assertions and no skips. These checks exercise local decisions only.
+
 ## Check withdrawals between submission batches
 
 Use disposable test storage with the locked dependencies and precompiled assets. The SDK requests are intercepted. The first command counts uncached SELECTs during two submission scans, excluding fixture setup, scheduling and the due scan.

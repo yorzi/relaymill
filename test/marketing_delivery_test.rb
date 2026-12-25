@@ -8,12 +8,14 @@ require_relative "support/local_smtp"
 require_relative "support/synthetic_mailbox"
 require_relative "support/signed_notification"
 require_relative "support/submission_worker"
+require_relative "support/after_marketing_attempt"
 
 class MarketingDeliveryTest < ActionDispatch::IntegrationTest
   self.use_transactional_tests = false
   include ActiveSupport::Testing::ConstantStubbing
   include WebMock::API
   include SignedNotification
+  include AfterMarketingAttempt
   ENDPOINT = "https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails"
   TEST_COPY_COUNTS = %w[Contact ChannelIdentity MarketingPermission BroadcastRecipient BroadcastApproval
     Delivery DeliveryAttempt DeliveryReceipt BroadcastLink ClickEvent OpenEvent SolidQueue::Job].map { |name| "#{name}.count" }.freeze
@@ -62,6 +64,66 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     @broadcast.destroy! if @broadcast.segment_id # The workspace destroys its segments before its broadcasts.
     @workspace.destroy!
     @user.destroy!
+  end
+
+  test "a new sender between commit and transport keeps the original attempt unknown" do
+    prepare_delivery
+    stub_request(:post, ENDPOINT).to_return_json(body: { MessageId: "unexpected" })
+    after_marketing_attempt(-> { @account.update!(from_address: "changed@example.test") }) { submit }
+    submit
+    assert_not_requested :post, ENDPOINT
+    assert_equal "unknown", @delivery.reload.delivery_attempts.sole.outcome
+    refute @delivery.retryable?
+  end
+
+  test "a tracking withdrawal between commit and transport holds the rendered copy" do
+    @settings[:tracking_enabled] = true
+    consent = TrackingConsent.create!(marketing_permission: @identity.marketing_permissions.sole, recorded_by: @user,
+      granted_at: 1.hour.ago, retain_until: 1.day.from_now, source: "synthetic")
+    prepare_delivery
+    assert_equal consent, TrackingConsent.for_approval(@approval, @identity)
+    stub_request(:post, ENDPOINT).to_return_json(body: { MessageId: "unexpected" })
+    after_marketing_attempt(-> { consent.revoke!(@user) }) { submit }
+    submit
+    assert_not_requested :post, ENDPOINT
+    assert_equal "unknown", @delivery.reload.delivery_attempts.sole.outcome
+  end
+
+  test "personalization drift between commit and transport holds only the changed reader" do
+    other = add_sample(1)
+    schedule_broadcast
+    DispatchScheduledBroadcastsJob.perform_now
+    changed = @broadcast.deliveries.find_by!(channel_identity_id: @identity.id)
+    stub_request(:post, ENDPOINT).to_return_json(body: { MessageId: "second" })
+    after_marketing_attempt(-> { @identity.contact.update!(name: "Edited") }) do
+      Broadcasts::SubmitDelivery.call(changed)
+    end
+    2.times { submit }
+    assert_requested :post, ENDPOINT, times: 1
+    assert_equal "unknown", changed.reload.delivery_attempts.sole.outcome
+    assert_equal "provider_accepted", @broadcast.deliveries.find_by!(channel_identity_id: other.id).delivery_attempts.sole.outcome
+  end
+
+  test "broadcast holds a topic withdrawal between commit and transport" do
+    prepare_delivery
+    stub_request(:post, ENDPOINT).to_return_json(body: { MessageId: "unexpected" })
+    target = TopicUnsubscribe.resolve(TopicUnsubscribe.issue(@identity, topic: "notes"))
+    after_marketing_attempt(-> { TopicUnsubscribe.record!(target) }) { submit }
+    submit
+    assert_not_requested :post, ENDPOINT
+    assert_equal "unknown", @delivery.reload.status
+    assert_equal "unknown", @delivery.delivery_attempts.sole.outcome
+    refute @delivery.retryable?
+  end
+
+  test "retry holds a revoked decision between commit and transport" do
+    reject_delivery
+    after_marketing_attempt(-> { assert_equal :ok, @approval.revoke!(@user) }) { retry_rejected }
+    assert_requested :post, ENDPOINT, times: 1
+    assert_equal "unknown", @delivery.reload.status
+    assert_equal @attempt.id, @delivery.delivery_attempt.retry_of_id
+    assert_nil retry_rejected
+    assert_equal 2, @delivery.delivery_attempts.count
   end
 
   test "SMTP uses the approved secondary address and two MIME parts with one working unsubscribe link" do
@@ -2532,12 +2594,14 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
       { body: { MessageId: "msg-#{submitted.size}" }.to_json }
     end
     permission_reads = 0
+    handoff_grant_joins = 0
     selects = 0
     count = lambda do |*, payload|
       sql = payload[:sql]
       next if payload[:cached] || !sql.start_with?("SELECT")
       selects += 1
       permission_reads += 1 if sql.include?('FROM "marketing_permissions"')
+      handoff_grant_joins += 1 if sql.include?('JOIN "marketing_permissions"')
     end
     ActiveSupport::Notifications.subscribed(count, "sql.active_record") { 2.times { submit } }
     assert_equal 51, submitted.uniq.size
@@ -2547,7 +2611,8 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_equal "provider_accepted", deliveries.fetch(51).reload.status
     assert_equal "approval_invalid", deliveries.last.reload.suppression_reason
     assert_equal 51, DeliveryAttempt.where(delivery: deliveries).count
-    warn "SELECTs=#{selects} permission_reads=#{permission_reads}" if ENV["REPORT_DISPATCH_QUERIES"] == "1"
+    assert_equal 51, handoff_grant_joins
+    warn "SELECTs=#{selects} permission_reads=#{permission_reads} handoff_grant_joins=#{handoff_grant_joins}" if ENV["REPORT_DISPATCH_QUERIES"] == "1"
     assert_operator permission_reads, :>, 0
     assert_operator permission_reads, :<=, deliveries.size
     assert_operator selects, :<, deliveries.size**2

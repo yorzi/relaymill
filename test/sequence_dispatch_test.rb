@@ -6,14 +6,47 @@ require_relative "support/sequence_host"
 require_relative "support/local_smtp"
 require_relative "support/signed_notification"
 require_relative "../db/migrate/20261214000700_identify_sequence_deliveries"
+require_relative "support/after_marketing_attempt"
 
 class SequenceDispatchTest < ActionDispatch::IntegrationTest
   include SequenceHost
   include ActiveSupport::Testing::ConstantStubbing
   include WebMock::API
   include SignedNotification
+  include AfterMarketingAttempt
 
   ENDPOINT = "https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails"
+
+  test "retry authority lost between commit and transport holds only the new sequence attempt" do
+    start_three(response: :reject)
+    original = @a.deliveries.sole
+    failed = original.delivery_attempt
+    after_marketing_attempt(-> { @membership.update!(role: "viewer") }) { retry_step(original, failed) }
+    dispatch
+    assert_counts [ 0, 0, 0 ]
+    assert_equal "unknown", original.reload.status
+    assert_equal failed.id, original.delivery_attempt.retry_of_id
+    assert_equal 2, original.delivery_attempts.count
+    assert_equal 1, @a.reload.current_step.position
+    refute original.retryable?
+  end
+
+  test "sequence holds a withdrawal between commit and transport" do
+    approve
+    travel 1.minute
+    assert record_event(@attempts.first)
+    travel 5.minutes
+    entry = entries.sole
+    accept_requests
+    after_marketing_attempt(-> { withdraw_first }) { dispatch }
+    dispatch
+    assert_not_requested :post, ENDPOINT
+    assert_equal "stopped", entry.reload.status
+    delivery = entry.deliveries.sole
+    assert_equal "unknown", delivery.status
+    assert_equal "unknown", delivery.delivery_attempts.sole.outcome
+    refute delivery.retryable?
+  end
 
   test "unknown isolates A from B and C through stale jobs and unmatched notices" do
     start_three

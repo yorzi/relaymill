@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261225-02 — Recheck permission before handing off a saved marketing attempt
+
+[Seven changes after commit](SES_QUALIFICATION.md#check-permission-after-the-attempt-commits) held the affected messages without replay. The unaffected reader was submitted once. [Sequence checks](SEQUENCES.md#check-a-step-after-its-attempt-is-saved) covered withdrawal and lost retry authority. The focused suite passed 10 tests and 134 assertions using intercepted requests.
+
 ### WORK-20261225-01 — Exercise separate SDK grants and a human decision in the packaged application
 
 [Run the team check and both individual choices](ASSISTED_DRAFTS.md#submit-and-schedule-through-the-packaged-proxy). Two applications, three browser users and a separate overdue request verified a single saved schedule and its withdrawal. Six source browser checks passed. This adds test tools only.
