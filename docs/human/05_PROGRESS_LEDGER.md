@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261226-16 — Keep explicit prefetches out of estimated email engagement
+
+Count [declared prefetches](EMAIL_ENGAGEMENT.md#distinguish-prefetches-from-reader-clicks) as automated even after two seconds. [Verify the redirect and the report](../../RE_ENTRY.md#review-email-engagement) with delayed synthetic requests and a separate navigation on a retry. Tracking stays off by default.
+
 ### WORK-20261226-15 — Start a fresh consent request after declining scheduling in Node
 
 [Reconnect the same TypeScript client](ASSISTED_DRAFTS.md#decline-scheduling-and-reconnect-with-the-typescript-sdk) after a separate user action. Both Chromium runs reused the registration and listener, cleared the earlier choice and issued only the requested submission permission. No application defaults changed.

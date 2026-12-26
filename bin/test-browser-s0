@@ -507,9 +507,10 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
       Delivery.where(status: "suppressed").one? && ContactTopicOptOut.count == 2 && DeliveryReceipt.none?
   end
   if retry_check
-    abort "Unexpected engagement" unless ClickEvent.links.one? && !ClickEvent.sole.automated? && OpenEvent.none?
+    abort "Unexpected engagement" unless ClickEvent.links.order(:id).pluck(:automated) == [ true, false ] &&
+      ClickEvent.links.distinct.count(:broadcast_link_id) == 1 && ClickEvent.probes.none? && OpenEvent.none?
     first, second = DeliveryAttempt.order(:id)
-    abort "Wrong message" unless ClickEvent.sole.delivery_attempt_id == second.id
+    abort "Wrong message" unless ClickEvent.distinct.pluck(:delivery_attempt_id) == [ second.id ]
     abort "Missing authorized retry" unless DeliveryAttempt.count == 2 && first.confirmed_rejection? &&
       second.retry_of_id == first.id && second.authorized_by_id == membership.user_id &&
       second.outcome == "provider_accepted" && first.delivery_id == second.delivery_id

@@ -212,6 +212,28 @@ class EngagementTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "explicit prefetches stay out of estimates even after the fast request window" do
+    grant
+    schedule
+    claim(@identity)
+    travel_to(@attempt.started_at + 4.seconds, with_usec: true) do
+      [ { "Sec-Purpose" => "prefetch;prerender" }, { "Purpose" => "Prefetch" },
+        { "X-Sec-Purpose" => "other, prefetch" } ].each do |headers|
+        get @pixel, headers: headers
+        assert_response :success
+        get @click, headers: headers
+        assert_response :found
+        assert_equal @url, response.headers["Location"]
+      end
+      assert_equal [ 0, 0, 3, 3, 3, 3 ], metrics
+      assert_empty report.engagement.top_links
+
+      get @click, headers: { "Purpose" => "not-prefetch" }
+      assert_equal [ 1, 1, 3, 3, 4, 3 ], metrics
+      assert_equal 1, report.engagement.top_links.size
+    end
+  end
+
   test "revocation removes retained events and does not break the approved destination" do
     consent = grant
     schedule

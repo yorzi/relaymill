@@ -89,6 +89,10 @@ module Broadcasts
 
     def self.automated_request?(request, elapsed)
       return true if request.user_agent.to_s.match?(/AppleMailPrivacyProtection|Apple Mail Privacy Protection|GoogleImageProxy|Proofpoint|Mimecast|Barracuda/i)
+      # Speculative loads can arrive well after the initial delivery window.
+      return true if %w[HTTP_SEC_PURPOSE HTTP_PURPOSE HTTP_X_SEC_PURPOSE].any? { |key|
+        request.get_header(key).to_s.match?(/(?:\A|,)\s*prefetch\s*(?:[;,]|\z)/i)
+      }
 
       interaction = request.get_header("HTTP_SEC_FETCH_USER") == "?1" &&
         request.get_header("HTTP_SEC_FETCH_MODE") == "navigate"

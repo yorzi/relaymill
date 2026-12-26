@@ -14,6 +14,12 @@ Refresh delivery results to see retained image and link requests, automated subs
 
 One invisible, non-focusable probe in each measured HTML message flags clicks on that delivery within five seconds either side of a probe. Probe requests do not count as ordinary clicks. Requests under two seconds from the start of the attempt count as automated unless the browser indicates a user-initiated navigation. Recognized user-agent markers for Apple Mail Privacy Protection, GoogleImageProxy, Proofpoint, Mimecast and Barracuda also count as automated. These are heuristics. Forwarding, caching, shared networks and unrecognized scanners can distort the result. Recent estimates can fall after a probe arrives.
 
+### Distinguish prefetches from reader clicks
+
+A browser can fetch a link or image before someone opens a message. An explicit `prefetch` directive in `Sec-Purpose`, `Purpose` or `X-Sec-Purpose` counts as an automated request even after the first two seconds. A combined `prefetch;prerender` also qualifies. The image or redirect still works. The report includes the request in raw totals and excludes it from estimated readers and top links.
+
+For example, a prefetch followed by an ordinary click on the same link can show two link requests, one automated request and one estimated reader. Counts still depend on valid tracking consent and retention. This classification applies to new events. Previous records have no saved request headers to recheck. Clients that omit these signals can still inflate estimates.
+
 ## Stop or erase measurement
 
 - **Revoke tracking consent** stops recording and deletes that grant's events in the same transaction. This leaves email subscription status unchanged. Revoke an expired record before entering a fresh, later grant. Restoring a prior grant must never reactivate old links for measurement.
