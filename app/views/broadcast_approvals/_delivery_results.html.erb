@@ -6,7 +6,13 @@
   <p><%= t("delivery.bounce_count", count: report.receipts.fetch("bounced", 0)) %> · <%= t("delivery.complaint_count", count: report.receipts.fetch("complained", 0)) %></p>
   <p class="field-help"><%= t("delivery.distinct") %></p>
 <% end %>
-<p><%= t("delivery.through", total: report.unsubscribed) %></p>
+<p>
+  <%= t("delivery.through", total: report.unsubscribed) %>
+  <% if report.current["suppressed"] && report.filter != "suppressed" %>
+    <%= link_to t("delivery.check_skipped"), workspace_broadcast_approval_path(@workspace, @broadcast, @approval,
+      results: "suppressed", anchor: "delivery-report") %>
+  <% end %>
+</p>
 <%= render "shared/engagement", metrics: report.engagement if report.engagement %>
 <% if report.pending_while_paused? %>
   <p class="field-help"><%= t("delivery.pending_paused") %></p>

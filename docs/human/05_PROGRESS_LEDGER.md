@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261226-21 — Link the withdrawal count to skipped recipients
+
+[Find an earlier opt-out](../../RE_ENTRY.md#find-opt-outs-before-submission) from the report even when no one has unsubscribed through this broadcast. The shortcut opens the first page for the same request and disappears inside that filter. Delivery decisions and counts are unchanged.
+
 ### WORK-20261226-20 — Track the same two readers from approval to a late delivery receipt
 
 [Reconcile the report in Chromium](../../RE_ENTRY.md#follow-two-readers-through-a-late-receipt). One reader opts out before submission. The other has one inconclusive attempt through a second scan, three failed refreshes and a mismatched notification. Two copies of a late acceptance and a later delivery update the same attempt. The sender and notifications are synthetic.

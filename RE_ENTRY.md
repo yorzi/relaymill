@@ -263,12 +263,20 @@ The browser uses a separate one-reader fixture. Before scheduling, there is no r
 
 From the [disposable checkout](#reconcile-the-first-letter), run `bundle exec bin/test-browser-s0 --late-receipt`. This separate scenario uses the two studio readers and the `studio-notes` topic. The operator test copy and the single marketing request are intercepted separately. The original `--marketing` walkthrough and the single-reader bootstrap remain available.
 
-1. Approve both readers. Alder opts out before scheduling. Confirm one eligible and one blocked reader. Follow **View delivery report** with Enter. Under **Recipient results**, **Show only suppressed** must show the withdrawal without an attempt.
+1. Approve both readers. Alder opts out before scheduling. Confirm one eligible and one blocked reader. Follow **View delivery report** with Enter. Use the [shortcut beside the zero opt-out count](#find-opt-outs-before-submission) to see the withdrawal without an attempt.
 2. Use **Show only unconfirmed** to find Birch’s inconclusive attempt. Keep the attempt number. A simulated disconnect, HTTP 503 and response without a report must preserve the last read time and the visible result. A second submission scan while approval is valid must create no new attempt. There is no retry form.
 3. A synthetic signed notification for the wrong reader returns 422. The original attempt stays unconfirmed. When the matching acceptance arrives, refresh the same filter. It now has no matching row. Use **Show recipients accepted at least once** to find the original attempt. Repeating the notification must leave one acceptance and zero deliveries.
 4. After the delivery notification, select **Show only recipients with a delivery receipt**. The same attempt retains its inconclusive local response and now shows one receiving-server confirmation. Revoke the approval. Neither acceptance nor delivery establishes inbox placement or readership.
 
 WORK-20261226-20 · Cloud Linux amd64, Ruby 4.0.10 and Chromium on Core `057ae1479d44` with the browser fixture. Checked widths of 360, 768 and 1440 CSS pixels. The approval, marketing, retry, bootstrap and late receipt browser paths passed. The full Rails suite passed 687 tests and 14,827 assertions with seed 61227. After tightening the final revocation check in the test driver, the late receipt path, Ruby style and five focused files passed again (206 tests, 3,320 assertions). See [the browser steps](test/s0/late_receipt.mjs) and [the notification driver](test/support/late_receipt.rb).
+
+#### Find opt-outs before submission
+
+**Unsubscribed through this broadcast** counts withdrawals through this message. A reader who opted out before submission can have zero attempts. If the report has skipped recipients, follow **Check skipped recipients for earlier opt-outs** or **在已跳过的收件人中查找发送前的退订** next to the count. Read the reason for each row. A skipped reader may have left the segment or lost permission for another reason. On earlier versions open **Recipient results** and select **Show only suppressed**.
+
+Run `bin/rails test test/marketing_delivery_test.rb -n /the_report_links_to_pre/ --seed 61228` and [the two-reader browser check](#follow-two-readers-through-a-late-receipt). Start from a filtered page with an expired cursor. The shortcut must reset the cursor and keep the same approval. Check the full page and refreshed report in both languages. With no skipped readers or while already showing them, the shortcut should be absent.
+
+WORK-20261226-21 · On Core `33f59190ecea` the new check failed to find the link. On Cloud Linux amd64 with Ruby 4.0.10 the change passed all 44 assertions, 207 focused tests with 3,364 assertions and 688 Rails tests with 14,871 assertions (seed 61228). Chromium passed `--late-receipt`, `--marketing`, `--retry-delivery`, `--approval` and `--first-broadcast`. No provider contact or change to dispatch.
 
 ### Observe committed reviews
 

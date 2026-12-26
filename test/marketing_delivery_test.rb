@@ -2106,6 +2106,39 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_requested :post, ENDPOINT, times: 1
   end
 
+  test "the report links to pre-send opt-outs without counting them as message withdrawals" do
+    add_sample(1)
+    @approval = schedule_broadcast
+    sign_in_for_report
+    target = "#{@report_path}?results=suppressed#delivery-report"
+    get @report_path
+    assert_select "#delivery-report a[href=?]", target, count: 0
+
+    TopicUnsubscribe.record!(TopicUnsubscribe.resolve(TopicUnsubscribe.issue(@identity, topic: "notes")))
+    DispatchScheduledBroadcastsJob.perform_now
+    assert_equal 1, @approval.delivery_rows.where(status: "suppressed", suppression_reason: "unsubscribed").count
+    labels = {
+      "en" => [ "Check skipped recipients for earlier opt-outs", /0 unsubscribed through this broadcast/, /Unsubscribed ·/ ],
+      "zh-CN" => [ "在已跳过的收件人中查找发送前的退订", /通过本次广播退订 0 人/, /已退订 ·/ ]
+    }
+    labels.each do |locale, (label, count, reason)|
+      @user.update!(locale:)
+      [ {}, { "X-RelayMill-Report" => "refresh" } ].each do |headers|
+        get @report_path, params: { results: "awaiting_submission", after: 999 }, headers: headers
+        assert_select "#delivery-report .report-data p", text: count do
+          assert_select "a[href=?]", target, text: label
+        end
+        get @report_path, params: { results: "suppressed" }, headers: headers
+        assert_select "#delivery-report a[href=?]", target, count: 0
+        assert_select "#delivery-report details[open] article", count: 1
+        assert_select "#delivery-report article p", text: reason
+        assert_select "#delivery-report .attempt-history, #delivery-report form", count: 0
+      end
+    end
+    assert_empty DeliveryAttempt.all
+    assert_not_requested :post, ENDPOINT
+  end
+
   test "first letter keeps a withdrawal separate from a timeout and duplicate late receipts" do
     alder = @identity
     birch = add_sample(1)
