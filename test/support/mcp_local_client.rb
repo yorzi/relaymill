@@ -13,8 +13,8 @@ module McpLocalClient
     when :python
       [ "python3", "-I", "-B", File.join(__dir__, "mcp_client.py") ]
     when :node
-      raise if ca && callback
-      raise unless callback ? operation.nil? : %i[submit schedule].include?(operation)
+      raise if ca && (callback || operation == :reconnect)
+      raise unless callback ? operation.nil? : %i[submit schedule reconnect].include?(operation)
 
       [ "node", File.expand_path("../../tools/verify-mcp/client.mjs", __dir__) ]
     else

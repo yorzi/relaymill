@@ -18,37 +18,47 @@ const receive = async () => JSON.parse((await lines.next()).value)
 
 const listener = createServer({ requestTimeout: 5000, headersTimeout: 5000 })
 
-async function browserCallback(origin, state) {
-  const result = Promise.withResolvers()
+async function browserCallback(origin) {
   listener.listen(0, "127.0.0.1")
   await once(listener, "listening")
   const receiver = new URL("http://127.0.0.1:" + listener.address().port + "/return")
-  let received = false
+  let pending
   listener.on("request", (request, response) => {
     response.setHeader("Cache-Control", "no-store")
     response.setHeader("Connection", "close")
     try {
-      assert(!received && request.method === "GET" && request.headers.host === receiver.host)
+      assert(pending && request.method === "GET" && request.headers.host === receiver.host)
+      const { state, deny, resolve } = pending
       const url = new URL(request.url, receiver)
       assert.equal(url.origin + url.pathname, receiver.href)
       const query = url.searchParams
-      assert.deepEqual([...query.keys()].sort(), ["code", "iss", "state"])
+      assert.deepEqual([...query.keys()].sort(), [deny ? "error" : "code", "iss", "state"])
       assert.equal(query.get("iss"), origin)
       assert.equal(query.get("state"), state)
-      assert(query.get("code"))
-      received = true
+      if (deny) assert.equal(query.get("error"), "access_denied")
+      else assert(query.get("code"))
+      pending = undefined
       response.setHeader("Content-Type", "text/plain")
       response.end("Returned")
-      result.resolve([query.get("code"), query.get("state")])
+      resolve([query.get("code"), query.get("state")])
     } catch {
       response.writeHead(400).end()
     }
   })
-  return { callback: receiver.href, result: result.promise }
+  return {
+    callback: receiver.href,
+    expect(state, deny) {
+      assert(!pending)
+      return new Promise(resolve => { pending = { state, deny, resolve } })
+    }
+  }
 }
 
 async function exercise() {
-  const [origin, bridge, selected, other, operation, ...roots] = await receive()
+  const [origin, bridge, selected, other, mode, ...roots] = await receive()
+  const reconnect = mode === "reconnect"
+  if (reconnect) assert(!bridge && roots.length === 0)
+  const operation = reconnect ? "submit" : mode
   if (roots.length) {
     // Only this SDK process trusts the CA from the verified disposable proxy.
     // Keep hostname verification and the same-origin check on every request.
@@ -70,10 +80,9 @@ async function exercise() {
   assert([selected, other].every(id => Number.isSafeInteger(id) && id > 0))
   assert.notEqual(selected, other)
   const resource = new URL("/mcp", origin)
-  const state = randomUUID()
-  const direct = bridge ? null : await browserCallback(origin, state)
+  const direct = bridge ? null : await browserCallback(origin)
   const callback = bridge ?? direct.callback
-  let registration, verifier, tokens, authorization
+  let registration, verifier, tokens, authorization, state
   let checkingViewerWrite = false
   let declined = false
   const provider = {
@@ -125,22 +134,44 @@ async function exercise() {
   }
   const transport = () => new StreamableHTTPClientTransport(resource, { authProvider: provider, fetch: local })
   const client = () => new Client({ name: "Local Node SDK", version: "1" })
-  const initial = client()
-  const challenge = transport()
+  async function authorize(deny) {
+    const initial = client()
+    const challenge = transport()
+    state = randomUUID()
+    try {
+      await assert.rejects(initial.connect(challenge), UnauthorizedError)
+      assert(authorization && !tokens)
+      const response = direct ? direct.expect(state, deny) : receive()
+      pipe.write(JSON.stringify(authorization.href) + "\n")
+      const [code, returnedState] = await response
+      assert.equal(returnedState, state)
+      if (deny) {
+        assert(code === null && registration && !tokens)
+        authorization = verifier = undefined
+        return
+      }
+      assert(code)
+      await challenge.finishAuth(code)
+      assert(tokens)
+    } finally {
+      await initial.close()
+    }
+  }
+
   try {
-    await assert.rejects(initial.connect(challenge), UnauthorizedError)
-    assert(authorization && !tokens)
-    pipe.write(JSON.stringify(authorization.href) + "\n")
-    const [code, returnedState] = await (direct ? direct.result : receive())
-    assert(code && returnedState === state)
-    await challenge.finishAuth(code)
-    assert(tokens)
+    if (reconnect) {
+      await authorize(true)
+      // Keep the registration and listener, but wait for a separate user action.
+      pipe.write("denied\n")
+      assert.equal((await lines.next()).value, "reconnect")
+    }
+    await authorize(false)
   } finally {
     if (listener.listening) listener.close()
-    await initial.close()
   }
 
   const scenario = direct ? (await lines.next()).value : "suggest"
+  if (reconnect) assert.equal(scenario, "suggest")
   assert(scenario === "suggest" || scenario === "broadcast")
   const defaults = ["suggest_email_draft", "workspace_summary"]
   const expected = [...defaults]

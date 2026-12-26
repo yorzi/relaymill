@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261226-15 — Start a fresh consent request after declining scheduling in Node
+
+[Reconnect the same TypeScript client](ASSISTED_DRAFTS.md#decline-scheduling-and-reconnect-with-the-typescript-sdk) after a separate user action. Both Chromium runs reused the registration and listener, cleared the earlier choice and issued only the requested submission permission. No application defaults changed.
+
 ### WORK-20261226-14 — Follow one queued broadcast across two processes
 
 [Run the complete submission job](SES_QUALIFICATION.md#run-a-queued-broadcast-with-a-separate-writer) while another process writes withdrawals, signed receipts and sessions. Verify every approved position, a withdrawal just after commit and a new arrival through pause, restore review and resumption.

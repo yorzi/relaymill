@@ -6,8 +6,9 @@ require "tmpdir"
 require "securerandom"
 
 browser_choices = { "--python-browser" => :submit, "--python-browser-schedule" => :schedule,
-  "--python-reconnect-browser" => :submit, "--node-browser" => :submit, "--node-browser-schedule" => :schedule }
-reconnect = ARGV.first == "--python-reconnect-browser"
+  "--python-reconnect-browser" => :submit, "--node-reconnect-browser" => :submit,
+  "--node-browser" => :submit, "--node-browser-schedule" => :schedule }
+reconnect = %w[--python-reconnect-browser --node-reconnect-browser].include?(ARGV.first)
 # The other role in each mixed pair uses the Python SDK.
 teams = {
   "--python-team-browser" => :python, "--python-segment-browser" => :python,

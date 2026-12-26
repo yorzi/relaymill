@@ -402,6 +402,16 @@ Use the [Python SDK environment](#check-a-second-sdk-with-native-oauth), built t
 
 Two independent runs passed on Cloud Linux amd64 with Python MCP 1.29.0. The client and both browser sessions use synthetic data. A third-party desktop app still needs its own compatibility check.
 
+### Decline scheduling and reconnect with the TypeScript SDK
+
+Use the [isolated TypeScript client](#reconnect-the-typescript-sdk-with-the-original-grant), Chromium and compiled test assets. Run `bundle exec bin/test-mcp-host --node-reconnect-browser` twice. Each run uses a fresh test database and pauses dispatch.
+
+1. In Gallery, select scheduling and deny access. The SDK listener checks the issuer, state and `access_denied` response. The host checks that there is one registered application, no authorization code, no OAuth access token and no grant for Gallery.
+2. Wait for a separate connect action over the private pipe. The same process keeps its registration and callback port. Both state and the S256 challenge must change. Chromium starts signed out. Check for a blank workspace and two unchecked options, then allow submission alone in Gallery.
+3. Expect one registration, two decisions and one code exchange. Check the four tools, including approval preview and submission. The scheduling tool stays absent. Repeat the viewer, editor, personal access and [restoration checks](#decline-and-reconnect-in-one-sdk-process). Require one Gallery suggestion and zero approvals, jobs, attempts or deliveries.
+
+WORK-20261226-15 · Cloud Linux amd64, Ruby 4.0.10, Node 24.22.3 and TypeScript SDK 1.32.3. The previous host declined the new command. Both runs passed with five synthetic values checked against the Rails log in each run. Python 1.29.0 passed the same refusal flow. Node also passed the default, submission, scheduling and both mixed team checks. With isolated storage, `bin/rails test test/mcp*_test.rb test/log_privacy_test.rb --seed 49547` passed 100 tests and 3,074 assertions. The full Rails suite at the same seed passed 678 tests and 14,709 assertions. This exercises the source host on loopback. Packaged refusal and third-party desktop apps remain unverified.
+
 ### Submit and schedule with two independent SDK clients
 
 Use the [local Python client and Chromium setup](#follow-an-sdk-redirect-through-chromium). Run `bundle exec bin/test-mcp-host --python-team-browser` twice. Each run uses fresh test storage, paused dispatch and two separate Python SDK registrations on loopback. Temporary user and callback data stay in private pipes and memory.

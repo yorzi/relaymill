@@ -64,11 +64,12 @@ function checkCallback(origin, url) {
 let browser
 try {
   const [origin, url, workspace, email, password, role, choice, ...pins] = JSON.parse(readFileSync(0, "utf8"))
-  const deny = choice === "deny_schedule"
+  const node = choice.startsWith("node_")
+  const action = node ? choice.slice(5) : choice
+  const deny = action === "deny_schedule"
   if (deny) assert(!role && pins.length === 0)
-  const node = choice === "node_submit" || choice === "node_schedule"
   const client = node ? "Local Node SDK" : "Local Python SDK"
-  const operation = node ? choice.slice(5) : deny ? "schedule" : choice
+  const operation = deny ? "schedule" : action
   assert(["submit", "schedule"].includes(operation))
   const options = launchOptions(origin, pins)
   assert(role ? url === null : typeof url === "string")

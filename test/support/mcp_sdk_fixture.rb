@@ -9,11 +9,11 @@ module McpSdkFixture
     raise unless Rails.env.test? && Broadcasts.dispatch_paused?
     raise unless callback ? operation.nil? : %i[submit schedule].include?(operation)
 
-    raise if reconnect && (sdk != :python || callback || operation != :submit)
+    raise if reconnect && (callback || operation != :submit)
     name = { python: "Python", node: "Node" }.fetch(sdk)
     mode = reconnect ? :reconnect : operation
     McpLocalClient.with_sdk(origin, callback, member.workspace_id, other.workspace_id, operation: mode, sdk:) do |parent, url|
-      url = decline_then_restart!(parent, origin, member, password, url) if reconnect
+      url = decline_then_restart!(parent, origin, member, password, url, sdk) if reconnect
       result = yield(url)
       # In browser mode the client owns the loopback listener and receives
       # the redirect directly. Only the in-process form needs this reply.
@@ -37,8 +37,8 @@ module McpSdkFixture
     end
   end
 
-  def self.decline_then_restart!(client, origin, member, password, url)
-    browser!(origin, member, password, url:, operation: :deny_schedule)
+  def self.decline_then_restart!(client, origin, member, password, url, sdk)
+    browser!(origin, member, password, url:, operation: :deny_schedule, sdk:)
     raise unless client.gets(16) == "denied\n" && Doorkeeper::Application.count == 1 &&
       Doorkeeper::AccessGrant.none? && Doorkeeper::AccessToken.none? && McpToken.where(membership: member).none?
 
