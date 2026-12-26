@@ -1371,6 +1371,29 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "one review policy read governs the entire refusal report until the next refresh" do
+    reject_delivery
+    sign_in_for_report
+    rules = RelayMill::ExtensionRegistry.new
+    calls = []
+    rule = Object.new
+    rule.define_singleton_method(:separate_reviewer?) { |id| calls << id; calls.size.odd? }
+    rules.register(:review, rule)
+    stub_const(RelayMill::Reviews, :DecisionRules, rules) do
+      get @report_path
+      assert_select "#delivery-report[data-review-blocked=true]"
+      assert_select ".retry-delivery", count: 0
+      assert_equal [ @workspace.id ], calls
+
+      get @report_path, headers: { "X-RelayMill-Report" => "refresh" }
+      assert_select "#delivery-report[data-review-blocked=false] .retry-delivery"
+      assert_equal [ @workspace.id ] * 2, calls
+      assert_nil retry_rejected
+      assert_equal @attempt, @delivery.reload.delivery_attempts.sole
+      assert_requested :post, ENDPOINT, times: 1
+    end
+  end
+
   test "a claimed studio letter cannot inherit approval for the previous layout" do
     stub_const(Broadcasts::StudioLetter, :REVISION, Digest::SHA256.hexdigest("previous layout")) do
       prepare_delivery
@@ -2080,6 +2103,47 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     end
     threads.each(&:value)
     assert_equal "provider_accepted", @delivery.reload.status
+    assert_requested :post, ENDPOINT, times: 1
+  end
+
+  test "first letter keeps a withdrawal separate from a timeout and duplicate late receipts" do
+    alder = @identity
+    birch = add_sample(1)
+    birch.contact.update!(name: "Birch")
+    approval = BroadcastApproval.submit!(@broadcast, @user)
+    assert_equal :ok, approval.decide!(@user, "approved")
+    TopicUnsubscribe.record!(TopicUnsubscribe.resolve(TopicUnsubscribe.issue(alder, topic: "notes")))
+    job = Broadcasts::Schedule.new(approval)
+    assert_equal :ok, job.register!(@user)
+    job.start_if_due!(Time.current)
+    stub_request(:post, ENDPOINT).to_timeout
+    2.times { submit }
+    skipped, waiting = approval.delivery_rows.order(:contact_id)
+    assert_equal [ alder.id, "suppressed", "unsubscribed" ], [ skipped.channel_identity_id, skipped.status, skipped.suppression_reason ]
+    assert_empty skipped.delivery_attempts
+    assert_equal [ birch.id, "unknown" ], [ waiting.channel_identity_id, waiting.status ]
+    refute waiting.retryable?
+    @identity = birch
+    @attempt = waiting.delivery_attempts.sole
+    with_certificate do
+      post_notification(receipt("Send").deep_merge("mail" => { "destination" => [ alder.address ] }))
+      assert_response :unprocessable_content
+      assert_empty @attempt.delivery_receipts
+      assert_equal "unknown", waiting.reload.status
+      2.times do
+        post_notification(receipt("Send"), id: "first-letter-accepted")
+        assert_response :no_content
+      end
+      report = Broadcasts::DeliveryReport.new(approval)
+      assert_equal({ "suppressed" => 1, "provider_accepted" => 1 }, report.current)
+      assert_equal [ 1, 1, 0 ], [ report.attempted, report.accepted, report.receipts.fetch("delivered", 0) ]
+      assert_equal 1, @attempt.delivery_receipts.count
+      post_notification(receipt("Delivery"))
+      assert_response :no_content
+    end
+    submit
+    report = Broadcasts::DeliveryReport.new(approval)
+    assert_equal [ 1, 1, 1 ], [ report.attempted, report.accepted, report.receipts.fetch("delivered") ]
     assert_requested :post, ENDPOINT, times: 1
   end
 

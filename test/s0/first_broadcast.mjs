@@ -88,6 +88,16 @@ async function checkFilteredReturn(page, label) {
   assert.equal(await back.count(), 0)
 }
 
+async function jumpToReport(page, label) {
+  const shortcut = link(page, label)
+  const before = new URL(page.url())
+  await shortcut.press("Enter")
+  await page.locator("#delivery-report:focus").waitFor()
+  const after = new URL(page.url())
+  assert.equal(after.hash, "#delivery-report")
+  assert.equal(after.pathname + after.search, before.pathname + before.search)
+}
+
 async function result(page, text) {
   for (let i = 0; i < 32; i++) {
     await page.reload()
@@ -228,6 +238,7 @@ try {
   await reviewer.keyboard.press("Enter")
   await seen(decision, "已批准")
   await checkReviewStatus(reviewer, "approved")
+  assert.equal(await link(reviewer, "查看投递报告").count(), 0)
   assert.equal(await reviewer.getByRole("button", { name: /安排发送|Schedule broadcast/ }).count(), 0)
   await link(reviewer, "审批请求").click()
   await seen(reviewer, "已批准")
@@ -295,6 +306,7 @@ try {
   await tabTo(author, review.getByRole("button", { name: "Confirm schedule" }))
   await author.keyboard.press("Enter")
   await seen(author, "Scheduled")
+  await jumpToReport(author, "View delivery report")
   await author.setViewportSize({ width: 1180, height: 820 })
   await checkpoint("schedule")
   await result(author, "1 claimed locally")
@@ -365,6 +377,7 @@ try {
   assert.equal(await chinese.locator("form").count(), 0)
   await link(reviewer, "只看有送达回执的收件人").press("Enter")
   await chinese.getByText(/当前显示收件服务器已接收邮件/).waitFor()
+  await jumpToReport(reviewer, "查看投递报告")
   await checkRefresh(reviewer, chinese, page => capture(page, "refresh-failure-zh"), true)
   assert.equal(new URL(reviewer.url()).searchParams.get("results"), "delivered")
   assert.match(await chinese.locator("article").innerText(), /SES 通知 · 已送达/)

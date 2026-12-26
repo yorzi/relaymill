@@ -89,6 +89,29 @@ class ReviewEventsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a new review finishes when earlier suppressions leave no new claims" do
+    listen do
+      original = submit_broadcast
+      readers = @readers.first(2)
+      readers.each { |reader| reader.update!(subscribed: false) }
+      schedule(original)
+      blocked = original.delivery_rows.order(:id).pluck(:id, :status, :broadcast_approval_id)
+      assert_equal %w[suppressed suppressed], blocked.map(&:second)
+      assert_equal :ok, original.revoke!(@user)
+
+      readers.each { |reader| reader.update!(subscribed: true) }
+      replacement = BroadcastApproval.submit!(original.broadcast, @user)
+      job = schedule(replacement)
+      assert_no_difference "DeliveryAttempt.count" do
+        2.times { job.start_if_due!(Time.current) }
+      end
+      assert_equal blocked, replacement.delivery_rows.order(:id).pluck(:id, :status, :broadcast_approval_id)
+      assert_equal [ :requested, :requested, :processed ], @events.map(&:stage)
+      assert_equal replacement.id, @events.last.request_id
+      assert_equal [ 0, 0, 0 ], @transactions
+    end
+  end
+
   test "no listeners means no delivery lookup" do
     assert_empty RelayMill::Reviews::Registry.implementations
     assert_no_queries { RelayMill::Reviews.processed(1, 1) }

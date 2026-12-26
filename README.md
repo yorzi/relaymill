@@ -1,8 +1,17 @@
 # RelayMill Core
 
-RelayMill is a self-hosted newsletter and outreach application. The Core is intended to let workspace members manage a permissioned audience, review campaigns and use MCP tools within their assigned workspace.
+RelayMill Core is a self-hosted newsletter application for small teams. An editor prepares an update for readers who agreed to a topic. A designated person reviews the exact message and audience. The operator can then account for each recipient, including anyone skipped or still awaiting confirmation.
 
-Start a [local Docker preview](docs/human/LOCAL_PREVIEW.md) with `./install.sh --local`. It uses a local certificate and synthetic data. Both web and worker keep dispatch paused.
+## Try one update
+
+1. Follow the [local Docker preview](docs/human/LOCAL_PREVIEW.md#start-here). Run `./install.sh --check` before `./install.sh --local`. Verify **Dispatch is paused**. Use fictional contacts and leave the schedule blank. The preview needs no provider keys.
+2. Open [Broadcast guide and help](RE_ENTRY.md#review-the-workspace-broadcast-guide) in the intended workspace. Check [topic permission for the address version](RE_ENTRY.md#record-marketing-consent). An import alone gives no permission.
+3. In an isolated test with a synthetic sender, [submit the saved draft](RE_ENTRY.md#submit-a-core-broadcast-for-human-review). Check the request number, sender, audience and copy. Only an instance operator who belongs to that workspace can [grant approval rights](RE_ENTRY.md#manage-approval-rights). Approval and scheduling are separate actions.
+4. For a scheduled request, choose **View delivery report** by the request number. In [Recipient results](RE_ENTRY.md#review-delivery-results), match the identity and address version to the attempt and its receipts. If the outcome is unknown, keep it on hold. Missing feedback alone never justifies another send.
+
+**A two-reader check.** Alder opts out after approval. Birch's submission times out. Expect no attempt for Alder and one unresolved attempt for Birch. A matching acceptance received twice counts once. Only a separate delivery receipt confirms acceptance by the receiving server. [Run this check without sending mail](RE_ENTRY.md#reconcile-the-first-letter).
+
+## Develop and verify
 
 The Rails host serves the workspace at `/` and mounts the administration engine at `/admin`. See the [setup and verification commands](RE_ENTRY.md), [acceptance matrix](docs/agent/06_ACCEPTANCE_MATRIX.md) and [baseline receipt](SPEC_BASELINE.md). Core is distributed under the [MIT license](LICENSE).
 

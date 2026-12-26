@@ -67,7 +67,7 @@
           <% retryable = row.retryable? %>
           <% if row.status == "failed" && !retryable %>
             <p><%= t("delivery.unavailable") %></p>
-          <% elsif retryable && @approval.requires_new_decision? %>
+          <% elsif retryable && policy_blocked %>
             <p class="field-help"><%= t("delivery.unavailable") %></p>
           <% elsif retryable && layout_changed %>
             <p class="field-help"><%= t("delivery.layout_retry") %></p>

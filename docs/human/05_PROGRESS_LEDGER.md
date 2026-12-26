@@ -1,5 +1,13 @@
 # Progress ledger
 
+### WORK-20261226-19 — Reconcile the first letter from approval to recipient results
+
+[The two-reader scenario](../../RE_ENTRY.md#reconcile-the-first-letter) covers withdrawal, timeout, wrong recipient, duplicate acceptance and a later delivery receipt. An approval screenshot cannot settle a submission. Link scheduled requests directly to their report, keep each render on one review policy read and recheck the rule on a manual retry.
+
+Reproduced a missing completion hint after an earlier schedule suppressed the entire audience. [Committed delivery rows](../../RE_ENTRY.md#observe-committed-reviews) now decide completion even when a later eligibility check differs. Prior suppressions and attempts are unchanged.
+
+Local synthetic verification on Ruby 4.0.10 used isolated SQLite and intercepted providers. The focused approval access, review events and marketing tests passed 61 tests and 1,203 assertions with seed 61226. Chromium passed `--first-broadcast`, `--retry-delivery`, `--held-broadcasts-independent` and `--approval`. The first flow uses a separate single-reader fixture. No live send, installation claim or release.
+
 ### WORK-20261226-18 — Verify an explicit retry after an equal-size audience change
 
 [Replace one of three readers after a confirmed rejection](SES_QUALIFICATION.md#retry-after-a-segment-member-is-replaced). A departed reader keeps the original rejection. An eligible reader can receive one authorized retry. Neither scan adds the newcomer. The existing delivery behavior passed both cases with intercepted requests.

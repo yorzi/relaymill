@@ -1,5 +1,5 @@
-<% policy_blocked = @approval.requires_new_decision? %>
-<section id="delivery-report" lang="<%= I18n.locale %>" data-controller="report" data-approval-status="<%= @approval.status %>" data-review-blocked="<%= policy_blocked %>">
+<%# locals: (policy_blocked: @approval.requires_new_decision?) %>
+<section id="delivery-report" tabindex="-1" lang="<%= I18n.locale %>" data-controller="report" data-approval-status="<%= @approval.status %>" data-review-blocked="<%= policy_blocked %>">
   <h2><%= @approval.intent["marketing"] ? t("delivery.results") : t("delivery.prepare") %></h2>
   <% if flash[:retry_result] %><p role="status"><%= flash[:retry_result] %></p><% end %>
   <% report = Broadcasts::DeliveryReport.new(@approval, filter: params[:results], after: params[:after]) %>
@@ -31,7 +31,7 @@
       <% if @approval.schedule_state == "sending" && @approval.status.in?(%w[revoked superseded]) %>
         <p role="alert"><%= t("delivery.stopped.#{@approval.status}") %></p>
       <% end %>
-      <%= render "delivery_results", report: report, layout_changed: layout_changed %>
+      <%= render "delivery_results", report: report, layout_changed: layout_changed, policy_blocked: policy_blocked %>
     <% end %>
   </div>
 </section>

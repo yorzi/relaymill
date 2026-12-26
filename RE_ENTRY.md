@@ -246,9 +246,24 @@ Channel approval records can include `Broadcasts::ApprovalDecision` and implemen
 
 Run `bin/rails test test/channel_campaigns_test.rb test/registry_test.rb test/broadcast_approval_test.rb test/broadcast_approval_access_test.rb test/review_events_test.rb test/marketing_delivery_test.rb` and `bundle exec bin/test-browser-s0 --first-broadcast` with isolated test stores. Check navigation after switching workspaces, absent and broken handlers, pause, login and the existing email flow. The browser uses intercepted requests.
 
+### Reconcile the first letter
+
+Use a disposable Core checkout with [host dependencies](#run-the-host-checks) and no database URL overrides. In the test shell, export `RAILS_ENV=test`. Set `RELAYMILL_STORAGE_DIR` to a fresh private directory for the test databases and log, and export it for all commands. Run `bin/rails db:prepare`, `bin/rails tailwindcss:build` and `bin/vite build --mode test` before the checks below. Use only synthetic data.
+
+```sh
+bin/rails test test/broadcast_approval_access_test.rb test/review_events_test.rb test/marketing_delivery_test.rb -i '/BroadcastApprovalAccessTest|ReviewEventsTest|first_letter_keeps|signed_SES_notifications|transport_timeout|a_committed_unknown|a_signed_late_acceptance|a_receipt_racing|segment_growth_after_a_rolled_back|one_review_policy_read|separate_reviewer_policy|refused_attempt_stays|earlier_layout_keeps|segment_replacement_after_rejection|concurrent_retries|revocation_blocks|unknown|timeout_on_a_plain/' --seed 61226
+bundle exec bin/test-browser-s0 --first-broadcast
+```
+
+The two-reader fixture uses the `notes` topic. Follow [the approved snapshot](app/models/broadcast_approval.rb) through [scheduling](app/services/broadcasts/schedule.rb), [claim](app/services/broadcasts/submit_delivery.rb), [receipt matching](app/services/broadcasts/provider_receipt.rb) and [the report](app/services/broadcasts/delivery_report.rb). The [test](test/marketing_delivery_test.rb) submits once to an intercepted endpoint. Reject a receipt for Alder against Birch's attempt. A matching late acceptance settles uncertainty. A duplicate changes no count. A later delivery receipt raises the delivered count from zero to one.
+
+The browser uses a separate one-reader fixture. Before scheduling, there is no report shortcut. After scheduling, follow **View delivery report** or **查看投递报告** beside the request number. Focus must move to the report without losing the current filter. Refresh reads the reviewer policy once for the displayed report. An actual retry must check it again under lock. [Only a confirmed rejection can be considered for a manual retry](#authorize-one-retry).
+
 ### Observe committed reviews
 
 Extensions can register a callable once with `RelayMill::Reviews::Registry.register(:observer, listener)` in both the web and worker processes. Each immutable event contains only `kind` (broadcast or sequence), `request_id` (approval or sequence version ID) and `stage`. A new pending record emits `requested` after commit. Reusing a pending broadcast does not create a record. A marketing broadcast can emit `processed` once no claiming or uncertain rows remain, including when all addresses were suppressed. Later delivery receipts may change results. Ongoing sequences have no single completion event.
+
+An earlier suppression stays final for the same broadcast, contact and channel, even after a new review. [The observer check](test/review_events_test.rb) verifies that a second request can finish with only earlier suppressions, zero attempts and one completion hint for that request. A remaining claim or unknown result must keep the hint on hold.
 
 Listeners run after commit, so other writers can change state before a listener runs. Treat events as hints. Isolate work by the original workspace and submitted version, check eligibility again, deduplicate overlapping events and honor the dispatch pause. Keep external calls out of the listener. The in-app request remains authoritative if a listener fails or an event is missed. No listener is required for approval, scheduling or viewing results.
 

@@ -11,6 +11,9 @@
   <div class="approval-version">
     <span role="status" data-review-status="<%= @approval.status %>"><%= t("flow.#{@approval.status}") %></span>
     <span><%= t("reviews.request", number: @approval.id) %></span>
+    <% if @approval.schedule_state %>
+      <%= link_to @approval.intent["marketing"] ? t("delivery.view") : t("delivery.preparation"), "#delivery-report", data: { turbo: false } %>
+    <% end %>
   </div>
   <% layout_changed = studio_layout_changed?(@approval) %>
   <% changed = layout_changed || @approval.status == "superseded" || @preview == :changed %>
@@ -105,7 +108,7 @@
     <% end %>
   <% end %>
   <% if @approval.schedule_state %>
-    <%= render "delivery_report" %>
+    <%= render "delivery_report", policy_blocked: blocked %>
   <% end %>
   <% if @checks %>
     <section>
