@@ -3,9 +3,9 @@ module SignedNotification
 
   private
 
-  def with_certificate(count: 1)
+  def with_certificate(count: 1, valid_for: 5.minutes)
     original = ENV["SSL_CERT_FILE"]
-    signers = (1..count).map { |serial| synthetic_signer(serial) }
+    signers = (1..count).map { |serial| synthetic_signer(serial, valid_for) }
     @signer = signers.first
     @settings[:signing_certificates] = signers.to_h { |signer| [ signer.url, signer.pem ] }
     Tempfile.create("synthetic-trust") do |file|
@@ -19,7 +19,7 @@ module SignedNotification
     @signer = nil
   end
 
-  def synthetic_signer(serial)
+  def synthetic_signer(serial, valid_for)
     key = OpenSSL::PKey::RSA.new(2048)
     cert = OpenSSL::X509::Certificate.new
     cert.version = 2
@@ -27,7 +27,7 @@ module SignedNotification
     cert.subject = cert.issuer = OpenSSL::X509::Name.parse("/OU=fixture#{serial}/CN=sns.eu-west-1.amazonaws.com")
     cert.public_key = key.public_key
     cert.not_before = Time.current - 5.minutes
-    cert.not_after = Time.current + 5.minutes
+    cert.not_after = Time.current + valid_for
     cert.sign(key, OpenSSL::Digest::SHA256.new)
     url = "https://sns.eu-west-1.amazonaws.com/SimpleNotificationService-local#{serial}.pem"
     Signer.new(url, cert.to_pem, key)

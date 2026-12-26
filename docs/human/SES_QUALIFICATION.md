@@ -416,6 +416,37 @@ First claims in those 12 samples took about 38% less time in total. Second claim
 
 Each build recorded 36 local attempts and 324 successful competing writes across all phases. Of those requests, 157 before and 123 after tried to write while the primary writer held its lock. The 5,000-reader letter took 27.6–36.2 seconds before and 30.4–33.3 seconds after to submit for review. Rendering is still synchronous. Two samples per case do not establish sustainable throughput or an upper bound on request latency. No provider ran.
 
+### Run a queued broadcast with a separate writer
+
+Use Ruby 4.0.10 with built test assets and the matching files under `test/performance` and `test/support`. This mode needs two processes on the same host. Each run prepares new SQLite databases. WebMock blocks network requests. Only the worker can invoke the local sender substitute. The benchmark gives its synthetic signing certificate one hour for long scans. Other tests keep their five-minute default.
+
+```sh
+bundle exec ruby test/performance/broadcast_review.rb 500 fixed --queue-scan || exit 1
+for readers in 500 2000 5000; do
+  bundle exec ruby test/performance/broadcast_review.rb "$readers" article --queue-scan || exit 1
+done
+```
+
+Require one `queue_scan` row and a successful exit per command. The parent schedules a Solid Queue recurring job and a second Rails process claims and performs it. Recurring times advance in simulated one-minute steps. Check these outcomes for each list of 50-row pages.
+
+1. Pause the worker after its first attempt commits. Withdraw that reader and add a separately approved delivery above the scan boundary. Resume. The first attempt stays unknown with no call to the sender.
+2. On each page except the last, enqueue another tick and require its rejection while the job is active. Withdraw the next page’s first reader, record a signed receipt outside the segment and sign in on the first five pages. These requests run in sequence alongside the worker. Each next-page withdrawal must suppress exactly one delivery before it gets an attempt.
+3. Compare all contacts, identities and address versions with the original approval. Each other position must have one attempt and one matching simulated acceptance. The later arrival must still be pending.
+4. Run one tick under dispatch pause and another under restore review, each on its own. Require zero attempts for the arrival until both holds clear. Resume, accept it once and scan again. Recheck the original list and require no replay.
+
+WORK-20261226-14 · Cloud Linux amd64, one run per row. Elapsed time covers the first job including the deliberate first pause and queue completion. Writer time estimates the worker’s primary SQLite write windows. Requests exclude the first withdrawal during the pause. Overlap counts requests spanning a write window. Contended counts requests whose own immediate transaction started inside a window, measured on the shared monotonic clock. This does not measure time spent waiting for a lock.
+
+| Readers | Body | Accepted | Held before claim | Requests | Overlap | Contended | Elapsed s | Writer s | Longest write ms | Longest request ms |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 500 | fixed | 490 | 9 | 23 | 23 | 19 | 13.22 | 7.75 | 214.6 | 46.8 |
+| 500 | article | 490 | 9 | 23 | 23 | 20 | 26.30 | 18.75 | 304.9 | 190.9 |
+| 2000 | article | 1960 | 39 | 83 | 83 | 67 | 104.17 | 73.79 | 492.9 | 98.7 |
+| 5000 | article | 4900 | 99 | 203 | 200 | 169 | 229.41 | 163.08 | 647.6 | 164.1 |
+
+The three article cases covered 7,500 positions. The local sender accepted 7,350. Another 147 were suppressed before an attempt and three stayed unknown. All 309 competing requests succeeded, including 147 withdrawals, 147 receipts and 15 logins. In all, 256 began a write during a worker write window. All 147 competing ticks were discarded. The three later arrivals are separate from these lists. The fixed control is also separate.
+
+The five earlier modes passed at 500 readers. With seed 49537 the focused checks passed 15 tests and 194 assertions, four related files passed 174 tests and 2,687 assertions, and the full Rails suite passed 678 tests and 14,709 assertions with no skips. These are finite local runs with a single queue worker. Sustained production load, scheduler timing, provider latency and actual delivery remain unverified.
+
 ### Reconcile every position in the approved list
 
 Run with built test assets. Use a fresh process and disposable databases for each case. The script intercepts requests, forbids transport and stops after the last local permission check.

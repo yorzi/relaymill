@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261226-14 — Follow one queued broadcast across two processes
+
+[Run the complete submission job](SES_QUALIFICATION.md#run-a-queued-broadcast-with-a-separate-writer) while another process writes withdrawals, signed receipts and sessions. Verify every approved position, a withdrawal just after commit and a new arrival through pause, restore review and resumption.
+
 ### WORK-20261226-13 — Match every local attempt to the original approved list
 
 [Scan all pages of a synthetic broadcast](SES_QUALIFICATION.md#reconcile-every-position-in-the-approved-list). Keep each next-page withdrawal within the existing limits, then check each recipient, address version and attempt through the last row. Reject mismatched rows even when totals agree.

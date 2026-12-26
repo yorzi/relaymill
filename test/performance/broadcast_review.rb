@@ -3,7 +3,7 @@
 # Run one cell from the Core root with the test assets already built:
 #   bundle exec ruby test/performance/broadcast_review.rb 500 fixed
 # Repeat with 500, 2000, 5000 and fixed, personalized, letter, article.
-# Each invocation uses four new SQLite files. No server, worker, real sender or browser.
+# Each invocation uses four new SQLite files. No server, real sender or browser.
 #
 # Each measured operation opens the gate for three in-process Rails POSTs
 # after SQLite grants its first immediate transaction. No sleep in the writer.
@@ -22,8 +22,10 @@
 # five also include one login each. Each invocation uses a fresh store.
 # --full-scan covers the complete list. Two withdrawals and two
 # receipts per boundary fit the existing limits even at 5,000 readers.
+# --queue-scan runs a Solid Queue claim in a second test process. The
+# sender is a local substitute. The parent makes competing Rails requests.
 exit 2 unless $PROGRAM_NAME == __FILE__ && RUBY_VERSION == "4.0.10"
-page = %w[--page --busy-page --busy-scan --full-scan].include?(ARGV.last) ? ARGV.last : nil
+page = %w[--page --busy-page --busy-scan --full-scan --queue-scan].include?(ARGV.last) ? ARGV.last : nil
 ARGV.pop if page
 exit 2 unless ARGV.size == 2 && %w[500 2000 5000].include?(ARGV[0]) && %w[fixed personalized letter article].include?(ARGV[1])
 exit 2 unless File.file?("config/application.rb") && File.file?("test/support/signed_notification.rb")
@@ -38,6 +40,7 @@ require "tmpdir"
 require "tempfile"
 require "securerandom"
 require "json"
+require_relative "broadcast_measurement"
 
 module ReviewRun
   STREAM_SIZE = 16
@@ -77,123 +80,10 @@ module ReviewRun
     ActiveRecord::Base.connection_pool.with_connection do |db|
       raise unless db.select_value("PRAGMA journal_mode") == "wal"
     end
-    # Claims durably reserve a local attempt. Do not call the sender or the
+    # In this process claims only reserve an attempt. Never call the sender or the
     # submission loop, even for the small, separate receipt fixture.
     Broadcasts::MarketingSubmission.define_singleton_method(:submit) { raise "Unexpected submission" }
     RelayMill::Senders::AwsSes.define_singleton_method(:submit_marketing) { |**| raise "Unexpected transport" }
-  end
-
-  class Measurement
-    def initialize
-      @owner = Thread.current
-      @gate = Queue.new
-      @windows = []
-      @begin_times = {}
-    end
-
-    def handoff
-      raise if @locked || @windows.empty?
-      previous = @windows.size
-      started = now
-      raise unless yield
-      elapsed = now - started
-      raise if @locked
-      @handoff_time = @handoff_time.to_f + elapsed
-      @handoff_writer = @handoff_writer.to_f + @windows.drop(previous).sum { |a, b| b - a }
-    end
-
-    def measure(actions)
-      ready = Queue.new
-      jobs = actions.transform_values do |action|
-        Thread.new do
-          ready << true
-          @gate.pop
-          next unless @released
-
-          Array(action).map { |request| time_request(request) }
-        end
-      end
-      jobs.size.times { ready.pop }
-      subscription = ActiveSupport::Notifications.monotonic_subscribe("sql.active_record", method(:observe))
-      started = now
-      yield self
-      finished = now
-      @gate.close
-      results = jobs.transform_values(&:value)
-      raise if @locked || @windows.empty?
-
-      metrics = { elapsed_ms: ms(finished - started), transactions: @windows.size,
-        max_writer_ms: ms(@windows.map { |a, b| b - a }.max), writer_ms: ms(@windows.sum { |a, b| b - a }) }
-      results.each do |name, rows|
-        durations = rows.map { |first, last, _, _| last - first }
-        if rows.one? && !actions.fetch(name).is_a?(Array)
-          metrics[:"#{name}_ms"] = ms(durations.first)
-        else
-          metrics[:"#{name}_requests"] = rows.size
-          metrics[:"#{name}_max_ms"] = ms(durations.max)
-        end
-        metrics[:"#{name}_overlap"] = rows.count { |first, last, _, _| @windows.any? { |a, b| first < b && a < last } }
-        metrics[:"#{name}_contended"] = rows.count do |_, _, times, _|
-          times.any? { |t| @windows.any? { |a, b| a <= t && t < b } }
-        end
-        metrics[:"#{name}_5xx"] = rows.count { |row| (500..599).cover?(row.last) }
-        metrics[:"#{name}_exception"] = rows.count { |row| row.last == 0 }
-        metrics[:"#{name}_ok"] = rows.count { |row| row.last == POSTS.fetch(name) }
-      end
-      if @handoff_time
-        metrics.merge!(handoff_ms: ms(@handoff_time), handoff_writer_ms: ms(@handoff_writer))
-      end
-      metrics
-    ensure
-      @gate.close
-      jobs&.each_value(&:join)
-      ActiveSupport::Notifications.unsubscribe(subscription) if subscription
-    end
-
-    private
-
-    # A thread may serve multiple requests. Assign each attempted BEGIN
-    # only to the request that made it, including failed transactions.
-    def time_request(request)
-      times = @begin_times[Thread.current] = []
-      first = now
-      status = begin
-        request.call
-      rescue StandardError
-        0
-      end
-      [ first, now, times, status ]
-    end
-
-    def now
-      Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    end
-
-    def ms(seconds)
-      (seconds * 1000).round(3)
-    end
-
-    # With Rails 8.1 SQLite uses BEGIN IMMEDIATE for writes. Estimate the
-    # writer window from successful BEGIN completion through COMMIT/ROLLBACK
-    # completion. Exclude time waiting for the writer slot, other DBs and
-    # after_commit work. A failed competing BEGIN is still a contention sample.
-    def observe(_name, start, finish, _id, event)
-      return unless event[:name] == "TRANSACTION" && event[:connection].pool.db_config.name == "primary"
-
-      statement = event[:sql]
-      if statement.match?(/\ABEGIN IMMEDIATE TRANSACTION\z/i)
-        (@begin_times[Thread.current] ||= []) << start
-        return unless Thread.current == @owner && !event[:exception]
-
-        raise if @locked
-        @locked = finish
-        @released = true
-        @gate.close
-      elsif @locked && Thread.current == @owner && statement.match?(/\A(?:COMMIT|ROLLBACK) TRANSACTION\z/i)
-        @windows << [ @locked, finish ]
-        @locked = nil
-      end
-    end
   end
 
   class Fixture
@@ -206,7 +96,11 @@ module ReviewRun
       # Use the same script on the earlier revision, which takes no keyword.
       @options = defined?(Broadcasts::Intent::AudienceDigests) ? { audience_cache: Broadcasts::Intent::AudienceDigests.new } : {}
       setup_workspace
-      with_certificate do
+      # Long scans can outlive the short receipt fixture. Only the disposable
+      # test certificate changes. Keep actual receipt validation enabled.
+      with_certificate(valid_for: 1.hour) do
+        return run_queue_scan if page == "--queue-scan"
+
         # Rehearse all writers once without contention. Distinct readers in
         # the same workspace are outside the segment under measurement.
         scan = case page
@@ -214,7 +108,7 @@ module ReviewRun
         when "--full-scan" then Scan.new(@size / PAGE_SIZE, 2)
         end
         extra = scan&.probes || (page == "--busy-page" ? STREAM_SIZE : 0)
-        probes = prepare_probes(extra)
+        probes = prepare_probes(PHASES.size + 1 + extra)
         stream = probes.pop(extra)
         @phase = :warmup
         actions(*probes.shift).each { |name, action| raise unless action.call == POSTS.fetch(name) }
@@ -320,9 +214,9 @@ module ReviewRun
       end
     end
 
-    def prepare_probes(extra)
+    def prepare_probes(count)
       other = draft("Receipt fixture", "Synthetic receipt.")
-      ChannelIdentity.where(id: readers(PHASES.size + 1 + extra, "zh-CN")).each do |identity|
+      ChannelIdentity.where(id: readers(count, "zh-CN")).each do |identity|
         other.add_recipient!(contact_id: identity.contact_id, identity_id: identity.id)
       end
       approval = BroadcastApproval.submit!(other, @author)
@@ -362,14 +256,17 @@ module ReviewRun
       end
     end
 
+    def opt_out(identity)
+      post("/unsubscribe", params: { token: TopicUnsubscribe.issue(identity, topic: "notes"),
+        "List-Unsubscribe" => "One-Click" }, headers: {})
+    end
+
     def actions(identity, attempt, withdraw: identity, with_login: true)
       @identity, @attempt = identity, attempt
       event = receipt("Delivery")
       event["mail"]["messageId"] = SecureRandom.uuid
       notification = post_notification(event)
-      unsubscribe = post("/unsubscribe", params: { token: TopicUnsubscribe.issue(withdraw, topic: "notes"),
-        "List-Unsubscribe" => "One-Click" }, headers: {})
-      requests = { unsubscribe: unsubscribe, receipt: notification }
+      requests = { unsubscribe: opt_out(withdraw), receipt: notification }
       return requests unless with_login
 
       client = browser
@@ -526,6 +423,10 @@ begin
   Dir.mktmpdir("relaymill-review-") do |dir|
     ReviewRun.prepare(dir)
     ReviewRun::Fixture.include(SignedNotification)
+    if page == "--queue-scan"
+      require_relative "queue_review"
+      ReviewRun::Fixture.include(ReviewRun::QueueReview)
+    end
     phase = :fixtures
     fixture = ReviewRun::Fixture.new(Integer(ARGV[0]), ARGV[1], output)
     ok = fixture.run(page: page)

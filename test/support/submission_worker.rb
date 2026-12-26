@@ -8,11 +8,11 @@ require "timeout"
 class SubmissionWorker
   INTERRUPTED = 42
 
-  def self.open(account, settings)
+  def self.open(account, settings, script: __FILE__)
     raise unless Rails.env.test?
     parent, child = UNIXSocket.pair
     env = { "RAILS_ENV" => "test", "DISABLE_BOOTSNAP" => "1" }
-    pid = Process.spawn(env, RbConfig.ruby, __FILE__, 3 => child,
+    pid = Process.spawn(env, RbConfig.ruby, script, 3 => child,
       in: File::NULL, out: File::NULL, err: File::NULL)
     child.close
     process = Process.detach(pid)
@@ -47,12 +47,15 @@ class SubmissionWorker
     raise "Unexpected submission worker exit" unless @process.join(15) && @process.value.exitstatus == expected
   end
 
-  def self.run(socket)
+  def self.configure(socket)
     account_id, settings, keys = JSON.parse(socket.gets(16_384))
     ActiveRecord::Encryption.configure(**keys.symbolize_keys)
     Rails.application.config.x.ses_marketing = { "channel_#{account_id}".to_sym => settings.symbolize_keys }
     raise unless Delivery.ready_for_submission.distinct.pluck(:channel_account_id) == [ account_id ]
+  end
 
+  def self.run(socket)
+    configure(socket)
     # Stop both readers after the same first SELECT, before either can claim.
     page = false
     observe = lambda do |*, event|
