@@ -57,7 +57,7 @@ async function browserCallback(origin) {
 async function exercise() {
   const [origin, bridge, selected, other, mode, ...roots] = await receive()
   const reconnect = mode === "reconnect"
-  if (reconnect) assert(!bridge && roots.length === 0)
+  if (reconnect) assert.equal(bridge, null)
   const operation = reconnect ? "submit" : mode
   if (roots.length) {
     // Only this SDK process trusts the CA from the verified disposable proxy.

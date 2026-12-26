@@ -67,7 +67,7 @@ try {
   const node = choice.startsWith("node_")
   const action = node ? choice.slice(5) : choice
   const deny = action === "deny_schedule"
-  if (deny) assert(!role && pins.length === 0)
+  if (deny) assert.equal(role, null)
   const client = node ? "Local Node SDK" : "Local Python SDK"
   const operation = deny ? "schedule" : action
   assert(["submit", "schedule"].includes(operation))

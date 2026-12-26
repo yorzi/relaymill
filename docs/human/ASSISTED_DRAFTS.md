@@ -323,6 +323,21 @@ The test verifies the proxy certificate for `localhost`. It passes the temporary
 
 WORK-20261226-09 · Linux amd64, Ruby 4.0.10, Node 24.22.3, TypeScript SDK 1.32.3, Python SDK 1.29.0 and Chromium. All seven commands passed on the Core image built from `e0902725fb8131a5db0a567f7bf1cb111dbfa685` with its original proxy. The 28 output lines in command order, including final newlines, had SHA-256 `7cb6ab19b3562eb8fadb4676630c1683a23c80237afee1a4c0c9bcaaedf9d753`. The ten source host checks passed, including both client assignments with a changed segment. The Rails suite passed 675 tests and 14,685 assertions. These tests cover synthetic loopback clients. Real desktop interoperability and delivery remain unverified.
 
+### Decline scheduling and reconnect through the packaged proxy
+
+Use the [verified offline image pair](#verify-workspace-choices-in-the-offline-image) with [the two SDKs and Chromium](#use-the-typescript-sdk-through-the-packaged-proxy) on a disposable Linux host. Use a clean test checkout containing these options. Keep the original images and system trust store unchanged.
+
+```sh
+ruby test/upgrade/packaged_mcp.rb --python-reconnect "$web" "$proxy"
+ruby test/upgrade/packaged_mcp.rb --node-reconnect "$web" "$proxy"
+```
+
+1. In each run the SDK listens on its own loopback port. Chromium selects scheduling alone and declines. Before the SDK can reconnect, the application checks for one registered client, no code, no OAuth token and no suggestion. The separate Studio personal grant must still work.
+2. A second connect action keeps the client and callback address. Require new state and an S256 challenge different from the first one. A fresh browser session must start with no workspace and both operations unchecked. Grant submission alone in Gallery.
+3. Require two decisions and one exchange. Verify one suggestion, role changes, revocation and the original personal grant. Dispatch stays paused. Expect no approvals, queued jobs, attempts or deliveries. Check that both temporary hosts, their network and volume are gone after each run.
+
+WORK-20261226-17 · Cloud Linux amd64, Ruby 4.0.10, Python MCP SDK 1.29.0, Node 24.22.3, TypeScript SDK 1.32.3 and Chromium. Both commands passed with the image built from `ea463a0ab32cbd245c4991e796fd15740bf65ea8` and its original proxy. The commands above produced nine lines in order, including final newlines, with SHA-256 `f85dabf7265777cb7039b5fa7779919b608e90989b58afea893886f4e87c9abb`. The earlier test launcher rejected both options. The separate source checks also passed. Third-party desktop clients and public HTTPS remain open.
+
 ### Check native OAuth with the host tools
 
 The protected resource is the exact issuer plus `/mcp`. Its bearer challenge links to `/.well-known/oauth-protected-resource/mcp`. Follow the advertised authorization server to `/.well-known/oauth-authorization-server`. Both documents require the configured origin. Keep the origin unset on other installations. The test profile accepts an IPv4 loopback client with no client secret. No third-party desktop integration or managed redirect service has been qualified.

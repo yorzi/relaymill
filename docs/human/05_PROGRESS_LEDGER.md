@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261226-17 — Verify consent after declining scheduling through the offline proxy
+
+[Reconnect Python and Node](ASSISTED_DRAFTS.md#decline-scheduling-and-reconnect-through-the-packaged-proxy) only after the issuer and client confirm the refusal. Each consent request starts in a fresh browser session. Both SDKs passed on the original image. With seed 49552 the focused MCP and log checks passed 103 tests and 3,088 assertions. The full Rails suite passed 682 tests and 14,739 assertions. No production authorization behavior changed.
+
 ### WORK-20261226-16 — Keep explicit prefetches out of estimated email engagement
 
 Count [declared prefetches](EMAIL_ENGAGEMENT.md#distinguish-prefetches-from-reader-clicks) as automated even after two seconds. [Verify the redirect and the report](../../RE_ENTRY.md#review-email-engagement) with delayed synthetic requests and a separate navigation on a retry. Tracking stays off by default.

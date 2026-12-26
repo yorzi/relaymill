@@ -23,13 +23,14 @@ def check_role(member, role, operation)
   grant
 end
 
-def check_protocol(requests)
+def check_protocol(requests, reconnect: false)
   expected = [ [ "POST", "/mcp", 401 ], [ "GET", "/.well-known/oauth-protected-resource/mcp", 200 ],
     [ "GET", "/.well-known/oauth-authorization-server", 200 ] ]
   raise unless (expected - requests).empty?
   oauth = requests.select { |_, path, _| path.start_with?("/oauth/") }
-  raise unless oauth == [ [ "POST", "/oauth/register", 201 ], [ "GET", "/oauth/authorize", 302 ],
-    [ "GET", "/oauth/authorize", 200 ], [ "POST", "/oauth/authorize", 303 ], [ "POST", "/oauth/token", 200 ] ]
+  visit = [ [ "GET", "/oauth/authorize", 302 ], [ "GET", "/oauth/authorize", 200 ], [ "POST", "/oauth/authorize", 303 ] ]
+  visits = visit * (reconnect ? 2 : 1)
+  raise unless oauth == [ [ "POST", "/oauth/register", 201 ], *visits, [ "POST", "/oauth/token", 200 ] ]
 end
 
 def check_client(client, origin, operation, node_operation)
@@ -86,6 +87,8 @@ begin
   settings = JSON.parse(line)
   raise unless settings.is_a?(Array) && settings.length == 4
   email, password, operation, node_operation = settings
+  reconnect = operation == "reconnect"
+  operation = "submit" if reconnect
   raise unless node_operation.nil? || (%w[submit schedule].include?(node_operation) && [ "team", node_operation ].include?(operation))
   raise unless email == "studio@example.test"
   if operation == "team"
@@ -124,6 +127,13 @@ begin
     if team
       team.run!(control, requests) { |step| phase = step }
     else
+      if reconnect
+        raise unless STDIN.gets(16) == "denied\n"
+        check_client(Doorkeeper::Application.sole, origin, operation, node_operation)
+        raise unless Doorkeeper::AccessGrant.none? && Doorkeeper::AccessToken.none? && DraftProposal.none? &&
+          McpToken.sole == original && McpToken.authenticate(personal) == original && Broadcasts.dispatch_paused?
+        control.puts "denied"
+      end
       raise unless STDIN.gets(16) == "viewer\n"
       grant = check_role(gallery, "editor", operation)
       %w[viewer editor].zip(%w[editor finish]).each do |role, command|
@@ -147,7 +157,7 @@ begin
 
   unless team
     phase = "exchange"
-    check_protocol(requests)
+    check_protocol(requests, reconnect:)
     check_exchange(origin, gallery, grant, operation, node_operation)
     phase = "revocation"
     grant.revoke!

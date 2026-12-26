@@ -463,7 +463,7 @@ Check [native client registration](docs/human/ASSISTED_DRAFTS.md#check-native-cl
 
 Use [the optional TypeScript client](docs/human/ASSISTED_DRAFTS.md#reconnect-the-typescript-sdk-with-the-original-grant) to check dynamic registration and a second connection with the original grant and draft request.
 
-[Exercise the TypeScript client through the local HTTPS proxy](docs/human/ASSISTED_DRAFTS.md#use-the-typescript-sdk-through-the-packaged-proxy). Test each grant alone and both assignments around an independent review.
+[Exercise the TypeScript client through the local HTTPS proxy](docs/human/ASSISTED_DRAFTS.md#use-the-typescript-sdk-through-the-packaged-proxy). Test each grant alone and both assignments around an independent review. [Decline scheduling and reconnect through the same proxy](docs/human/ASSISTED_DRAFTS.md#decline-scheduling-and-reconnect-through-the-packaged-proxy) with each SDK. Require a fresh request and only the newly selected operation.
 
 [Switch the author and scheduler SDKs](docs/human/ASSISTED_DRAFTS.md#switch-the-author-and-scheduler-between-sdks) to verify a changed segment, human approval, one future schedule and both withdrawals in Chromium.
 

@@ -62,7 +62,7 @@ async def exercise(pipe):
 
     reconnect = operation == "reconnect"
     if reconnect:
-        assert not certificates
+        assert callback is None
         operation = "submit"
     # Keep the two disposable hosts explicit. Packaged team checks require
     # a verified local HTTPS issuer and a direct callback. Source checks
@@ -107,7 +107,7 @@ async def exercise(pipe):
         callback = f"http://127.0.0.1:{port}/return"
         store = MemoryStore()
         if reconnect:
-            await connect(pipe, origin, callback, selected, other, returned, store=store, decline=True)
+            await connect(pipe, origin, callback, selected, other, returned, verify=verify, store=store, decline=True)
             assert store.client and not store.tokens
             print("denied", file=pipe, flush=True)
             assert pipe.readline() == "reconnect\n"

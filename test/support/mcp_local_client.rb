@@ -4,6 +4,7 @@ require "json"
 require "open3"
 require "socket"
 require "timeout"
+require "uri"
 
 # The host and packaged checks use private pipes. Keep callbacks, sessions
 # and synthetic passwords out of process arguments.
@@ -13,7 +14,7 @@ module McpLocalClient
     when :python
       [ "python3", "-I", "-B", File.join(__dir__, "mcp_client.py") ]
     when :node
-      raise if ca && (callback || operation == :reconnect)
+      raise if ca && callback
       raise unless callback ? operation.nil? : %i[submit schedule reconnect].include?(operation)
 
       [ "node", File.expand_path("../../tools/verify-mcp/client.mjs", __dir__) ]
@@ -42,6 +43,21 @@ module McpLocalClient
       Process.kill("KILL", pid)
       process.join
     end
+  end
+
+  # Wait for both the SDK and the host to confirm the denial. Only then
+  # ask the same client to start a new authorization on its own listener.
+  def self.reconnect!(client, url)
+    raise unless client.gets(16) == "denied\n"
+
+    yield
+    client.puts "reconnect"
+    fresh = JSON.parse(client.gets(16_384))
+    old, current = [ url, fresh ].map { |value| URI.decode_www_form(URI(value).query).to_h }
+    raise unless %w[client_id redirect_uri].all? { |field| current.fetch(field) == old.fetch(field) }
+    raise unless %w[state code_challenge].all? { |field| current.fetch(field) != old.fetch(field) }
+
+    fresh
   end
 
   def self.browser!(origin, workspace, email, password, url: nil, role: nil, pin: nil, operation: :submit)

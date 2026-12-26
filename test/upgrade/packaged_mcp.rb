@@ -35,6 +35,8 @@ class PackagedMcp
   end
 
   def run(operation: :submit, node_operation: nil)
+    @reconnect = operation == :reconnect
+    operation = :submit if @reconnect
     raise ArgumentError, "Choose a supported rehearsal" unless %i[submit schedule team].include?(operation)
     choices = operation == :team ? %i[submit schedule] : [ operation ]
     unless node_operation.nil? || choices.include?(node_operation)
@@ -72,6 +74,7 @@ class PackagedMcp
     end
     puts "PASS #{@platform} packaged discovery, registration, Chromium consent and direct SDK callback over loopback"
     puts "PASS Node SDK #{@node_operation} grant through the packaged HTTPS proxy" if @node_operation
+    puts "PASS declined scheduling, reconnected explicitly, one registration, one exchange for submission only" if @reconnect
     if @operation == :team
       puts "PASS two separate SDK grants, keyboard approval and one saved schedule, overdue control held"
       puts "PASS scheduler revoked access before the reviewer withdrew approval, original UTC time preserved"
@@ -147,7 +150,7 @@ class PackagedMcp
       else
         @password = SecureRandom.hex(24)
       end
-      @commands.puts JSON.generate([ EMAIL, @password, @operation, @node_operation ])
+      @commands.puts JSON.generate([ EMAIL, @password, @reconnect ? :reconnect : @operation, @node_operation ])
       @members = JSON.parse(receive(@events, seconds: 180))
       raise unless @members.is_a?(Array) && @members.uniq.size == 2 && @members.size == 2 &&
         @members.all? { |id| id.is_a?(Integer) && id.positive? }
@@ -206,8 +209,16 @@ class PackagedMcp
       sdk = @node_operation == operation ? :node : :python
       team = @operation == :team
       mode = team && sdk == :python ? "team_#{operation}" : operation
+      mode = :reconnect if @reconnect
       choice = sdk == :node ? "node_#{operation}" : operation
       McpLocalClient.with_sdk(@origin, nil, *@members, ca: @ca, sdk:, operation: mode) do |client, url|
+        if @reconnect
+          @stage = "decline scheduling"
+          refusal = sdk == :node ? :node_deny_schedule : :deny_schedule
+          McpLocalClient.browser!(@origin, @members.first, *login, url:, pin: @pin, operation: refusal)
+          url = McpLocalClient.reconnect!(client, url) { checkpoint("denied") }
+          @stage = "reconnect for submission"
+        end
         McpLocalClient.browser!(@origin, @members.first, *login, url:, pin: @pin, operation: choice)
         client.puts(team ? "broadcast" : "suggest") if sdk == :node
         yield client, choice
@@ -302,7 +313,8 @@ if $PROGRAM_NAME == __FILE__
   modes = {
     "--schedule" => [ :schedule, nil ], "--team" => [ :team, nil ],
     "--node-submit" => [ :submit, :submit ], "--node-schedule" => [ :schedule, :schedule ],
-    "--node-author" => [ :team, :submit ], "--node-scheduler" => [ :team, :schedule ]
+    "--node-author" => [ :team, :submit ], "--node-scheduler" => [ :team, :schedule ],
+    "--python-reconnect" => [ :reconnect, nil ], "--node-reconnect" => [ :reconnect, :submit ]
   }
   operation, node_operation = modes.key?(ARGV.first) ? modes.fetch(ARGV.shift) : [ :submit, nil ]
   abort "Usage: ruby test/upgrade/packaged_mcp.rb [#{modes.keys.join(' | ')}] CORE_IMAGE_ID PROXY_IMAGE_ID" unless

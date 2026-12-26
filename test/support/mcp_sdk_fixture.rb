@@ -39,16 +39,10 @@ module McpSdkFixture
 
   def self.decline_then_restart!(client, origin, member, password, url, sdk)
     browser!(origin, member, password, url:, operation: :deny_schedule, sdk:)
-    raise unless client.gets(16) == "denied\n" && Doorkeeper::Application.count == 1 &&
-      Doorkeeper::AccessGrant.none? && Doorkeeper::AccessToken.none? && McpToken.where(membership: member).none?
-
-    client.puts "reconnect"
-    fresh = JSON.parse(client.gets(16_384))
-    old, current = [ url, fresh ].map { |value| URI.decode_www_form(URI(value).query).to_h }
-    raise unless %w[client_id redirect_uri].all? { |field| current.fetch(field) == old.fetch(field) }
-    raise unless %w[state code_challenge].all? { |field| current.fetch(field) != old.fetch(field) }
-
-    fresh
+    McpLocalClient.reconnect!(client, url) do
+      raise unless Doorkeeper::Application.count == 1 && Doorkeeper::AccessGrant.none? &&
+        Doorkeeper::AccessToken.none? && McpToken.where(membership: member).none?
+    end
   end
 
   def self.check_access!(grant, operation, role)
