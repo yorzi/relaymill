@@ -1,0 +1,61 @@
+import assert from "node:assert/strict"
+import { createInterface } from "node:readline"
+import { checkRefresh, checkWidths } from "./broadcast_checks.mjs"
+
+export async function checkLateReceipt(page, refresh, capture) {
+  const report = page.locator("#delivery-report")
+  const link = name => report.getByRole("link", { name, exact: true }).press("Enter")
+  const input = createInterface({ input: process.stdin })
+  const replies = input[Symbol.asyncIterator]()
+  const notify = async (step, counts) => {
+    process.stdout.write(step + "\n")
+    assert.equal((await replies.next()).value, "ok")
+    await refresh(counts)
+    assert.equal(await report.locator("form").count(), 0)
+    assert.doesNotMatch(await report.innerText(), /@example|msg-1|late-acceptance/)
+  }
+
+  try {
+    await refresh("1 awaiting confirmation.")
+    await page.setViewportSize({ width: 360, height: 780 })
+    await page.getByRole("link", { name: "View delivery report" }).press("Enter")
+    await page.locator("#delivery-report:focus").waitFor()
+    await report.getByText("Recipient results", { exact: true }).press("Enter")
+    await link("Show only suppressed")
+    await report.getByText(/Showing suppressed recipients/).waitFor()
+    const row = report.getByRole("article")
+    assert.match(await row.innerText(), /Unsubscribed ·/)
+    assert.equal(await report.locator(".attempt-history, form").count(), 0)
+    await link("Show only unconfirmed")
+    await report.getByText(/An attempt record does not prove/).waitFor()
+    const history = row.locator(".attempt-history")
+    const attempt = await history.locator("p").first().innerText()
+    assert.match(attempt, /^Attempt #\d+ ·/)
+    assert.match(await history.innerText(), /Local result · Inconclusive/)
+    assert.equal(await report.locator("form").count(), 0)
+    await checkRefresh(page, report, capture)
+
+    await notify("wrong", "0 accepted by SES · 0 delivered · 0 failed")
+    assert.equal(await history.locator("p").first().innerText(), attempt)
+    assert.match(await row.innerText(), /Awaiting confirmation/)
+    const accepted = "1 accepted by SES · 0 delivered · 0 failed"
+    await notify("accept", accepted)
+    await report.getByText("No matching results on this page.").waitFor()
+    assert.equal(await row.count(), 0)
+    await link("Show recipients accepted at least once")
+    await report.getByText(/Acceptance does not confirm delivery/).waitFor()
+    assert.equal(await history.locator("p").first().innerText(), attempt)
+    await notify("duplicate", accepted)
+    assert.equal(await history.getByText(/SES notification · Accepted by SES/).count(), 1)
+    await notify("deliver", "1 accepted by SES · 1 delivered · 0 failed")
+    await link("Show only recipients with a delivery receipt")
+    await report.getByText(/Showing recipients whose mail server accepted/).waitFor()
+    assert.equal(await history.locator("p").first().innerText(), attempt)
+    assert.match(await history.innerText(), /Local result · Inconclusive/)
+    assert.equal(await history.getByText(/SES notification · Delivered/).count(), 1)
+    assert.equal(await report.locator("form").count(), 0)
+    await checkWidths(page)
+  } finally {
+    input.close()
+  }
+}

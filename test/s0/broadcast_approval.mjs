@@ -9,8 +9,9 @@ import { checkApprovalReview, checkReviewStatus, checkScheduleReview } from "./r
 
 const origin = process.env.RELAYMILL_BROWSER_ORIGIN
 const retryCheck = process.argv.includes("--retry-delivery")
-const marketing = retryCheck || process.argv.includes("--marketing")
-const recording = !retryCheck && marketing && process.env.RELAYMILL_WALKTHROUGH_DIR
+const lateReceipt = process.argv.includes("--late-receipt")
+const marketing = retryCheck || lateReceipt || process.argv.includes("--marketing")
+const recording = process.argv.includes("--marketing") && process.env.RELAYMILL_WALKTHROUGH_DIR
 let started
 async function cue(seconds, target) {
   if (!recording) return
@@ -256,8 +257,11 @@ try {
   await waitForReceipt("1 suppressed · 1 claimed locally")
   await capture(page, "due-time-checks.png")
   await cue(82, page.getByText("1 suppressed · 1 claimed locally"))
-  if (marketing) {
-    await queue("SubmitMarketingDeliveriesJob")
+  if (marketing) await queue("SubmitMarketingDeliveriesJob")
+  if (lateReceipt) {
+    const { checkLateReceipt } = await import("./late_receipt.mjs")
+    await checkLateReceipt(page, waitForReceipt, capture)
+  } else if (marketing) {
     if (retryCheck) {
       await waitForReceipt("0 accepted by SES · 0 delivered · 1 failed")
       await page.setViewportSize({ width: 360, height: 780 })
@@ -314,7 +318,7 @@ try {
   } else {
     assert.equal(await page.getByText("Recipient results", { exact: true }).count(), 0)
   }
-  if (!recording) {
+  if (!recording && !lateReceipt) {
     await page.setViewportSize({ width: 360, height: 780 })
     await page.getByRole("link", { name: "December studio notes", exact: true }).click()
     const summary = page.getByRole("region", { name: marketing ? "Delivery summary" : "Local preparation" })
@@ -412,8 +416,9 @@ try {
     await video.saveAs(join(recording, "walkthrough.webm"))
     await video.delete()
   }
-  if (marketing && !recording) console.log("Verified message-specific opt-out, refreshed counts and separate suppression filter at 360 px")
-  const outcome = retryCheck ? "one refusal and one authorized retry of the same delivery at 360 px" :
+  if (marketing && !recording && !lateReceipt) console.log("Verified message-specific opt-out, refreshed counts and separate suppression filter at 360 px")
+  const outcome = lateReceipt ? "one opt-out, one timeout and two distinct late receipts" :
+    retryCheck ? "one refusal and one authorized retry of the same delivery at 360 px" :
     marketing ? "one suppression and one simulated SES acceptance via Solid Queue" : "one suppression and one local claim under competing workers"
   console.log("Chromium " + browser.version() + " verified " + outcome + ", then revoked approval")
 } finally {

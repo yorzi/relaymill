@@ -259,6 +259,17 @@ The two-reader fixture uses the `notes` topic. Follow [the approved snapshot](ap
 
 The browser uses a separate one-reader fixture. Before scheduling, there is no report shortcut. After scheduling, follow **View delivery report** or **查看投递报告** beside the request number. Focus must move to the report without losing the current filter. Refresh reads the reviewer policy once for the displayed report. An actual retry must check it again under lock. [Only a confirmed rejection can be considered for a manual retry](#authorize-one-retry).
 
+#### Follow two readers through a late receipt
+
+From the [disposable checkout](#reconcile-the-first-letter), run `bundle exec bin/test-browser-s0 --late-receipt`. This separate scenario uses the two studio readers and the `studio-notes` topic. The operator test copy and the single marketing request are intercepted separately. The original `--marketing` walkthrough and the single-reader bootstrap remain available.
+
+1. Approve both readers. Alder opts out before scheduling. Confirm one eligible and one blocked reader. Follow **View delivery report** with Enter. Under **Recipient results**, **Show only suppressed** must show the withdrawal without an attempt.
+2. Use **Show only unconfirmed** to find Birch’s inconclusive attempt. Keep the attempt number. A simulated disconnect, HTTP 503 and response without a report must preserve the last read time and the visible result. A second submission scan while approval is valid must create no new attempt. There is no retry form.
+3. A synthetic signed notification for the wrong reader returns 422. The original attempt stays unconfirmed. When the matching acceptance arrives, refresh the same filter. It now has no matching row. Use **Show recipients accepted at least once** to find the original attempt. Repeating the notification must leave one acceptance and zero deliveries.
+4. After the delivery notification, select **Show only recipients with a delivery receipt**. The same attempt retains its inconclusive local response and now shows one receiving-server confirmation. Revoke the approval. Neither acceptance nor delivery establishes inbox placement or readership.
+
+WORK-20261226-20 · Cloud Linux amd64, Ruby 4.0.10 and Chromium on Core `057ae1479d44` with the browser fixture. Checked widths of 360, 768 and 1440 CSS pixels. The approval, marketing, retry, bootstrap and late receipt browser paths passed. The full Rails suite passed 687 tests and 14,827 assertions with seed 61227. After tightening the final revocation check in the test driver, the late receipt path, Ruby style and five focused files passed again (206 tests, 3,320 assertions). See [the browser steps](test/s0/late_receipt.mjs) and [the notification driver](test/support/late_receipt.rb).
+
 ### Observe committed reviews
 
 Extensions can register a callable once with `RelayMill::Reviews::Registry.register(:observer, listener)` in both the web and worker processes. Each immutable event contains only `kind` (broadcast or sequence), `request_id` (approval or sequence version ID) and `stage`. A new pending record emits `requested` after commit. Reusing a pending broadcast does not create a record. A marketing broadcast can emit `processed` once no claiming or uncertain rows remain, including when all addresses were suppressed. Later delivery receipts may change results. Ongoing sequences have no single completion event.

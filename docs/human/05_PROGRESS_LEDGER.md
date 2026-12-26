@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261226-20 — Track the same two readers from approval to a late delivery receipt
+
+[Reconcile the report in Chromium](../../RE_ENTRY.md#follow-two-readers-through-a-late-receipt). One reader opts out before submission. The other has one inconclusive attempt through a second scan, three failed refreshes and a mismatched notification. Two copies of a late acceptance and a later delivery update the same attempt. The sender and notifications are synthetic.
+
 ### WORK-20261226-19 — Reconcile the first letter from approval to recipient results
 
 [The two-reader scenario](../../RE_ENTRY.md#reconcile-the-first-letter) covers withdrawal, timeout, wrong recipient, duplicate acceptance and a later delivery receipt. An approval screenshot cannot settle a submission. Link scheduled requests directly to their report, keep each render on one review policy read and recheck the rule on a manual retry.

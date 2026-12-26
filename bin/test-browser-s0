@@ -21,7 +21,7 @@ when [ "--contact-export-zh" ] then [ "node", "test/s0/contact_export_zh.mjs" ]
 when [ "--admin-resources" ] then [ "node", "test/s0/admin_resources.mjs" ]
 when %w[--segment-ai], %w[--segment-ai-zh] then [ "node", "test/s0/segment_ai.mjs", ARGV.first ]
 when %w[--segments], %w[--segments-zh] then [ "node", "test/s0/segments.mjs", ARGV.first ]
-when [ "--approval" ], [ "--marketing" ], [ "--retry-delivery" ] then [ "node", "test/s0/broadcast_approval.mjs", ARGV.first ]
+when [ "--approval" ], [ "--marketing" ], [ "--retry-delivery" ], [ "--late-receipt" ] then [ "node", "test/s0/broadcast_approval.mjs", ARGV.first ]
 when %w[--contacts], %w[--contacts-zh] then [ "node", "test/s0/contacts.mjs", ARGV.first ]
 when [ "--permissions-zh" ] then [ "node", "test/s0/permissions.mjs" ]
 when %w[--password-recovery], %w[--password-recovery-zh] then [ "node", "test/s0/password_recovery.mjs", ARGV.first ]
@@ -32,7 +32,7 @@ when [ "--post-send-review" ], [ "--post-send-review-zh" ] then [ "node", "test/
 when [ "--mcp-consent" ] then [ "node", "test/s0/mcp_consent.mjs" ]
 when [ "--assistant" ] then [ "node", "test/s0/assistant.mjs" ]
 when [ "--ios-safari" ] then [ RbConfig.ruby, "test/s0/ios_navigation.rb" ]
-else abort "Usage: bin/test-browser-s0 [--first-broadcast | --approval-comparison | --model-settings | --model-settings-zh | --restored-access | --workspace-guide | --held-broadcasts | --held-broadcasts-independent | --held-steps | --held-steps-zh | --ios-safari | --ses-channel | --ses-channel-zh | --contacts | --contacts-zh | --permissions-zh | --password-recovery | --password-recovery-zh | --unsubscribe | --broadcast-draft | --segments | --segments-zh | --segment-ai | --segment-ai-zh | --approval | --marketing | --retry-delivery | --admin-resources | --contact-import | --contact-export-zh | --steps | --steps-zh | --sequence | --sequence-zh | --assistant | --mcp-consent | --post-send-review | --post-send-review-zh]"
+else abort "Usage: bin/test-browser-s0 [--first-broadcast | --approval-comparison | --model-settings | --model-settings-zh | --restored-access | --workspace-guide | --held-broadcasts | --held-broadcasts-independent | --held-steps | --held-steps-zh | --ios-safari | --ses-channel | --ses-channel-zh | --contacts | --contacts-zh | --permissions-zh | --password-recovery | --password-recovery-zh | --unsubscribe | --broadcast-draft | --segments | --segments-zh | --segment-ai | --segment-ai-zh | --approval | --marketing | --retry-delivery | --late-receipt | --admin-resources | --contact-import | --contact-export-zh | --steps | --steps-zh | --sequence | --sequence-zh | --assistant | --mcp-consent | --post-send-review | --post-send-review-zh]"
 end
 ENV["RAILS_ENV"] = "test"
 held_broadcasts = %w[--held-broadcasts --held-broadcasts-independent].include?(ARGV.first)
@@ -253,7 +253,8 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
   end
 
   retry_check = ARGV == %w[--retry-delivery]
-  if retry_check || [ %w[--approval], %w[--marketing] ].include?(ARGV)
+  late_receipt = ARGV == %w[--late-receipt]
+  if retry_check || late_receipt || [ %w[--approval], %w[--marketing] ].include?(ARGV)
     require "webmock"
     WebMock.enable!
     WebMock.disable_net_connect!
@@ -270,7 +271,7 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
     membership.update!(approver: true)
     account = workspace.configure_ses!(region: "eu-west-1", from_address: "news@example.test",
       access_key_id: SecureRandom.hex(16), secret_access_key: SecureRandom.hex(24))
-    if retry_check || ARGV == [ "--marketing" ]
+    if retry_check || late_receipt || ARGV == [ "--marketing" ]
       Rails.application.config.x.ses_marketing = { "channel_#{account.id}".to_sym => {
         enabled: true, tracking_enabled: retry_check, workspace_id: workspace.id, region: account.region, from_address: account.from_address,
         channel_revision: account.updated_at.utc.iso8601(6), public_origin: "https://studio.example.test",
@@ -289,7 +290,7 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
         marketing_request.to_return_json(status: 400, headers: { "x-amzn-errortype" => "MessageRejected" },
           body: { message: "local refusal" }).then
       end
-      marketing_request.to_return do |request|
+      acceptance = lambda do |request|
         simple = JSON.parse(request.body).dig("Content", "Simple")
         fields = simple.fetch("Headers")
         html = Nokogiri::HTML5.parse(simple.dig("Body", "Html", "Data"))
@@ -307,6 +308,7 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
         File.write(File.join(dir, "accepted-link"), uri.request_uri, mode: "wx", perm: 0o600)
         { body: { MessageId: "synthetic-marketing" }.to_json }
       end
+      late_receipt ? marketing_request.to_timeout : marketing_request.to_return(&acceptance)
       worker = SolidQueue::Worker.new(queues: [ "marketing_test" ], threads: 1, polling_interval: 0.05)
       worker.start
     end
@@ -368,6 +370,9 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
     ENV["RELAYMILL_MCP_ORIGIN"] = origin if ARGV == [ "--mcp-consent" ]
     if first_broadcast
       success = first_broadcast.run(origin, browser)
+    elsif late_receipt
+      require_relative "../test/support/late_receipt"
+      success = LateReceipt.new(account).run(origin, browser)
     elsif mailbox
       IO.popen({ "RELAYMILL_BROWSER_ORIGIN" => origin }, browser, "w") do |input|
         mailbox.run { Timeout.timeout(20) { sleep 0.05 until mailbox.message } }
@@ -502,7 +507,7 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
   end
   WebMock.assert_requested(letter_request, times: 1) if letter_request
   WebMock.assert_requested(marketing_request, times: retry_check ? 2 : 1) if marketing_request
-  if marketing_request && (retry_check || !ENV["RELAYMILL_WALKTHROUGH_DIR"])
+  if marketing_request && !late_receipt && (retry_check || !ENV["RELAYMILL_WALKTHROUGH_DIR"])
     abort "Missing message withdrawal" unless DeliveryAttempt.where.not(unsubscribed_at: nil).sole.outcome == "provider_accepted" &&
       Delivery.where(status: "suppressed").one? && ContactTopicOptOut.count == 2 && DeliveryReceipt.none?
   end
