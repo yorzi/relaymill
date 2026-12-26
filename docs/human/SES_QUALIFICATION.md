@@ -416,6 +416,42 @@ First claims in those 12 samples took about 38% less time in total. Second claim
 
 Each build recorded 36 local attempts and 324 successful competing writes across all phases. Of those requests, 157 before and 123 after tried to write while the primary writer held its lock. The 5,000-reader letter took 27.6–36.2 seconds before and 30.4–33.3 seconds after to submit for review. Rendering is still synchronous. Two samples per case do not establish sustainable throughput or an upper bound on request latency. No provider ran.
 
+### Reconcile every position in the approved list
+
+Run with built test assets. Use a fresh process and disposable databases for each case. The script intercepts requests, forbids transport and stops after the last local permission check.
+
+```sh
+bundle exec ruby test/performance/broadcast_review.rb 500 fixed --full-scan || exit 1
+for readers in 500 2000 5000; do
+  bundle exec ruby test/performance/broadcast_review.rb "$readers" article --full-scan || exit 1
+done
+```
+
+Start with the [six measured phases](#measure-broadcast-write-contention). Keep a separate copy of the list at submission. Use the same page size as the [ten-page sample](#check-ten-pages-with-next-page-withdrawals) and continue through the final position. Each page except the last starts two withdrawals for the next page and two receipts outside the segment. Include one login on each of the first five pages. Even 99 boundaries plus warmup and six initial phases use only 205 withdrawal requests, within the existing limit of 240 per minute.
+
+Require a successful exit and one final `complete` row. Check `checked` against the approved count. The list must still be approved and unchanged. Match each contact, channel identity and address version in order. The two withdrawn readers at the start of each subsequent page must have reason `unsubscribed` and no attempt. Everyone else must have exactly one local attempt of unknown outcome with the matching address digest. Nothing remains ready to claim. No addresses or message contents appear in the report.
+
+WORK-20261226-13 · Core `cbdbb4f` with this test change, Cloud Linux amd64, Ruby 4.0.10. Each page times 48 claims and handoff checks. The first two attempts ran in the initial phases. Later pages start after the two separate suppression checks. The attempt column includes the first two. Timings, write counts and contention cover the page rows only. The control runs shared the host for part of this check.
+
+| Readers | Body | Local attempts | Suppressed | Writes | Contended | CPU s | Writer s | Longest write ms | Longest request ms |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 500 | fixed | 482 | 18 | 41 | 11 | 12.11 | 7.04 | 45.2 | 514.6 |
+| 500 | article | 482 | 18 | 41 | 21 | 22.46 | 16.39 | 296.9 | 963.0 |
+| 2000 | article | 1922 | 78 | 161 | 53 | 92.10 | 67.28 | 446.7 | 1034.0 |
+| 5000 | article | 4802 | 198 | 401 | 148 | 226.80 | 163.00 | 578.1 | 1549.7 |
+
+The three long letters covered 150 pages. All 603 page requests wrote successfully. Of these, 223 overlapped a primary write window and 222 tried to begin a write during one. The initial phases added 54 verified writes. All 7,206 eligible positions and 294 withdrawals matched the original lists. The 500-reader fixed message is a separate control.
+
+For four independent negative checks, repeat the fixed run on disposable copies. Just before iterating over the final joined rows, swap two attempt address digests, attach an attempt ID to the first suppressed row, clear the last attempt ID or exchange the final two rows. Each run completed ten page measurements and then exited unsuccessfully during reconciliation. The shorter six-phase, quiet page, single busy page and ten-page modes still passed. These runs exercise local writes in one process. Sustained multi-process load, remote latency and actual delivery remain open.
+
+On the same application revision with built test assets, run the browser fixtures separately. All six Chromium checks passed on `cbdbb4f`. They covered the second-page personalization difference in both languages at 360, 768 and 1440 px, both held reports, a local claim under contention, a simulated acceptance, a single authorized retry and subsequent revocation.
+
+```sh
+for check in approval-comparison held-broadcasts held-broadcasts-independent approval marketing retry-delivery; do
+  bundle exec bin/test-browser-s0 "--$check" || exit 1
+done
+```
+
 ### Reuse unchanged audience columns during a scan
 
 The first durable claim still requires a full review. For later claims and the last permission check, one scan keeps one immutable copy of the audience, its input fingerprints and their digests. Each lookup compares the approval ID and both fresh SQLite columns in full. Rebuild when either differs. A caller that has already read or edited a decoded column must use the current model values directly.

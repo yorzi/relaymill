@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261226-13 — Match every local attempt to the original approved list
+
+[Scan all pages of a synthetic broadcast](SES_QUALIFICATION.md#reconcile-every-position-in-the-approved-list). Keep each next-page withdrawal within the existing limits, then check each recipient, address version and attempt through the last row. Reject mismatched rows even when totals agree.
+
 ### WORK-20261226-12 — Reuse only an exact copy of the approved audience during one scan
 
 [Compare the current approval and both stored columns](SES_QUALIFICATION.md#reuse-unchanged-audience-columns-during-a-scan) before reusing the decoded rows and personalization fingerprints. Check each reader’s eligibility again at claim and handoff. Exercise changes after commit, compare both run orders and record the limits of the timing results.
