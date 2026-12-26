@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261226-18 — Verify an explicit retry after an equal-size audience change
+
+[Replace one of three readers after a confirmed rejection](SES_QUALIFICATION.md#retry-after-a-segment-member-is-replaced). A departed reader keeps the original rejection. An eligible reader can receive one authorized retry. Neither scan adds the newcomer. The existing delivery behavior passed both cases with intercepted requests.
+
 ### WORK-20261226-17 — Verify consent after declining scheduling through the offline proxy
 
 [Reconnect Python and Node](ASSISTED_DRAFTS.md#decline-scheduling-and-reconnect-through-the-packaged-proxy) only after the issuer and client confirm the refusal. Each consent request starts in a fresh browser session. Both SDKs passed on the original image. With seed 49552 the focused MCP and log checks passed 103 tests and 3,088 assertions. The full Rails suite passed 682 tests and 14,739 assertions. No production authorization behavior changed.

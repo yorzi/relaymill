@@ -240,6 +240,17 @@ In the three-reader fixture, the first attempt can be accepted or remain unknown
 
 This check covers synthetic behavior and the bilingual explanations. It does not establish throughput or provider acceptance.
 
+### Retry after a segment member is replaced
+
+Use the disposable setup above. Run `bin/rails test test/marketing_delivery_test.rb -n /segment_replacement_after_rejection/ --seed 49554` with provider requests intercepted. Start with three approved readers. Record a confirmed refusal for the first reader. Replace one segment member, leaving the preview count at three.
+
+1. If the first reader left, retrying that attempt must return no new attempt. Keep the refusal and let the other two proceed once each.
+2. If the second reader left, the first reader can receive one explicit retry. Verify the operator and the original attempt ID on the retry. Submitting the old request again must do nothing. Skip the second reader and submit the third once.
+
+Run the submission job twice. In each case expect three intercepted calls including the initial refusal, the original three delivery records and an unchanged approval snapshot. The newcomer must have no delivery.
+
+WORK-20261226-18 · Cloud Linux amd64, Ruby 4.0.10. The two cases passed 41 assertions. With seed 49554 the five files in [the first-attempt check](#check-the-first-persisted-broadcast-attempt) passed 221 tests and 3,782 assertions. The full suite passed 684 tests and 14,780 assertions. Separate Chromium checks with `bin/test-browser-s0 --marketing` and `bin/test-browser-s0 --retry-delivery` passed the suppression and confirmed retry flows. Segment replacement was exercised by the integration tests only.
+
 ## Measure broadcast write contention
 
 Run one case per process from the project root with the test assets built. The script creates disposable SQLite files and disables network calls. It claims the first two attempts without calling a sender. Use the same script for both builds and keep the data sets separate.

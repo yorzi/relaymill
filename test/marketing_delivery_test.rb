@@ -2878,6 +2878,35 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_empty @submitted
   end
 
+  test "segment replacement after rejection blocks retry for the departing reader only" do
+    replace_member_after_rejection(0)
+    assert_nil retry_rejected
+    2.times { submit }
+
+    assert_equal "failed", @delivery.reload.status
+    assert_equal @attempt, @delivery.delivery_attempts.sole
+    assert_equal "MessageRejected", @attempt.reload.rejection_code
+    assert_equal @readers.drop(1).map(&:address), @submitted
+    assert_equal %w[provider_accepted provider_accepted], @claims.drop(1).map { |claim| claim.reload.status }
+    assert_requested :post, ENDPOINT, times: 3
+    assert_frozen_segment_after_rejection
+  end
+
+  test "segment replacement after rejection allows one explicit retry for a remaining reader" do
+    replace_member_after_rejection(1)
+    retried = retry_rejected
+    assert_equal @attempt.id, retried.retry_of_id
+    assert_equal @user.id, retried.authorized_by_id
+    assert_nil retry_rejected
+    assert_segment_skip "outside_segment"
+
+    assert_equal "provider_accepted", @delivery.reload.status
+    assert_equal [ @attempt.id, retried.id ], @delivery.delivery_attempts.order(:id).ids
+    assert_equal "MessageRejected", @attempt.reload.rejection_code
+    assert_requested :post, ENDPOINT, times: 3
+    assert_frozen_segment_after_rejection
+  end
+
   test "a personal edit after rejection blocks retry without replacing the original result" do
     reject_delivery
     @identity.contact.update!(name: "Changed")
@@ -3157,6 +3186,30 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
       @submitted << JSON.parse(request.body).dig("Destination", "ToAddresses").sole
       { body: { MessageId: "segment-#{@submitted.size}" }.to_json }
     end
+  end
+
+  def replace_member_after_rejection(index)
+    prepare_segment_claims
+    @original_snapshot = @approval.snapshot
+    @delivery = @claims.first
+    refusal = stub_request(:post, ENDPOINT).to_return_json(status: 400,
+      headers: { "x-amzn-errortype" => "MessageRejected" }, body: { message: "Declined" })
+    Broadcasts::SubmitDelivery.call(@delivery)
+    remove_request_stub(refusal)
+    @attempt = @delivery.reload.delivery_attempts.sole
+    assert @delivery.retryable?
+    assert_equal "MessageRejected", @attempt.rejection_code
+
+    @readers.fetch(index).contact.update!(locale: "zh-CN")
+    @replacement = add_sample(3, select_recipient: false)
+    assert_equal 3, @broadcast.segment.preview.fetch(:count)
+  end
+
+  def assert_frozen_segment_after_rejection
+    assert_equal "approved", @approval.reload.status
+    assert_equal @original_snapshot, @approval.snapshot
+    assert_equal @claims.map(&:id), @broadcast.deliveries.order(:id).ids
+    refute @broadcast.deliveries.exists?(contact_id: @replacement.contact_id)
   end
 
   def assert_segment_skip(reason)
