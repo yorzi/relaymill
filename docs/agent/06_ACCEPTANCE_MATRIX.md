@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S1/S3 · FR-02, FR-07 and NFR-05 partial · topic identity | [Distinguish withdrawn topics on the contact](../../RE_ENTRY.md#distinguish-withdrawn-topics-on-the-contact). Distinguish the original topic keys and keep old address-only records separate. | PASS · CLOUD · WORK-20261227-02 · Synthetic contact records and the unsubscribe browser flow. |
 | S2 · FR-11-AC-02 and FR-05-AC-02 partial · failure rates | [Compare current and historical failures](../../RE_ENTRY.md#compare-current-and-historical-failures). Separate preparation errors and count each attempted delivery once. Check the same totals in the model input. | PASS · CLOUD · WORK-20261227-01 · Current and pooled rates, two languages, simulated responses. |
 | S1/S3 · FR-04, FR-10, FR-11 and NFR-05 partial · earlier opt-outs | [Compare a skip with an opt-out through a message](../../RE_ENTRY.md#find-opt-outs-before-submission). | WORK-20261226-21 · Bilingual report and refresh checks, English keyboard navigation and five browser flows. The report remains scoped to the approved request. |
 | S1/S3 · FR-04, FR-07, FR-10, FR-11 and NFR-05 partial · late receipt in the browser | [Follow one approval through each report filter](../../RE_ENTRY.md#follow-two-readers-through-a-late-receipt). | WORK-20261226-20 · Interrupted refreshes, one timeout, a rejected notification, duplicate acceptance and delivery passed on the same approval. No external sender or inbox verification. |

@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261227-02 — Show the exact withdrawn topic key next to the contact label
+
+Keep the readable topic label and show its exact key so staff can distinguish a hyphen from an underscore. The [contact checks](../../RE_ENTRY.md#distinguish-withdrawn-topics-on-the-contact) cover same-label topics, address replacement, all-email withdrawals and browser layout.
+
 ### WORK-20261227-01 — Compare failure rates only across attempted deliveries
 
 Exclude failures without attempts from the current and historical failure rates. Keep those failures visible in both local views and in the operational report. The [regression and browser checks](../../RE_ENTRY.md#compare-current-and-historical-failures) cover both languages, pooled rates and aggregate-only advice.

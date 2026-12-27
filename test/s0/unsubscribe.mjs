@@ -80,6 +80,7 @@ try {
   await page.getByRole("link", { name: "Sample reader" }).click()
   const email = page.locator(".identity-row").filter({ has: page.getByText("Email", { exact: true }) })
   await email.getByText("Product updates", { exact: true }).waitFor()
+  assert.deepEqual(await email.locator(".topic-opt-outs code").allTextContents(), ["product-updates"])
   await email.getByText("All marketing email", { exact: true }).waitFor()
   assert.equal(await page.locator(".topic-opt-outs").count(), 1)
   for (const width of [390, 1040]) {

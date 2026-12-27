@@ -147,7 +147,7 @@ class ContactsFlowTest < ActionDispatch::IntegrationTest
     assert_select "[role=status]", text: "Contact updated."
     assert_select "h1", text: name
     assert_select ".contact-tags li", text: "成都, 周报"
-    assert_select ".topic-opt-outs li", text: "Updates"
+    assert_select ".topic-opt-outs li span", text: "Updates"
     assert_equal [ name, "zh-CN", [ "成都, 周报", tag ] ], contact.reload.values_at(:name, :locale, :tags)
     assert_equal({ "plan" => "team", "order_status" => "paid" }, contact.custom_attributes)
     assert_equal before, identity.reload.attributes
@@ -259,8 +259,32 @@ class ContactsFlowTest < ActionDispatch::IntegrationTest
     assert_redirected_to workspace_contact_path(@workspace, contact, anchor: identity.lookup_anchor)
     follow_redirect!
     assert_select "##{identity.lookup_anchor} dd", text: address
-    assert_select "##{identity.lookup_anchor} .topic-opt-outs li", text: "News"
+    assert_select "##{identity.lookup_anchor} .topic-opt-outs li span", text: "News"
     refute identity.reload.subscribed?
+  end
+
+  test "withdrawals keep exact topic keys when labels match and hide old address-only choices" do
+    create_contact("email", "primary@example.test")
+    contact = @workspace.contacts.sole
+    attach_identity(contact, "email", "older@example.test")
+    identity = contact.channel_identities.order(:id).last
+    target = TopicUnsubscribe.resolve(TopicUnsubscribe.issue(identity, topic: "address-only"))
+    TopicUnsubscribe.record!(target.except("contact_id"))
+    topics = %w[product-updates product_updates] + [ "x" * 80 ]
+    topics.each { |topic| TopicUnsubscribe.record!(target.merge("topic" => topic)) }
+    identity.update!(address: "replacement@example.test")
+    TopicUnsubscribe.record!(target.merge("topic" => TopicUnsubscribe::ALL_TOPICS))
+
+    @membership.user.update!(locale: "zh-CN")
+    get workspace_contact_path(@workspace, contact)
+    assert_response :success
+    assert_select "##{identity.lookup_anchor} .topic-opt-outs" do
+      assert_select "li span", text: "Product updates", count: 2
+      assert_select "li", text: "全部营销邮件"
+      assert_select "li code", count: topics.size
+      topics.each { |topic| assert_select "li code", text: topic }
+    end
+    refute_includes response.body, "address-only"
   end
 
   test "a saved lookup cannot highlight a replacement address" do

@@ -32,7 +32,11 @@
               <strong><%= t("contacts.withdrawn") %></strong>
               <ul>
                 <% opt_outs.fetch(identity.address_digest).each do |topic| %>
-                  <li><%= topic == TopicUnsubscribe::ALL_TOPICS ? t("contacts.all_topics") : topic.tr("-", "_").humanize %></li>
+                  <% if topic == TopicUnsubscribe::ALL_TOPICS %>
+                    <li><%= t("contacts.all_topics") %></li>
+                  <% else %>
+                    <li><span><%= topic.tr("-", "_").humanize %></span> · <code><%= topic %></code></li>
+                  <% end %>
                 <% end %>
               </ul>
             </dd>

@@ -124,6 +124,12 @@ Run `bin/rails test test/{broadcast_index,broadcast_recipient,broadcast_approval
 
 Compile the test assets and run `bundle exec bin/test-browser-s0` once per option. Use `--workspace-guide`, `--first-broadcast`, `--approval`, `--broadcast-draft`, `--contact-import`, `--ses-channel` and `--post-send-review`. Confirm the renamed navigation opens the same workspace. The draft flow must distinguish the exact consent topic field from the staff opt-out topic field. Use only intercepted provider fixtures.
 
+### Distinguish withdrawn topics on the contact
+
+Run `bin/rails test test/contacts_flow_test.rb` in isolated test storage. Record withdrawals for `product-updates` and `product_updates` on the same contact. Both labels read “Product updates”. Copy the exact key displayed beside each label when recording a request. The all-email choice keeps its translated name. When an address changes, keep contact-wide withdrawals visible and exclude choices specific to the previous address.
+
+WORK-20261227-02 · IMPLEMENTATION_BUG · FR-02 and FR-07. The previous labels hid the difference between the keys. Cloud Linux amd64 passed 16 tests with 279 assertions, including an 80-character key. Chromium ran `bundle exec bin/test-browser-s0 --unsubscribe` with synthetic data and checked the key, the all-email label and the contact layout at 390 and 1040 px.
+
 ### Record an email opt-out received by staff
 
 On the contact's email address choose **Topic permissions**. An editor or administrator can record a request received by email, phone, in person or through support. Select one topic and its key, or all marketing email and leave the key empty. Check the workspace, contact, addresses and source. Cancel to return without changing permission history. To proceed, tick the confirmation and submit. The last ten staff records show the scope, source, staff account ID and UTC time. Keep any correspondence outside this form.
