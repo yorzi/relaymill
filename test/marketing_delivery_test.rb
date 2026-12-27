@@ -2667,6 +2667,66 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_not_requested :post, ENDPOINT
   end
 
+  test "empty receipt filters point back to the original attempt in both languages" do
+    prepare_delivery
+    @attempt, = Broadcasts::SubmitDelivery.new(@delivery).claim
+    sign_in_for_report
+    note = "#delivery-report .delivery-rows > p.field-help"
+    labels = {
+      "en" => [ "Request ##{@approval.id}", "Show recipients accepted at least once", "All results",
+        "Recipient results", "original attempt number", "neither acceptance nor delivery", "Do not resend" ],
+      "zh-CN" => [ "审批单 ##{@approval.id}", "只看曾获受理的收件人", "全部结果",
+        "收件人结果", "原尝试编号", "不能证明已受理或送达", "请勿据此重发" ]
+    }
+    with_certificate do
+      { "Send" => "unconfirmed", "Delivery" => "awaiting_feedback" }.each do |event, filter|
+        get @report_path, params: { results: filter }
+        assert_select "#delivery-report article", count: 1
+        assert_select note, count: 0
+        post_notification(receipt(event))
+        assert_response :no_content
+        labels.each do |locale, terms|
+          @user.update!(locale:)
+          [ {}, { "X-RelayMill-Report" => "refresh" } ].each do |headers|
+            get @report_path, params: { results: filter }, headers: headers
+            assert_response :success
+            assert_select "#delivery-report article, #delivery-report form", count: 0
+            assert_select "#delivery-report a[href=?]", "#{@report_path}?results=accepted#delivery-report", text: terms[1], count: 1
+            assert_select "#delivery-report a[href=?]", "#{@report_path}#delivery-report", text: terms[2], count: 1
+            assert_select note, count: 1
+            message = css_select(note).sole.text
+            terms.each { |term| assert_includes message, term }
+            assert_select "#{note} > strong:first-child", text: /#{terms.last}/, count: 1
+          end
+        end
+      end
+    end
+    assert_equal [ @attempt.id ], @delivery.reload.delivery_attempts.pluck(:id)
+    assert_not_requested :post, ENDPOINT
+  end
+
+  test "empty receipt filters respect the page cursor and omit unavailable SMTP options" do
+    use_smtp
+    prepare_delivery
+    sign_in_for_report
+    note = "#delivery-report .delivery-rows > p.field-help"
+    get @report_path, params: { results: "unconfirmed" }
+    assert_select note, count: 0
+    attempt, = Broadcasts::SubmitDelivery.new(@delivery).claim
+    get @report_path, params: { results: "unconfirmed", after: @delivery.id }
+    assert_select note, text: /First page of filtered results/
+    assert_select "#delivery-report a[href=?]", "#{@report_path}?results=unconfirmed#delivery-report", text: "First page of filtered results"
+    attempt.record_response!("failed", nil)
+    get @report_path, params: { results: "unconfirmed" }
+    assert_select note, text: /All results/
+    assert_select note, text: /First page|accepted at least once|delivery receipt/, count: 0
+    assert_select "#delivery-report a", text: /accepted at least once|delivery receipt/, count: 0
+    get @report_path, params: { results: "awaiting_feedback", after: @delivery.id }
+    assert_select note, count: 0
+    assert_equal [ attempt.id ], @delivery.reload.delivery_attempts.pluck(:id)
+    assert_not_requested :post, ENDPOINT
+  end
+
   test "acceptance awaiting feedback is separate from unknown submissions and clears after a late receipt" do
     other = add_sample(1)
     @approval = schedule_broadcast
@@ -3170,6 +3230,7 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "#delivery-report details[open] article", count: 0
     assert_select "#delivery-report p", text: "本页没有符合条件的结果。"
+    assert_select "#delivery-report .delivery-rows > p.field-help", count: 0
     back = css_select("#delivery-report a").find { |item| item.text == "返回筛选结果首页" }
     assert back
     assert_equal workspace_broadcast_approval_path(@workspace, @broadcast, @approval,

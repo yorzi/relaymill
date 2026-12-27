@@ -200,6 +200,9 @@ en:
     all: "All results"
     filtered_first: "First page of filtered results"
     empty: "No matching results on this page."
+    empty_receipt_warning: "Do not resend based on this page. It proves neither acceptance nor delivery."
+    check_first: "Check “%{label}” first."
+    find_attempt: "Match the original attempt number in %{request}. For all attempts, open “%{all}” and expand “%{recipients}”."
     more: "More results"
     filters:
       retried: "%{total} with retries"
@@ -475,6 +478,9 @@ zh-CN:
     all: "全部结果"
     filtered_first: "返回筛选结果首页"
     empty: "本页没有符合条件的结果。"
+    empty_receipt_warning: "请勿据此重发。空页不能证明已受理或送达。"
+    check_first: "先看「%{label}」。"
+    find_attempt: "在%{request} 中核对原尝试编号。选「%{all}」再展开「%{recipients}」可查完整名单。"
     more: "查看更多结果"
     filters:
       retried: "已重试 %{total} 人"

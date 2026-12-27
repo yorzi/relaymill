@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261228-01 — Help a reviewer find an attempt after a late receipt clears the list
+
+[Follow the original attempt](../../RE_ENTRY.md#find-the-attempt-after-a-filter-clears) from an empty report filter. Point to the first page or the existing acceptance filter when available. Keep the full list accessible and warn against resending. No delivery or retry policy changed.
+
 ### WORK-20261227-07 — Check a later app revocation against one waiting broadcast
 
 [Take the synthetic backup before the scheduler revokes the app](../human/UPGRADE_DRILL.md#check-sessions-and-waiting-broadcasts-before-reopening). Clear copied sessions, compare again and follow the workspace link after a fresh sign-in. A matching revocation still leaves the same schedule waiting. Check the reviewer’s withdrawal separately. This changes the drill only.

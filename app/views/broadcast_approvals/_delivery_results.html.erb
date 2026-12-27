@@ -43,7 +43,10 @@
     <% report.available_filters.each do |filter, _| %>
       <%= link_to t("delivery.actions.#{filter}"), workspace_broadcast_approval_path(@workspace, @broadcast, @approval, results: filter, anchor: "delivery-report") %>
     <% end %>
-    <% if report.rows.empty? %><p><%= t("delivery.empty") %></p><% end %>
+    <% if report.rows.empty? %>
+      <p><%= t("delivery.empty") %></p>
+      <%= empty_receipt_note(report, @approval.id) %>
+    <% end %>
     <% report.rows.each do |row| %>
       <article>
         <h3><%= t("approval.contact", id: row.contact_id) %> · <%= delivery_result(row.status, report.provider_name) %></h3>

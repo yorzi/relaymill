@@ -13,6 +13,20 @@ module BroadcastApprovalsHelper
     tag.p(t("review.before_attempt", total: total), class: "field-help") if total.positive?
   end
 
+  def empty_receipt_note(report, request_id)
+    return unless report.filter.in?(%w[unconfirmed awaiting_feedback]) && report.attempted.positive?
+
+    label = if report.after.positive?
+      t("delivery.filtered_first")
+    elsif report.available_filters.assoc("accepted")
+      t("delivery.actions.accepted")
+    end
+    message = t("delivery.find_attempt", request: t("reviews.request", number: request_id),
+      all: t("delivery.all"), recipients: t("delivery.recipients"))
+    message = "#{t("delivery.check_first", label:)} #{message}" if label
+    tag.p(safe_join([ tag.strong(t("delivery.empty_receipt_warning")), tag.br, message ]), class: "field-help")
+  end
+
   def suppression_explanation(reason)
     t("delivery.reasons.#{reason}", default: :"delivery.reasons.other")
   end

@@ -294,6 +294,14 @@ From the [disposable checkout](#reconcile-the-first-letter), run `bundle exec bi
 
 WORK-20261226-20 · Cloud Linux amd64, Ruby 4.0.10 and Chromium on Core `057ae1479d44` with the browser fixture. Checked widths of 360, 768 and 1440 CSS pixels. The approval, marketing, retry, bootstrap and late receipt browser paths passed. The full Rails suite passed 687 tests and 14,827 assertions with seed 61227. After tightening the final revocation check in the test driver, the late receipt path, Ruby style and five focused files passed again (206 tests, 3,320 assertions). See [the browser steps](test/s0/late_receipt.mjs) and [the notification driver](test/support/late_receipt.rb).
 
+##### Find the attempt after a filter clears
+
+An empty page can mean a receipt changed the list or the cursor passed the last matching recipient. Check that the first line of guidance warns against resending. On a later page, open **First page of filtered results**. When **Show recipients accepted at least once** is available on the first page, check there. Otherwise select **All results**, expand **Recipient results** and compare the request ID and original attempt number. Leave an unknown outcome on hold.
+
+From the same isolated checkout, run `bin/rails test test/marketing_delivery_test.rb -n '/empty_receipt_filters/' --seed 61229` and the [late receipt browser check](#follow-two-readers-through-a-late-receipt). Exercise **Show only unconfirmed** after acceptance and **Show only accepted without feedback** after delivery. Check full pages and report refreshes in English and Simplified Chinese. A page with no attempts or an unrelated filter keeps its usual empty message. Only point to choices available for the provider.
+
+WORK-20261228-01 · The two checks failed on the old view and passed with the hint. In isolation, the focused set passed 8 tests and 352 assertions. The full Rails suite passed 697 tests and 15,283 assertions with seed 61229. Chromium followed the same attempt from timeout to late acceptance and delivery, checking the empty state at 360, 768 and 1440 CSS pixels. First broadcast and manual retry also passed. Test requests were intercepted. Independent user handoff and live delivery remain unverified.
+
 #### Find opt-outs before submission
 
 **Unsubscribed through this broadcast** counts withdrawals through this message. A reader who opted out before submission can have zero attempts. If the report has skipped recipients, follow **Check skipped recipients for earlier opt-outs** or **在已跳过的收件人中查找发送前的退订** next to the count. Read the reason for each row. A skipped reader may have left the segment or lost permission for another reason. On earlier versions open **Recipient results** and select **Show only suppressed**.
