@@ -23,6 +23,7 @@ class McpTokensController < ApplicationController
     token = McpToken.where(membership: current_membership).find(params[:id])
     token.revoke!
     flash[:mcp_schedule_workspace] = @workspace.id if token.broadcast_scheduling?
-    redirect_to workspace_mcp_tokens_path(@workspace), status: :see_other, notice: t("mcp_access.revoked", id: token.id)
+    message = ENV["RELAYMILL_RESTORE_REVIEW"] == "1" ? "mcp_access.restore_revoked" : "mcp_access.revoked"
+    redirect_to workspace_mcp_tokens_path(@workspace), status: :see_other, notice: t(message, id: token.id)
   end
 end

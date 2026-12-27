@@ -266,6 +266,53 @@ class WorkspaceGuideTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a restored revocation identifies the copy and keeps the workspace schedule separate" do
+    original = ENV["RELAYMILL_RESTORE_REVIEW"]
+    waiting = scheduled(@workspace)
+    other = scheduled(@other)
+    tokens = workspace_mcp_tokens_path(@workspace)
+    saved = waiting.attributes
+    scheduled_at = waiting.broadcast.scheduled_at
+    messages = {
+      "en" => [ /revoked on this copy only.*original instance/, /no active personal tokens.*on this copy/,
+        /request numbers and UTC times.*original instance/ ],
+      "zh-CN" => [ /仅在此副本上撤销.*原实例/, /此副本.*没有有效的个人令牌/, /原实例.*审批单号和 UTC 时间/ ]
+    }
+
+    messages.each do |locale, (notice, empty, guide)|
+      @user.update!(locale: locale)
+      ENV.delete("RELAYMILL_RESTORE_REVIEW")
+      McpToken.issue!(@member, writable: true, broadcast_scheduling: true)
+      token = McpToken.active.sole
+      ENV["RELAYMILL_RESTORE_REVIEW"] = "1"
+      get tokens
+      assert_select "li .mcp-origin time[datetime=?]", token.created_at.utc.iso8601
+      assert_select "button[aria-describedby=schedule-reminder]", count: 1
+      assert_no_difference [ "Delivery.count", "DeliveryAttempt.count", "BroadcastApproval.count", "SolidQueue::Job.count" ] do
+        delete workspace_mcp_token_path(@workspace, token),
+          params: { authenticity_token: css_select('meta[name="csrf-token"]').first["content"] }
+        assert_redirected_to tokens
+        follow_redirect!
+        assert_select "[role=status][autofocus]", text: notice
+        assert_select "[role=status]", text: /##{token.id}/
+        assert_select "[role=status] #schedule-reminder a[href=?]", "#{@guide}#scheduled-broadcasts"
+        assert_select "h2", text: locale == "en" ? "My active personal tokens on this copy" : "我在此副本上的有效个人令牌"
+        assert_select "p", text: empty
+        assert_select "li .mcp-origin", count: 0
+        get @guide
+        assert_select "#scheduled-broadcasts p", text: guide
+        assert_select "#scheduled-broadcasts li", count: 1
+        assert_select "#scheduled-broadcasts li a[href=?]", path(waiting)
+        assert_select "#scheduled-broadcasts li time", text: scheduled_at.utc.strftime("%Y-%m-%d %H:%M UTC")
+        assert token.reload.revoked_at
+        assert_equal saved, waiting.reload.attributes
+        assert_equal "scheduled", other.reload.schedule_state
+      end
+    end
+  ensure
+    ENV["RELAYMILL_RESTORE_REVIEW"] = original
+  end
+
   test "restore checks link to this member and only the reports available in this workspace" do
     original = ENV["RELAYMILL_RESTORE_REVIEW"]
     ENV["RELAYMILL_RESTORE_REVIEW"] = "1"

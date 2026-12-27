@@ -52,6 +52,11 @@ try {
     assert.match(await warning.innerText(), locale === "en"
       ? /hidden.*may work again.*Check revocations since the snapshot/
       : /隐藏 OAuth 授权.*可能重新生效.*核对快照后的撤销记录/)
+    const heading = locale === "en" ? "My active personal tokens on this copy" : "我在此副本上的有效个人令牌"
+    assert.equal(await page.getByRole("heading", { name: heading, exact: true }).count(), 1)
+    assert.match(await warning.innerText(), locale === "en"
+      ? /personal token revoked on the original.*may still work here.*number and issue time/
+      : /原实例撤销的个人令牌.*可能仍然有效.*编号和签发时间/)
     const source = page.locator("li .mcp-origin")
     assert.match(await source.innerText(), locale === "en" ? /Personal token · Issued / : /个人令牌 · 签发时间 /)
     assert.equal(await source.locator("bdi").count(), 0)

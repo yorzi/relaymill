@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261227-06 — Identify the copy when revoking personal access
+
+During [restore review](../human/UPGRADE_DRILL.md#review-access-and-outstanding-work-together), the list and empty state name personal tokens on this copy. The confirmation directs the member to check the original. Compare issue times there, then check the workspace’s request numbers and UTC times separately. Existing schedules and access rules are unchanged.
+
 ### WORK-20261227-05 — Show readers’ withdrawal scopes on the contact page
 
 Group each [withdrawn topic](../../RE_ENTRY.md#check-which-addresses-a-withdrawal-covers) by the addresses it covers. Viewers can distinguish an earlier address request from one covering all of the contact’s emails. Keep the exact keys. Stack the channel and address on small screens so the permission link fits on one line. Delivery and permission rules are unchanged.

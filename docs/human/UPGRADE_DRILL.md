@@ -441,8 +441,8 @@ Run `bundle exec bin/test-browser-s0 --held-broadcasts-independent`, then repeat
 
 After the [offline comparison](#compare-access-metadata-before-switching-copies), keep both dispatch and outbound connections blocked. Sign in to the isolated review copy with a fresh session. Open **Broadcast guide and help** (广播操作与帮助) in each workspace.
 
-1. Choose **Review my MCP access** (核对我的 MCP 访问权限). The link focuses the warning about hidden OAuth grants. An empty personal list cannot establish that all grants were revoked. Compare later changes with the original instance. Leave the creation form alone.
-2. Press Tab, then Enter on **Review saved broadcast schedules** (核对已保存的广播排期). This opens the latest schedules in the same workspace, even for a viewer without a token. Access and the return trip use the account language. Check approvals and UTC times. Revocation leaves existing schedules in place.
+1. Choose **Review my MCP access** (核对我的 MCP 访问权限). The link focuses the warning about hidden OAuth grants. An empty personal list cannot establish that all grants were revoked. For each personal token, check its number and issue time against the original instance. A later revocation there may be missing here. A revocation here affects only this copy. Leave the creation form alone.
+2. Press Tab, then Enter on **Review saved broadcast schedules** (核对已保存的广播排期). This opens the latest schedules in the same workspace, even for a viewer without a token. Access and the return trip use the account language. Match each request number and UTC time against the same workspace on the original. Never match a request by token number. Revocation leaves existing schedules in place.
 3. Even if the schedule list is empty, follow **Check broadcast deliveries** (核对广播投递) or **Check sequence email** (核对序列邮件) when shown. Each shortcut stays on the current guide page. Check the [broadcast reports](#find-started-broadcasts-in-the-paused-workspace) and the original sequence attempts. A stopped sequence may still have an unconfirmed submission. Do not resend it.
 
 WORK-20261220-06 · FR-06-AC-01/02, FR-07-AC-02 and NFR-05 partial · IMPLEMENTATION_BUG. The schedule link disappeared during review when no visible personal grant allowed scheduling. A reviewer could miss work that survived the snapshot. The link now depends on review mode even if the only grant is hidden. The shortcut reveals no grant details and grants no permissions. A regular pause keeps the existing guidance.
@@ -458,6 +458,8 @@ done
 ```
 
 Two regression checks failed before the fix. All four focused tests then passed with 131 assertions. Chromium checked English and Chinese, including five widths from 320 to 1280 px for restored access, keyboard focus on the stopped step and preservation of the older broadcast page. The ordinary pause still showed the trial instructions. The full source suite with `RELAYMILL_TEST_SMTP_DKIM=1` passed 481 tests and 10,479 assertions with no skips. All five message verifier tests passed. These results cover source only.
+
+WORK-20261227-06 · IMPLEMENTATION_BUG. The revocation notice previously omitted which instance changed. With isolated test storage, run `bin/rails test test/workspace_guide_test.rb test/mcp_oauth_test.rb test/mcp_broadcast_test.rb --seed 61277`, then repeat the restored access and workspace guide browser modes above. The new revocation test failed on the previous page. All 62 tests passed with 2,085 assertions after the fix. Chromium checked the restored warning and personal list heading in both languages at five widths. A separate disposable review fixture used different token and request numbers. After revocation, keyboard navigation at 360 px led from the focused notice to the same approval and UTC time. The pages fit at 320, 360, 768 and 1440 px. No job or delivery was created. These checks used synthetic source fixtures.
 
 ### Find started broadcasts in the paused workspace
 

@@ -30,7 +30,7 @@
     <%= render "mcp_tokens/tool_preview", read: true, write: writable, operations: !reviewing %>
     <%= f.submit t("mcp_access.create") %>
   <% end %>
-  <h2><%= t("mcp_access.active") %></h2>
+  <h2><%= t(reviewing ? "mcp_access.restore_active" : "mcp_access.active") %></h2>
   <% if reviewing %>
     <p id="restore-grants" class="profile-impact" tabindex="-1"><%= t("mcp_access.restore_grants") %></p>
   <% end %>
@@ -38,7 +38,7 @@
     <p><%= render "schedule_reminder" %></p>
   <% end %>
   <% if @tokens.empty? %>
-    <p class="profile-context"><%= t("mcp_access.empty") %></p>
+    <p class="profile-context"><%= t(reviewing ? "mcp_access.restore_empty" : "mcp_access.empty") %></p>
   <% else %>
     <ul>
       <% @tokens.each do |token| %>

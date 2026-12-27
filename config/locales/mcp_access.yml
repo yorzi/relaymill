@@ -36,7 +36,10 @@ en:
     active: My active tokens
     personal: Personal token
     issued: Issued
-    restore_grants: OAuth grants are hidden during review. Unexpired grants may work again when you finish review and enable OAuth. Check revocations since the snapshot before switching instances.
+    restore_active: My active personal tokens on this copy
+    restore_empty: You have no active personal tokens in this workspace on this copy.
+    restore_revoked: "Token #%{id} revoked on this copy only. Check the original instance separately."
+    restore_grants: A personal token revoked on the original after the snapshot may still work here. Check its number and issue time on the original. OAuth grants are hidden during review. Unexpired grants may work again when you enable OAuth. Check revocations since the snapshot before switching instances.
     empty: You have no active tokens in this workspace.
     preview: "Tools for this selection"
     preview_scope: "Your client may list more tools. Each call also depends on your current role."
@@ -94,7 +97,10 @@ zh-CN:
     active: 我的有效令牌
     personal: 个人令牌
     issued: 签发时间
-    restore_grants: 恢复复核期间，列表会隐藏 OAuth 授权。结束复核并启用 OAuth 后，尚未过期的授权可能重新生效。切换实例前，请核对快照后的撤销记录。
+    restore_active: 我在此副本上的有效个人令牌
+    restore_empty: 你在此副本的当前工作区没有有效的个人令牌。
+    restore_revoked: "仅在此副本上撤销了令牌 #%{id}。请另行核对原实例。"
+    restore_grants: 快照后在原实例撤销的个人令牌，在此副本上可能仍然有效。请回原实例核对编号和签发时间。恢复复核期间，列表会隐藏 OAuth 授权。结束复核并启用 OAuth 后，尚未过期的授权可能重新生效。切换实例前，请核对快照后的撤销记录。
     empty: 你在此工作区暂无有效令牌。
     preview: "按当前选择可调用的工具"
     preview_scope: "客户端可能列出更多工具。每次调用还需符合你当时的工作区角色权限。"

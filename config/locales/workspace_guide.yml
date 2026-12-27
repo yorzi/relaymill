@@ -12,7 +12,7 @@ en:
     no_review: No approval rights
     paused: Dispatch is paused
     unpaused: Dispatch is not paused
-    restore_hold: Keep dispatch paused. OAuth grants are hidden during review. Revoking access leaves existing schedules in place. Check due broadcasts and earlier attempts before switching.
+    restore_hold: Keep dispatch paused. OAuth grants are hidden during review. Revoking access leaves existing schedules in place. Match this workspace’s request numbers and UTC times with the original instance. Check due broadcasts and earlier attempts before switching.
     restore_checks: Restore checks
     restore_access: Review my MCP access
     restore_reports: Check broadcast deliveries
@@ -90,7 +90,7 @@ zh-CN:
     no_review: 无审批权限
     paused: 已暂停投递
     unpaused: 未暂停投递
-    restore_hold: 请保持停发。恢复复核期间会隐藏 OAuth 授权。撤销授权不会取消已有排期。切换前请核对到期广播和之前的投递尝试。
+    restore_hold: 请保持停发。恢复复核期间会隐藏 OAuth 授权。撤销授权不会取消已有排期。请回原实例，按本工作区的审批单号和 UTC 时间逐项核对。切换前请核对到期广播和之前的投递尝试。
     restore_checks: 恢复核对
     restore_access: 核对我的 MCP 访问权限
     restore_reports: 核对广播投递
