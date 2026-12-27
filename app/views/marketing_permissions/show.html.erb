@@ -28,7 +28,9 @@
     <% end %>
   </section>
   <% unless current_membership.role == "viewer" %>
-    <%= render "email_opt_out" if @identity.channel_type == "email" && ManualEmailOptOut.table_exists? %>
+    <% email = @identity.channel_type == "email" %>
+    <% stopped = email && @identity.topic_opted_out?(TopicUnsubscribe::ALL_TOPICS) %>
+    <%= render "email_opt_out", stopped: stopped if email && ManualEmailOptOut.table_exists? %>
     <% drafts = available_permission_drafts(statuses) %>
     <% if drafts.any? %>
       <section>
@@ -40,18 +42,20 @@
         <% end %>
       </section>
     <% end %>
-    <section>
-      <h2><%= t("permissions.create") %></h2>
-      <%= form_with scope: :permission, url: workspace_contact_identity_permission_path(@workspace, @contact, @identity) do |form| %>
-        <%= form.hidden_field :address_version, value: @identity.address_version %>
-        <%= form.label :topic, t("permissions.key") %>
-        <%= form.text_field :topic, required: true, maxlength: 80, placeholder: "product-updates" %>
-        <%= form.label :source, t("permissions.source") %>
-        <%= form.text_field :source, required: true, maxlength: 300 %>
-        <%= form.label :granted_at, t("permissions.time") %>
-        <%= form.datetime_local_field :granted_at, required: true %>
-        <%= form.submit t("permissions.save") %>
-      <% end %>
-    </section>
+    <% unless stopped %>
+      <section>
+        <h2><%= t("permissions.create") %></h2>
+        <%= form_with scope: :permission, url: workspace_contact_identity_permission_path(@workspace, @contact, @identity) do |form| %>
+          <%= form.hidden_field :address_version, value: @identity.address_version %>
+          <%= form.label :topic, t("permissions.key") %>
+          <%= form.text_field :topic, required: true, maxlength: 80, placeholder: "product-updates" %>
+          <%= form.label :source, t("permissions.source") %>
+          <%= form.text_field :source, required: true, maxlength: 300 %>
+          <%= form.label :granted_at, t("permissions.time") %>
+          <%= form.datetime_local_field :granted_at, required: true %>
+          <%= form.submit t("permissions.save") %>
+        <% end %>
+      </section>
+    <% end %>
   <% end %>
 </main>

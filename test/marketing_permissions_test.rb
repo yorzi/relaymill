@@ -135,6 +135,7 @@ class MarketingPermissionsTest < ActionDispatch::IntegrationTest
     assert_no_difference([ "TrackingConsent.count", "MarketingPermission.count", "BroadcastRecipient.count" ]) { visit }
     assert_select "button", text: "Add to updates", count: 0
     assert_select "button", text: "Add to letters"
+    assert_select "input[name='permission[topic]']"
     assert_select "dd", text: "Unsubscribed"
     assert_select ".tracking-permission summary", text: /Blocked by topic status/
     assert_select "button", text: "Revoke tracking consent"
@@ -144,6 +145,28 @@ class MarketingPermissionsTest < ActionDispatch::IntegrationTest
     visit
     assert_select "form", count: 0
     assert_select ".tracking-permission summary", text: /Blocked by topic status/
+  end
+
+  test "a legacy all-email withdrawal hides permission entry for that address and preserves tracking revocation" do
+    record
+    TrackingConsent.create!(marketing_permission: MarketingPermission.sole, recorded_by: @user, source: "Separate form",
+      granted_at: 1.hour.ago, retain_until: 1.day.from_now)
+    target = TopicUnsubscribe.resolve(TopicUnsubscribe.issue(@identity, topic: "updates"))
+    TopicUnsubscribe.record!(target.except("contact_id").merge("topic" => TopicUnsubscribe::ALL_TOPICS))
+    visit
+    assert_select "#email-opt-out .profile-impact", text: /This address has opted out/
+    assert_select "#email-opt-out form"
+    assert_select "input[name='permission[topic]']", count: 0
+    assert_select "dd", text: "Signup form v2"
+    assert_select "button", text: "Revoke tracking consent"
+    assert_no_difference("MarketingPermission.count") { record(topic: "future") }
+    assert_response :conflict
+    assert_select "input[name='permission[topic]']", count: 0
+
+    @identity.reload.update!(address: "replacement@example.test")
+    visit
+    assert_select "input[name='permission[topic]']"
+    assert_select "#email-opt-out .profile-impact", count: 0
   end
 
   test "an old add button cannot select a changed address with separate valid permission" do
@@ -271,10 +294,20 @@ class MarketingPermissionsTest < ActionDispatch::IntegrationTest
     follow_redirect!
     assert_select "#email-opt-out li", text: /当面提出/
     assert_select "#email-opt-out form", count: 0
+    assert_select "input[name='permission[topic]']", count: 0
+    assert_select "#email-opt-out .profile-impact", text: "此联系人已退订全部营销邮件。"
     assert_equal [ "*", "updates" ], ContactTopicOptOut.for_identity(@identity).order(:topic).pluck(:topic)
     later = @contact.build_identity(channel_type: "email", address: "later@example.test")
     @contact.save!
     assert later.topic_opted_out?("future")
+    get workspace_contact_identity_permission_path(@workspace, @contact, later)
+    assert_response :success
+    assert_select "input[name='permission[topic]']", count: 0
+    phone = @contact.build_identity(channel_type: "phone", address: "+12025550125")
+    @contact.save!
+    get workspace_contact_identity_permission_path(@workspace, @contact, phone)
+    assert_response :success
+    assert_select "input[name='permission[topic]']"
     other = Workspace.create!(name: "Other").contacts.create!(email: @identity.address)
     refute other.channel_identities.sole.topic_opted_out?("future")
     record(topic: "future")

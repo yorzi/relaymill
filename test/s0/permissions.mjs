@@ -107,6 +107,7 @@ try {
     await page.waitForURL(permissions)
     await page.getByText("已登记邮件退订，相关邮件序列已停止。", { exact: true }).waitFor()
     await manual.locator("li").filter({ hasText: /events.*电话.*操作账号 #/s }).waitFor()
+    assert.equal(await page.getByLabel("主题标识", { exact: true }).count(), all ? 0 : 1)
     assert.equal(await add.count(), 0)
   }
   await manual.locator("li").filter({ hasText: /全部营销邮件.*客服工单.*操作账号 #/s }).waitFor()

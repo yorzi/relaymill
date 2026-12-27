@@ -130,6 +130,12 @@ Run `bin/rails test test/contacts_flow_test.rb` in isolated test storage. Record
 
 WORK-20261227-02 · IMPLEMENTATION_BUG · FR-02 and FR-07. The previous labels hid the difference between the keys. Cloud Linux amd64 passed 16 tests with 279 assertions, including an 80-character key. Chromium ran `bundle exec bin/test-browser-s0 --unsubscribe` with synthetic data and checked the key, the all-email label and the contact layout at 390 and 1040 px.
 
+### Check permission entry after an all-email withdrawal
+
+Run `bin/rails test test/marketing_permissions_test.rb` in isolated storage. An editor can still record a different topic after a single-topic opt-out. After withdrawal from all marketing email, hide the grant form wherever the withdrawal applies. Keep prior records and tracking revocation available. An earlier address-only request still allows a separate contact-wide opt-out. Check a replacement address and a phone identity independently.
+
+WORK-20261227-03 · IMPLEMENTATION_BUG · FR-02 and FR-07. The page offered a grant that the server would refuse. The page now follows the existing opt-out check. The server still refuses a direct submission and no permission is restored. Cloud Linux amd64 passed 17 tests with 285 assertions. In `bundle exec bin/test-browser-s0 --permissions-zh`, Chromium checked the form after one-topic and all-email requests using synthetic identities.
+
 ### Record an email opt-out received by staff
 
 On the contact's email address choose **Topic permissions**. An editor or administrator can record a request received by email, phone, in person or through support. Select one topic and its key, or all marketing email and leave the key empty. Check the workspace, contact, addresses and source. Cancel to return without changing permission history. To proceed, tick the confirmation and submit. The last ten staff records show the scope, source, staff account ID and UTC time. Keep any correspondence outside this form.

@@ -25,6 +25,7 @@ en:
     save_all: Stop all marketing emails
     cancel: Cancel and return to permissions
     stopped: This contact has opted out of all marketing emails.
+    address_stopped: This address has opted out of all marketing emails. Record a contact-wide opt-out only if requested.
     saved: Email opt-out recorded. Matching sequences have stopped.
     already: This contact has already opted out of those emails. The original record is unchanged.
     invalid: Select a scope and request source. Enter a valid topic key for one topic or leave the key blank for all marketing emails.
@@ -56,6 +57,7 @@ zh-CN:
     save_all: 确认退订全部营销邮件
     cancel: 取消并返回主题许可
     stopped: 此联系人已退订全部营销邮件。
+    address_stopped: 此地址已退订全部营销邮件。仅在联系人明确要求时为其所有地址登记退订。
     saved: 已登记邮件退订，相关邮件序列已停止。
     already: 此联系人已退订该范围的邮件，原记录保持不变。
     invalid: 请选择退订范围和请求来源。退订单个主题时须填写有效的主题标识，退订全部营销邮件时请留空。

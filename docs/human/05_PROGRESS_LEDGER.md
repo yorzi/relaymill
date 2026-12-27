@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261227-03 — Hide permission entry for email addresses with an all-topic withdrawal
+
+Hide the grant form where all marketing email has been withdrawn. [Verify the remaining controls](../../RE_ENTRY.md#check-permission-entry-after-an-all-email-withdrawal) for a single topic, a legacy address-only request and contact-wide withdrawal. Keep server enforcement and tracking revocation intact.
+
 ### WORK-20261227-02 — Show the exact withdrawn topic key next to the contact label
 
 Keep the readable topic label and show its exact key so staff can distinguish a hyphen from an underscore. The [contact checks](../../RE_ENTRY.md#distinguish-withdrawn-topics-on-the-contact) cover same-label topics, address replacement, all-email withdrawals and browser layout.

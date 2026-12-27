@@ -15,9 +15,10 @@
       <% end %>
     </ul>
   <% end %>
-  <% if ContactTopicOptOut.for_identity(@identity).exists?(topic: TopicUnsubscribe::ALL_TOPICS) %>
+  <% if stopped && ContactTopicOptOut.for_identity(@identity).exists?(topic: TopicUnsubscribe::ALL_TOPICS) %>
     <p class="profile-impact"><%= t("email_opt_out.stopped") %></p>
   <% else %>
+    <% if stopped %><p class="profile-impact"><%= t("email_opt_out.address_stopped") %></p><% end %>
     <p class="profile-context"><%= t("email_opt_out.help") %></p>
     <%= form_with scope: :email_opt_out, url: opt_out_workspace_contact_identity_permission_path(@workspace, @contact, @identity),
           data: { turbo: false } do |form| %>
