@@ -20,6 +20,10 @@ en:
     identities: Channel identities
     permissions: Topic permissions
     withdrawn: Unsubscribed topics
+    withdrawal_scope:
+      emails: All email addresses for this contact
+      contact: All identities for this contact on this channel
+      address: Recorded for this address only
     all_topics: All marketing email
     add_heading: Add a channel identity
     add_identity: Add channel identity
@@ -60,6 +64,10 @@ zh-CN:
     identities: 通道身份
     permissions: 主题许可
     withdrawn: 已退订的主题
+    withdrawal_scope:
+      emails: 此联系人的所有邮箱
+      contact: 此联系人在本通道的所有身份
+      address: 仅为此地址登记
     all_topics: 全部营销邮件
     add_heading: 添加通道身份
     add_identity: 添加通道身份

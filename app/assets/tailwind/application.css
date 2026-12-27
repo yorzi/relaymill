@@ -206,6 +206,14 @@
 .contact-detail dt { color: #4b615a; }
 .contact-detail dd { min-width: 0; overflow-wrap: anywhere; }
 .contact-detail .topic-opt-outs { grid-column: 2; border-inline-start: 3px solid #b67b48; padding-left: .6rem; color: #664525; font-size: .875rem; }
+.contact-detail .topic-opt-outs h3 { margin-block: .65rem .2rem; font-weight: 650; }
+.contact-detail .topic-opt-outs li + li { margin-top: .35rem; }
+.contact-detail .topic-opt-outs code { display: block; font-size: .8125rem; }
+@media (max-width: 34rem) {
+  .contact-detail .contact-address { grid-template-columns: minmax(0, 1fr); }
+  .contact-address dt { display: flex; flex-wrap: wrap; gap: .25rem 1rem; justify-content: space-between; }
+  .contact-address .topic-opt-outs { grid-column: 1; margin-top: .35rem; }
+}
 .contact-detail form { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; margin-bottom: 0; }
 .contact-detail form.contact-lookup { grid-template-columns: minmax(7rem, 1fr) minmax(0, 2fr) auto; align-items: end; gap: .5rem .8rem; margin-bottom: 1.25rem; }
 .contact-lookup label { display: block; margin-bottom: .4rem; }

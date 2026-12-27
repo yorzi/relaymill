@@ -287,6 +287,67 @@ class ContactsFlowTest < ActionDispatch::IntegrationTest
     refute_includes response.body, "address-only"
   end
 
+  test "viewers can distinguish email opt-out scopes even when the topic labels match" do
+    create_contact("email", "primary@example.test")
+    contact = @workspace.contacts.sole
+    attach_identity(contact, "email", "other@example.test")
+    attach_identity(contact, "phone", "+12025550122")
+    first, second, phone = contact.channel_identities.order(:id)
+    target = TopicUnsubscribe.resolve(TopicUnsubscribe.issue(first, topic: "product-updates"))
+    TopicUnsubscribe.record!(target.except("contact_id"))
+    TopicUnsubscribe.record!(target)
+    address = target.except("contact_id")
+    TopicUnsubscribe.record!(address.merge("topic" => "product_updates"))
+    TopicUnsubscribe.record!(address.merge("topic" => TopicUnsubscribe::ALL_TOPICS))
+    assert_equal [ "*", "product-updates", "product_updates" ], contact.topic_opt_outs.fetch(first.address_digest)
+
+    @membership.update!(role: "viewer")
+    [ [ "en", "All email addresses for this contact", "Recorded for this address only", "All marketing email" ],
+      [ "zh-CN", "此联系人的所有邮箱", "仅为此地址登记", "全部营销邮件" ] ].each do |locale, shared, local, all|
+      @membership.user.update!(locale: locale)
+      get workspace_contact_path(@workspace, contact)
+      assert_response :success
+      assert_select "main form", count: 0
+      assert_select "##{phone.lookup_anchor} .topic-opt-outs", count: 0
+      [ first, second ].each do |identity|
+        assert_select "h3##{identity.lookup_anchor}-contact", text: shared
+        assert_select "ul[aria-labelledby=?]", "#{identity.lookup_anchor}-contact" do
+          assert_select "li", count: 1
+          assert_select "code", text: "product-updates"
+        end
+      end
+      assert_select "h3##{second.lookup_anchor}-address", count: 0
+      assert_select "h3##{first.lookup_anchor}-address", text: local
+      assert_select "ul[aria-labelledby=?]", "#{first.lookup_anchor}-address" do
+        assert_select "li", count: 2
+        assert_select "li", text: all
+        assert_select "code", text: "product_updates"
+      end
+    end
+  end
+
+  test "a viewer sees only contact withdrawals after an address change" do
+    create_contact("email", "original@example.test")
+    contact = @workspace.contacts.sole
+    identity = contact.channel_identities.sole
+    target = TopicUnsubscribe.resolve(TopicUnsubscribe.issue(identity, topic: "news"))
+    TopicUnsubscribe.record!(target.except("contact_id"))
+    TopicUnsubscribe.record!(target.merge("topic" => TopicUnsubscribe::ALL_TOPICS))
+    @membership.update!(role: "viewer")
+    get workspace_contact_path(@workspace, contact)
+    assert_select ".topic-opt-outs h3", count: 2
+    assert_select ".topic-opt-outs code", text: "news"
+
+    identity.update!(address: "replacement@example.test")
+    get workspace_contact_path(@workspace, contact)
+    assert_response :success
+    assert_select ".topic-opt-outs h3", text: "All email addresses for this contact", count: 1
+    assert_select ".topic-opt-outs ul", count: 1
+    assert_select ".topic-opt-outs li", text: "All marketing email"
+    assert_select ".topic-opt-outs code, main form", count: 0
+    assert_equal [ TopicUnsubscribe::ALL_TOPICS ], contact.reload.topic_opt_outs.fetch(identity.address_digest)
+  end
+
   test "a saved lookup cannot highlight a replacement address" do
     create_contact("phone", "+12025550122")
     identity = @workspace.contacts.sole.channel_identities.sole

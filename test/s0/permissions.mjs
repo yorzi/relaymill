@@ -112,6 +112,16 @@ try {
   }
   await manual.locator("li").filter({ hasText: /全部营销邮件.*客服工单.*操作账号 #/s }).waitFor()
   assert.equal(await manual.locator("form").count(), 0)
+  await enter("Sample reader", "link")
+  await page.getByRole("heading", { name: "Sample reader", exact: true }).waitFor()
+  const shared = page.getByRole("list", { name: "此联系人的所有邮箱", exact: true })
+  assert.equal(await shared.count(), 2)
+  for (const list of await shared.all()) {
+    assert.deepEqual(await list.locator("code").allTextContents(), ["events", "product-updates"])
+    assert.equal(await list.getByText("全部营销邮件", { exact: true }).count(), 1)
+  }
+  assert.equal(await page.locator(".topic-opt-outs").count(), 2)
+  await capture("contact-withdrawals")
   assert.deepEqual(rejected, [])
   console.log("PASS Chinese keyboard opt-out review, cancel and return, one topic then all email across two addresses")
 } finally {

@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261227-05 — Show readers’ withdrawal scopes on the contact page
+
+Group each [withdrawn topic](../../RE_ENTRY.md#check-which-addresses-a-withdrawal-covers) by the addresses it covers. Viewers can distinguish an earlier address request from one covering all of the contact’s emails. Keep the exact keys. Stack the channel and address on small screens so the permission link fits on one line. Delivery and permission rules are unchanged.
+
 ### WORK-20261227-04 — Explain failed results before submission in both delivery reports
 
 [Reconcile the failed count with the attempt rate](../../RE_ENTRY.md#reconcile-failures-before-submission). Show the preparation count consistently in the summary, recipient report and comparison. Retain the complete failure list and existing retry requirements. Verified in Rails and four Chromium flows with synthetic data.

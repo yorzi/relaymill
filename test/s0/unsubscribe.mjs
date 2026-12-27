@@ -80,12 +80,23 @@ try {
   await page.getByRole("link", { name: "Sample reader" }).click()
   const email = page.locator(".identity-row").filter({ has: page.getByText("Email", { exact: true }) })
   await email.getByText("Product updates", { exact: true }).waitFor()
+  const shared = email.getByRole("list", { name: "All email addresses for this contact", exact: true })
+  assert.equal(await shared.getByRole("listitem").count(), 2)
+  assert.equal(await email.getByRole("heading", { name: "Recorded for this address only" }).count(), 0)
   assert.deepEqual(await email.locator(".topic-opt-outs code").allTextContents(), ["product-updates"])
   await email.getByText("All marketing email", { exact: true }).waitFor()
   assert.equal(await page.locator(".topic-opt-outs").count(), 1)
-  for (const width of [390, 1040]) {
+  for (const width of [320, 390, 1040]) {
     await page.setViewportSize({ width, height: 760 })
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Contact form overflows the viewport")
+    if (width <= 390) {
+      const label = email.getByRole("link", { name: "Topic permissions", exact: true })
+      assert.equal(await label.evaluate(el => {
+        const text = document.createRange()
+        text.selectNodeContents(el)
+        return text.getClientRects().length
+      }), 1)
+    }
   }
   await capture(page, "contact-preferences.png")
   console.log("Chromium " + browser.version() + " verified a topic opt-out, bilingual revisit, separate all-email confirmation and contact scope")

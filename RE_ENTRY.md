@@ -124,6 +124,18 @@ Run `bin/rails test test/{broadcast_index,broadcast_recipient,broadcast_approval
 
 Compile the test assets and run `bundle exec bin/test-browser-s0` once per option. Use `--workspace-guide`, `--first-broadcast`, `--approval`, `--broadcast-draft`, `--contact-import`, `--ses-channel` and `--post-send-review`. Confirm the renamed navigation opens the same workspace. The draft flow must distinguish the exact consent topic field from the staff opt-out topic field. Use only intercepted provider fixtures.
 
+### Check which addresses a withdrawal covers
+
+In **Contacts**, open a reader with two email addresses. Under **Unsubscribed topics**, read both the scope and the exact topic key.
+
+- **All email addresses for this contact** covers both addresses and a replacement email. Other channels have their own records.
+- **Recorded for this address only** applies to that address. Check the other address separately. A missing withdrawal never grants permission.
+- **All marketing email** covers every topic within the indicated scope. A specific topic can still appear in the history. When both records carry the same key, the contact group shows it once per email address.
+
+Use isolated storage and run `bin/rails test test/contacts_flow_test.rb test/topic_unsubscribe_test.rb test/marketing_permissions_test.rb --seed 61277`. A viewer can read both groups in English and Chinese without an edit form. Compare the two similar labels for `product-updates` and `product_updates`. Change one address and recheck the current records. For the browser checks, run `bundle exec bin/test-browser-s0 --unsubscribe` and `bundle exec bin/test-browser-s0 --permissions-zh` separately.
+
+WORK-20261227-05 · IMPLEMENTATION_BUG · FR-02 and FR-07. The previous page merged scopes. Both new viewer checks failed against that page. Cloud Linux amd64 passed 47 tests with 838 assertions after the fix. Chromium verified the operator view after a reader request and after a staff request affecting two addresses. An additional isolated viewer check used two addresses, one Slack identity and an 80-character key. At 320, 360, 768 and 1440 pixels in both languages, the headings identified the two scopes and the page had no edit form. The permissions link stayed on one line at the two smallest widths. Only synthetic data was used.
+
 ### Distinguish withdrawn topics on the contact
 
 Run `bin/rails test test/contacts_flow_test.rb` in isolated test storage. Record withdrawals for `product-updates` and `product_updates` on the same contact. Both labels read “Product updates”. Copy the exact key displayed beside each label when recording a request. The all-email choice keeps its translated name. When an address changes, keep contact-wide withdrawals visible and exclude choices specific to the previous address.

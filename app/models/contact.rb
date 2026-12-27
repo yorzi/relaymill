@@ -20,12 +20,22 @@ class Contact < ApplicationRecord
   end
 
   def topic_opt_outs
+    topic_opt_out_groups.transform_values { |groups| groups.values.flatten(1).sort }
+  end
+
+  # A normal withdrawal can write both records for one topic. Only the
+  # contact record applies to other identities on the same channel.
+  def topic_opt_out_groups
     identities = channel_identities.to_a
-    by_address = Suppression.where(workspace_id: workspace_id, address_digest: identities.map(&:address_digest)).group_by(&:address_digest)
-    by_channel = ContactTopicOptOut.where(workspace_id: workspace_id, contact_id: id).group_by(&:channel_type)
+    by_address = Suppression.where(workspace_id: workspace_id, address_digest: identities.map(&:address_digest))
+      .pluck(:address_digest, :topic).group_by(&:first)
+    by_channel = ContactTopicOptOut.where(workspace_id: workspace_id, contact_id: id)
+      .pluck(:channel_type, :topic).group_by(&:first).transform_values { |rows| rows.map(&:last).sort }
     identities.to_h do |identity|
-      topics = Array(by_channel[identity.channel_type]) + Array(by_address[identity.address_digest])
-      [ identity.address_digest, topics.map(&:topic).uniq.sort ]
+      shared = by_channel.fetch(identity.channel_type, [])
+      local = by_address.fetch(identity.address_digest, []).map(&:last).sort
+      groups = { contact: shared, address: local - shared }.reject { |_, topics| topics.empty? }
+      [ identity.address_digest, groups ]
     end
   end
 

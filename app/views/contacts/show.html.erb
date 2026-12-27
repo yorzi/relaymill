@@ -18,27 +18,33 @@
   <% end %>
   <section aria-labelledby="identities-heading">
     <h2 id="identities-heading"><%= t("contacts.identities") %></h2>
-    <% opt_outs = @contact.topic_opt_outs %>
+    <% opt_outs = @contact.topic_opt_out_groups %>
     <dl>
       <% @contact.channel_identities.order(:id).each do |identity| %>
-        <div class="identity-row" id="<%= identity.lookup_anchor %>" tabindex="-1">
+        <div class="identity-row contact-address" id="<%= identity.lookup_anchor %>" tabindex="-1">
           <dt>
             <span><%= ChannelIdentity::CHANNELS.fetch(identity.channel_type) %></span>
             <%= link_to t("contacts.permissions"), workspace_contact_identity_permission_path(@workspace, @contact, identity), class: "permission-link" %>
           </dt>
           <dd><%= identity.address %></dd>
-          <% if opt_outs.fetch(identity.address_digest, []).any? %>
+          <% groups = opt_outs.fetch(identity.address_digest, {}) %>
+          <% if groups.any? %>
             <dd class="topic-opt-outs">
               <strong><%= t("contacts.withdrawn") %></strong>
-              <ul>
-                <% opt_outs.fetch(identity.address_digest).each do |topic| %>
-                  <% if topic == TopicUnsubscribe::ALL_TOPICS %>
-                    <li><%= t("contacts.all_topics") %></li>
-                  <% else %>
-                    <li><span><%= topic.tr("-", "_").humanize %></span> · <code><%= topic %></code></li>
+              <% groups.each do |scope, topics| %>
+                <% label = scope == :contact && identity.channel_type == "email" ? :emails : scope %>
+                <% heading = "#{identity.lookup_anchor}-#{scope}" %>
+                <h3 id="<%= heading %>"><%= t("contacts.withdrawal_scope.#{label}") %></h3>
+                <ul aria-labelledby="<%= heading %>">
+                  <% topics.each do |topic| %>
+                    <% if topic == TopicUnsubscribe::ALL_TOPICS %>
+                      <li><%= t("contacts.all_topics") %></li>
+                    <% else %>
+                      <li><span><%= topic.tr("-", "_").humanize %></span> <code><%= topic %></code></li>
+                    <% end %>
                   <% end %>
-                <% end %>
-              </ul>
+                </ul>
+              <% end %>
             </dd>
           <% end %>
         </div>
