@@ -8,7 +8,7 @@ module Broadcasts
     RATES = (%w[provider_accepted] + RECEIPTS + %w[failed unknown unsubscribed]).freeze
     AUTOMATION = { "opened_automated" => "opened_raw", "clicked_automated" => "clicked_raw" }.freeze
     ENGAGEMENT = %w[opened_human clicked_human opened_raw opened_automated clicked_raw clicked_automated].freeze
-    Row = Data.define(:broadcast, :started_at, :provider, :counts)
+    Row = Data.define(:broadcast, :started_at, :provider, :counts, :failed_before_attempt)
     Comparison = Data.define(:rate, :prior_rate, :sample, :change, :prior_count, :prior_total)
 
     attr_reader :setting, :prior_ids, :current, :read_at, :history
@@ -111,10 +111,11 @@ module Broadcasts
 
     def row(broadcast, report)
       counts = { "attempted" => report.attempted, "provider_accepted" => report.accepted, "unsubscribed" => report.unsubscribed }
-      %w[failed unknown suppressed].each { |key| counts[key] = report.current.fetch(key, 0) }
+      counts["failed"] = report.current.fetch("failed", 0) - report.failed_before_attempt
+      %w[unknown suppressed].each { |key| counts[key] = report.current.fetch(key, 0) }
       RECEIPTS.each { |key| counts[key] = report.smtp? ? nil : report.receipts.fetch(key, 0) }
       ENGAGEMENT.each { |key| counts[key] = report.engagement&.public_send(key) }
-      Row.new(broadcast, report.first_attempt_at, report.provider_name, counts.freeze)
+      Row.new(broadcast, report.first_attempt_at, report.provider_name, counts.freeze, report.failed_before_attempt)
     end
   end
 end

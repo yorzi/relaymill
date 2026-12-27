@@ -681,6 +681,12 @@ To repeat the overlap in isolated test storage, run `bin/rails test test/post_se
 
 WORK-20261224-05 · Cloud Linux amd64, SQLite WAL. The original reads blocked both writes until the busy timeout. With deferred transactions the two request tests passed with 22 assertions. The [comparison suite](#compare-earlier-broadcasts) passed 154 tests with 2,737 assertions. Chromium covered both review languages, marketing and retry. The Rails suite with both [offline receiver checks](docs/human/SES_QUALIFICATION.md) enabled passed 620 tests with 13,543 assertions and no skips. All receipts were synthetic.
 
+### Compare current and historical failures
+
+Run `bin/rails test test/post_send_review_test.rb` using an isolated test database. In the preparation failure case one submission succeeded and two messages failed before an attempt. Both failures must remain visible in Recipient results. The comparison should show zero failed attempts out of one, and one out of two in the earlier pool. A broadcast with no attempts stays outside that pool.
+
+WORK-20261227-01 · IMPLEMENTATION_BUG · FR-11-AC-02 and FR-05-AC-02. Before the fix, including preparation failures produced rates of 200% and 100%. The corrected rates were 0% and 50%. The local comparison displays preparation failures separately. The model receives the corrected aggregate and no extra fields. Cloud Linux amd64 passed 10 tests with 176 assertions. Run `bundle exec bin/test-browser-s0` separately with `--post-send-review` and `--post-send-review-zh`. Chromium verified both languages, keyboard navigation and the two local counts at 360 px. Model responses were simulated.
+
 ### Compare earlier broadcasts
 
 Use isolated test storage and prepared databases. Run `bin/rails test test/post_send_review_test.rb test/engagement_test.rb test/draft_proposals_test.rb test/model_settings_flow_test.rb test/marketing_delivery_test.rb`. After building assets, run `bin/test-browser-s0` separately with `--post-send-review`, `--post-send-review-zh`, `--assistant`, `--retry-delivery`, `--marketing` and `--approval`. Model calls use synthetic WebMock responses. Check keyboard submission at 360 px, earlier SMTP results without receipts, and a reload without a second request. Follow [the comparison guide](docs/human/EMAIL_ENGAGEMENT.md#compare-earlier-broadcasts) before any separately authorized provider test.

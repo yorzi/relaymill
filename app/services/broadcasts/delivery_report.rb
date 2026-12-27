@@ -6,7 +6,7 @@ module Broadcasts
       "failed" => "failed", "suppressed" => "suppressed" }.freeze
     RECEIPT_EVENTS = %w[delivered bounced complained].freeze
     ATTEMPT_FILTERS = %w[accepted retried unsubscribed].freeze
-    attr_reader :attempted, :first_attempt_at, :engagement, :current, :accepted, :unsubscribed, :receipts, :rows, :more, :filter, :after, :read_at
+    attr_reader :attempted, :failed_before_attempt, :first_attempt_at, :engagement, :current, :accepted, :unsubscribed, :receipts, :rows, :more, :filter, :after, :read_at
 
     def initialize(approval, filter: nil, after: nil, details: true, links: true, at: nil)
       @provider = approval.sender.fetch("provider")
@@ -20,6 +20,12 @@ module Broadcasts
         if approval.intent["marketing"]
           attempts = DeliveryAttempt.where(delivery_id: scope.select(:id))
           @attempted = attempts.distinct.count(:delivery_id)
+          # The failed filter includes preparation errors. Only attempted deliveries enter rates.
+          @failed_before_attempt = if current.key?("failed")
+            scope.where(status: "failed").where.missing(:delivery_attempts).count
+          else
+            0
+          end
           @first_attempt_at = attempts.minimum(:started_at)
           if approval.intent.dig("marketing", "track_engagement") == true && approval.intent["template_id"] == "studio_letter"
             @engagement = EngagementReport.new(attempts, read_at, links: links)

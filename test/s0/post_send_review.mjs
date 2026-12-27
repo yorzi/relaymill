@@ -35,6 +35,9 @@ try {
   assert.equal(await page.locator("ol li").count(), 3)
   assert.match(await page.locator("ol li").last().innerText(), /50.0%/)
   assert.match(await page.locator("tr[data-metric=delivered]").innerText(), /71.4%/)
+  const excluded = chinese ? "尝试前失败 1 人" : "Failed before an attempt was recorded (1)"
+  assert.ok((await page.locator('[aria-labelledby="outcomes"]').innerText()).includes(excluded))
+  assert.match(await page.locator("tr[data-metric=failed]").innerText(), /14\.3%[\s\S]*1 \/ 7[\s\S]*11\.1%[\s\S]*1 \/ 9/)
   assert.doesNotMatch(await page.locator("main").innerText(), /@example|private-path|Private subject/)
   await fit()
   await capture("mobile")
@@ -42,6 +45,7 @@ try {
   await history.locator("summary").press("Enter")
   await history.getByRole("link", { name: "Workshop notes" }).waitFor()
   assert.ok((await history.innerText()).includes("—"))
+  assert.ok((await history.innerText()).includes(excluded))
   await fit()
   await page.setViewportSize({ width: 1100, height: 860 })
   await capture("desktop")

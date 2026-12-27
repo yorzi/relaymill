@@ -33,6 +33,9 @@
   <section aria-labelledby="outcomes">
     <h2 id="outcomes"><%= t("review.delivery") %></h2>
     <p><%= t("review.attempted", total: counts.fetch("attempted")) %> · <span class="review-count"><%= t("review.counts.suppressed") %> <%= counts.fetch("suppressed") %></span></p>
+    <% if @review.current.failed_before_attempt.positive? %>
+      <p class="field-help"><%= t("review.before_attempt", total: @review.current.failed_before_attempt) %></p>
+    <% end %>
     <% if counts["unknown"].positive? %><p class="review-hold"><%= t("review.hold") %></p><% end %>
     <table>
       <thead><tr>
@@ -67,6 +70,9 @@
         <details>
           <summary><%= previous.broadcast.name %> · <%= previous.provider %> · <%= previous.started_at.utc.to_date %></summary>
           <%= render "counts", counts: previous.counts %>
+          <% if previous.failed_before_attempt.positive? %>
+            <p class="field-help"><%= t("review.before_attempt", total: previous.failed_before_attempt) %></p>
+          <% end %>
           <%= link_to previous.broadcast.name, workspace_broadcast_path(@workspace, previous.broadcast) %>
         </details>
       <% end %>

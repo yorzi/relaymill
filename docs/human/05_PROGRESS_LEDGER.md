@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261227-01 — Compare failure rates only across attempted deliveries
+
+Exclude failures without attempts from the current and historical failure rates. Keep those failures visible in both local views and in the operational report. The [regression and browser checks](../../RE_ENTRY.md#compare-current-and-historical-failures) cover both languages, pooled rates and aggregate-only advice.
+
 ### WORK-20261226-21 — Link the withdrawal count to skipped recipients
 
 [Find an earlier opt-out](../../RE_ENTRY.md#find-opt-outs-before-submission) from the report even when no one has unsubscribed through this broadcast. The shortcut opens the first page for the same request and disappears inside that filter. Delivery decisions and counts are unchanged.

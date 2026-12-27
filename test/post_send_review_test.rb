@@ -65,6 +65,39 @@ class PostSendReviewTest < ActionDispatch::IntegrationTest
     assert_not_requested :post, OPENAI
   end
 
+  test "preparation failures stay visible but outside current and pooled attempt rates" do
+    archive(@workspace, @user, "Earlier", 60.days.ago, %w[failed delivered preparation_failed])
+    unsent = archive(@workspace, @user, "No attempts", 55.days.ago, %w[preparation_failed])
+    current = archive(@workspace, @user, "Current", 50.days.ago, %w[provider_accepted preparation_failed preparation_failed])
+
+    review = Broadcasts::PostSendReview.load(@member, current.id)
+    assert_equal [ 0.0, 50.0, 1, -50.0, 1, 2 ], review.comparison("failed").deconstruct
+    assert_equal 2, review.current.failed_before_attempt
+    assert_equal 1, review.history.sole.failed_before_attempt
+    assert_equal 0, review.aggregates[:current].fetch("failed")
+    assert_equal 1, review.aggregates[:previous].sole.fetch("failed")
+    assert_not_includes review.aggregates[:current].keys, "failed_before_attempt"
+    assert_raises(Broadcasts::PostSendReview::Unavailable) { Broadcasts::PostSendReview.load(@member, unsent.id) }
+
+    path = workspace_broadcast_post_send_review_path(@workspace, current)
+    get path
+    assert_response :success
+    assert_select "tr[data-metric=failed] td", text: /0\.0%.*0 \/ 1/
+    assert_select "tr[data-metric=failed] td", text: /50\.0%.*1 \/ 2/
+    assert_select "section[aria-labelledby=outcomes] p", text: /Failed before an attempt.*2/
+    assert_select "details p", text: /Failed before an attempt.*1/
+
+    @user.update!(locale: "zh-CN")
+    get path
+    assert_select "section[aria-labelledby=outcomes] p", text: /尝试前失败 2/
+    assert_select "details p", text: /尝试前失败 1/
+    # The operational report must still list the two records that need attention.
+    report = Broadcasts::DeliveryReport.new(current.broadcast_approvals.sole, filter: "failed")
+    assert_equal 2, report.current.fetch("failed")
+    assert_equal 2, report.rows.size
+    assert report.rows.all? { |row| row.delivery_attempts.empty? }
+  end
+
   test "newest five by first attempt exclude pending, later campaigns and other workspaces" do
     5.times { |i| archive(@workspace, @user, "Earlier #{i}", (i + 2).days.ago, %w[delivered]) }
     later = archive(@workspace, @user, "Later", 4.hours.ago, %w[delivered])
