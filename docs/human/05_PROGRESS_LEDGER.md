@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261227-04 — Explain failed results before submission in both delivery reports
+
+[Reconcile the failed count with the attempt rate](../../RE_ENTRY.md#reconcile-failures-before-submission). Show the preparation count consistently in the summary, recipient report and comparison. Retain the complete failure list and existing retry requirements. Verified in Rails and four Chromium flows with synthetic data.
+
 ### WORK-20261227-03 — Hide permission entry for email addresses with an all-topic withdrawal
 
 Hide the grant form where all marketing email has been withdrawn. [Verify the remaining controls](../../RE_ENTRY.md#check-permission-entry-after-an-all-email-withdrawal) for a single topic, a legacy address-only request and contact-wide withdrawal. Keep server enforcement and tracking revocation intact.

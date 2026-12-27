@@ -693,6 +693,14 @@ To repeat the overlap in isolated test storage, run `bin/rails test test/post_se
 
 WORK-20261224-05 · Cloud Linux amd64, SQLite WAL. The original reads blocked both writes until the busy timeout. With deferred transactions the two request tests passed with 22 assertions. The [comparison suite](#compare-earlier-broadcasts) passed 154 tests with 2,737 assertions. Chromium covered both review languages, marketing and retry. The Rails suite with both [offline receiver checks](docs/human/SES_QUALIFICATION.md) enabled passed 620 tests with 13,543 assertions and no skips. All receipts were synthetic.
 
+### Reconcile failures before submission
+
+Open **Delivery summary** and follow the failed count to **Recipient results**. A recipient can have a failed result without a recorded attempt. The summary and report show how many failures occurred before the first attempt. Check the individual row for **Failed before submission**. That row has no retry action. For an attempted delivery, check for a confirmed refusal and the required authorization before considering a retry. Leave an uncertain submission on hold.
+
+WORK-20261227-04 · IMPLEMENTATION_BUG · FR-05-AC-02 and FR-11-AC-02. The failed filter described every failure as a submission. The new test reproduced the missing explanation with zero attempts. Both report views now share the [comparison note](#compare-current-and-historical-failures). The failed filter preserves all rows and the existing retry rules.
+
+On Cloud Linux amd64 run `bin/rails test test/marketing_delivery_test.rb test/post_send_review_test.rb --seed 49248` in isolated test storage. The two suites passed 149 tests with 2,511 assertions. The full suite passed 692 tests with 14,961 assertions. With compiled assets run `bundle exec bin/test-browser-s0` once per option. In `--post-send-review` and `--post-send-review-zh`, Chromium showed two failed results, one preparation failure and one failed delivery out of seven attempted. The `--marketing` and `--retry-delivery` checks passed with simulated provider responses. No external deliveries or model requests were made.
+
 ### Compare current and historical failures
 
 Run `bin/rails test test/post_send_review_test.rb` using an isolated test database. In the preparation failure case one submission succeeded and two messages failed before an attempt. Both failures must remain visible in Recipient results. The comparison should show zero failed attempts out of one, and one out of two in the earlier pool. A broadcast with no attempts stays outside that pool.

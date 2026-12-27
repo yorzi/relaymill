@@ -9,6 +9,10 @@ module BroadcastApprovalsHelper
     t("delivery.events.#{status}", provider: provider, default: :"delivery.events.other")
   end
 
+  def preparation_failure_note(total)
+    tag.p(t("review.before_attempt", total: total), class: "field-help") if total.positive?
+  end
+
   def suppression_explanation(reason)
     t("delivery.reasons.#{reason}", default: :"delivery.reasons.other")
   end

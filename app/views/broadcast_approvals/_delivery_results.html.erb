@@ -6,6 +6,7 @@
   <p><%= t("delivery.bounce_count", count: report.receipts.fetch("bounced", 0)) %> · <%= t("delivery.complaint_count", count: report.receipts.fetch("complained", 0)) %></p>
   <p class="field-help"><%= t("delivery.distinct") %></p>
 <% end %>
+<%= preparation_failure_note(report.failed_before_attempt) %>
 <p>
   <%= t("delivery.through", total: report.unsubscribed) %>
   <% if report.current["suppressed"] && report.filter != "suppressed" %>

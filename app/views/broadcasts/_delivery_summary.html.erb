@@ -20,6 +20,7 @@
         <div><dt><%= t("delivery.events.failed") %></dt><dd><%= report.current.fetch("failed", 0) %></dd></div>
         <div><dt><%= t("delivery.events.suppressed") %></dt><dd><%= report.current.fetch("suppressed", 0) %></dd></div>
       </dl>
+      <%= preparation_failure_note(report.failed_before_attempt) %>
       <% if report.smtp? %>
         <p class="field-help"><%= t("delivery.smtp_hint") %></p>
       <% else %>

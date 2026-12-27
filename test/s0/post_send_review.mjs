@@ -27,6 +27,10 @@ try {
   await page.getByRole("link", { name: chinese ? "邮件广播" : "Email broadcasts", exact: true }).click()
   await page.getByRole("link", { name: "Studio newsletter" }).click()
   await page.getByText("OpenAI · review-local").waitFor()
+  const excluded = chinese ? "尝试前失败 1 人" : "Failed before an attempt was recorded (1)"
+  const summary = page.locator("#delivery-summary")
+  assert.ok((await summary.innerText()).includes(excluded))
+  await summary.getByRole("link", { name: chinese ? "失败 2 人" : "2 failed", exact: true }).waitFor()
   await fit()
   const run = page.getByRole("button", { name: chinese ? "开始 AI 复盘" : "Run AI review" })
   await run.focus()
@@ -35,7 +39,6 @@ try {
   assert.equal(await page.locator("ol li").count(), 3)
   assert.match(await page.locator("ol li").last().innerText(), /50.0%/)
   assert.match(await page.locator("tr[data-metric=delivered]").innerText(), /71.4%/)
-  const excluded = chinese ? "尝试前失败 1 人" : "Failed before an attempt was recorded (1)"
   assert.ok((await page.locator('[aria-labelledby="outcomes"]').innerText()).includes(excluded))
   assert.match(await page.locator("tr[data-metric=failed]").innerText(), /14\.3%[\s\S]*1 \/ 7[\s\S]*11\.1%[\s\S]*1 \/ 9/)
   assert.doesNotMatch(await page.locator("main").innerText(), /@example|private-path|Private subject/)

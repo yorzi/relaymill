@@ -1670,6 +1670,23 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_requested :post, ENDPOINT, times: 1
   end
 
+  test "a preparation failure has a result but no submission or retry action" do
+    prepare_delivery
+    @delivery.update!(status: "failed")
+    sign_in_for_report
+    @user.update!(locale: "zh-CN")
+    get workspace_broadcast_path(@workspace, @broadcast)
+    assert_select "#delivery-summary p", text: "已尝试投递 0 人"
+    assert_select "#delivery-summary p", text: /尝试前失败 1 人/
+    get @report_path, params: { results: "failed" }
+    assert_select "#delivery-report p", text: /尝试前失败 1 人/
+    assert_select "#delivery-report p", text: /失败本身不代表已获重发授权/
+    assert_select "#delivery-report details[open] p", text: "当前显示状态为「失败」的收件人。"
+    assert_select "#delivery-report article p", text: "提交前失败。"
+    assert_select "#delivery-report .attempt-history, #delivery-report .retry-delivery", count: 0
+    assert_not_requested :post, ENDPOINT
+  end
+
   test "a definite rejection records failure without automatic retries" do
     prepare_delivery
     stub_request(:post, ENDPOINT).to_return_json(status: 400, body: { message: "Rejected" })
@@ -1679,7 +1696,8 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     get workspace_broadcast_path(@workspace, @broadcast)
     assert_select ".delivery-summary dl div", text: /Failed\s*1/
     get css_select(".delivery-summary a").find { |link| link.text == "1 failed" }["href"]
-    assert_select "#delivery-report p", text: "Showing failed submissions."
+    assert_select "#delivery-report p", text: "Showing recipients whose current status is failed."
+    assert_select "#delivery-report p", text: /Failed before an attempt/, count: 0
     assert_select "#delivery-report details[open] article h3", text: /Failed/
     assert_requested :post, ENDPOINT, times: 1
   end

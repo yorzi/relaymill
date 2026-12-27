@@ -23,7 +23,7 @@ en:
     prior: Earlier
     change: Change
     unit: pp
-    before_attempt: "Failed before an attempt was recorded (%{total}). These deliveries are excluded from the rates."
+    before_attempt: "Failed before an attempt was recorded (%{total}). Post-send rates exclude these failures."
     rates: "Rates use distinct attempted deliveries. Earlier rates pool supported counts and attempts. Changes are in percentage points. A dash means unavailable."
     caution: "Provider acceptance and delivery to a receiving server cannot confirm inbox placement. SMTP has no delivery receipts here. Outcomes can overlap."
     hold: "Keep uncertain attempts on hold until you reconcile them with the provider."
@@ -88,7 +88,7 @@ zh-CN:
     prior: 此前
     change: 变化
     unit: 个百分点
-    before_attempt: "尝试前失败 %{total} 人，未计入投递比率。"
+    before_attempt: "尝试前失败 %{total} 人，未计入复盘中的投递比率。"
     rates: "分母为已尝试投递的人数。此前比率按支持相应指标的活动合并计算，变化以百分点表示。横线代表暂无数据。"
     caution: "服务商受理和接收服务器确认均不能证明进入收件箱。这里没有 SMTP 送达回执。同一投递可能出现在多个指标中。"
     hold: "受理结果不确定时请保持停发，先与服务商核对。"
