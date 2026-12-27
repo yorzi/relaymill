@@ -2691,6 +2691,67 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_not_requested :post, ENDPOINT
   end
 
+  test "restored reports keep the source boundary on full and refreshed results" do
+    previous = ENV.delete("RELAYMILL_RESTORE_REVIEW")
+    review = Rails.application.config.x.restore_review
+    checkpoint = review.checkpoint_at
+    prepare_delivery
+    @attempt, = Broadcasts::SubmitDelivery.new(@delivery).claim
+    sign_in_for_report
+    summary = workspace_broadcast_path(@workspace, @broadcast)
+    with_dispatch_pause do
+      [ summary, @report_path ].each do |path|
+        get path
+        assert_select ".report-data", count: 1
+        assert_select ".report-copy", count: 0
+      end
+    end
+
+    labels = {
+      "en" => [ "Request ##{@approval.id}", "Refresh reads only this copy", "Snapshot only", "Source checkpoint" ],
+      "zh-CN" => [ "审批单 ##{@approval.id}", "刷新只读取这份副本", "仅含快照", "原机检查点" ]
+    }
+    with_certificate do
+      [ nil, "Send", "Delivery" ].each do |event|
+        if event
+          post_notification(receipt(event))
+          assert_response :no_content
+        end
+        ENV["RELAYMILL_RESTORE_REVIEW"] = "1"
+        review.checkpoint_at = event && Time.iso8601("2026-12-16T14:30:12.345678+08:00")
+        filter = event == "Delivery" ? "awaiting_feedback" : "unconfirmed"
+        labels.each do |locale, (request, scope, base, replayed)|
+          @user.update!(locale:)
+          [ {}, { "X-RelayMill-Report" => "refresh" } ].each do |headers|
+            [ summary, @report_path ].each do |path|
+              get path, params: path == summary ? {} : { results: filter }, headers: headers
+              assert_response :success
+              assert_select ".report-data > .report-copy", count: 1
+              note = css_select(".report-data > .report-copy").sole
+              [ request, scope, event ? replayed : base ].each { |term| assert_includes note.text, term }
+              assert_select '.report-copy time[datetime="2026-12-16T06:30:12.345678Z"]', count: event ? 1 : 0
+              assert_select ".report-refresh time", count: 1
+              assert_select ".report-data .retry-delivery", count: 0
+              next if path == summary
+
+              assert_select "#delivery-report article", count: event ? 0 : 1
+              assert_select "#delivery-report p", text: /has not reported|尚未报告/, count: 0
+              assert_select "#delivery-report p", text: /Do not resend based on a missing report|请勿因此重发/,
+                count: event == "Send" ? 1 : 0
+              assert_select "#delivery-report [role=status]", text: /will not retry|不会重发/, count: event ? 0 : 1
+            end
+          end
+        end
+        ENV.delete("RELAYMILL_RESTORE_REVIEW")
+      end
+    end
+    assert_equal [ @attempt.id ], @delivery.reload.delivery_attempts.pluck(:id)
+    assert_not_requested :post, ENDPOINT
+  ensure
+    review.checkpoint_at = checkpoint
+    ENV["RELAYMILL_RESTORE_REVIEW"] = previous
+  end
+
   test "empty receipt filters point back to the original attempt in both languages" do
     prepare_delivery
     @attempt, = Broadcasts::SubmitDelivery.new(@delivery).claim

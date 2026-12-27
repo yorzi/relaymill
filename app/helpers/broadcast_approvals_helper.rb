@@ -5,6 +5,21 @@ module BroadcastApprovalsHelper
       approval.intent["template_revision_digest"] != Broadcasts::StudioLetter::REVISION
   end
 
+  def restore_checkpoint(locale: I18n.locale)
+    checkpoint = Rails.application.config.x.restore_review.checkpoint_at&.getutc
+    return t("entry.restore_base", locale:) unless checkpoint
+
+    stamp = tag.time(checkpoint.strftime("%F %T UTC"), datetime: checkpoint.iso8601(6))
+    safe_join([ t("entry.restore_replayed", locale:), stamp ], " ")
+  end
+
+  def restored_report_note(approval)
+    return unless Broadcasts.restore_review?
+
+    title = tag.strong("#{t("entry.restore_review")} · #{t("reviews.request", number: approval.id)}")
+    tag.p(safe_join([ title, restore_checkpoint, t("delivery.copy_scope") ], tag.br), class: "report-copy")
+  end
+
   def delivery_result(status, provider)
     t("delivery.events.#{status}", provider: provider, default: :"delivery.events.other")
   end

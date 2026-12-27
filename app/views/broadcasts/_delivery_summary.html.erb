@@ -3,6 +3,7 @@
   <h2 id="summary-heading"><%= marketing ? t("delivery.summary") : t("delivery.local") %></h2>
   <%= render "shared/report_refresh", report: report, path: workspace_broadcast_path(@workspace, @broadcast, after: @after) if marketing %>
   <div class="report-data">
+    <%= restored_report_note(approval) if marketing %>
     <p><%= t("delivery.approved", count: approval.snapshot.size) %></p>
     <% if marketing %>
       <% if approval.status.in?(%w[revoked superseded]) %>

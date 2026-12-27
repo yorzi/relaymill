@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261228-03 — Identify the source boundary inside a restored email report
+
+[Keep the request number and snapshot or replay checkpoint visible](../../RE_ENTRY.md#read-a-restored-report-against-the-source) beside the results. Describe the receipts recorded here and reload the whole page when its copy marker changes. Reuse the same restore check and checkpoint formatting as the page banner. Dispatch holds are unchanged.
+
 ### WORK-20261228-02 — Keep the whole request’s attempt count visible
 
 [Count each attempted delivery once](../../RE_ENTRY.md#count-attempted-deliveries-across-filters) on the approval, summary and comparison. Reuse the existing count and share the explanation for overlapping receipts. Keep the SMTP limit explicit. No changes to counting queries or dispatch.

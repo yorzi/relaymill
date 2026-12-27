@@ -294,6 +294,14 @@ From the [disposable checkout](#reconcile-the-first-letter), run `bundle exec bi
 
 WORK-20261226-20 · Cloud Linux amd64, Ruby 4.0.10 and Chromium on Core `057ae1479d44` with the browser fixture. Checked widths of 360, 768 and 1440 CSS pixels. The approval, marketing, retry, bootstrap and late receipt browser paths passed. The full Rails suite passed 687 tests and 14,827 assertions with seed 61227. After tightening the final revocation check in the test driver, the late receipt path, Ruby style and five focused files passed again (206 tests, 3,320 assertions). See [the browser steps](test/s0/late_receipt.mjs) and [the notification driver](test/support/late_receipt.rb).
 
+##### Read a restored report against the source
+
+Follow the same request number and original attempt on both installations. **Last read** is when this page read its own database. **Snapshot only** excludes later changes. If changes were replayed, compare the source checkpoint in UTC. A refresh on the copy cannot fetch newer receipts from the source. Keep dispatch paused and treat an inconclusive attempt as unresolved until reconciled.
+
+In an isolated checkout run `bin/rails test test/marketing_delivery_test.rb test/workspace_guide_test.rb -n '/restored_reports_keep_the_source|empty_receipt_filters|restore_review|paused_restore|first_letter_keeps|retry_history_distinguishes_SMTP/' --seed 61230`. Check the summary and a bookmarked approval in English and Simplified Chinese. Ordinary pauses have no copy marker. Compare a base snapshot with a replay checkpoint. Verify that neither full nor partial reads create another attempt. Run `bundle exec bin/test-browser-s0 --late-receipt`. A simulated stale copy marker must trigger a full navigation before the matching receipt arrives.
+
+WORK-20261228-03 · The original report lacked the copy marker. With the fix, the nine focused tests passed 637 assertions and the full Rails suite passed 698 tests and 15,638 assertions with seed 61230. The log check covered 324 synthetic values. Chromium passed the late receipt, restored access and first broadcast paths. These source checks cover simulated state changes. A separate exercise is required to compare independently restored installations.
+
 ##### Count attempted deliveries across filters
 
 Use the total above the approval’s recipient list to answer how many deliveries had at least one attempt. It covers the whole request, even on an empty page. Each retry belongs to its original delivery. Someone skipped before sending or blocked by a preparation error has no attempt. One recipient can count in both acceptance and delivery. Do not add the event totals.

@@ -397,6 +397,8 @@
 .delivery-summary ul { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
 .delivery-summary .report-data > a { display: inline-block; margin-top: .8rem; font-weight: 600; }
 .delivery-summary .field-help { margin-block: .7rem; }
+.report-copy { margin-block: .7rem; padding: .65rem .8rem; border-inline-start: .2rem solid #bc8733; background: #fff3d5; color: #633803; font-size: .9rem; overflow-wrap: anywhere; }
+.report-copy time { font-variant-numeric: tabular-nums; }
 .report-refresh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1rem; margin: .3rem 0 .7rem; color: #486355; font-size: .875rem; }
 .report-refresh time { display: inline-block; font-variant-numeric: tabular-nums; }
 .report-refresh a { display: inline-block; padding-block: .35rem; font-weight: 600; }

@@ -38,6 +38,7 @@ export default class extends Controller {
       if (!next?.querySelector(".report-data > p") || !next.querySelector(".report-refresh time[datetime]") ||
           next.querySelector(".report-refresh a")?.getAttribute("href") !== link.getAttribute("href")) throw new Error()
       if (next.lang !== this.element.lang || next.dataset.approvalStatus !== this.element.dataset.approvalStatus ||
+          next.querySelector(".report-copy")?.outerHTML !== this.element.querySelector(".report-copy")?.outerHTML ||
           next.dataset.reviewBlocked !== this.element.dataset.reviewBlocked) {
         window.location.replace(link.href)
         return

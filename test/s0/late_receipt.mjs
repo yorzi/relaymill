@@ -41,6 +41,19 @@ export async function checkLateReceipt(page, refresh, capture) {
     assert.equal(await report.locator("form").count(), 0)
     await checkRefresh(page, report, capture)
 
+    // A tab left on a different restore checkpoint must also replace the page banner.
+    await report.locator(".report-data").evaluate(node => {
+      const note = document.createElement("p")
+      note.className = "report-copy"
+      node.prepend(note)
+    })
+    const refreshLink = report.locator(".report-refresh a")
+    const target = new URL(await refreshLink.getAttribute("href"), page.url())
+    await Promise.all([page.waitForURL(target.href), refreshLink.press("Enter")])
+    await report.locator("details.delivery-rows[open]").waitFor()
+    assert.equal(await report.locator(".report-copy").count(), 0)
+    assert.equal(await history.locator("p").first().innerText(), attempt)
+
     await notify("wrong", "0 accepted by SES · 0 delivered · 0 failed")
     assert.equal(await history.locator("p").first().innerText(), attempt)
     assert.match(await row.innerText(), /Awaiting confirmation/)
