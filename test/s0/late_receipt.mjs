@@ -11,6 +11,8 @@ export async function checkLateReceipt(page, refresh, capture) {
     process.stdout.write(step + "\n")
     assert.equal((await replies.next()).value, "ok")
     await refresh(counts)
+    assert.equal(await report.getByText("1 distinct delivery attempted", { exact: true }).count(), 1)
+    assert.match(await report.innerText(), /can overlap.*inbox placement or readership/)
     assert.equal(await report.locator("form").count(), 0)
     assert.doesNotMatch(await report.innerText(), /@example|msg-1|late-acceptance/)
   }

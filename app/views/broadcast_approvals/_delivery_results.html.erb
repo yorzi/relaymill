@@ -1,10 +1,11 @@
+<p><%= t("review.attempted", count: report.attempted) %></p>
 <% if report.smtp? %>
   <p><%= t("delivery.accepted", total: report.accepted, provider: report.provider_name) %> · <%= t("delivery.failed", total: report.current.fetch("failed", 0)) %></p>
   <p class="field-help"><%= t("delivery.smtp_hint") %></p>
 <% else %>
   <p><span><%= t("delivery.accepted", total: report.accepted, provider: report.provider_name) %></span> · <span><%= t("delivery.delivered", total: report.receipts.fetch("delivered", 0)) %></span> · <span><%= t("delivery.failed", total: report.current.fetch("failed", 0)) %></span></p>
   <p><%= t("delivery.bounce_count", count: report.receipts.fetch("bounced", 0)) %> · <%= t("delivery.complaint_count", count: report.receipts.fetch("complained", 0)) %></p>
-  <p class="field-help"><%= t("delivery.distinct") %></p>
+  <p class="field-help"><%= t("delivery.receipt_hint") %></p>
 <% end %>
 <%= preparation_failure_note(report.failed_before_attempt) %>
 <p>

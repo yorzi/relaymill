@@ -1679,6 +1679,7 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_select "#delivery-summary p", text: "已尝试投递 0 人"
     assert_select "#delivery-summary p", text: /尝试前失败 1 人/
     get @report_path, params: { results: "failed" }
+    assert_select "#delivery-report p", text: "已尝试投递 0 人"
     assert_select "#delivery-report p", text: /尝试前失败 1 人/
     assert_select "#delivery-report p", text: /失败本身不代表已获重发授权/
     assert_select "#delivery-report details[open] p", text: "当前显示状态为「失败」的收件人。"
@@ -2050,6 +2051,9 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
       accepted = css_select("#delivery-report a").find { |item| item.text == "只看曾获受理的收件人" }
       assert accepted
       get accepted["href"]
+      assert_select "#delivery-report p", text: "已尝试投递 1 人"
+      assert_select "#delivery-report p", text: /SMTP 只报告中继是否受理/
+      assert_select "#delivery-report p", text: /每类事件按收件人去重/, count: 0
       assert_select "#delivery-report p", text: /SMTP 曾受理.*受理不能证明送达/
       assert_select "#delivery-report details[open] article", count: 1
       assert_select "#delivery-report .attempt-history", count: 2
@@ -2195,6 +2199,24 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     submit
     report = Broadcasts::DeliveryReport.new(approval)
     assert_equal [ 1, 1, 1 ], [ report.attempted, report.accepted, report.receipts.fetch("delivered") ]
+    @approval = approval
+    sign_in_for_report
+    labels = {
+      "en" => [ "1 distinct delivery attempted", /once per event.*can overlap.*inbox placement or readership/ ],
+      "zh-CN" => [ "已尝试投递 1 人", /每类事件按收件人去重.*请勿相加.*不能证明进了收件箱或有人阅读/ ]
+    }
+    labels.each do |locale, (count, explanation)|
+      @user.update!(locale:)
+      [ {}, { "X-RelayMill-Report" => "refresh" } ].each do |headers|
+        get workspace_broadcast_path(@workspace, @broadcast), headers: headers
+        assert_select "#delivery-summary p", text: count, count: 1
+        assert_select "#delivery-summary p", text: explanation, count: 1
+        get @report_path, params: { results: "unconfirmed" }, headers: headers
+        assert_select "#delivery-report p", text: count, count: 1
+        assert_select "#delivery-report p", text: explanation, count: 1
+        assert_select "#delivery-report article", count: 0
+      end
+    end
     assert_requested :post, ENDPOINT, times: 1
   end
 
@@ -2585,6 +2607,7 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert link
     get link["href"]
     assert_select "#delivery-report article", count: size
+    assert_select "#delivery-report p", text: "#{size + 2} distinct deliveries attempted"
     assert_select "#delivery-report article:first-of-type .attempt-history", count: 3
     assert_select "#delivery-report .retry-delivery", count: 0
     assert_select "#delivery-report a", text: "Show only failed"
@@ -2592,6 +2615,7 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     get more["href"]
     assert_equal more["href"].delete_suffix("#delivery-report"), css_select("#delivery-report .report-refresh a").sole["href"]
     assert_select "#delivery-report details[open] article", count: 1
+    assert_select "#delivery-report p", text: "#{size + 2} distinct deliveries attempted"
     assert_select "#delivery-report article h3", text: /Contact ##{deliveries.fetch(size).contact_id} ·/
     assert_select "#delivery-report a", text: "More results", count: 0
     assert_requested :post, ENDPOINT, times: size + 2

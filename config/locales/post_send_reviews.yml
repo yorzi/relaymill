@@ -4,7 +4,9 @@ en:
     disclosure: "The first saved model becomes the workspace default. Administrators and editors can send a brief for drafting or aggregate delivery, withdrawal and interaction counts for a post-send review. Saving does not call the model. Provider charges may apply."
     back: Return to broadcast
     compare: Compare recent emails
-    attempted: "%{total} distinct deliveries attempted"
+    attempted:
+      one: "%{count} distinct delivery attempted"
+      other: "%{count} distinct deliveries attempted"
     context: "%{provider} · First attempt"
     window: "Compared with %{size} earlier email broadcasts, newest first. Each delivery counts once across retries."
     run: Run AI review
@@ -69,7 +71,7 @@ zh-CN:
     disclosure: "首个保存的模型将成为本工作区默认模型。管理员和编辑可主动发送起草要点，或发送投递、退订和互动汇总进行发后复盘。保存设置不会调用模型，使用时供应商可能收费。"
     back: 返回活动
     compare: 对比近期邮件
-    attempted: "已尝试投递 %{total} 人"
+    attempted: "已尝试投递 %{count} 人"
     context: "%{provider} · 首次尝试"
     window: "对比此前 %{size} 次邮件活动，按首次投递时间从近到远排列。同一投递的重试只计一次。"
     run: 开始 AI 复盘

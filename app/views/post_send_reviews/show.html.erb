@@ -32,7 +32,7 @@
   <% counts = @review.current.counts %>
   <section aria-labelledby="outcomes">
     <h2 id="outcomes"><%= t("review.delivery") %></h2>
-    <p><%= t("review.attempted", total: counts.fetch("attempted")) %> · <span class="review-count"><%= t("review.counts.suppressed") %> <%= counts.fetch("suppressed") %></span></p>
+    <p><%= t("review.attempted", count: counts.fetch("attempted")) %> · <span class="review-count"><%= t("review.counts.suppressed") %> <%= counts.fetch("suppressed") %></span></p>
     <%= preparation_failure_note(@review.current.failed_before_attempt) %>
     <% if counts["unknown"].positive? %><p class="review-hold"><%= t("review.hold") %></p><% end %>
     <table>

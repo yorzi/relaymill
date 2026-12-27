@@ -294,6 +294,14 @@ From the [disposable checkout](#reconcile-the-first-letter), run `bundle exec bi
 
 WORK-20261226-20 · Cloud Linux amd64, Ruby 4.0.10 and Chromium on Core `057ae1479d44` with the browser fixture. Checked widths of 360, 768 and 1440 CSS pixels. The approval, marketing, retry, bootstrap and late receipt browser paths passed. The full Rails suite passed 687 tests and 14,827 assertions with seed 61227. After tightening the final revocation check in the test driver, the late receipt path, Ruby style and five focused files passed again (206 tests, 3,320 assertions). See [the browser steps](test/s0/late_receipt.mjs) and [the notification driver](test/support/late_receipt.rb).
 
+##### Count attempted deliveries across filters
+
+Use the total above the approval’s recipient list to answer how many deliveries had at least one attempt. It covers the whole request, even on an empty page. Each retry belongs to its original delivery. Someone skipped before sending or blocked by a preparation error has no attempt. One recipient can count in both acceptance and delivery. Do not add the event totals.
+
+With isolated storage, run `bin/rails test test/marketing_delivery_test.rb -n '/a_preparation_failure_has|retry_history_distinguishes_SMTP|retry_history_counts_each|first_letter_keeps/' --seed 61230`. Follow the [late receipt steps](#follow-two-readers-through-a-late-receipt) and run `bundle exec bin/test-browser-s0` separately with `--post-send-review` and `--post-send-review-zh`.
+
+WORK-20261228-02 · Four missing totals reproduced on the old approval page. All four tests passed with 137 assertions after the change. The two-reader example showed one attempt in the summary and on the approval, even after a repeated acceptance and a delivery. The retry filter kept 27 attempted deliveries across both pages. Chromium passed the intercepted late receipt flow and both review languages. No provider or model was contacted.
+
 ##### Find the attempt after a filter clears
 
 An empty page can mean a receipt changed the list or the cursor passed the last matching recipient. Check that the first line of guidance warns against resending. On a later page, open **First page of filtered results**. When **Show recipients accepted at least once** is available on the first page, check there. Otherwise select **All results**, expand **Recipient results** and compare the request ID and original attempt number. Leave an unknown outcome on hold.

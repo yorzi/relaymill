@@ -157,7 +157,7 @@ en:
     complaints: "Complaints"
     unsubscribed: "Unsubscribed"
     smtp_hint: "SMTP reports acceptance only. Delivery and inbox placement remain unconfirmed."
-    receipt_hint: "Delivered means the receiving server accepted the message. Inbox placement is unknown. One contact can appear in several counts."
+    receipt_hint: "Each recipient counts once per event. Acceptance, delivery and complaints can overlap. Delivery confirms receipt by the mail server only. It does not prove inbox placement or readership."
     opt_out_hint: "Unsubscribed counts new opt-outs through this broadcast’s links. Suppressed counts recipients skipped before sending."
     pending_paused: "Dispatch is paused. Recipients awaiting submission have no attempt yet. Check current permissions and recent opt-outs before resuming."
     uncertain: "Submission uncertain. Check %{provider} before sending again."
@@ -190,7 +190,6 @@ en:
     complaint_count:
       one: "%{count} complaint"
       other: "%{count} complaints"
-    distinct: "Each recipient counts once per event. A delivery means the receiving mail server accepted the message. A later complaint counts separately."
     through: "%{total} unsubscribed through this broadcast"
     check_skipped: "Check skipped recipients for earlier opt-outs"
     hold: "%{total} awaiting confirmation. Resuming dispatch will not retry these attempts. Check with %{provider} before sending again."
@@ -435,7 +434,7 @@ zh-CN:
     complaints: "投诉"
     unsubscribed: "已退订"
     smtp_hint: "SMTP 只报告中继是否受理，无法确认送达或进入收件箱。"
-    receipt_hint: "已送达表示收件服务器已接收邮件，无法确认是否进入收件箱。同一联系人可能计入多项统计。"
+    receipt_hint: "每类事件按收件人去重。同一人可同时计入受理、送达和投诉，请勿相加。送达仅表示收件服务器已接收，不能证明进了收件箱或有人阅读。"
     opt_out_hint: "退订数只统计通过本次广播链接新增的退订。抑制数统计发送前跳过的收件人。"
     pending_paused: "已停发。待提交表示尚未尝试发送。恢复投递前，请核对当前许可和最新退订记录。"
     uncertain: "提交结果不明确。请先向 %{provider} 核实，切勿直接重发。"
@@ -468,7 +467,6 @@ zh-CN:
     complaint_count:
       one: "投诉 %{count} 人"
       other: "投诉 %{count} 人"
-    distinct: "每类事件按收件人去重。送达表示收件服务器已接收邮件，之后的投诉另行统计。"
     through: "通过本次广播退订 %{total} 人"
     check_skipped: "在已跳过的收件人中查找发送前的退订"
     hold: "有 %{total} 人等待确认。恢复投递不会重发这些邮件。请先向 %{provider} 核实，切勿直接重发。"

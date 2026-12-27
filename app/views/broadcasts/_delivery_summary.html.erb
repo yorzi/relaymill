@@ -8,7 +8,7 @@
       <% if approval.status.in?(%w[revoked superseded]) %>
         <p role="alert"><%= t("delivery.stopped.#{approval.status}") %></p>
       <% end %>
-      <p><%= t("review.attempted", total: report.attempted, locale: current_user.locale) %></p>
+      <p><%= t("review.attempted", count: report.attempted, locale: current_user.locale) %></p>
       <dl>
         <div><dt><%= delivery_result("provider_accepted", report.provider_name) %></dt><dd><%= report.accepted %></dd></div>
         <% unless report.smtp? %>

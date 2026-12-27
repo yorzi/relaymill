@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261228-02 — Keep the whole request’s attempt count visible
+
+[Count each attempted delivery once](../../RE_ENTRY.md#count-attempted-deliveries-across-filters) on the approval, summary and comparison. Reuse the existing count and share the explanation for overlapping receipts. Keep the SMTP limit explicit. No changes to counting queries or dispatch.
+
 ### WORK-20261228-01 — Help a reviewer find an attempt after a late receipt clears the list
 
 [Follow the original attempt](../../RE_ENTRY.md#find-the-attempt-after-a-filter-clears) from an empty report filter. Point to the first page or the existing acceptance filter when available. Keep the full list accessible and warn against resending. No delivery or retry policy changed.
