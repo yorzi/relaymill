@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261227-07 — Check a later app revocation against one waiting broadcast
+
+[Take the synthetic backup before the scheduler revokes the app](../human/UPGRADE_DRILL.md#check-sessions-and-waiting-broadcasts-before-reopening). Clear copied sessions, compare again and follow the workspace link after a fresh sign-in. A matching revocation still leaves the same schedule waiting. Check the reviewer’s withdrawal separately. This changes the drill only.
+
 ### WORK-20261227-06 — Identify the copy when revoking personal access
 
 During [restore review](../human/UPGRADE_DRILL.md#review-access-and-outstanding-work-together), the list and empty state name personal tokens on this copy. The confirmation directs the member to check the original. Compare issue times there, then check the workspace’s request numbers and UTC times separately. Existing schedules and access rules are unchanged.

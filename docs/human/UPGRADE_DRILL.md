@@ -262,6 +262,18 @@ Exit 0 can still include waiting broadcasts. Review each entry in the workspace 
 
 To reproduce, run `bundle exec ruby test/mcp_access_comparison_test.rb`, then `bundle exec bin/test-mcp-host --concurrent` and `bundle exec bin/test-mcp-host --team-browser` with the locked browser dependencies. On 2026-12-19 the nine comparison tests passed with 253 assertions. Both isolated host runs stopped their listeners before checking three pairs each. After application revocation the raw copy held sign-ins. Clearing only the disposable copy left the same approved schedule. The separate reviewer's cancellation then exposed one schedule waiting only on the older copy. The original schedule and sign-ins remained intact. Both log audits passed, with zero jobs, deliveries or attempts. The full test run with the locked message verifier and `RELAYMILL_TEST_SMTP_DKIM=1` passed 433 tests and 9,222 assertions with no skips.
 
+WORK-20261227-07 · IMPLEMENTATION_BUG in the drill. The older exercise took both snapshots after revocation. Repeat the same three commands above to check a backup that predates it. After the listener stops, the scheduler revokes the application on the source through the workspace form. The raw snapshot stays untouched.
+
+| Check on disposable data | Result while dispatch stays paused |
+|---|---|
+| Compare the newer source with the backup | Copied sessions and one changed record each in local tokens and OAuth access. Both sides still have one approved schedule. |
+| Clear only the working copy’s sessions | Comparing against the raw backup isolates the session change. Comparing against the newer source still shows both access differences. |
+| Sign in afresh on the copy | In the app’s workspace the personal list is empty and the warning explains hidden grants. Follow the link to the same request and UTC time, then sign out. |
+| Model the matching revocation on the working copy | Exit 0 with one schedule on each side. This fixture applies a decision explicitly. The comparison never writes it. |
+| Model the original reviewer withdrawing approval on that copy | Exit 1 against the preceding snapshot. Only the earlier snapshot still has a waiting schedule. The source remains unchanged. |
+
+Cloud Linux amd64 passed 33 comparison tests with 1,062 assertions. Both isolated host modes checked five pairs each. The team mode used Chromium for the separate author and reviewer. The fresh sign-in on the copy used Rails requests in process. The ordinary SDK exercise also passed. All three log checks passed. No jobs, deliveries or attempts were created.
+
 ### Compare started email before switching
 
 A schedule leaves the waiting list when processing starts. A restored copy may still contain email ready to submit, even when access and scheduled broadcasts match. Keep workers stopped and outbound traffic isolated. Use the [same stopped primary copies](#compare-access-metadata-before-switching-copies) before signing in to the restored copy.

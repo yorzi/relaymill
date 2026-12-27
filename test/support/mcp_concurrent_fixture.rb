@@ -101,14 +101,8 @@ class McpConcurrentFixture
     time = approval.broadcast.scheduled_at
     path = routes.workspace_mcp_tokens_path(workspace)
     action = routes.workspace_mcp_token_path(workspace, token)
-    guide = routes.workspace_guide_path(workspace, anchor: "scheduled-broadcasts")
 
-    # Consent selected the second membership for the app, while the website
-    # still shows the first workspace. Use its normal workspace switcher.
-    home = local_page(browser, routes.root_path)
-    switch = home.css(".home-switch form").sole
-    submit_form(browser, switch, routes.select_workspace_path(workspace), routes.root_path)
-    page = local_page(browser, path)
+    page = scheduler_access(browser)
     form = page.css("li form").sole
     raise unless form.at_css("button")["aria-describedby"] == "schedule-reminder"
     raise unless form.at_css("input[name=_method]")["value"] == "delete"
@@ -116,16 +110,48 @@ class McpConcurrentFixture
 
     confirmation = local_page(browser, path)
     link = confirmation.css("[role=status] #schedule-reminder a").sole
-    raise unless link["href"] == guide && confirmation.css("li form").empty?
-    waiting = local_page(browser, guide.split("#").first).css("#scheduled-broadcasts li").sole
-    raise unless waiting.at_css("a")["href"] == routes.workspace_broadcast_approval_path(workspace, approval.broadcast_id, approval)
-    raise unless Time.iso8601(waiting.at_css("time")["datetime"]).to_i == time.to_i
+    raise unless confirmation.css("li form").empty?
+    check_waiting(browser, link, approval, time)
     raise unless token.reload.revoked_at && token.oauth_access_token.revoked?
     raise unless McpToken.active.sole == author_token && BroadcastApproval.sole.attributes == original
     raise unless approval.broadcast.reload.scheduled_at == time && SolidQueue::Job.none? && Delivery.none? && DeliveryAttempt.none?
   end
 
+  def review_restored_schedule!(browser)
+    raise unless ENV["RELAYMILL_RESTORE_REVIEW"] == "1" && Session.sole.user_id == @scheduler.user_id
+    page = scheduler_access(browser)
+    raise unless page.css("#restore-grants").sole.text == I18n.t("mcp_access.restore_grants")
+    raise unless page.css("main > p.profile-context").sole.text == I18n.t("mcp_access.restore_empty")
+    raise unless page.css("li form, .mcp-origin").empty?
+    approval = BroadcastApproval.sole
+    check_waiting(browser, page.css("#schedule-reminder a").sole, approval, approval.broadcast.scheduled_at)
+
+    routes = Rails.application.routes.url_helpers
+    logout = local_page(browser, routes.root_path).css(%(.home-bar form[action="#{routes.session_path}"])).sole
+    submit_form(browser, logout, routes.session_path, routes.new_session_path)
+    puts "PASS fresh review sign-in saw hidden access warning, empty personal list and the same waiting request and UTC time"
+  end
+
   private
+
+  # Both sign-ins start in the first workspace. The app used the second.
+  def scheduler_access(browser)
+    routes = Rails.application.routes.url_helpers
+    switch = local_page(browser, routes.root_path).css(".home-switch form").sole
+    submit_form(browser, switch, routes.select_workspace_path(@scheduler.workspace), routes.root_path)
+    local_page(browser, routes.workspace_mcp_tokens_path(@scheduler.workspace))
+  end
+
+  def check_waiting(browser, link, approval, time)
+    routes = Rails.application.routes.url_helpers
+    workspace = @scheduler.workspace
+    guide = routes.workspace_guide_path(workspace, anchor: "scheduled-broadcasts")
+    raise unless link["href"] == guide
+    waiting = local_page(browser, guide.split("#").first).css("#scheduled-broadcasts li").sole
+    raise unless waiting.at_css("a")["href"] == routes.workspace_broadcast_approval_path(workspace, approval.broadcast_id, approval)
+    raise unless Time.iso8601(waiting.at_css("time")["datetime"]).to_i == time.to_i
+  end
+
 
   def submit_form(browser, form, action, destination)
     raise unless form["action"] == action && form["method"] == "post"
