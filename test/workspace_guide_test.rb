@@ -245,7 +245,9 @@ class WorkspaceGuideTest < ActionDispatch::IntegrationTest
     @member.update!(role: "viewer")
     @user.update!(locale: "zh-CN")
     tokens = workspace_mcp_tokens_path(@workspace)
+    schedules = "#{@guide}#scheduled-broadcasts"
     get tokens
+    assert_select "a[href=?]", schedules, count: 1
     assert_select "button[aria-describedby=schedule-reminder]", count: 1
     assert_select "#schedule-reminder a[href=?]", "#{@guide}#scheduled-broadcasts"
     assert_no_difference [ "Delivery.count", "DeliveryAttempt.count", "BroadcastApproval.count" ] do
@@ -255,6 +257,7 @@ class WorkspaceGuideTest < ActionDispatch::IntegrationTest
       follow_redirect!
       assert_select "[role=status] #schedule-reminder", text: /不会取消已有排期/
       assert_select "#schedule-reminder a[href=?]", "#{@guide}#scheduled-broadcasts", text: "核对已保存的广播排期"
+      assert_select "a[href=?]", schedules, count: 1
       assert_select "li time", count: 0
       get @guide
       assert_select "#scheduled-broadcasts a[href=?]", path(waiting)
@@ -263,6 +266,13 @@ class WorkspaceGuideTest < ActionDispatch::IntegrationTest
       assert_equal "scheduled", other.reload.schedule_state
       get tokens
       assert_select "#schedule-reminder", count: 0
+      assert_select "a[href=?]", schedules, text: "核对已保存的广播排期", count: 1
+      get @guide
+      history = workspace_reviews_path(@workspace, kind: "broadcasts", view: "history")
+      assert_select "#scheduled-broadcasts a[href=?]", history, text: "审批历史", count: 1
+      get history
+      assert_select "a[href=?]", path(waiting)
+      assert_select "a[href=?]", path(other), count: 0
     end
   end
 

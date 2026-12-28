@@ -82,6 +82,11 @@ class McpSdkBroadcastFixture
     fields = %w[submitted_by_id decided_by_id scheduled_by_id schedule_state decided_at]
     raise unless @approval.reload.status == "revoked" && @approval.revoked_by_id == @reviewer.user_id
     raise unless @approval.attributes.slice(*fields) == before.slice(*fields) && McpToken.active.sole == author
+
+    yield "scheduler revisits the withdrawn request in Chromium"
+    withdrawn = @approval.attributes
+    McpTeamBrowser.check!(@origin, target.merge(action: "revisit"), login(@scheduler))
+    raise unless @approval.reload.attributes == withdrawn && McpToken.active.sole == author
     verify_time!
     raise if due.call || @overdue.reload.schedule_state || @overdue.scheduled_by_id
     raise unless Broadcasts.dispatch_paused? && SolidQueue::Job.none? && Delivery.none? && DeliveryAttempt.none?

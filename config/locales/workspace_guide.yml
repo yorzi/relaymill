@@ -19,6 +19,7 @@ en:
     restore_steps: Check sequence email
     hold: Dispatch is paused here. You can still save a schedule. Due broadcasts may start when dispatch resumes. Leave the time blank for a trial. Check workers and saved schedules with the operator.
     empty: This workspace has no approved email broadcasts waiting to start.
+    schedule_lookup: Missing a broadcast? It may have started or lost approval. Find the request by number to check its status and scheduled time in UTC.
     channel_check: Check other channels
     current_channels: Other channels in this workspace
     channel_explanation: These are current records visible to you. Inactive versions can still have unresolved results. Keep dispatch paused and compare each list with the backup and provider records. Do not resend.
@@ -97,6 +98,7 @@ zh-CN:
     restore_steps: 核对序列邮件
     hold: 停发期间仍能保存排期。恢复投递后，到期的广播可能开始执行。试用时请留空排期，并与实例运营者核对后台任务和已有排期。
     empty: 本工作区暂无已审批且等待执行的邮件广播。
+    schedule_lookup: 没找到广播？它可能已开始执行或审批已失效。按审批单号查找原记录，核对状态和排期的 UTC 时间。
     channel_check: 核对其他通道
     current_channels: 本工作区的其他通道
     channel_explanation: 以下为你目前能查看的记录。失效的版本仍可能有未知结果。请保持停发，逐项对照备份和服务商记录，切勿重发。

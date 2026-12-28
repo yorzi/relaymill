@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261228-04 — Keep the schedule link after the last grant ends
+
+[Reopen the saved schedules](ASSISTED_DRAFTS.md#check-saved-schedules-after-revoking-access) after revocation or expiry. Follow review history by request number when the list clears. [Six two-client browser runs](ASSISTED_DRAFTS.md#withdraw-access-and-approval-by-keyboard) checked the original time after a reload and a fresh sign-in. Access rules, approvals and delivery eligibility are unchanged.
+
 ### WORK-20261228-03 — Identify the source boundary inside a restored email report
 
 [Keep the request number and snapshot or replay checkpoint visible](../../RE_ENTRY.md#read-a-restored-report-against-the-source) beside the results. Describe the receipts recorded here and reload the whole page when its copy marker changes. Reuse the same restore check and checkpoint formatting as the page banner. Dispatch holds are unchanged.

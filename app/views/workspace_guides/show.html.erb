@@ -63,6 +63,10 @@
     <% else %>
       <p><strong><%= t("guide.empty") %></strong></p>
     <% end %>
+    <p>
+      <%= t("guide.schedule_lookup") %>
+      <%= link_to t("reviews.history"), workspace_reviews_path(@workspace, kind: "broadcasts", view: "history") %>
+    </p>
   </section>
   <% if @channels && (@channels.incomplete || @channels.items.any?) %>
     <%= render "channel_recovery", summary: @channels %>

@@ -26,6 +26,35 @@ async function exercise() {
     return page
   }
 
+  const savedSchedules = async page => {
+    await page.getByText("You have no active tokens in this workspace.", { exact: true }).waitFor()
+    assert.equal(await page.locator("#schedule-reminder").count(), 0)
+    const link = page.getByRole("link", { name: "Review saved broadcast schedules", exact: true })
+    assert.equal(await link.count(), 1)
+    return link
+  }
+
+  if (target.action === "revisit") {
+    const page = await login(actor, 320)
+    const access = page.getByRole("link", { name: "MCP access", exact: true })
+    await access.waitFor()
+    let writes = 0
+    page.on("request", request => { if (request.method() !== "GET") writes++ })
+    await access.press("Enter")
+    await (await savedSchedules(page)).press("Enter")
+    const list = page.locator("#scheduled-broadcasts")
+    await list.getByText("This workspace has no approved email broadcasts waiting to start.", { exact: true }).waitFor()
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await list.getByRole("link", { name: "Review history", exact: true }).press("Enter")
+    await page.getByRole("link", { name: "Winter · Request #" + target.approval, exact: true }).press("Enter")
+    await page.locator('[data-review-status="revoked"]').waitFor()
+    assert(await page.locator('time[datetime="' + target.timestamp + '"]').isVisible())
+    assert.equal(await page.getByRole("button", { name: "Revoke approval" }).count(), 0)
+    assert.equal(writes, 0)
+    assert.equal(external, 0)
+    return
+  }
+
   if (target.action === "revoke") {
     const page = await login(actor, 390)
     await page.getByRole("link", { name: "MCP access", exact: true }).press("Enter")
@@ -42,8 +71,16 @@ async function exercise() {
     // Earlier kits used the original link label for this same destination.
     const name = packaged ? /^(Review saved broadcast schedules|Review broadcasts waiting to start)$/ : "Review saved broadcast schedules"
     const schedules = notice.getByRole("link", { name })
-    assert((await schedules.getAttribute("href")).endsWith("#scheduled-broadcasts"))
-    await schedules.press("Enter")
+    const href = await schedules.getAttribute("href")
+    assert(href.endsWith("#scheduled-broadcasts"))
+    if (packaged) {
+      await schedules.press("Enter")
+    } else {
+      await page.reload()
+      const saved = await savedSchedules(page)
+      assert.equal(await saved.getAttribute("href"), href)
+      await saved.press("Enter")
+    }
     const list = page.locator("#scheduled-broadcasts")
     const request = list.getByRole("link", { name: "Request #" + target.approval, exact: true })
     await request.waitFor()

@@ -341,6 +341,24 @@ class McpOauthTest < ActionDispatch::IntegrationTest
     assert_empty Broadcast.all
   end
 
+  test "expired scheduling access keeps a read-only route to the empty list and review history" do
+    grant(scope: "mcp:write", broadcast_scheduling: "1")
+    obtain
+    travel 16.minutes
+    assert_empty McpToken.active
+    assert_no_difference [ "McpToken.count", "BroadcastApproval.count", "Delivery.count", "SolidQueue::Job.count" ] do
+      get workspace_mcp_tokens_path(@editor.workspace)
+      assert_select "#schedule-reminder", count: 0
+      guide = workspace_guide_path(@editor.workspace, anchor: "scheduled-broadcasts")
+      assert_select "a[href=?]", guide, text: "Review saved broadcast schedules", count: 1
+      get workspace_guide_path(@editor.workspace)
+      assert_select "#scheduled-broadcasts ul", count: 0
+      history = workspace_reviews_path(@editor.workspace, kind: "broadcasts", view: "history")
+      assert_select "#scheduled-broadcasts a[href=?]", history, text: "Review history", count: 1
+    end
+    assert_equal 401, rpc("tools/list").status
+  end
+
   test "restore review keeps the schedule path without disclosing even a lone hidden grant" do
     original = ENV["RELAYMILL_RESTORE_REVIEW"]
     grant(scope: "mcp:write", broadcast_scheduling: "1")

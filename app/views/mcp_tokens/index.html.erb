@@ -34,8 +34,8 @@
   <% if reviewing %>
     <p id="restore-grants" class="profile-impact" tabindex="-1"><%= t("mcp_access.restore_grants") %></p>
   <% end %>
-  <% if !schedule_revoked && (reviewing || @tokens.any?(&:broadcast_scheduling?)) %>
-    <p><%= render "schedule_reminder" %></p>
+  <% unless schedule_revoked %>
+    <p><%= render "schedule_reminder", warning: reviewing || @tokens.any?(&:broadcast_scheduling?) %></p>
   <% end %>
   <% if @tokens.empty? %>
     <p class="profile-context"><%= t(reviewing ? "mcp_access.restore_empty" : "mcp_access.empty") %></p>

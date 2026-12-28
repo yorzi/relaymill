@@ -1,4 +1,5 @@
-<span id="schedule-reminder">
-  <%= t("mcp_access.existing_schedules") %>
+<%# locals: (warning: true) %>
+<%= tag.span id: ("schedule-reminder" if warning) do %>
+  <%= t("mcp_access.existing_schedules") if warning %>
   <%= link_to t("mcp_access.review_schedules"), workspace_guide_path(@workspace, anchor: "scheduled-broadcasts") %>
-</span>
+<% end %>
