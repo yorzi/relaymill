@@ -305,6 +305,22 @@ After the scheduling client confirms, read the saved approval again. Require one
 
 WORK-20261225-01 · Cloud Linux amd64, Ruby 4.0.10, Python MCP SDK 1.29.0 and Chromium. All three commands passed on the application from `7695f2daf4ba88cdb24347ba291a99bfa194e60f` and its proxy. The initial team check stopped with a stale in-memory approval. The corrected check reads the committed row at each step. Six source checks also passed with `bundle exec bin/test-mcp-host` using `--python-team-browser`, `--python-segment-browser`, `--team-browser`, `--python-browser`, `--python-browser-schedule` and `--python-reconnect-browser` separately. All callbacks were local. A desktop client and live delivery remain unverified.
 
+### Revisit a withdrawn request through the packaged proxy
+
+Use the [isolated proxy setup](#complete-one-sdk-callback-through-the-packaged-proxy) with the Python SDK, Playwright and Chromium. Use an image with the [saved schedules link](#check-saved-schedules-after-revoking-access) and take all test files from the same checkout. Set `web` and `proxy` to the verified application and proxy image IDs. Run outside Bundler with synthetic accounts, fresh storage and dispatch paused.
+
+```sh
+ruby test/upgrade/packaged_mcp.rb --team-revisit "$web" "$proxy"
+```
+
+1. After the [two clients and a separate reviewer](#submit-and-schedule-through-the-packaged-proxy) save one schedule, revoke the scheduler’s grant. At 390 CSS pixels, reload **MCP access**. With no active tokens, **Review saved broadcast schedules** should still open the same link. Match the request number and UTC time. The request remains eligible at that time.
+2. Have the reviewer withdraw approval. Sign in again as the scheduler at 320 CSS pixels. From **MCP access**, open the empty schedule list and follow **Review history**. Expect the same request number and UTC time, a withdrawn decision and no control to revoke approval again.
+3. After sign-in the history check must use only GET requests. Confirm the approval record stayed unchanged during the visit, the request is no longer eligible and the author’s grant remains active. Check for zero jobs, attempts and deliveries. Verify cleanup of both containers, the network and the temporary volume.
+
+The fourth output line must read `PASS scheduler reloaded saved schedules and revisited the withdrawn request without changes`. The original `--team` mode still checks the link in the revocation notice and omits this extra visit.
+
+WORK-20261228-05 · Cloud Linux amd64, Ruby 4.0.10 and Chromium. The command passed on the Core image built from `74c0a71bd4cd8a1ba49ac8168e344f3dc146528e`. The other nine modes also passed with fresh storage on the same image pair, covering [Python](#submit-and-schedule-through-the-packaged-proxy), [TypeScript](#use-the-typescript-sdk-through-the-packaged-proxy) and [reconnection](#decline-scheduling-and-reconnect-through-the-packaged-proxy). The callbacks stayed on loopback. Independent desktop clients, public HTTPS and live delivery remain unverified.
+
 ### Use the TypeScript SDK through the packaged proxy
 
 Start with the [disposable proxy, Python SDK and Chromium](#complete-one-sdk-callback-through-the-packaged-proxy). Set `web` and `proxy` to the verified local image IDs. Use Node 24.5 or newer for the optional HTTPS client. Install the locked dependencies before starting the local checks. Keep the client, server and browser files from one test checkout together.

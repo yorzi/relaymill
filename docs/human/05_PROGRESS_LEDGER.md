@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261228-05 — Check schedule history after both withdrawals in the Core image
+
+[Reopen the original request](ASSISTED_DRAFTS.md#revisit-a-withdrawn-request-through-the-packaged-proxy) after the scheduler revokes access and the reviewer withdraws approval. The new browser check verifies the UTC time and the read-only route from an empty list. The nine existing modes also passed. This changes the test tools and documentation only.
+
 ### WORK-20261228-04 — Keep the schedule link after the last grant ends
 
 [Reopen the saved schedules](ASSISTED_DRAFTS.md#check-saved-schedules-after-revoking-access) after revocation or expiry. Follow review history by request number when the list clears. [Six two-client browser runs](ASSISTED_DRAFTS.md#withdraw-access-and-approval-by-keyboard) checked the original time after a reload and a fresh sign-in. Access rules, approvals and delivery eligibility are unchanged.

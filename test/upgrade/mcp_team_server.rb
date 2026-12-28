@@ -88,12 +88,22 @@ class PackagedMcpTeam
     control.puts "revoked"
 
     yield "team-finish"
-    raise unless STDIN.gets(64) == "finish\n" && approval.reload.status == "revoked" &&
+    command = STDIN.gets(64)
+    raise unless [ "finish\n", "withdrawn\n" ].include?(command)
+    raise unless approval.reload.status == "revoked" &&
       approval.revoked_by_id == @reviewer.user_id && approval.revoked_at && !due.call
     verify_time!(approval)
     history = %w[submitted_by_id decided_by_id decided_at scheduled_by_id schedule_state]
-    raise unless approval.attributes.slice(*history) == before.slice(*history) && McpToken.active.sole == author &&
-      overdue.reload.status == "approved" && !overdue.schedule_state && !overdue.scheduled_by_id && @transitions.empty?
+    raise unless approval.attributes.slice(*history) == before.slice(*history) && McpToken.active.sole == author
+    if command == "withdrawn\n"
+      yield "team-revisit"
+      withdrawn = approval.attributes
+      control.puts "withdrawn"
+      raise unless STDIN.gets(64) == "finish\n" && approval.reload.attributes == withdrawn &&
+        McpToken.active.sole == author && !due.call
+      verify_time!(approval)
+    end
+    raise unless overdue.reload.status == "approved" && !overdue.schedule_state && !overdue.scheduled_by_id && @transitions.empty?
     raise unless Broadcast.count == 2 && BroadcastApproval.count == 2 && DraftProposal.none? &&
       Broadcasts.dispatch_paused? && SolidQueue::Job.none? && Delivery.none? && DeliveryAttempt.none?
   end

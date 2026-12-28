@@ -35,6 +35,8 @@ class PackagedMcp
   end
 
   def run(operation: :submit, node_operation: nil)
+    @revisit = operation == :team_revisit
+    operation = :team if @revisit
     @reconnect = operation == :reconnect
     operation = :submit if @reconnect
     raise ArgumentError, "Choose a supported rehearsal" unless %i[submit schedule team].include?(operation)
@@ -78,6 +80,7 @@ class PackagedMcp
     if @operation == :team
       puts "PASS two separate SDK grants, keyboard approval and one saved schedule, overdue control held"
       puts "PASS scheduler revoked access before the reviewer withdrew approval, original UTC time preserved"
+      puts "PASS scheduler reloaded saved schedules and revisited the withdrawn request without changes" if @revisit
       puts "PASS dispatch paused, no jobs, attempts or deliveries"
       return
     end
@@ -194,7 +197,7 @@ class PackagedMcp
       raise unless line&.end_with?("\n")
       if pipe == @events && (match = /\Afailed ([a-z-]+)\n\z/.match(line))
         phases = %w[start fixture listener consent viewer editor exchange revocation
-          team-preview team-submission team-pending team-approved team-review team-scheduled team-revoked team-finish]
+          team-preview team-submission team-pending team-approved team-review team-scheduled team-revoked team-finish team-revisit]
         raise unless phases.include?(match[1])
         @stage = "server #{match[1]}"
         raise
@@ -272,9 +275,14 @@ class PackagedMcp
       @commands.puts "scheduled"
       target = JSON.parse(receive(@events))
       raise unless target.fetch("approval") == approval
-      team_browser("revoke", target, scheduler)
+      team_browser("revoke", @revisit ? target.merge(reload: true) : target, scheduler)
       checkpoint("revoked")
-      team_browser("withdraw", target.except("grant"), reviewer)
+      target = target.except("grant")
+      team_browser("withdraw", target, reviewer)
+      if @revisit
+        checkpoint("withdrawn")
+        team_browser("revisit", target, scheduler)
+      end
     end
 
     def run_client
@@ -312,6 +320,7 @@ end
 if $PROGRAM_NAME == __FILE__
   modes = {
     "--schedule" => [ :schedule, nil ], "--team" => [ :team, nil ],
+    "--team-revisit" => [ :team_revisit, nil ],
     "--node-submit" => [ :submit, :submit ], "--node-schedule" => [ :schedule, :schedule ],
     "--node-author" => [ :team, :submit ], "--node-scheduler" => [ :team, :schedule ],
     "--python-reconnect" => [ :reconnect, nil ], "--node-reconnect" => [ :reconnect, :submit ]

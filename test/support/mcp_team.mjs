@@ -8,7 +8,7 @@ let browser
 async function exercise() {
   const [origin, target, actor, reviewer] = JSON.parse(readFileSync(0, "utf8"))
   const packaged = Object.hasOwn(target, "pin")
-  if (packaged) assert(["approve", "revoke", "withdraw"].includes(target.action))
+  if (packaged) assert(["approve", "revoke", "withdraw", "revisit"].includes(target.action))
   browser = await chromium.launch(launchOptions(origin, packaged ? [target.pin] : []))
   let external = 0
   const login = async ([email, password], width) => {
@@ -69,11 +69,12 @@ async function exercise() {
     assert((await notice.innerText()).includes(warning))
     await page.getByText("You have no active tokens in this workspace.", { exact: true }).waitFor()
     // Earlier kits used the original link label for this same destination.
-    const name = packaged ? /^(Review saved broadcast schedules|Review broadcasts waiting to start)$/ : "Review saved broadcast schedules"
+    const legacy = packaged && !target.reload
+    const name = legacy ? /^(Review saved broadcast schedules|Review broadcasts waiting to start)$/ : "Review saved broadcast schedules"
     const schedules = notice.getByRole("link", { name })
     const href = await schedules.getAttribute("href")
     assert(href.endsWith("#scheduled-broadcasts"))
-    if (packaged) {
+    if (legacy) {
       await schedules.press("Enter")
     } else {
       await page.reload()
