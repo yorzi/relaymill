@@ -28,6 +28,18 @@ try {
     }
   }
   const heading = name => page.getByRole("heading", { name, exact: true }).waitFor()
+  const receiptAdvice = async (language, account) => {
+    const chinese = language === "zh-CN"
+    const question = page.getByText(chinese ? "邮件发出去了吗？" : "Did the email go out?", { exact: true })
+    await question.press("Enter")
+    const answer = page.locator(".guide-faq details").filter({ has: question })
+    const label = answer.locator("span[lang='" + account + "']")
+    assert(await label.isVisible())
+    assert.equal(await label.innerText(), account === "en" ? "Local preparation only" : "仅在本地准备")
+    assert.match(await answer.innerText(), chinese ? /切勿重发[\s\S]+收件服务器/ : /Do not resend[\s\S]+mail server/)
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await question.press("Enter")
+  }
   const check = async (locale, help, note) => {
     await page.locator("html[lang='" + locale + "'] main.workspace-guide").waitFor()
     const notice = page.locator("#guide-language")
@@ -36,6 +48,7 @@ try {
     } else {
       assert.equal(await notice.count(), 0)
     }
+    await receiptAdvice(locale, "en")
     const summary = page.getByText(help, { exact: true })
     await summary.press("Enter")
     const draft = page.locator("#guide-note")
@@ -77,6 +90,13 @@ try {
   await link("广播操作与帮助").waitFor()
   await page.reload()
   await home("zh-CN", "广播操作与帮助")
+  await link("广播操作与帮助").press("Enter")
+  await receiptAdvice("zh-CN", "zh-CN")
+  await link("English").press("Enter")
+  await receiptAdvice("en", "zh-CN")
+  await link("Back to workspace").press("Enter")
+  await link("广播操作与帮助").waitFor()
+  console.log("PASS four account and guide language pairs, original approval label and receipt advice by keyboard")
   await button("显示连接详情").press("Enter")
   await page.getByText("已连接 RelayMill Core。", { exact: true }).waitFor()
   await button("收起连接详情").press("Enter")

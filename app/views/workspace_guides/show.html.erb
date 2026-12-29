@@ -93,6 +93,11 @@
     <% %w[blocked result support].each do |topic| %>
       <details>
         <summary><%= t("guide.#{topic}.title") %></summary>
+        <% if topic == "result" %>
+          <% label = tag.span(t("approval.local", locale: current_user.locale), lang: current_user.locale) %>
+          <p><%= t("guide.result.request_html", label:) %></p>
+          <p><%= t("guide.result.unknown") %></p>
+        <% end %>
         <p><%= t("guide.#{topic}.text") %></p>
         <% if topic == "support" %>
           <label for="guide-note"><%= t("guide.note") %></label>

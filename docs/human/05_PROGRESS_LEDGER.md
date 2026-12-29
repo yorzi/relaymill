@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261229-01 — Match the approval label across both guide languages
+
+[Follow the original attempt from the guide](../../RE_ENTRY.md#review-the-workspace-broadcast-guide). Keep the sending scope in the account language and explain unknown results, acceptance and delivery in the selected reading language. The help note, saved language and dispatch behavior are unchanged.
+
 ### WORK-20261228-05 — Check schedule history after both withdrawals in the Core image
 
 [Reopen the original request](ASSISTED_DRAFTS.md#revisit-a-withdrawn-request-through-the-packaged-proxy) after the scheduler revokes access and the reviewer withdraws approval. The new browser check verifies the UTC time and the read-only route from an empty list. The nine existing modes also passed. This changes the test tools and documentation only.

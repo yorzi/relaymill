@@ -188,6 +188,28 @@ class WorkspaceGuideTest < ActionDispatch::IntegrationTest
     assert_select "p", text: /Do not resend/
   end
 
+  test "viewers see the account's local preparation label and receipt advice in the guide language" do
+    @member.update!(role: "viewer", approver: false)
+    %w[en zh-CN].each do |account|
+      @user.update!(locale: account)
+      %w[en zh-CN].each do |locale|
+        get @guide, params: { locale: }
+        assert_response :success
+        assert_select ".guide-faq span[lang=?]", account, text: I18n.t!("approval.local", locale: account)
+        if locale == "en"
+          assert_select ".guide-faq p", text: /sends no marketing email/
+          assert_select ".guide-faq p", text: /Do not resend.*keep dispatch paused.*original attempt number/
+          assert_select ".guide-faq p", text: /acceptance does not confirm delivery.*mail server.*does not prove inbox placement or readership/
+        else
+          assert_select ".guide-faq p", text: /不会发送营销邮件/
+          assert_select ".guide-faq p", text: /切勿重发.*保持停发.*原尝试编号/
+          assert_select ".guide-faq p", text: /受理不能证明送达.*收件服务器已接收.*不能证明邮件进了收件箱或有人阅读/
+        end
+        assert_equal account, @user.reload.locale
+      end
+    end
+  end
+
   test "a temporary guide language identifies the account language before reviewing access or mail" do
     original = ENV["RELAYMILL_RESTORE_REVIEW"]
     ENV["RELAYMILL_RESTORE_REVIEW"] = "1"
