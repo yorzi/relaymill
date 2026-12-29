@@ -44,7 +44,17 @@ class McpBroadcastTest < ActiveSupport::TestCase
     assert_equal true, tools.fetch("preview_broadcast_approval").dig("annotations", "readOnlyHint")
     assert_equal true, tools.fetch("request_broadcast_approval").dig("annotations", "destructiveHint")
     tool = tools.fetch("schedule_broadcast")
-    assert_equal "schedule_broadcast", tool["name"]
+    assert_match(/approval_id.*human-approved/, tool.fetch("description"))
+    schema = tool.fetch("inputSchema")
+    assert_equal false, schema.fetch("additionalProperties")
+    # Leave missing-ID refusals to the handler, after the audience confirmation check.
+    assert_equal %w[broadcast_id workspace_id], schema.fetch("required").sort
+    fields = schema.fetch("properties")
+    approval = fields.fetch("approval_id")
+    assert_equal({ "type" => "integer", "minimum" => 1 }, approval.slice("type", "minimum"))
+    assert_match(/Required to schedule/, approval.fetch("description"))
+    assert_equal "boolean", fields.dig("confirm_all_contacts", "type")
+    assert_match(/Without a segment.*true/, fields.dig("confirm_all_contacts", "description"))
     assert_equal true, tool.dig("annotations", "destructiveHint")
     assert_equal false, tool.dig("annotations", "readOnlyHint")
     issue

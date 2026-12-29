@@ -108,6 +108,11 @@ class McpGrantFixture
     expected = METHODS.values_at(*(%i[read write] | choices)).flatten.sort
     tools = rpc(key, "tools/list", {}).fetch("tools")
     raise unless tools.pluck("name").sort == expected
+    if choices.include?(:schedule)
+      schedule = tools.find { |tool| tool["name"] == "schedule_broadcast" }
+      raise unless schedule.fetch("description").include?("approval_id")
+      raise unless schedule.dig("inputSchema", "properties", "approval_id", "description").present?
+    end
   end
 
   def exercise(key, choices)

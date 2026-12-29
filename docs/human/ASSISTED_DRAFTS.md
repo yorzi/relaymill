@@ -149,6 +149,22 @@ With test assets built, run `bundle exec bin/test-mcp-host --grants`. The loopba
 
 On 2026-12-18 the Cloud run passed all 12 combinations with ten synthetic draft proposals and no approvals, jobs or deliveries. All six other host modes passed, including separate team approval and the Python browser callback. The [seven-file regression](#preview-the-tools-before-granting-access) passed 69 tests and 1,671 assertions. The consent, assistant and restored access browser runs passed. These checks use disposable local clients and do not qualify third-party desktop clients.
 
+### Check the scheduling tool before calling it
+
+When `tools/list` includes `schedule_broadcast`, read its description and the `approval_id` field under `inputSchema.properties`. Use the positive integer from the [approved request in the application](#find-the-ids-for-a-saved-broadcast). The number returned at submission identifies a pending request. Wait for a person to approve it.
+
+The schema requires the workspace and broadcast IDs to make a call. **A successful schedule also requires the matching approval ID.** This distinction lets existing clients receive a specific refusal. Without a segment, review the frozen list first. Missing confirmation returns `confirmation_required`. With `confirm_all_contacts: true` but no approval ID, expect `approval_required`. Neither response changes the schedule. If the approved time has arrived, ask a person to review it in the application.
+
+With isolated storage and compiled assets, run the following checks.
+
+```sh
+bin/rails test test/mcp*test.rb --seed 61279
+bundle exec bin/test-mcp-host --grants
+bundle exec bin/test-mcp-host --schedules
+```
+
+The [grant matrix](#compare-discovery-with-effective-permissions) checks that editors with scheduling access see the ID guidance. Switching to viewer hides the tool and returning to editor restores it. The schedule check covers approval, registration and withdrawal. For independent clients, inspect the tool after connecting with scheduling alone and again after restoring editor access. Check for a positive integer ID, a boolean confirmation field and `additionalProperties: false`. The annotations should have `readOnlyHint: false` and `destructiveHint: true`.
+
 ### Check callable tools for one token
 
 On the save page or under **MCP access → My active tokens**, expand **Available tools**. Match the method names to the client you connected. Refresh the page after a role change. The client may discover both default methods even when the token can use only one. Each request still needs the right workspace, permissions and inputs.

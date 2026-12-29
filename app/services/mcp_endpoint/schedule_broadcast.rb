@@ -3,11 +3,13 @@
 class McpEndpoint
   class ScheduleBroadcast < BroadcastAction
     tool_name "schedule_broadcast"
-    description "Register the approved email version for its saved future time. If due, a person must confirm in the web app. Without a segment, explicitly confirm the frozen audience."
+    description "Schedule the saved email for its approved future time. Provide the approval_id from the human-approved request. " \
+      "If the time has arrived, a person must confirm in the web app. Without a segment, explicitly confirm the frozen audience."
     annotations(read_only_hint: false, destructive_hint: true, idempotent_hint: true, open_world_hint: true)
     input_schema(type: "object", properties: {
       workspace_id: { type: "integer", minimum: 1 }, broadcast_id: { type: "integer", minimum: 1 },
-      approval_id: { type: "integer", minimum: 1 }, confirm_all_contacts: { type: "boolean" }
+      approval_id: { type: "integer", minimum: 1, description: "Required to schedule. Use the ID of the approved request for this broadcast." },
+      confirm_all_contacts: { type: "boolean", description: "Without a segment, check the frozen recipient list and pass true to confirm it." }
     }, required: %w[workspace_id broadcast_id], additionalProperties: false)
 
     def self.call(workspace_id:, broadcast_id:, server_context:, approval_id: nil, confirm_all_contacts: false)

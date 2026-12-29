@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261229-04 — Show the human approval ID requirement when discovering the scheduling tool
+
+[Read the scheduling tool description](ASSISTED_DRAFTS.md#check-the-scheduling-tool-before-calling-it) before making a call. Identify the approved request and confirm a manual audience explicitly. Preserve the existing grants, parameter types and refusal order. The application still requires a human decision.
+
 ### WORK-20261229-03 — Explain how to preview a draft before choosing a broadcast sender
 
 [Preview a letter for two eligible readers](../../RE_ENTRY.md#preview-a-saved-draft-before-choosing-a-sender) while dispatch is paused. The sender field and disabled submission button share a hint. It distinguishes an empty list from a choice still to save. Keep the existing server checks and diagnostic sender restriction.
