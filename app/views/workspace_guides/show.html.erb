@@ -85,6 +85,9 @@
       <li><%= link_to t("guide.drafts"), workspace_broadcasts_path(@workspace) %>
         <p><%= t(current_membership.role == "viewer" ? "guide.read_drafts" : "guide.write") %></p></li>
       <li><%= link_to t("guide.approval"), workspace_reviews_path(@workspace) %>
+        <% if @separate_reviewer %>
+          <p><strong><%= t("review_policy.broadcast") %></strong></p>
+        <% end %>
         <p><%= t(current_membership.approver? ? "guide.review" : "guide.ask") %></p></li>
     </ol>
   </section>

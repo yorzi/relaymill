@@ -52,6 +52,53 @@ class WorkspaceReviewsTest < ActionDispatch::IntegrationTest
     assert_equal "pending", request.reload.status
   end
 
+  test "only the submitter sees the pending handoff on their own broadcast in a separate review workspace" do
+    @member.update!(approver: true)
+    @other.memberships.create!(user: @user, role: "admin", approver: true)
+    author = User.create!(email_address: "editor@example.test", password: SecureRandom.hex(16))
+    @workspace.memberships.create!(user: author, role: "editor")
+    mine = submit_request
+    submit_request(name: "Another submission", author:)
+    submit_request(@other)
+    calls = []
+    rules = RelayMill::ExtensionRegistry.new
+    rule = Object.new
+    target = @workspace.id
+    rule.define_singleton_method(:separate_reviewer?) { |id| calls << id; id == target }
+    rules.register(:review, rule)
+
+    stub_const(RelayMill::Reviews, :DecisionRules, rules) do
+      get @index
+      assert_equal [ target ], calls
+      assert_select "main > p", text: /reviewer other than the submitter/
+      assert_select "li a[aria-describedby]", count: 1
+      assert_select "li a[href=?][aria-describedby=?]",
+        workspace_broadcast_approval_path(@workspace, mine.broadcast_id, mine), "reviewer-#{mine.id}"
+      assert_select ".review-state strong", text: /You submitted this version/, count: 1
+      assert_select "main button, main form", count: 0
+      refute_match(/example\.test|private-target|private body/, response.body)
+
+      @user.update!(locale: "zh-CN")
+      @member.update!(role: "editor", approver: false)
+      get @index
+      assert_select "main > p", text: /跟进请求/
+      assert_select "strong#reviewer-#{mine.id}", text: /本工作区另一位有审批权的成员/
+      get @index, params: { kind: "sequences" }
+      assert_select "main", text: /提交人以外|此版本由你提交/, count: 0
+      assert_equal [ target, target ], calls
+
+      post select_workspace_path(@other), params: { authenticity_token: css_select('meta[name="csrf-token"]').sole["content"] }
+      assert_response :see_other
+      get workspace_reviews_path(@other)
+      assert_equal [ target, target, @other.id ], calls
+      assert_select "main > p", text: /查看不会改变审批状态/
+      assert_select "li a[aria-describedby], .review-state strong", count: 0
+      get workspace_guide_path(@other)
+      assert_select "ol li strong", count: 0
+      assert_equal "pending", mine.reload.status
+    end
+  end
+
   test "history and refresh keep the decision and results when independent approval is now required" do
     active = HeldBroadcasts.seed(@workspace, @user).sole
     scheduled = submit_request(status: "approved")
@@ -301,9 +348,9 @@ class WorkspaceReviewsTest < ActionDispatch::IntegrationTest
 
   private
 
-  def submit_request(space = @workspace, status: "pending", name: "First bulletin")
+  def submit_request(space = @workspace, status: "pending", name: "First bulletin", author: @user)
     broadcast = space.broadcasts.create!(name: name, topic: "news", channel_type: "email")
-    broadcast.broadcast_approvals.create!(status: status, submitted_by: @user,
+    broadcast.broadcast_approvals.create!(status: status, submitted_by: author,
       intent: { body_markdown: "private body" }, intent_digest: SecureRandom.hex(32),
       snapshot: [ [ "private-target" ] ], sender: { name: "private-sender" })
   end

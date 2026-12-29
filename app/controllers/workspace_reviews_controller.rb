@@ -19,8 +19,9 @@ class WorkspaceReviewsController < ApplicationController
     @channels = summary.channels
     @needs_reviewer = current_membership.role == "admin" && !@workspace.memberships.exists?(approver: true)
 
+    separate = @kind == "broadcasts" && RelayMill::Reviews.separate_reviewer?(@workspace.id)
+    @separate_pending = separate && !history
     if history
-      separate = RelayMill::Reviews.separate_reviewer?(@workspace.id)
       inactive = BroadcastApproval.inactive_schedules(@workspace.id, separate:)
       broadcasts = inactive if @inactive_only
     end

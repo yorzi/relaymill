@@ -8,6 +8,9 @@
     <p class="guide-warning"><%= t("reviews.unassigned") %></p>
     <%= link_to t("workspace_members.open"), workspace_members_path(@workspace) %>
   <% else %>
+    <% if @separate_pending && current_membership.approver? %>
+      <p><strong><%= t("review_policy.broadcast") %></strong></p>
+    <% end %>
     <p><%= t(current_membership.approver? ? "reviews.review" : "reviews.observe") %></p>
   <% end %>
   <nav aria-label="<%= t("reviews.kind") %>" class="review-kinds">
@@ -52,15 +55,18 @@
           <% url = review_workspace_sequence_path(@workspace, item.sequence_id, item) %>
           <% reference = t("reviews.version", number: item.revision) %>
         <% end %>
+        <% warning = @separate_pending && item.submitted_by_id == current_user.id ? "reviewer-#{item.id}" : nil %>
         <li>
           <div>
-            <%= link_to "#{item.item_name} · #{reference}", url %>
+            <%= link_to "#{item.item_name} · #{reference}", url, "aria-describedby": warning %>
             <%= time_tag item.created_at, item.created_at.utc.strftime("%Y-%m-%d %H:%M UTC") %>
           </div>
           <div class="review-state">
             <span><%= t("flow.#{item.status}") %></span>
             <% inactive = @inactive_only || @inactive_ids&.include?(item.id) %>
-            <% if @review_warnings&.include?(item.id) %>
+            <% if warning %>
+              <strong id="<%= warning %>"><%= t("review_policy.separate") %></strong>
+            <% elsif @review_warnings&.include?(item.id) %>
               <strong><%= t("review_policy.missing") %>
                 <% if item.schedule_state == "scheduled" %> · <%= t("reviews.inactive_schedule") %>
                 <% elsif inactive %> · <%= t("reviews.check_results") %>

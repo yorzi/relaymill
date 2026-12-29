@@ -442,18 +442,22 @@ class WorkspaceGuideTest < ActionDispatch::IntegrationTest
         ENV["RELAYMILL_RESTORE_REVIEW"] = "1"
         get @guide, params: { before: independent.first.id, locale: "zh-CN" }
         assert_equal [ target, target ], calls
+        assert_select "ol li strong", text: /提交人以外的审批人/
+        assert_select "ol li", text: /联系实例运营者确认指定审批人/
         assert_select ".restore-review"
         assert_select "#scheduled-broadcasts li", count: 1
         assert_select "#scheduled-broadcasts a[href=?] ~ strong", path(older), text: "缺少独立审批 · 原排期不会执行"
         assert_select "#scheduled-broadcasts li time", count: 1
         get @guide, params: { before: older.id }
-        assert_equal 2, calls.size
+        assert_equal [ target ] * 3, calls
         assert_select "#scheduled-broadcasts li", count: 0
+        assert_select "ol li strong", text: /reviewer other than the submitter/
       end
 
       get @guide
       assert_select "#scheduled-broadcasts li", count: 10
       assert_select "#scheduled-broadcasts li strong", count: 0
+      assert_select "ol li strong", count: 0
       assert_equal before, decisions.call
     end
   ensure

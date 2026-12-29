@@ -17,7 +17,8 @@ class WorkspaceGuidesController < ApplicationController
     schedules = saved_schedules
     @more = schedules.size > 10
     schedules.pop if @more
-    @review_warnings = BroadcastApproval.review_warnings(schedules, @workspace.id)
+    @separate_reviewer = RelayMill::Reviews.separate_reviewer?(@workspace.id)
+    @review_warnings = BroadcastApproval.review_warnings(schedules, @workspace.id, separate: @separate_reviewer)
     time_type = Broadcast.type_for_attribute("scheduled_at")
     @scheduled = schedules.map { |row| [ row.id, row.broadcast_id, time_type.deserialize(row.scheduled_at) ] }
     if @paused
