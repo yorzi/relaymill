@@ -187,6 +187,9 @@
 .contact-detail.edit-profile form { border-top: 1px solid #d2ddd7; padding-top: .75rem; }
 .contact-detail input:not([type=checkbox],[type=hidden]), .contact-detail select { min-height: 2.75rem; }
 .contact-detail.topic-permissions h1 { margin-bottom: .25rem; }
+#permission-links { margin-top: .4rem; }
+#permission-links a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.topic-permissions section:target { scroll-margin-top: 1rem; outline: 2px solid #155843; outline-offset: 2px; }
 .topic-permissions h3 { font-size: 1.1rem; font-weight: 600; margin-top: 1rem; }
 .topic-permissions article + article { margin-top: 1.5rem; border-top: 1px solid #d2ddd7; }
 .topic-permissions .topic-state { color: #884414; font-weight: 600; }

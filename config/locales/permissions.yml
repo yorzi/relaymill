@@ -1,5 +1,9 @@
 en:
   permissions:
+    sections: Email permission sections
+    opt_out_link: Email opt-outs
+    drafts_link: Broadcast drafts
+    consent_link: Consent form
     recorded: Recorded consent
     empty: No consent recorded for this address version.
     current: Current status
@@ -51,6 +55,10 @@ en:
 
 zh-CN:
   permissions:
+    sections: 邮件许可页内导航
+    opt_out_link: 邮件退订
+    drafts_link: 广播草稿
+    consent_link: 登记许可
     recorded: 订阅许可记录
     empty: 当前地址版本尚未记录订阅许可。
     current: 当前状态

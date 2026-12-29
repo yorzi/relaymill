@@ -6,15 +6,24 @@
   <h1><%= t("contacts.permissions") %></h1>
   <% if flash[:notice] %><p role="status" tabindex="-1" autofocus data-turbo-temporary><%= flash[:notice] %></p><% end %>
   <p><%= ChannelIdentity::CHANNELS.fetch(@identity.channel_type) %> · <%= @identity.address %></p>
+  <% email = @identity.channel_type == "email" %>
+  <% editable = current_membership.role != "viewer" %>
+  <% manual = editable && email && ManualEmailOptOut.table_exists? %>
+  <% stopped = editable && email && @identity.topic_opted_out?(TopicUnsubscribe::ALL_TOPICS) %>
+  <% statuses = current_permission_statuses %>
+  <% eligible_topics = statuses.filter_map { |permission, status| permission.topic if status == :permission_recorded } %>
+  <% if manual && !stopped %>
+    <nav id="permission-links" class="profile-actions" aria-label="<%= t("permissions.sections") %>" data-turbo="false">
+      <%= link_to t("permissions.opt_out_link"), "#email-opt-out" %>
+      <%= link_to t("permissions.drafts_link"), "#permission-drafts" if eligible_topics.any? %>
+      <%= link_to t("permissions.consent_link"), "#record-consent" %>
+    </nav>
+  <% end %>
   <section aria-labelledby="permission-heading">
     <h2 id="permission-heading"><%= t("permissions.recorded") %></h2>
-    <% permissions = @identity.marketing_permissions.where(address_version: @identity.address_version).order(:topic).to_a %>
-    <% if permissions.empty? %><p><%= t("permissions.empty") %></p><% end %>
-    <% tracking = TrackingConsent.where(marketing_permission_id: permissions.map(&:id), revoked_at: nil).index_by(&:marketing_permission_id) %>
-    <% eligible_topics = [] %>
-    <% permissions.each do |permission| %>
-      <% status = @identity.recipient_status(topic: permission.topic, version: permission.address_version) %>
-      <% eligible_topics << permission.topic if status == :permission_recorded %>
+    <% if statuses.empty? %><p><%= t("permissions.empty") %></p><% end %>
+    <% tracking = TrackingConsent.where(marketing_permission_id: statuses.keys.map(&:id), revoked_at: nil).index_by(&:marketing_permission_id) if email %>
+    <% statuses.each do |permission, status| %>
       <article>
         <h3><%= permission.topic %></h3>
         <dl>
@@ -22,22 +31,20 @@
           <div class="identity-row"><dt><%= t("permissions.source") %></dt><dd><%= permission.source %></dd></div>
           <div class="identity-row"><dt><%= t("permissions.granted") %></dt><dd><%= permission.granted_at.utc.to_fs(:db) %> UTC</dd></div>
         </dl>
-        <% if @identity.channel_type == "email" %>
+        <% if email %>
           <%= render "tracking", permission: permission, consent: tracking[permission.id], status: status %>
         <% end %>
       </article>
     <% end %>
   </section>
-  <% unless current_membership.role == "viewer" %>
-    <% email = @identity.channel_type == "email" %>
-    <% stopped = email && @identity.topic_opted_out?(TopicUnsubscribe::ALL_TOPICS) %>
-    <%= render "email_opt_out", stopped: stopped if email && ManualEmailOptOut.table_exists? %>
+  <% if editable %>
+    <%= render "email_opt_out", stopped: stopped if manual %>
     <% if email && eligible_topics.any? %>
       <%= render "drafts", drafts: available_permission_drafts(eligible_topics) %>
     <% end %>
     <% unless stopped %>
-      <section>
-        <h2><%= t("permissions.create") %></h2>
+      <section id="record-consent" aria-labelledby="record-heading" tabindex="-1">
+        <h2 id="record-heading"><%= t("permissions.create") %></h2>
         <%= form_with scope: :permission, url: workspace_contact_identity_permission_path(@workspace, @contact, @identity) do |form| %>
           <%= form.hidden_field :address_version, value: @identity.address_version %>
           <%= form.label :topic, t("permissions.key") %>

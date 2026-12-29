@@ -22,6 +22,20 @@ try {
   const page = await context.newPage()
   const enter = (name, role = "button") => page.getByRole(role, { name, exact: true }).press("Enter")
   const fill = (label, value) => page.getByLabel(label, { exact: true }).fill(value)
+  const jump = async (label, target) => {
+    const requests = []
+    const watch = request => requests.push(request.method())
+    const shortcut = page.locator("#permission-links").getByRole("link", { name: label, exact: true })
+    assert.equal(await shortcut.getAttribute("href"), target)
+    page.on("request", watch)
+    try {
+      await shortcut.press("Enter")
+      await page.locator(target + ":target:focus").waitFor()
+      assert.deepEqual(requests, [])
+    } finally {
+      page.off("request", watch)
+    }
+  }
   const capture = async name => {
     assert.equal(await page.locator("html").getAttribute("lang"), "zh-CN")
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
@@ -39,12 +53,19 @@ try {
   await page.locator(".identity-row").filter({ hasText: "reader@example.test" }).getByRole("link", { name: "主题许可" }).press("Enter")
   await page.getByText("当前地址版本尚未记录订阅许可。").waitFor()
   const inputTime = offset => new Date(Date.now() + offset).toISOString().slice(0, 16)
+  assert.equal(await page.locator('#permission-links a[href="#permission-drafts"]').count(), 0)
+  await jump("登记许可", "#record-consent")
   await fill("主题标识", "product-updates")
+  await jump("邮件退订", "#email-opt-out")
+  assert.equal(await page.getByLabel("单个主题的标识", { exact: true }).inputValue(), "")
+  await jump("登记许可", "#record-consent")
+  assert.equal(await page.getByLabel("主题标识", { exact: true }).inputValue(), "product-updates")
   await fill("订阅来源", "试读申请")
   await fill("许可时间（UTC）", inputTime(-7200000))
   await enter("保存订阅许可")
   const add = page.getByRole("button", { name: "加入《产品周报》" })
   await add.waitFor()
+  await jump("广播草稿", "#permission-drafts")
   const choose = page.getByRole("button", { name: "为《产品周报》指定此邮箱", exact: true })
   const contexts = new Set()
   for (const action of [add, choose]) {
@@ -81,6 +102,7 @@ try {
   await page.getByText("已退订", { exact: true }).waitFor()
   await tracking.getByText(/当前主题状态禁止跟踪/).waitFor()
   assert.equal(await page.locator("#permission-drafts").count(), 0)
+  assert.equal(await page.locator('#permission-links a[href="#permission-drafts"]').count(), 0)
   assert.equal(await choose.count(), 0)
   assert.equal(await add.count(), 0)
   await tracking.locator("summary").press("Enter")
@@ -128,6 +150,8 @@ try {
   }
   await manual.locator("li").filter({ hasText: /全部营销邮件.*客服工单.*操作账号 #/s }).waitFor()
   assert.equal(await manual.locator("form").count(), 0)
+  assert.equal(await page.locator("#permission-links").count(), 0)
+  console.log("PASS email section shortcuts moved focus locally, preserved independent inputs and followed withdrawals")
   await enter("Sample reader", "link")
   await page.getByRole("heading", { name: "Sample reader", exact: true }).waitFor()
   const shared = page.getByRole("list", { name: "此联系人的所有邮箱", exact: true })

@@ -16,6 +16,32 @@ class MarketingPermissionsTest < ActionDispatch::IntegrationTest
     @token = csrf
   end
 
+  test "email permission shortcuts match the available sections as consent and access change" do
+    visit
+    assert_equal %w[#email-opt-out #record-consent], css_select("#permission-links a").pluck("href")
+    record
+    assert_no_difference %w[MarketingPermission.count BroadcastRecipient.count Suppression.count] do
+      { "editor" => "en", "admin" => "zh-CN" }.each do |role, locale|
+        @membership.update!(role:)
+        @user.update!(locale:)
+        visit
+        links = css_select("#permission-links a").pluck("href")
+        assert_equal %w[#email-opt-out #permission-drafts #record-consent], links
+        links.each { |id| assert_select "#{id}[tabindex='-1']", count: 1 }
+      end
+      @membership.update!(role: "viewer")
+      visit
+      assert_select "#permission-links, #record-consent, #permission-drafts, #email-opt-out", count: 0
+    end
+    @membership.update!(role: "editor")
+    slack = @contact.build_identity(channel_type: "slack", address: "sample-reader")
+    slack.save!
+    get workspace_contact_identity_permission_path(@workspace, @contact, slack)
+    assert_response :success
+    assert_select "#permission-links, #email-opt-out", count: 0
+    assert_select "#record-consent form"
+  end
+
   test "choosing a broadcast explains exact topics without suggesting a new grant" do
     visit
     assert_select "#permission-drafts", count: 0
@@ -213,6 +239,7 @@ class MarketingPermissionsTest < ActionDispatch::IntegrationTest
     target = TopicUnsubscribe.resolve(TopicUnsubscribe.issue(@identity, topic: "updates"))
     TopicUnsubscribe.record!(target.except("contact_id").merge("topic" => TopicUnsubscribe::ALL_TOPICS))
     visit
+    assert_select "#permission-links, #record-consent", count: 0
     assert_select "#email-opt-out .profile-impact", text: /This address has opted out/
     assert_select "#email-opt-out form"
     assert_select "input[name='permission[topic]']", count: 0

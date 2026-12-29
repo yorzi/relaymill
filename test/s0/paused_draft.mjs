@@ -45,6 +45,8 @@ try {
     await button(text("Save consent record", "保存订阅许可")).click()
     await page.getByText(recorded, { exact: true }).waitFor()
     await page.locator("#permission-drafts").waitFor()
+    await link(text("Broadcast drafts", "广播草稿"))
+    await page.locator("#permission-drafts:target:focus").waitFor()
     assert.equal(await page.locator("#permission-drafts form").count(), 0)
     if (name !== readers.at(-1)) await link(name)
   }

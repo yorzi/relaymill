@@ -94,6 +94,21 @@ bundle exec bin/test-browser-s0 --approval-comparison
 
 Approve the original letter for 51 synthetic readers, change only the last reader’s name and submit again. Both lists and the first sample stay the same. The earlier page missed the change. Now the keyboard link opens page two and returning to page one clears the row marker. Check English and Chinese at 360, 768 and 1,440 pixels. Reverting the live name must preserve the historical difference. The additional 102-reader check skips an unchanged middle page. Viewing the comparison leaves the decision and delivery records untouched.
 
+### Jump between email permission forms
+
+Open **Topic permissions** for one email address as an editor or administrator. Check the address, then use **Email opt-outs** to record a withdrawal or **Consent form** to record evidence of permission. **Broadcast drafts** appears only when a topic is eligible. Opening a section moves focus within the page and leaves both forms untouched. Saving a form is a separate action.
+
+Run the checks with compiled test assets and isolated storage.
+
+```sh
+bin/rails test test/marketing_permissions_test.rb -n /email_permission_shortcuts/
+bundle exec bin/test-browser-s0 --permissions-zh
+bundle exec bin/test-browser-s0 --paused-draft
+bundle exec bin/test-browser-s0 --paused-draft-zh
+```
+
+At 360 pixels, type a topic into the consent form. Use the keyboard to jump to opt-outs and back. Check that the opt-out topic stayed empty, the original value survived and the jumps sent no requests. Withdraw the last eligible topic to remove the drafts link. Withdrawing all email removes the shortcuts. A viewer or an address on another channel has no email shortcuts.
+
 ### Match a topic to the intended broadcast
 
 Copy the exact topic key from **Topic permissions**. Creating a draft fixes its key. If you mistype it, create the right draft and keep the consent evidence unchanged. In Chinese, copy **主题标识** into **主题键**. A hyphen and an underscore identify different topics.

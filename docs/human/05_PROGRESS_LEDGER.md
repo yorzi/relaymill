@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261229-06 — Reach the right email permission section without crossing another form
+
+[Move to the intended section](../../RE_ENTRY.md#jump-between-email-permission-forms) from the email address. Reuse the displayed permission states for draft eligibility. Keyboard navigation preserves separate consent and withdrawal inputs. The links follow the existing access and opt-out rules.
+
 ### WORK-20261229-05 — Match topic permissions to the intended broadcast before choosing an address
 
 [Match the number and topic](../../RE_ENTRY.md#match-a-topic-to-the-intended-broadcast) when names repeat. Explain the fixed topic at creation and link back to broadcasts if the intended draft is missing. Distinguish an address choice within a segment from adding a manual recipient. Reuse the existing permission checks and load just the four fields the chooser uses.

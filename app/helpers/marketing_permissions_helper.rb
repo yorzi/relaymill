@@ -1,4 +1,10 @@
 module MarketingPermissionsHelper
+  def current_permission_statuses
+    @identity.marketing_permissions.where(address_version: @identity.address_version).order(:topic).index_with do |permission|
+      @identity.recipient_status(topic: permission.topic, version: permission.address_version)
+    end
+  end
+
   def available_permission_drafts(topics)
     selected = BroadcastRecipient.where(workspace_id: @workspace.id, contact_id: @contact.id)
     started = BroadcastApproval.where(schedule_state: "sending")

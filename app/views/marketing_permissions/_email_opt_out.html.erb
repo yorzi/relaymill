@@ -1,4 +1,4 @@
-<section id="email-opt-out" aria-labelledby="opt-out-title">
+<section id="email-opt-out" tabindex="-1" aria-labelledby="opt-out-title">
   <h2 id="opt-out-title"><%= t("email_opt_out.title") %></h2>
   <% history = ManualEmailOptOut.recent_for(@identity).to_a %>
   <% if history.any? %>
