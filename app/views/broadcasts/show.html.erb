@@ -25,7 +25,8 @@
     </p>
   <% end %>
   <% editable = %w[draft scheduled].include?(@broadcast_status) && current_membership.role != "viewer" %>
-  <%= render "composition" if editable %>
+  <% sender_help = "draft-sender-help" unless @broadcast.channel_account_id_in_database %>
+  <%= render "composition", sender_help: sender_help if editable %>
   <section aria-labelledby="audience-heading">
     <h2 id="audience-heading"><%= @broadcast.segment_id ? t("broadcast.segment") : t("broadcast.selected") %></h2>
     <% if @broadcast.segment_id %>
@@ -61,7 +62,8 @@
     <% if editable && @broadcast.channel_account&.diagnostic_only? %>
       <p><%= t("channel_tests.select_campaign_sender") %></p>
     <% elsif editable %>
-      <%= button_to t("flow.submit"), workspace_broadcast_approvals_path(@workspace, @broadcast), disabled: @audience && !@audience.ready? %>
+      <%= button_to t("flow.submit"), workspace_broadcast_approvals_path(@workspace, @broadcast),
+        disabled: sender_help.present? || (@audience && !@audience.ready?), aria: { describedby: sender_help } %>
     <% end %>
   </section>
   <% if editable %>

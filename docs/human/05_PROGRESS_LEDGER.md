@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261229-03 — Explain how to preview a draft before choosing a broadcast sender
+
+[Preview a letter for two eligible readers](../../RE_ENTRY.md#preview-a-saved-draft-before-choosing-a-sender) while dispatch is paused. The sender field and disabled submission button share a hint. It distinguishes an empty list from a choice still to save. Keep the existing server checks and diagnostic sender restriction.
+
 ### WORK-20261229-02 — Identify broadcasts that need another reviewer before opening the request
 
 [Check who can review the submitted version](../../RE_ENTRY.md#follow-approval-requests-across-accounts) in the guide and next to the pending request. Read the workspace policy once per page and associate the hint with the author’s link. Sequence reviews, decisions and access are unchanged.

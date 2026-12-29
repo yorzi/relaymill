@@ -89,6 +89,37 @@ class BroadcastApprovalAccessTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a missing saved sender permits preview but blocks submission until a valid save" do
+    sender = @draft.channel_account
+    @draft.update!(channel_account: nil)
+    path = workspace_broadcast_path(@workspace, @draft)
+    assert_no_difference %w[BroadcastApproval.count Delivery.count DeliveryAttempt.count] do
+      { "en" => /choose a broadcast sender/i, "zh-CN" => /选择广播发件人/ }.each do |locale, hint|
+        @member.user.update!(locale: locale)
+        get path
+        assert_select "a[href=?]", workspace_broadcast_preview_path(@workspace, @draft)
+        assert_select "#draft-sender-help", text: hint
+        assert_select "select#broadcast_channel_account_id[aria-describedby=draft-sender-help] option[value=?]", sender.id.to_s
+        assert_select "button[disabled][aria-describedby=draft-sender-help]", count: 1
+        assert_select "input[type=submit]:not([disabled])", count: 1
+      end
+
+      patch path, params: { authenticity_token: @token, broadcast: { channel_account_id: sender.id, subject: "{{ contact.private }}" } }
+      assert_response :unprocessable_content
+      assert_nil @draft.reload.channel_account_id
+      assert_select "button[disabled][aria-describedby=draft-sender-help]"
+      post workspace_broadcast_approvals_path(@workspace, @draft), params: { authenticity_token: @token }
+      assert_redirected_to path
+
+      patch path, params: { authenticity_token: @token, broadcast: { channel_account_id: sender.id } }
+      assert_redirected_to path
+      follow_redirect!
+      assert_equal sender.id, @draft.reload.channel_account_id
+      assert_select "#draft-sender-help", count: 0
+      assert_select "button:not([disabled])", text: "提交审批"
+    end
+  end
+
   test "Chinese draft and review preserve the submitted version and separate review permission" do
     digest = @approval.intent_digest
     @member.user.update!(locale: "zh-CN")

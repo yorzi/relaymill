@@ -10,6 +10,7 @@ when [] then [ "node", "test/s0/asset_navigation.mjs" ]
 when %w[--model-settings], %w[--model-settings-zh] then [ "node", "test/s0/model_settings.mjs", ARGV.first ]
 when [ "--restored-access" ] then [ "node", "test/s0/restored_access.mjs" ]
 when %w[--held-broadcasts], %w[--held-broadcasts-independent] then [ "node", "test/s0/held_broadcasts.mjs", ARGV.first ]
+when %w[--paused-draft], %w[--paused-draft-zh] then [ "node", "test/s0/paused_draft.mjs", ARGV.first ]
 when [ "--workspace-guide" ] then [ "node", "test/s0/workspace_guide.mjs" ]
 when [ "--first-broadcast" ] then [ "node", "test/s0/first_broadcast.mjs" ]
 when [ "--approval-comparison" ] then [ "node", "test/s0/approval_comparison.mjs" ]
@@ -32,11 +33,12 @@ when [ "--post-send-review" ], [ "--post-send-review-zh" ] then [ "node", "test/
 when [ "--mcp-consent" ] then [ "node", "test/s0/mcp_consent.mjs" ]
 when [ "--assistant" ] then [ "node", "test/s0/assistant.mjs" ]
 when [ "--ios-safari" ] then [ RbConfig.ruby, "test/s0/ios_navigation.rb" ]
-else abort "Usage: bin/test-browser-s0 [--first-broadcast | --approval-comparison | --model-settings | --model-settings-zh | --restored-access | --workspace-guide | --held-broadcasts | --held-broadcasts-independent | --held-steps | --held-steps-zh | --ios-safari | --ses-channel | --ses-channel-zh | --contacts | --contacts-zh | --permissions-zh | --password-recovery | --password-recovery-zh | --unsubscribe | --broadcast-draft | --segments | --segments-zh | --segment-ai | --segment-ai-zh | --approval | --marketing | --retry-delivery | --late-receipt | --admin-resources | --contact-import | --contact-export-zh | --steps | --steps-zh | --sequence | --sequence-zh | --assistant | --mcp-consent | --post-send-review | --post-send-review-zh]"
+else abort "Usage: bin/test-browser-s0 [--first-broadcast | --paused-draft | --paused-draft-zh | --approval-comparison | --model-settings | --model-settings-zh | --restored-access | --workspace-guide | --held-broadcasts | --held-broadcasts-independent | --held-steps | --held-steps-zh | --ios-safari | --ses-channel | --ses-channel-zh | --contacts | --contacts-zh | --permissions-zh | --password-recovery | --password-recovery-zh | --unsubscribe | --broadcast-draft | --segments | --segments-zh | --segment-ai | --segment-ai-zh | --approval | --marketing | --retry-delivery | --late-receipt | --admin-resources | --contact-import | --contact-export-zh | --steps | --steps-zh | --sequence | --sequence-zh | --assistant | --mcp-consent | --post-send-review | --post-send-review-zh]"
 end
 ENV["RAILS_ENV"] = "test"
+paused_draft = %w[--paused-draft --paused-draft-zh].include?(ARGV.first)
 held_broadcasts = %w[--held-broadcasts --held-broadcasts-independent].include?(ARGV.first)
-ENV["RELAYMILL_PAUSE_DISPATCH"] = "1" if held_broadcasts || %w[--approval-comparison --workspace-guide --restored-access --permissions-zh].include?(ARGV.first)
+ENV["RELAYMILL_PAUSE_DISPATCH"] = "1" if paused_draft || held_broadcasts || %w[--approval-comparison --workspace-guide --restored-access --permissions-zh].include?(ARGV.first)
 ENV["RELAYMILL_BROWSER_PASSWORD"] = SecureRandom.hex(32)
 %w[DATABASE_URL PRIMARY_DATABASE_URL QUEUE_DATABASE_URL CACHE_DATABASE_URL CABLE_DATABASE_URL SCHEMA].each { |key| ENV.delete(key) }
 
@@ -60,11 +62,16 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
   if ARGV == [ "--mcp-consent" ]
     Workspace.create!(name: "Gallery").memberships.create!(user: User.sole, role: "editor")
   end
-  if ARGV == [ "--approval-comparison" ]
+  if paused_draft || ARGV == [ "--approval-comparison" ]
     require "webmock"
-    require_relative "../test/support/approval_comparison"
     WebMock.enable!
     WebMock.disable_net_connect!
+  end
+  if paused_draft
+    abort "Expected an empty workspace" unless ChannelAccount.none? && Contact.none? && Broadcast.none?
+  end
+  if ARGV == [ "--approval-comparison" ]
+    require_relative "../test/support/approval_comparison"
     Membership.sole.update!(approver: true)
     ApprovalComparison.seed(Workspace.sole, User.sole)
     comparison_state = -> {
@@ -452,6 +459,17 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
   WebMock.assert_requested(:post, held_endpoint, times: 2) if held_endpoint
   if held_before
     abort "Held mail changed" unless Broadcasts.dispatch_paused? && held_before == held_rows.call && SolidQueue::Job.none?
+  end
+  if paused_draft
+    draft = Broadcast.sole
+    abort "Expected an unscheduled manual draft" unless draft.status == "draft" && draft.email_format == "studio_letter" &&
+      draft.channel_account_id.nil? && draft.segment_id.nil? && draft.scheduled_at.nil? && draft.broadcast_recipients.count == 2
+    records = MarketingPermission.where(topic: draft.topic, recorded_by: User.sole)
+    abort "Unexpected consent records" unless Contact.count == 2 && ChannelIdentity.count == 2 && MarketingPermission.count == 2 &&
+      records.count == 2 && records.all? { |record| record.source == "rehearsal" }
+    abort "Unexpected setup or dispatch" unless Broadcasts.dispatch_paused? && ChannelAccount.none? && McpToken.none? &&
+      BroadcastApproval.none? && Delivery.none? && DeliveryAttempt.none? && SolidQueue::Job.none? &&
+      WebMock::RequestRegistry.instance.requested_signatures.hash.empty?
   end
   if ARGV == [ "--workspace-guide" ]
     abort "Unexpected trial writes" unless User.sole.locale == "en" && Contact.count.zero? && Broadcast.count == 1 &&

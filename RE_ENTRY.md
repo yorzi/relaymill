@@ -94,6 +94,22 @@ bundle exec bin/test-browser-s0 --approval-comparison
 
 Approve the original letter for 51 synthetic readers, change only the last reader’s name and submit again. Both lists and the first sample stay the same. The earlier page missed the change. Now the keyboard link opens page two and returning to page one clears the row marker. Check English and Chinese at 360, 768 and 1,440 pixels. Reverting the live name must preserve the historical difference. The additional 102-reader check skips an unchanged middle page. Viewing the comparison leaves the decision and delivery records untouched.
 
+### Preview a saved draft before choosing a sender
+
+In an empty test workspace, keep dispatch paused. Add two fictional email contacts and record consent for each address with the same topic key. Create a draft with that key. Use **Choose a contact** and **Topic permissions** to add each reader. Select **Studio letter**, write a greeting with `{{ contact.name }}`, leave the sender and time blank and save.
+
+Open **Preview saved email**. For each reader, check the address, [current eligibility](#preview-an-eligible-reader) and greeting in both HTML and plain text. The draft explains why submission is unavailable. If the sender list is empty, configure an email channel before seeking approval. Otherwise choose a broadcast sender and save successfully. A failed save must not enable submission on a draft that still lacks a sender.
+
+Run with isolated test storage and built test assets.
+
+```sh
+bin/rails test test/broadcast_approval_access_test.rb -n /missing_saved_sender/
+bundle exec bin/test-browser-s0 --paused-draft
+bundle exec bin/test-browser-s0 --paused-draft-zh
+```
+
+Each browser run starts with a claimed instance and no contacts, channels or drafts. Expect two manual recipients and no schedule, personal token, approval, delivery, attempt, queued job or external request. The request test also checks a direct submission and the first successful sender save. These checks stop before approval.
+
 ### Preview an eligible reader
 
 Choose the broadcast preview. The default list uses eligible selections or eligible segment members in contact order, eight at a time. After submission starts, the lookup stays inside the original snapshot and checks the stored inputs. A preview can show a qualifying subset even when another contact blocks the whole request. Eligibility is checked again before delivery.
