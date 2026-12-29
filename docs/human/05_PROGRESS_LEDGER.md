@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261229-05 — Match topic permissions to the intended broadcast before choosing an address
+
+[Match the number and topic](../../RE_ENTRY.md#match-a-topic-to-the-intended-broadcast) when names repeat. Explain the fixed topic at creation and link back to broadcasts if the intended draft is missing. Distinguish an address choice within a segment from adding a manual recipient. Reuse the existing permission checks and load just the four fields the chooser uses.
+
 ### WORK-20261229-04 — Show the human approval ID requirement when discovering the scheduling tool
 
 [Read the scheduling tool description](ASSISTED_DRAFTS.md#check-the-scheduling-tool-before-calling-it) before making a call. Identify the approved request and confirm a manual audience explicitly. Preserve the existing grants, parameter types and refusal order. The application still requires a human decision.

@@ -94,6 +94,25 @@ bundle exec bin/test-browser-s0 --approval-comparison
 
 Approve the original letter for 51 synthetic readers, change only the last reader’s name and submit again. Both lists and the first sample stay the same. The earlier page missed the change. Now the keyboard link opens page two and returning to page one clears the row marker. Check English and Chinese at 360, 768 and 1,440 pixels. Reverting the live name must preserve the historical difference. The additional 102-reader check skips an unchanged middle page. Viewing the comparison leaves the decision and delivery records untouched.
 
+### Match a topic to the intended broadcast
+
+Copy the exact topic key from **Topic permissions**. Creating a draft fixes its key. If you mistype it, create the right draft and keep the consent evidence unchanged. In Chinese, copy **主题标识** into **主题键**. A hyphen and an underscore identify different topics.
+
+For an email address with a current permission, follow **Email broadcasts** from the draft section to check the key. Compare the broadcast number by **Choose a contact** with the numbered link next to the action. Open that link to check the draft without adding a recipient. The list omits broadcasts that have started or already have a selection for this contact at any address.
+
+For a manual list, add the address. For a segment, choosing the address only tells RelayMill which one to use if the contact matches. It cannot expand the segment. Adding a selection invalidates pending or existing approval, so check the number even when names and keys match.
+
+Use isolated test storage and compiled test assets.
+
+```sh
+bin/rails test test/marketing_permissions_test.rb -n /choosing_a_broadcast/
+bundle exec bin/test-browser-s0 --paused-draft
+bundle exec bin/test-browser-s0 --paused-draft-zh
+bundle exec bin/test-browser-s0 --permissions-zh
+```
+
+Check the missing key, another workspace, viewer access, two identical names and an address outside the segment. The first two browser checks start with an empty workspace. The third compares the two actions for identical names and verifies that both disappear after withdrawal.
+
 ### Preview a saved draft before choosing a sender
 
 In an empty test workspace, keep dispatch paused. Add two fictional email contacts and record consent for each address with the same topic key. Create a draft with that key. Use **Choose a contact** and **Topic permissions** to add each reader. Select **Studio letter**, write a greeting with `{{ contact.name }}`, leave the sender and time blank and save.

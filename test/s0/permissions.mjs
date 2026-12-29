@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { chromium } from "playwright"
-import { tabTo } from "./broadcast_checks.mjs"
+import { checkWidths, tabTo } from "./broadcast_checks.mjs"
 
 const origin = process.env.RELAYMILL_BROWSER_ORIGIN
 const folder = process.env.RELAYMILL_SCREENSHOT_DIR
@@ -45,6 +45,20 @@ try {
   await enter("保存订阅许可")
   const add = page.getByRole("button", { name: "加入《产品周报》" })
   await add.waitFor()
+  const choose = page.getByRole("button", { name: "为《产品周报》指定此邮箱", exact: true })
+  const contexts = new Set()
+  for (const action of [add, choose]) {
+    const [id, warning] = (await action.getAttribute("aria-describedby")).split(" ")
+    assert.equal(warning, "audience-change")
+    const details = page.locator("#" + id)
+    contexts.add(id)
+    assert.equal(await details.locator("code").innerText(), "product-updates")
+    assert.equal(await details.locator("a").innerText(), "邮件广播 #" + id.split("-").at(-1))
+    assert.equal((await details.innerText()).includes("不会把联系人加入分群"), action === choose)
+  }
+  assert.equal(contexts.size, 2)
+  await checkWidths(page)
+  await capture("draft-choices")
   const tracking = page.locator(".tracking-permission")
   await tracking.locator("summary").press("Enter")
   await fill("跟踪许可来源", "独立选项")
@@ -66,6 +80,8 @@ try {
   await page.reload()
   await page.getByText("已退订", { exact: true }).waitFor()
   await tracking.getByText(/当前主题状态禁止跟踪/).waitFor()
+  assert.equal(await page.locator("#permission-drafts").count(), 0)
+  assert.equal(await choose.count(), 0)
   assert.equal(await add.count(), 0)
   await tracking.locator("summary").press("Enter")
   await capture("withdrawn")

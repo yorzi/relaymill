@@ -11,9 +11,10 @@
     <% permissions = @identity.marketing_permissions.where(address_version: @identity.address_version).order(:topic).to_a %>
     <% if permissions.empty? %><p><%= t("permissions.empty") %></p><% end %>
     <% tracking = TrackingConsent.where(marketing_permission_id: permissions.map(&:id), revoked_at: nil).index_by(&:marketing_permission_id) %>
-    <% statuses = {} %>
+    <% eligible_topics = [] %>
     <% permissions.each do |permission| %>
-      <% status = statuses[permission.topic] = @identity.recipient_status(topic: permission.topic, version: permission.address_version) %>
+      <% status = @identity.recipient_status(topic: permission.topic, version: permission.address_version) %>
+      <% eligible_topics << permission.topic if status == :permission_recorded %>
       <article>
         <h3><%= permission.topic %></h3>
         <dl>
@@ -31,16 +32,8 @@
     <% email = @identity.channel_type == "email" %>
     <% stopped = email && @identity.topic_opted_out?(TopicUnsubscribe::ALL_TOPICS) %>
     <%= render "email_opt_out", stopped: stopped if email && ManualEmailOptOut.table_exists? %>
-    <% drafts = available_permission_drafts(statuses) %>
-    <% if drafts.any? %>
-      <section>
-        <h2><%= t("permissions.drafts") %></h2>
-        <p class="profile-context"><%= t("permissions.approval") %></p>
-        <% drafts.each do |draft| %>
-          <%= button_to t("permissions.add", name: draft.name), add_recipient_workspace_broadcast_path(@workspace, draft),
-            params: { contact_id: @contact.id, identity_id: @identity.id, address_version: @identity.address_version } %>
-        <% end %>
-      </section>
+    <% if email && eligible_topics.any? %>
+      <%= render "drafts", drafts: available_permission_drafts(eligible_topics) %>
     <% end %>
     <% unless stopped %>
       <section>

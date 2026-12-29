@@ -67,7 +67,8 @@
     <% end %>
   </section>
   <% if editable %>
-    <p><%= t("broadcast.add") %></p>
-    <%= link_to t("broadcast.choose"), workspace_contacts_path(@workspace) %>
+    <p id="choose-address"><%= t("broadcast.number", number: @broadcast.id) %> · <code><%= @broadcast.topic %></code></p>
+    <p><%= t(@broadcast.segment_id ? "permissions.segment_address" : "broadcast.add") %></p>
+    <%= link_to t("broadcast.choose"), workspace_contacts_path(@workspace), aria: { describedby: "choose-address" } %>
   <% end %>
 </main>

@@ -8,6 +8,10 @@ en:
     drafts: Add to a broadcast draft
     approval: Changing the audience invalidates any pending or existing approval.
     add: Add to %{name}
+    choose_address: Use this address for %{name}
+    segment_address: Choosing an address does not add anyone to the segment. It only selects which address to use if the contact matches.
+    no_drafts: No draft is available for this address.
+    find_draft_html: "Missing a draft? Check the exact topic key in %{broadcasts}. Broadcasts already started or already listing this contact at any address are hidden."
     create: Record consent
     key: Topic key
     time: Consent time (UTC)
@@ -55,6 +59,10 @@ zh-CN:
     drafts: 加入广播草稿
     approval: 修改收件人后，待处理的审批和已有的批准都会失效。
     add: 加入《%{name}》
+    choose_address: 为《%{name}》指定此邮箱
+    segment_address: 指定邮箱不会把联系人加入分群。只有联系人符合分群条件时，才会使用这个邮箱。
+    no_drafts: 此邮箱目前没有可选的草稿。
+    find_draft_html: "找不到草稿？请在「%{broadcasts}」核对主题键与主题标识是否完全一致。已开始处理的广播和已选过该联系人的广播（含其他邮箱）不会列出。"
     create: 记录订阅许可
     key: 主题标识
     time: 许可时间（UTC）

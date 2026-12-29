@@ -9,7 +9,9 @@
       <h2><%= t("broadcast.new") %></h2>
       <%= form_with scope: :broadcast, url: workspace_broadcasts_path(@workspace) do |f| %>
         <%= f.label :name, t("broadcast.name") %><%= f.text_field :name, required: true, maxlength: 160 %>
-        <%= f.label :topic, t("broadcast.topic") %><%= f.text_field :topic, required: true, maxlength: 80 %>
+        <%= f.label :topic, t("broadcast.topic") %>
+        <%= f.text_field :topic, required: true, maxlength: 80, aria: { describedby: "broadcast-topic-help" } %>
+        <p id="broadcast-topic-help" class="field-help"><%= t("broadcast.topic_help") %></p>
         <%= f.submit t("broadcast.create") %>
       <% end %>
     </section>
@@ -17,7 +19,7 @@
   <ul class="contact-directory">
     <% @broadcasts.each do |broadcast| %>
       <li>
-        <div><%= link_to broadcast.name, workspace_broadcast_path(@workspace, broadcast) %> · <%= broadcast.topic %></div>
+        <div><%= link_to broadcast.name, workspace_broadcast_path(@workspace, broadcast) %> · #<%= broadcast.id %> · <%= broadcast.topic %></div>
         <span><%= @states.fetch(broadcast.id, [ "broadcast.states.draft" ]).map { |key| t(key) }.join(" · ") %></span>
       </li>
     <% end %>

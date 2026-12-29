@@ -1,0 +1,26 @@
+<section id="permission-drafts" aria-labelledby="drafts-heading">
+  <h2 id="drafts-heading"><%= t("permissions.drafts") %></h2>
+  <% if drafts.empty? %>
+    <p><%= t("permissions.no_drafts") %></p>
+  <% else %>
+    <p id="audience-change" class="profile-context"><%= t("permissions.approval") %></p>
+    <ul class="contact-directory">
+      <% drafts.each do |draft| %>
+        <% context = "draft-context-#{draft.id}" %>
+        <li>
+          <div id="<%= context %>">
+            <%= link_to t("broadcast.number", number: draft.id), workspace_broadcast_path(@workspace, draft) %> · <code><%= draft.topic %></code>
+            <% if draft.segment_id %>
+              <p class="profile-context"><%= t("permissions.segment_address") %></p>
+            <% end %>
+          </div>
+          <%= button_to t(draft.segment_id ? "permissions.choose_address" : "permissions.add", name: draft.name),
+            add_recipient_workspace_broadcast_path(@workspace, draft), aria: { describedby: "#{context} audience-change" },
+            params: { contact_id: @contact.id, identity_id: @identity.id, address_version: @identity.address_version } %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+  <p class="profile-context"><%= t("permissions.find_draft_html",
+    broadcasts: link_to(t("workspace_home.broadcasts"), workspace_broadcasts_path(@workspace))) %></p>
+</section>

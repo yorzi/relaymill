@@ -16,6 +16,65 @@ class MarketingPermissionsTest < ActionDispatch::IntegrationTest
     @token = csrf
   end
 
+  test "choosing a broadcast explains exact topics without suggesting a new grant" do
+    visit
+    assert_select "#permission-drafts", count: 0
+    record(topic: "studio-notes")
+    @workspace.broadcasts.create!(name: "Different key", topic: "studio_notes", channel_type: "email")
+    Workspace.create!(name: "Other").broadcasts.create!(name: "Private issue", topic: "studio-notes", channel_type: "email")
+    assert_no_difference %w[MarketingPermission.count BroadcastRecipient.count BroadcastApproval.count] do
+      { "en" => /cannot be changed/, "zh-CN" => /创建后不能修改/ }.each do |locale, hint|
+        @user.update!(locale:)
+        visit
+        assert_select "#permission-drafts a[href=?]", workspace_broadcasts_path(@workspace)
+        assert_select "#permission-drafts form", count: 0
+        refute_match(/Different key|Private issue/, response.body)
+        get workspace_broadcasts_path(@workspace)
+        assert_select "input#broadcast_topic[aria-describedby=broadcast-topic-help]"
+        assert_select "#broadcast-topic-help", text: hint
+      end
+    end
+    @membership.update!(role: "viewer")
+    visit
+    assert_select "#permission-drafts", count: 0
+    get workspace_broadcasts_path(@workspace)
+    assert_select "#broadcast-topic-help", count: 0
+  end
+
+  test "choosing a broadcast distinguishes identical names and preserves segment membership" do
+    record
+    @contact.update!(locale: "en")
+    segment = @workspace.segments.create!(name: "Chinese readers",
+      predicate: { op: "AND", rules: [ { field: "contacts.locale", operator: "eq", value: "zh-CN" } ] })
+    attrs = { name: "Weekly", topic: "updates", channel_type: "email" }
+    manual = @workspace.broadcasts.create!(attrs)
+    grouped = @workspace.broadcasts.create!(attrs.merge(segment: segment))
+    { "en" => /does not add/, "zh-CN" => /不会.*加入分群/ }.each do |locale, warning|
+      @user.update!(locale:)
+      visit
+      assert_select "#permission-drafts form", count: 2
+      [ manual, grouped ].each do |draft|
+        context = "draft-context-#{draft.id}"
+        assert_select "##{context} a[href=?]", workspace_broadcast_path(@workspace, draft), text: /##{draft.id}\z/
+        assert_select "##{context} code", text: draft.topic
+        assert_select "##{context}", text: warning, count: draft == grouped ? 1 : 0
+        assert_select "form[action=?] button[aria-describedby=?]", add_recipient_workspace_broadcast_path(@workspace, draft),
+          "#{context} audience-change"
+      end
+    end
+    assert_difference("BroadcastRecipient.count", 1) do
+      post add_recipient_workspace_broadcast_path(@workspace, grouped), params: { authenticity_token: @token,
+        contact_id: @contact.id, identity_id: @identity.id, address_version: @identity.address_version }
+      assert_redirected_to workspace_broadcast_path(@workspace, grouped)
+    end
+    assert_equal @identity.id, grouped.broadcast_recipients.sole.channel_identity_id
+    assert_empty manual.broadcast_recipients
+    assert_equal 0, Broadcasts::Audience.new(grouped).segment_review.count
+    visit
+    assert_select "#draft-context-#{grouped.id}", count: 0
+    assert_select "#draft-context-#{manual.id}", count: 1
+  end
+
   test "records scoped evidence once and refuses to overwrite a recipient opt-out" do
     assert_equal :no_permission, status
     assert_difference("MarketingPermission.count", 1) { record }

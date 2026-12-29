@@ -222,7 +222,11 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
       WebMock.enable!
       WebMock.disable_net_connect!
       User.sole.update!(locale: "zh-CN")
-      workspace.broadcasts.create!(name: "产品周报", topic: "product-updates", channel_type: "email")
+      weekly = { name: "产品周报", topic: "product-updates", channel_type: "email" }
+      workspace.broadcasts.create!(weekly)
+      segment = workspace.segments.create!(name: "中文读者",
+        predicate: { op: "AND", rules: [ { field: "contacts.locale", operator: "eq", value: "zh-CN" } ] })
+      workspace.broadcasts.create!(weekly.merge(segment: segment))
     end
     ENV["RELAYMILL_BROWSER_UNSUBSCRIBE_TOKEN"] = TopicUnsubscribe.issue(identity, topic: "product-updates")
   end
