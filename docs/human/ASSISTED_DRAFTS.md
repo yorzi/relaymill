@@ -153,7 +153,7 @@ On 2026-12-18 the Cloud run passed all 12 combinations with ten synthetic draft 
 
 When `tools/list` includes `schedule_broadcast`, read its description and the `approval_id` field under `inputSchema.properties`. Use the positive integer from the [approved request in the application](#find-the-ids-for-a-saved-broadcast). The number returned at submission identifies a pending request. Wait for a person to approve it.
 
-The schema requires the workspace and broadcast IDs to make a call. **A successful schedule also requires the matching approval ID.** This distinction lets existing clients receive a specific refusal. Without a segment, review the frozen list first. Missing confirmation returns `confirmation_required`. With `confirm_all_contacts: true` but no approval ID, expect `approval_required`. Neither response changes the schedule. If the approved time has arrived, ask a person to review it in the application.
+The schema requires the workspace and broadcast IDs to make a call. **A successful schedule also requires the matching approval ID.** This distinction lets existing clients receive a specific refusal. Without a segment, review the frozen list first. Missing confirmation returns `confirmation_required`. With `confirm_all_contacts: true` but no approval ID, expect `approval_required`. Neither response changes the schedule. If the time has arrived and no schedule was saved, ask a person to review it in the application.
 
 With isolated storage and compiled assets, run the following checks.
 
@@ -558,13 +558,13 @@ Use **MCP access** for a new personal token or the app consent page for a new OA
 
 Both boxes start unchecked. Personal tokens require **Read counts and suggest drafts** to enable the boxes. A read-only OAuth request offers neither choice. A write-only request offers scheduling alone. The SDK lists and resolves tools for the current credential. Granting either choice requires an editor or administrator in the selected workspace. There is no tool for approval.
 
-**Scheduling can start delivery.** The worker can pick up an approved broadcast as soon as its saved time arrives. Revoking access prevents future calls. It does not cancel a recorded schedule. [Review saved schedules](#check-saved-schedules-after-revoking-access) in the application. Keep dispatch paused for all rehearsals.
+**A saved schedule can start delivery.** When dispatch is enabled, a worker can pick up a scheduled broadcast as soon as it is due. Revoking access blocks future calls but leaves [saved schedules](#check-saved-schedules-after-revoking-access) in place. Keep dispatch paused for all rehearsals.
 
 ### Find the IDs for a saved broadcast
 
 1. Save the subject, body, sender and audience. On the draft, open **IDs for MCP review submission**. Copy the workspace and broadcast IDs into a connection with submission access. Editing the form hides the IDs until you save or reload. Only saved changes reach the tools.
 2. Call `preview_broadcast_approval`. Check the current audience and message. Use that preview on the same connection for `request_broadcast_approval`. A person must decide in the application.
-3. Open the approved request. **IDs for MCP scheduling** adds the approval ID. Check the saved time and the current permission of the connection before calling `schedule_broadcast`. A past time can lead to immediate delivery when dispatch resumes.
+3. Open the approved request. **IDs for MCP scheduling** adds the approval ID. Check the connection’s scheduling permission and the saved time. Use `schedule_broadcast` for a new schedule only while that time is still in the future. If the time arrives before registration, a workspace editor or administrator must [review and confirm in the web application](../../RE_ENTRY.md#schedule-an-approved-contact-broadcast).
 
 The two panels depend on separate grants for your current workspace. One of your connections may have a permission another lacks. Check the [tools for the selected connection](#check-callable-tools-for-one-token). If there is no segment, both operations require explicit confirmation of the entire selected audience. The IDs contain no such confirmation. Opening a panel never submits or schedules anything.
 
@@ -622,8 +622,8 @@ The preview checks read scope, current editing rights and the separate submissio
 
 - Without the corresponding grant the SDK omits that tool and treats a direct call as unknown. Restore review also hides these operations. If permissions change after discovery, the handler checks scope, grant and membership again. Expect HTTP 403 for lost scope, `action_not_granted` for a missing operation decision or `unavailable` for a different workspace or restore review.
 - Without a segment, supply the JSON boolean `confirm_all_contacts: true`. Omission or false returns `confirmation_required` before examining the approval. The SDK rejects malformed argument types. Confirmation cannot add anyone to a saved list. An empty selection never expands to the workspace.
-- A new registration requires a future time. At or after the approved time, expect `human_review_required` and ask a person to review the schedule in the web application. This applies to saved segments too. A repeated read of a valid existing registration does not register it again.
-- A missing, pending, rejected, revoked, mismatched or superseded decision returns `approval_required`. A saved time is required. The tool never accepts a replacement time or makes an approval decision. It calls the same scheduling service as the web application, which checks the frozen scope, content and sender under lock. A stale approval can become superseded. A repeated registration preserves its actor and time.
+- At or after the approved time, a new registration returns `human_review_required` and saves no schedule, including for saved segments. The Rails test retries an existing valid schedule as a second authorized editor. The tool returns `scheduled` with the same approval ID. The database keeps the original scheduler and time. Once processing starts, expect `already_started`.
+- A missing, pending, rejected, revoked, mismatched or superseded decision returns `approval_required`. A saved time is required. The tool never accepts a replacement time or makes an approval decision. It calls the same scheduling service as the web application, which checks the frozen scope, content and sender under lock. A stale approval can become superseded.
 - For business refusals, compare `structuredContent.code` with the JSON text and check `isError`. Responses must omit recipients and message content. Check for no dispatch attempts or jobs. Both synthetic approvals are revoked before the test finishes. Registration in the test records a schedule while dispatch is paused. This does not verify third-party clients, production deployment or delivery.
 
 ### Check simultaneous submission and scheduling requests

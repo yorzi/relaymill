@@ -370,11 +370,23 @@ class McpBroadcastTest < ActiveSupport::TestCase
     allow_schedule
     approval = approve
     @args.merge!(confirm_all_contacts: true, approval_id: approval.id)
+    scheduled_at = @draft.reload.scheduled_at
     assert_equal "scheduled", payload(schedule)["state"]
     first = approval.reload.updated_at
-    travel_to @draft.scheduled_at + 1.second do
-      assert_equal "scheduled", payload(schedule)["state"]
+    assert_equal @user.id, approval.scheduled_by_id
+
+    editor = @workspace.memberships.find_by!(user: @reviewer)
+    editor.update!(role: "editor")
+    issue(member: editor, schedule: true)
+    assert_equal @reviewer.id, @token.user_id
+    travel_to scheduled_at + 1.second do
+      assert_no_activity do
+        assert_equal({ "approval_id" => approval.id, "state" => "scheduled" }, payload(schedule))
+      end
       assert_equal first, approval.reload.updated_at
+      assert_equal "scheduled", approval.schedule_state
+      assert_equal @user.id, approval.scheduled_by_id
+      assert_equal scheduled_at, @draft.reload.scheduled_at
       approval.update!(schedule_state: "sending")
       assert_no_activity { error "already_started", schedule }
       assert_equal "sending", approval.reload.schedule_state
@@ -464,8 +476,8 @@ class McpBroadcastTest < ActiveSupport::TestCase
     contact.save!
   end
 
-  def issue(writable: true, submit: false, schedule: false)
-    @raw = McpToken.issue!(@member, writable: writable, broadcast_submission: submit, broadcast_scheduling: schedule)
+  def issue(member: @member, writable: true, submit: false, schedule: false)
+    @raw = McpToken.issue!(member, writable: writable, broadcast_submission: submit, broadcast_scheduling: schedule)
     TestLogAudit.watch(:personal, @raw)
     @token = McpToken.authenticate(@raw)
   end

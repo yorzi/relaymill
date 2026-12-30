@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261229-07 — Distinguish a missed MCP schedule from a retry by another editor
+
+[Check the approval ID and time before scheduling](ASSISTED_DRAFTS.md#find-the-ids-for-a-saved-broadcast). Only a saved schedule can run when dispatch resumes. A second authorized editor retrying a valid schedule after the deadline leaves the original scheduler and time intact. The test also checks that the retry creates no approval, delivery, attempt or job. Scheduling rules and grants are unchanged.
+
 ### WORK-20261229-06 — Reach the right email permission section without crossing another form
 
 [Move to the intended section](../../RE_ENTRY.md#jump-between-email-permission-forms) from the email address. Reuse the displayed permission states for draft eligibility. Keyboard navigation preserves separate consent and withdrawal inputs. The links follow the existing access and opt-out rules.
