@@ -1,0 +1,55 @@
+<header class="workspace-rail" data-rail-target="rail" data-action="keydown.esc->rail#close">
+  <div class="rail-head">
+    <%= link_to main_app.root_path, class: "rail-brand" do %>
+      <%= render "shared/brand" %>
+    <% end %>
+    <% if content_for?(:workspace_home) %>
+      <a class="rail-jump" href="#workspace-menu"><%= t("workspace_home.menu") %></a>
+    <% end %>
+    <button type="button" hidden data-rail-target="button" data-action="rail#toggle"
+      aria-controls="workspace-menu" aria-expanded="false"><%= t("workspace_home.menu") %></button>
+  </div>
+  <div id="workspace-menu" tabindex="-1" data-rail-target="menu">
+    <%= link_to workspace.name, main_app.root_path(anchor: "workspaces"), class: "rail-space",
+      aria: { label: "#{workspace.name} · #{t("workspace_home.switch")}" } %>
+    <nav aria-label="<%= t("workspace_home.navigation") %>" data-turbo-prefetch="false">
+      <%= workspace_destination t("workspace_home.today"), main_app.root_path %>
+      <%= workspace_destination t("reviews.title"), main_app.workspace_reviews_path(workspace) %>
+      <h2><%= t("workspace_home.campaigns") %></h2>
+      <%= workspace_destination t("workspace_home.broadcasts"), main_app.workspace_broadcasts_path(workspace) %>
+      <%= workspace_destination t("flow.title"), main_app.workspace_sequences_path(workspace) %>
+      <% RelayMill::Channels::Campaigns.links(current_membership, I18n.locale.to_s).each do |entry| %>
+        <%= workspace_destination entry.label, entry.path %>
+      <% end %>
+      <h2><%= t("workspace_home.audience") %></h2>
+      <%= workspace_destination t("contacts.title"), main_app.workspace_contacts_path(workspace) %>
+      <%= workspace_destination t("segments.title"), main_app.workspace_segments_path(workspace) %>
+      <h2><%= t("workspace_home.tools") %></h2>
+      <% unless current_membership.role == "viewer" %>
+        <%= workspace_destination t("workspace_home.proposals"), main_app.workspace_draft_proposals_path(workspace) %>
+      <% end %>
+      <% RelayMill::Connectors::DraftSources.links(current_membership, I18n.locale.to_s).each do |entry| %>
+        <%= workspace_destination entry.label, entry.path %>
+      <% end %>
+      <%= workspace_destination t("workspace_home.mcp"), main_app.workspace_mcp_tokens_path(workspace) %>
+      <% if current_membership.role == "admin" || current_user.instance_operator? %>
+        <h2><%= t("workspace_home.settings") %></h2>
+        <%= workspace_destination t("workspace_members.open"), main_app.workspace_members_path(workspace) %>
+      <% end %>
+      <% if current_membership.role == "admin" %>
+        <%= workspace_destination t("workspace_home.email"), main_app.workspace_ses_channel_path(workspace) %>
+        <%= workspace_destination t("workspace_home.models"), main_app.workspace_model_settings_path(workspace) %>
+        <% RelayMill::Connectors::Orders.settings_links(workspace.id).each do |path| %>
+          <%= workspace_destination t("flow.connections"), path %>
+        <% end %>
+        <%= workspace_destination t("workspace_home.administration"), "/admin", data: { turbo: false } %>
+      <% end %>
+    </nav>
+    <% unless content_for?(:workspace_home) %>
+      <div class="rail-account">
+        <p><%= t("guide.roles.#{current_membership.role}") %> · <%= t(current_membership.approver? ? "guide.reviewer" : "guide.no_review") %></p>
+        <%= link_to t("workspace_home.account"), main_app.root_path(anchor: "account") %>
+      </div>
+    <% end %>
+  </div>
+</header>

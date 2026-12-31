@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261231-01 — Navigate the workspace and reconcile each broadcast request
+
+[Follow a broadcast from Today to recipient results](../../RE_ENTRY.md#follow-a-broadcast-from-today-to-recipient-results). The workspace shows dispatch state, unconfirmed requests, pending reviews and saved schedules separately. A five-step guide links the saved message and audience to human review, scheduling and results. [Current and historical counts](../agent/06_ACCEPTANCE_MATRIX.md#implementation-acceptance) distinguish recipients without records, retries and late receipts. Existing access rules and delivery actions remain in force.
+
 ### WORK-20261230-01 — Find the original delivery attempt after a late receipt changes the list
 
 [Find a recipient by attempt number](SES_QUALIFICATION.md#review-a-recorded-attempt-after-an-interruption) on the original request, even when other people remain unconfirmed. The report highlights the recorded attempt, keeps the recipient’s full history and shows totals for the whole request. Lookup and refresh offer no retry. [Check the first refresh, later receipts and workspace switch](../../RE_ENTRY.md#find-the-same-attempt-while-another-recipient-is-unconfirmed).

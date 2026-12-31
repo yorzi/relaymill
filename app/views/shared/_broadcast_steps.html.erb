@@ -1,0 +1,17 @@
+<nav class="letter-steps" aria-label="<%= t("letter_steps.title") %>" data-turbo-prefetch="false">
+  <ol>
+    <% broadcast_steps(page:, approval:, blocked:).each_with_index do |step, index| %>
+      <%= tag.li class: ("is-complete" if step[:done]), aria: { current: ("step" if step[:current]) } do %>
+        <% label = capture do %>
+          <strong><span aria-hidden="true"><%= index + 1 %></span> <%= t("letter_steps.#{step[:name]}") %></strong>
+          <small><%= step[:detail] %></small>
+        <% end %>
+        <% if step[:target] %>
+          <%= link_to label, step[:target], data: { turbo: false } %>
+        <% else %>
+          <span><%= label %></span>
+        <% end %>
+      <% end %>
+    <% end %>
+  </ol>
+</nav>

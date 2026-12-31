@@ -60,7 +60,7 @@ class PostSendReviewTest < ActionDispatch::IntegrationTest
     assert_includes response.headers["Cache-Control"], "no-store"
     assert_select "tr[data-metric=delivered] td", text: /71.4%/
     assert_select "details", count: 3
-    assert_select "button", count: 0
+    assert_select "button:not([aria-controls=workspace-menu])", count: 0
     assert_includes response.body, "Local comparison available"
     assert_not_requested :post, OPENAI
   end
@@ -194,7 +194,7 @@ class PostSendReviewTest < ActionDispatch::IntegrationTest
     assert_response :see_other
     get workspace_broadcast_post_send_review_path(@workspace, @older)
     assert_includes response.body, "AI review needs three"
-    assert_select "button", count: 0
+    assert_select "button:not([aria-controls=workspace-menu])", count: 0
     get @path
     current = form
     pause = ENV["RELAYMILL_PAUSE_DISPATCH"]
@@ -210,7 +210,7 @@ class PostSendReviewTest < ActionDispatch::IntegrationTest
     post @path, params: current
     assert_response :forbidden
     get @path
-    assert_select "button", count: 0
+    assert_select "button:not([aria-controls=workspace-menu])", count: 0
     refute_includes response.body, "Anthropic"
     assert_not_requested :post, OPENAI
     assert_not_requested :post, ANTHROPIC

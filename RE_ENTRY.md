@@ -41,6 +41,42 @@ Verify the change, record its scope in the acceptance matrix and add one new pro
 
 Compare the full local and remote IDs. Expect equal tips and zero ahead and behind. A dry run cannot confirm a write. On rejection or an interrupted push, preserve the commit and report the error without credentials. Repeat the remote read, fetch and ancestry check first. If remote main already contains the commit, reconcile any newer work. Otherwise retry only after access is confirmed and the parent still matches. On divergence, review both sides and rerun the checks after reconciliation. Never force push. Git synchronization does not authorize a release.
 
+### Follow a broadcast from Today to recipient results
+
+[Desktop workspace](docs/human/screenshots/workspace/today-en.png) · [Phone directory in Chinese](docs/human/screenshots/workspace/today-zh.png) · [Broadcast editor](docs/human/screenshots/email-preview/editor.png) · [Phone approval](docs/human/screenshots/broadcast-approval/submitted-mobile.png)
+
+Use a disposable workspace with synthetic contacts. Keep dispatch paused for manual checks. The isolated browser fixtures simulate provider responses and must never use a live account.
+
+1. On **Today**, check the workspace, role, review rights and dispatch notice. A saved schedule can run when dispatch resumes. On a restored copy, compare the snapshot checkpoint with the source before acting. The UTC reading in the normal header is the page time, not evidence of a send.
+2. At desktop width, use **Skip to content** or the workspace navigation. On a phone, **Menu** jumps to the home directory. From a detail screen it opens the menu. Escape returns focus to the button. A workspace switch still requires its own action. The standalone guide keeps names and account controls off the help sheet.
+3. Choose **Start a draft** as an editor or administrator. The shortcut only opens the form. Check the exact topic key before creating the draft. On **Contacts**, search with the entire address or channel ID. Adding an address alone grants no permission.
+4. Follow **Write**, **Audience**, **Review**, **Schedule** and **Results**. Confirm the saved audience and any exclusions. Compare each request with its own submitted copy. An approval leaves the schedule unset. Canceling the confirmation must leave the request unchanged. A withdrawn or superseded request cannot silently reactivate its schedule.
+5. For **unconfirmed** mail, open the request-specific results on Today and match the attempt number and UTC time against the provider's records. Today shows at most three recent broadcast requests with unknown results. Check the guide and history for other records. Do not resend while an outcome is unknown.
+6. Read **Current status** against the submitted audience. A recipient without a delivery row has no recorded result. The history below can count the same person under acceptance, a receipt and a later complaint. Never add these totals. A late receipt can remove someone from a filter. Look up the original attempt on the same request. SMTP acceptance alone cannot establish delivery.
+
+With isolated test storage and the test assets built, run the following from the Core root. The browser checks bind to loopback. The first-letter exercise creates separate synthetic author and reviewer sessions.
+
+```sh
+bin/rails test test/{workspace_guide,workspace_reviews,channel_campaigns,post_send_review,broadcast_approval_access,report_summary,workspace_switch}_test.rb --seed 61301
+bundle exec bin/test-browser-s0 --workspace-guide
+bundle exec bin/test-browser-s0 --contacts-zh
+bundle exec bin/test-browser-s0 --paused-draft-zh
+bundle exec bin/test-browser-s0 --approval-comparison
+bundle exec bin/test-browser-s0 --first-broadcast
+bundle exec bin/test-browser-s0 --late-receipt
+bundle exec bin/test-browser-s0 --held-broadcasts-independent
+bundle exec bin/test-browser-s0 --held-broadcasts
+bundle exec bin/test-browser-s0 --restored-access
+bundle exec bin/test-browser-s0 --held-steps-zh
+bundle exec bin/test-browser-s0 --post-send-review-zh
+bundle exec bin/test-browser-s0 --mcp-consent
+bundle exec bin/test-browser-s0 --model-settings
+bundle exec bin/test-browser-s0 --model-settings-zh
+bundle exec bin/test-browser-s0
+```
+
+For the whole Rails suite, use `bin/rails test --seed 61301` on a separate disposable database. In the independent-review browser run, use the keyboard to open the inactive schedule from the guide. Confirm the saved time matches and neither scheduling nor retry is offered. In the model settings checks, include the menu in the tap-target checks when visible and verify it hides on the desktop.
+
 ### Check the review controls
 
 On a pending review, read the status, then use Tab and Shift+Tab to check the focus ring and move between approval and rejection. Destructive actions have a distinct outline and a text label. On an approved broadcast, start the schedule check. Cancel receives focus first. If the approved time has arrived, check the separate acknowledgment before confirming. Inspect the state after revoking a sequence version.

@@ -59,8 +59,11 @@ try {
   const dir = process.env.RELAYMILL_SCREENSHOT_DIR
   for (const width of [360, 390, 1280]) {
     await page.setViewportSize({ width, height: 820 })
+    const menu = page.locator('button[aria-controls="workspace-menu"]')
+    await menu.waitFor({ state: width < 864 ? "visible" : "hidden" })
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
-      [...document.querySelectorAll("button, input[type=submit]")].every(el => el.scrollWidth <= el.clientWidth + 1 && el.clientHeight >= 42)))
+      [...document.querySelectorAll('button:not([aria-controls="workspace-menu"][hidden]), input[type=submit]')]
+        .every(el => el.scrollWidth <= el.clientWidth + 1 && el.clientHeight >= 42)))
     if (dir) {
       await mkdir(dir, { recursive: true })
       await page.screenshot({ path: join(dir, "models-" + locale + "-" + width + ".png"), fullPage: true })

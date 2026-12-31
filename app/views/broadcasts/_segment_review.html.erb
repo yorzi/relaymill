@@ -7,13 +7,18 @@
       <div><dt><%= labels.fetch(label) %></dt><dd data-count="<%= label %>"><%= count %></dd></div>
     <% end %>
   </dl>
+  <% if review.count.positive? %>
+    <meter min="0" max="<%= review.count %>" value="<%= review.eligible %>" aria-label="<%= labels.fetch(:eligible) %>"></meter>
+  <% end %>
   <% if review.count.zero? %>
     <p class="audience-warning"><%= labels.fetch(:empty) %></p>
   <% elsif !review.ready? %>
     <p class="audience-warning"><%= labels.fetch(:resolve) %></p>
     <ul>
       <% review.issues.each do |reason, count| %>
-        <li><%= labels.fetch(reason) %> · <strong><%= count %></strong></li>
+        <li><strong><%= labels.fetch(reason) %> · <%= count %></strong>
+          <span><%= segment_remedy(reason) %></span>
+        </li>
       <% end %>
     </ul>
     <details>

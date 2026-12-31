@@ -1,0 +1,75 @@
+#delivery-report {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  scroll-margin-block-start: 1.25rem;
+}
+#delivery-report .report-state { font-weight: 650; }
+#delivery-report .report-refresh { color: var(--muted); }
+#delivery-report :is(.report-current, .report-evidence, .report-hold) {
+  margin-block: 1rem;
+  padding: clamp(.85rem, 3vw, 1.25rem);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+}
+#delivery-report :is(.report-current, .report-evidence) h3,
+#delivery-report .report-hold strong { font-size: 1.075rem; font-weight: 650; }
+#delivery-report .report-hold {
+  background: repeating-linear-gradient(-45deg, transparent 0 5px, color-mix(in srgb, var(--hold) 8%, transparent) 5px 7px),
+    color-mix(in srgb, var(--hold) 6%, var(--panel));
+  border-color: color-mix(in srgb, var(--hold) 55%, var(--panel));
+  border-inline-start: .32rem solid var(--hold);
+}
+#delivery-report .report-hold [role=status] { margin: .45rem 0; border: 0; padding: 0; background: transparent; color: inherit; }
+#delivery-report .report-hold p:last-child { font-size: .925rem; }
+#delivery-report [data-state] { --state: var(--muted); }
+#delivery-report [data-state="delivered"] { --state: var(--good); }
+#delivery-report [data-state="provider_accepted"] { --state: var(--accent); }
+#delivery-report [data-state="claiming"] { --state: color-mix(in srgb, var(--accent) 58%, var(--panel)); }
+#delivery-report [data-state="unknown"] { --state: var(--hold); }
+#delivery-report [data-state="failed"] { --state: var(--hot); }
+#delivery-report [data-state="bounced"] { --state: color-mix(in srgb, var(--hot) 64%, var(--panel)); }
+#delivery-report [data-state="complained"] { --state: color-mix(in srgb, var(--hot) 50%, var(--ink)); }
+#delivery-report [data-state="unrecorded"] { --state: var(--line); }
+#delivery-report .report-bar { display: flex; height: .85rem; border-radius: .3rem; overflow: hidden; margin-block: .85rem; }
+#delivery-report .report-bar span { flex-basis: 0; background: var(--state); }
+#delivery-report .report-legend { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; list-style: none; padding: 0; }
+#delivery-report .report-legend li { display: flex; gap: .4rem; align-items: center; font-size: .925rem; min-height: 1.8rem; }
+#delivery-report .report-legend li::before { content: ""; flex: none; width: .7rem; height: .7rem; border-radius: .16rem; background: var(--state); }
+#delivery-report .report-bar [data-state="unknown"],
+#delivery-report .report-legend [data-state="unknown"]::before {
+  background-image: repeating-linear-gradient(-45deg, transparent 0 3px, color-mix(in srgb, var(--panel) 50%, transparent) 3px 5px);
+}
+#delivery-report .report-evidence > p:not(.field-help) { margin: 0; padding-block: .6rem; border-top: 1px solid var(--line); }
+#delivery-report .report-evidence > p:last-child { padding-bottom: 0; }
+#delivery-report .delivery-rows summary { cursor: pointer; font-weight: 650; padding-block: .5rem; }
+#delivery-report .report-filters { display: flex; flex-wrap: wrap; gap: .5rem; }
+#delivery-report .report-filters:has(a) { margin-top: .85rem; }
+#delivery-report .report-filters a {
+  margin: 0;
+  padding: .5rem .8rem;
+  border-radius: 1.4rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--accent);
+  text-decoration: none;
+  font-size: .9rem;
+}
+#delivery-report .report-filters a:is(:hover, :focus-visible) { border-color: currentColor; text-decoration: underline; }
+#delivery-report .delivery-rows article { border-color: var(--line); }
+#delivery-report .delivery-rows article h3 { border-inline-start: .25rem solid var(--state); padding-inline-start: .6rem; }
+#delivery-report .attempt-history { margin-inline-start: .75rem; padding-inline-start: 1rem; border-inline-start: 1px solid var(--line); }
+#delivery-report .attempt-history p { position: relative; margin-block: .3rem; }
+#delivery-report .attempt-history p::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -1.28rem;
+  top: .52em;
+  width: .5rem;
+  height: .5rem;
+  border-radius: 50%;
+  background: var(--muted);
+}
+#delivery-report .attempt-history p:first-child::before { background: var(--state); }
+#delivery-report .attempt-history mark { background: color-mix(in srgb, var(--hold) 20%, var(--paper)); color: var(--ink); font-weight: 700; }

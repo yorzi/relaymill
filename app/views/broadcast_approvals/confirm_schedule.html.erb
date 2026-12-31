@@ -1,7 +1,8 @@
 <% turbo_exempts_page_from_cache %>
 <% content_for :page_language, I18n.locale.to_s %>
 <% content_for :page_title, "#{t("approval.confirm_scope")} · RelayMill" %>
-<main class="approval-review schedule-review" lang="<%= I18n.locale %>">
+<main class="approval-review schedule-review letter-flow" lang="<%= I18n.locale %>">
+  <%= render "shared/broadcast_steps", page: :confirm, approval: @approval, blocked: false %>
   <dialog open aria-labelledby="schedule-title" aria-describedby="schedule-scope schedule-counts schedule-time">
     <p class="schedule-source"><%= @workspace.name %> · <%= t("reviews.request", number: @approval.id) %></p>
     <h1 id="schedule-title"><%= t("approval.confirm_scope") %></h1>
@@ -9,6 +10,9 @@
     <p id="schedule-scope"><%= @segment_id ? t("schedule_review.segment", id: @segment_id) : t("approval.no_segment") %></p>
     <section id="schedule-counts">
       <h2><%= t("approval.approved_list", count: @approval.snapshot.size) %></h2>
+      <% if @approval.snapshot.any? %>
+        <meter aria-label="<%= t("letter_steps.eligible") %>" min="0" max="<%= @approval.snapshot.size %>" value="<%= @eligible %>"></meter>
+      <% end %>
       <p><%= t("approval.counts", eligible: @eligible, blocked: @approval.snapshot.size - @eligible) %></p>
     </section>
     <p><strong><%= @broadcast.name %></strong> · <%= @approval.intent.fetch("topic") %></p>

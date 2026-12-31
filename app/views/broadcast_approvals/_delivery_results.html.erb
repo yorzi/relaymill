@@ -1,26 +1,28 @@
-<p><%= t("review.attempted", count: report.attempted) %></p>
-<% if report.smtp? %>
-  <p><%= t("delivery.accepted", total: report.accepted, provider: report.provider_name) %> · <%= t("delivery.failed", total: report.current.fetch("failed", 0)) %></p>
-  <p class="field-help"><%= t("delivery.smtp_hint") %></p>
-<% else %>
-  <p><span><%= t("delivery.accepted", total: report.accepted, provider: report.provider_name) %></span> · <span><%= t("delivery.delivered", total: report.receipts.fetch("delivered", 0)) %></span> · <span><%= t("delivery.failed", total: report.current.fetch("failed", 0)) %></span></p>
-  <p><%= t("delivery.bounce_count", count: report.receipts.fetch("bounced", 0)) %> · <%= t("delivery.complaint_count", count: report.receipts.fetch("complained", 0)) %></p>
-  <p class="field-help"><%= t("delivery.receipt_hint") %></p>
-<% end %>
-<%= preparation_failure_note(report.failed_before_attempt) %>
-<p>
-  <%= t("delivery.through", total: report.unsubscribed) %>
-  <% if report.current["suppressed"] && report.filter != "suppressed" %>
-    <%= link_to t("delivery.check_skipped"), workspace_broadcast_approval_path(@workspace, @broadcast, @approval,
-      results: "suppressed", anchor: "delivery-report") %>
+<%= render "report_summary", report: report, total: @approval.snapshot.length %>
+<div class="report-evidence">
+  <h3><%= t("report_summary.evidence") %></h3>
+  <p class="field-help"><%= t("report_summary.overlap") %></p>
+  <p><%= t("review.attempted", count: report.attempted) %></p>
+  <% if report.smtp? %>
+    <p><%= t("delivery.accepted", total: report.accepted, provider: report.provider_name) %> · <%= t("delivery.failed", total: report.current.fetch("failed", 0)) %></p>
+    <p class="field-help"><%= t("delivery.smtp_hint") %></p>
+  <% else %>
+    <p><span><%= t("delivery.accepted", total: report.accepted, provider: report.provider_name) %></span> · <span><%= t("delivery.delivered", total: report.receipts.fetch("delivered", 0)) %></span> · <span><%= t("delivery.failed", total: report.current.fetch("failed", 0)) %></span></p>
+    <p><%= t("delivery.bounce_count", count: report.receipts.fetch("bounced", 0)) %> · <%= t("delivery.complaint_count", count: report.receipts.fetch("complained", 0)) %></p>
+    <p class="field-help"><%= t("delivery.receipt_hint") %></p>
   <% end %>
-</p>
+  <%= preparation_failure_note(report.failed_before_attempt) %>
+  <p>
+    <%= t("delivery.through", total: report.unsubscribed) %>
+    <% if report.current["suppressed"] && report.filter != "suppressed" %>
+      <%= link_to t("delivery.check_skipped"), workspace_broadcast_approval_path(@workspace, @broadcast, @approval,
+        results: "suppressed", anchor: "delivery-report") %>
+    <% end %>
+  </p>
+</div>
 <%= render "shared/engagement", metrics: report.engagement if report.engagement %>
 <% if report.pending_while_paused? %>
   <p class="field-help"><%= t("delivery.pending_paused") %></p>
-<% end %>
-<% if report.current["unknown"] %>
-  <p role="status"><%= t("delivery.hold", total: report.current["unknown"], provider: report.provider_name) %></p>
 <% end %>
 <% if !report.smtp? && report.current["provider_accepted"] %>
   <p><%= t("delivery.feedback", provider: report.provider_name, total: report.current["provider_accepted"]) %></p>
@@ -45,15 +47,17 @@
           results: report.filter, anchor: "delivery-report") %>
       <% end %>
     <% end %>
-    <% report.available_filters.each do |filter, _| %>
-      <%= link_to t("delivery.actions.#{filter}"), workspace_broadcast_approval_path(@workspace, @broadcast, @approval, results: filter, anchor: "delivery-report") %>
-    <% end %>
+    <div class="report-filters" role="group" aria-label="<%= t("report_summary.filters") %>">
+      <% report.available_filters.each do |filter, _| %>
+        <%= link_to t("delivery.actions.#{filter}"), workspace_broadcast_approval_path(@workspace, @broadcast, @approval, results: filter, anchor: "delivery-report") %>
+      <% end %>
+    </div>
     <% if report.rows.empty? %>
       <p><%= t(@lookup_attempt ? "delivery.attempt_missing" : "delivery.empty") %></p>
       <%= empty_receipt_note(report, @approval.id) %>
     <% end %>
     <% report.rows.each do |row| %>
-      <article>
+      <article data-state="<%= row.status %>">
         <h3><%= t("approval.contact", id: row.contact_id) %> · <%= delivery_result(row.status, report.provider_name) %></h3>
         <p class="field-help"><%= t("approval.identity", id: row.channel_identity_id, version: row.address_version) %></p>
         <% if row.suppression_reason %>

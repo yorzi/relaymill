@@ -1,6 +1,8 @@
 en:
   contacts:
     title: Contacts
+    newest: Newest first
+    exact_hint: Enter a complete address or ID. Partial matches are unavailable.
     find: Find contact
     find_order: Find order by ID
     order_hint: Use the ID from your payment provider. A matching email alone cannot link an order.
@@ -45,6 +47,8 @@ en:
 zh-CN:
   contacts:
     title: 联系人
+    newest: 最近添加
+    exact_hint: 请输入完整地址或账号 ID，只能精确匹配。
     find: 查找联系人
     find_order: 按编号查找订单
     order_hint: 请另行输入支付服务商提供的编号。仅凭邮箱相同无法关联订单。

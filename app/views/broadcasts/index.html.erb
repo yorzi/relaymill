@@ -1,11 +1,11 @@
 <% turbo_exempts_page_from_cache %>
 <% content_for :page_language, I18n.locale.to_s %>
 <% content_for :page_title, "#{t("workspace_home.broadcasts")} · RelayMill" %>
-<main lang="<%= I18n.locale %>" class="contact-detail">
+<main lang="<%= I18n.locale %>" class="contact-detail directory-page">
   <%= link_to @workspace.name, root_path %>
   <h1><%= t("workspace_home.broadcasts") %></h1>
   <% if current_membership.role != "viewer" %>
-    <section>
+    <section class="directory-row" id="new-broadcast" tabindex="-1">
       <h2><%= t("broadcast.new") %></h2>
       <%= form_with scope: :broadcast, url: workspace_broadcasts_path(@workspace) do |f| %>
         <%= f.label :name, t("broadcast.name") %><%= f.text_field :name, required: true, maxlength: 160 %>
@@ -20,7 +20,9 @@
     <% @broadcasts.each do |broadcast| %>
       <li>
         <div><%= link_to broadcast.name, workspace_broadcast_path(@workspace, broadcast) %> · #<%= broadcast.id %> · <%= broadcast.topic %></div>
-        <span><%= @states.fetch(broadcast.id, [ "broadcast.states.draft" ]).map { |key| t(key) }.join(" · ") %></span>
+        <% states = @states.fetch(broadcast.id, [ "broadcast.states.draft" ]) %>
+        <%= tag.span states.map { |key| t(key) }.join(" · "), class: "directory-status",
+          data: { attention: states.include?("broadcast.states.awaiting_confirmation") } %>
       </li>
     <% end %>
   </ul>

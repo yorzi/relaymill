@@ -1,0 +1,16 @@
+<% if Broadcasts.restore_review? %>
+  <aside class="restore-review">
+    <strong><%= t("entry.restore_review") %></strong> <%= t("entry.restore_note") %>
+    <small><%= restore_checkpoint %></small>
+    <% if workspace %>
+      <%= link_to t("workspace_home.recovery"), main_app.workspace_guide_path(workspace, anchor: "restore-checks") %>
+    <% end %>
+  </aside>
+<% elsif workspace %>
+  <% paused = Broadcasts.dispatch_paused? %>
+  <div class="dispatch-wire <%= "held" if paused %>">
+    <p class="<%= "guide-entry" if content_for?(:workspace_home) %>"><strong><%= t(paused ? "guide.paused" : "guide.unpaused") %></strong>
+      <%= t(paused ? "workspace_home.hold" : "workspace_home.live") %></p>
+    <span><%= Time.current.utc.strftime("%Y-%m-%d %H:%M UTC") %></span>
+  </div>
+<% end %>

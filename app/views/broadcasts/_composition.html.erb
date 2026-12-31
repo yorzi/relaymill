@@ -1,32 +1,36 @@
-<section data-controller="broadcast-reference" data-action="input->broadcast-reference#edit change->broadcast-reference#edit">
-  <h2><%= t("broadcast.compose") %></h2>
+<section class="letter-composition" data-controller="broadcast-reference" data-action="input->broadcast-reference#edit change->broadcast-reference#edit">
+  <h2 id="letter-copy"><%= t("broadcast.compose") %></h2>
   <%= form_with model: [@workspace, @broadcast] do |f| %>
-    <%= f.label :subject, t("flow.subject") %><%= f.text_field :subject, maxlength: 250 %>
-    <%= f.label :email_format, t("broadcast.format") %><%= f.select :email_format, [[t("broadcast.plain"), "plain_text"], [t("broadcast.studio"), "studio_letter"]] %>
-    <%= f.label :body_markdown, t("broadcast.body") %><%= f.text_area :body_markdown, rows: 4, maxlength: 100000 %>
-    <p class="field-help"><%= t("broadcast.personalize_html", name: tag.code("{{ contact.name }}"),
-      email: tag.code("{{ contact.email }}"), language: tag.code("{{ contact.locale }}")) %></p>
-    <% senders = @workspace.channel_accounts.order(:id).select(&:draft_sender?) %>
-    <%= f.label :channel_account_id, t("broadcast.sender") %>
-    <%= f.collection_select :channel_account_id, senders, :id, :sender_label,
-      { include_blank: t("broadcast.choose_sender") }, aria: { describedby: sender_help } %>
-    <% if sender_help %>
-      <p class="field-help" id="<%= sender_help %>"><%= t(senders.empty? ? "broadcast.no_senders" : "broadcast.save_sender") %></p>
-    <% end %>
-    <%= f.label :segment_id, t("broadcast.audience") %><%= f.collection_select :segment_id, @workspace.segments.order(:name), :id, :name, include_blank: t("broadcast.manual") %>
-    <%= f.label :scheduled_at, t("broadcast.time") %><%= f.datetime_local_field :scheduled_at, step: :any %>
-    <% if @scheduled_approval_id %>
-      <% turbo_exempts_page_from_cache %>
-      <p id="schedule-edit-warning" class="guide-warning">
-        <%= t("broadcast.schedule_warning") %>
-        <%= link_to t("reviews.request", number: @scheduled_approval_id),
-          workspace_broadcast_approval_path(@workspace, @broadcast, @scheduled_approval_id) %>
-      </p>
-      <%= f.button t("broadcast.save_scheduled"), name: :cancel_schedule, value: @scheduled_approval_id,
-        aria: { describedby: "schedule-edit-warning" } %>
-    <% else %>
-      <%= f.submit t("broadcast.save") %>
-    <% end %>
+    <div class="letter-content">
+      <%= f.label :subject, t("flow.subject") %><%= f.text_field :subject, maxlength: 250 %>
+      <%= f.label :email_format, t("broadcast.format") %><%= f.select :email_format, [[t("broadcast.plain"), "plain_text"], [t("broadcast.studio"), "studio_letter"]] %>
+      <%= f.label :body_markdown, t("broadcast.body") %><%= f.text_area :body_markdown, rows: 8, maxlength: 100000 %>
+      <p class="field-help"><%= t("broadcast.personalize_html", name: tag.code("{{ contact.name }}"),
+        email: tag.code("{{ contact.email }}"), language: tag.code("{{ contact.locale }}")) %></p>
+    </div>
+    <div class="letter-options">
+      <% senders = @workspace.channel_accounts.order(:id).select(&:draft_sender?) %>
+      <%= f.label :channel_account_id, t("broadcast.sender") %>
+      <%= f.collection_select :channel_account_id, senders, :id, :sender_label,
+        { include_blank: t("broadcast.choose_sender") }, aria: { describedby: sender_help } %>
+      <% if sender_help %>
+        <p class="field-help" id="<%= sender_help %>"><%= t(senders.empty? ? "broadcast.no_senders" : "broadcast.save_sender") %></p>
+      <% end %>
+      <%= f.label :segment_id, t("broadcast.audience") %><%= f.collection_select :segment_id, @workspace.segments.order(:name), :id, :name, include_blank: t("broadcast.manual") %>
+      <%= f.label :scheduled_at, t("broadcast.time") %><%= f.datetime_local_field :scheduled_at, step: :any %>
+      <% if @scheduled_approval_id %>
+        <% turbo_exempts_page_from_cache %>
+        <p id="schedule-edit-warning" class="guide-warning">
+          <%= t("broadcast.schedule_warning") %>
+          <%= link_to t("reviews.request", number: @scheduled_approval_id),
+            workspace_broadcast_approval_path(@workspace, @broadcast, @scheduled_approval_id) %>
+        </p>
+        <%= f.button t("broadcast.save_scheduled"), name: :cancel_schedule, value: @scheduled_approval_id,
+          aria: { describedby: "schedule-edit-warning" } %>
+      <% else %>
+        <%= f.submit t("broadcast.save") %>
+      <% end %>
+    </div>
   <% end %>
   <% if mcp_draft_reference?(@broadcast, @audience) %>
     <% turbo_exempts_page_from_cache unless @audience %>

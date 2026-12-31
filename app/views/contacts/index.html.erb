@@ -1,35 +1,61 @@
 <% turbo_exempts_page_from_cache %>
 <% content_for :page_language, I18n.locale.to_s %>
 <% content_for :page_title, t("contacts.title") %>
-<main class="contact-detail">
+<main class="contact-detail directory-page">
   <%= link_to @workspace.name, root_path %>
   <header class="profile-heading">
     <h1><%= t("contacts.title") %></h1>
+    <% unless current_membership.role == "viewer" %>
+      <%= link_to t("contacts.new"), "#create-contact", class: "directory-add", data: { turbo: false } %>
+    <% end %>
     <% if current_membership.role == "admin" %>
       <%= link_to t("contact_exports.title"), admin_workspace_contact_exports_path(@workspace) %>
     <% end %>
   </header>
-  <%= form_with scope: :lookup, url: lookup_workspace_contacts_path(@workspace), class: "contact-lookup",
-    data: { turbo: false }, html: { role: "search", autocomplete: "off", aria: { label: t("contacts.find") } } do |f| %>
+  <section class="directory-row">
     <div>
-      <%= f.label :channel_type, t("contacts.find_on") %>
-      <%= f.select :channel_type, ChannelIdentity::CHANNELS.invert, selected: flash[:lookup_miss] || "email" %>
+      <h2><%= t("contacts.find") %></h2>
+      <p class="field-help"><%= t("contacts.exact_hint") %></p>
     </div>
-    <div>
-      <%= f.label :address, t("contacts.exact_address") %>
-      <%= f.text_field :address, required: true, maxlength: 320, pattern: '.*\S.*', spellcheck: false, autocapitalize: "none",
-        autofocus: flash[:lookup_miss].present?, aria: { describedby: ("lookup-result" if flash[:lookup_miss]) } %>
-    </div>
-    <%= f.submit t("contacts.find") %>
-    <% if flash[:lookup_miss] %>
-      <p id="lookup-result" role="status"><%= t("contacts.no_match") %></p>
+    <%= form_with scope: :lookup, url: lookup_workspace_contacts_path(@workspace), class: "contact-lookup",
+      data: { turbo: false }, html: { role: "search", autocomplete: "off", aria: { label: t("contacts.find") } } do |f| %>
+      <div>
+        <%= f.label :channel_type, t("contacts.find_on") %>
+        <%= f.select :channel_type, ChannelIdentity::CHANNELS.invert, selected: flash[:lookup_miss] || "email" %>
+      </div>
+      <div>
+        <%= f.label :address, t("contacts.exact_address") %>
+        <%= f.text_field :address, required: true, maxlength: 320, pattern: '.*\S.*', spellcheck: false, autocapitalize: "none",
+          autofocus: flash[:lookup_miss].present?, aria: { describedby: ("lookup-result" if flash[:lookup_miss]) } %>
+      </div>
+      <%= f.submit t("contacts.find") %>
+      <% if flash[:lookup_miss] %>
+        <p id="lookup-result" role="status"><%= t("contacts.no_match") %></p>
+      <% end %>
     <% end %>
-  <% end %>
+  </section>
   <%= render "order_lookup" if current_membership.role == "admin" %>
+  <section class="directory-row">
+    <h2><%= t("contacts.newest") %></h2>
+    <div>
+      <% if @contacts.empty? %><p><%= t("contacts.empty") %></p><% end %>
+      <ul class="contact-directory">
+        <% @contacts.each do |contact| %>
+          <li>
+            <%= link_to contact.display_name, workspace_contact_path(@workspace, contact) %>
+            <span><%= contact.locale == "zh-CN" ? "简体中文" : "English" %></span>
+          </li>
+        <% end %>
+      </ul>
+      <%= link_to t("contacts.older"), workspace_contacts_path(@workspace, before: @contacts.last.id) if @more %>
+    </div>
+  </section>
   <% if current_membership.role != "viewer" %>
-    <section aria-labelledby="create-contact">
-      <h2 id="create-contact"><%= t("contacts.new") %></h2>
-      <p class="profile-context"><%= t("contacts.permission_hint") %></p>
+    <section class="directory-row" aria-labelledby="create-contact">
+      <div>
+        <h2 id="create-contact" tabindex="-1"><%= t("contacts.new") %></h2>
+        <p class="profile-context"><%= t("contacts.permission_hint") %></p>
+      </div>
       <%= form_with scope: :contact, url: workspace_contacts_path(@workspace) do |f| %>
         <%= f.label :name, t("contacts.name") %>
         <%= f.text_field :name, maxlength: 255 %>
@@ -40,14 +66,4 @@
       <% end %>
     </section>
   <% end %>
-  <% if @contacts.empty? %><p><%= t("contacts.empty") %></p><% end %>
-  <ul class="contact-directory">
-    <% @contacts.each do |contact| %>
-      <li>
-        <%= link_to contact.display_name, workspace_contact_path(@workspace, contact) %>
-        <span><%= contact.locale == "zh-CN" ? "简体中文" : "English" %></span>
-      </li>
-    <% end %>
-  </ul>
-  <%= link_to t("contacts.older"), workspace_contacts_path(@workspace, before: @contacts.last.id) if @more %>
 </main>

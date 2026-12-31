@@ -88,16 +88,18 @@ Dir.mktmpdir("relaymill-browser-s0-") do |dir|
   if held_broadcasts
     require_relative "../test/support/held_broadcasts"
     ENV["RELAYMILL_RESTORE_REVIEW"] = "1"
-    HeldBroadcasts.seed(Workspace.sole, User.sole, count: 11)
+    example = HeldBroadcasts.seed(Workspace.sole, User.sole, count: 11).first
     if ARGV == [ "--held-broadcasts-independent" ]
       workspace = Workspace.sole
       operator = User.sole
       pending = workspace.broadcasts.create!(name: "Awaiting a reviewer", topic: "trial", channel_type: "email")
       pending.broadcast_approvals.create!(status: "pending", submitted_by: operator,
-        intent: {}, intent_digest: SecureRandom.hex(32), snapshot: [], sender: {})
+        intent: example.intent, intent_digest: example.intent_digest, snapshot: example.snapshot, sender: example.sender)
       saved = workspace.broadcasts.create!(name: "Future issue", topic: "trial", channel_type: "email", scheduled_at: 1.day.from_now)
+      intent = example.intent.merge("scheduled_at_iso8601" => saved.scheduled_at.utc.iso8601(6))
       saved.broadcast_approvals.create!(status: "approved", submitted_by: operator, decided_by: operator, decided_at: 1.day.ago,
-        schedule_state: "scheduled", scheduled_by_id: operator.id, intent: {}, intent_digest: SecureRandom.hex(32), snapshot: [], sender: {})
+        schedule_state: "scheduled", scheduled_by_id: operator.id, intent: intent, intent_digest: Broadcasts::Intent.digest(intent),
+        snapshot: example.snapshot, sender: example.sender)
       target = workspace.id
       rule = Object.new
       rule.define_singleton_method(:separate_reviewer?) { |id| id == target }

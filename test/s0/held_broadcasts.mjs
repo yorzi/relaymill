@@ -101,6 +101,7 @@ try {
   if (independent) assert.match(await rule.innerText(), /reviewer other than the submitter/)
   const savedSchedule = async (text) => {
     const row = page.locator("#scheduled-broadcasts li")
+    await row.waitFor()
     assert.equal(await row.count(), 1)
     const warning = row.locator("strong")
     assert.equal(await warning.innerText(), text)
@@ -108,7 +109,18 @@ try {
     assert.match(await row.locator("time").innerText(), / UTC$/)
     await fit()
   }
-  if (independent) await savedSchedule("Independent approval missing · Schedule will not run")
+  if (independent) {
+    await savedSchedule("Independent approval missing · Schedule will not run")
+    const saved = page.locator("#scheduled-broadcasts li")
+    const utc = await saved.locator("time").innerText()
+    await saved.locator("a").press("Enter")
+    await page.locator('#delivery-report[data-review-blocked="true"]').waitFor()
+    assert.equal((await page.locator("#approval-time time").innerText()).slice(0, 16), utc.slice(0, 16))
+    assert.equal(await page.locator('.letter-decision form[action$="/schedule"], .retry-delivery').count(), 0)
+    await fit()
+    await link("Broadcast guide and help").press("Enter")
+    await savedSchedule("Independent approval missing · Schedule will not run")
+  }
   const checks = page.locator("#restore-checks")
   assert.equal(await checks.locator("a").count(), 2)
   await checks.getByRole("link", { name: "Check broadcast deliveries" }).press("Enter")

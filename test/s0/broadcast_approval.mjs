@@ -24,7 +24,15 @@ async function capture(page, file) {
   const dir = process.env.RELAYMILL_SCREENSHOT_DIR
   if (!dir) return
   await mkdir(dir, { recursive: true })
-  await page.screenshot({ path: join(dir, file), fullPage: true })
+  // Pin the sticky rail to the top of the captured document. Leave the
+  // reader at the same scroll position for the next keyboard action.
+  const y = await page.evaluate(() => window.scrollY)
+  try {
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.screenshot({ path: join(dir, file), fullPage: true })
+  } finally {
+    await page.evaluate(top => window.scrollTo(0, top), y)
+  }
 }
 
 
@@ -123,6 +131,7 @@ try {
     await block.getByText(/Consent recorded/).waitFor()
     await page.goto(origin)
   }
+  await page.locator("main.workspace-home").waitFor()
   await capture(page, "workspace.png")
   await cue(4)
   await page.getByRole("link", { name: "Email broadcasts" }).click()
@@ -162,6 +171,7 @@ try {
   const email = page.getByRole("article", { name: "Plain-text email" })
   await email.getByText(/Hello Sample Birch,/).waitFor()
   assert.ok((await email.innerText()).includes("Your registration address is birch@example.test."))
+  if (!recording) await page.setViewportSize({ width: 1180, height: 820 })
   await capture(page, "email-preview.png")
   await cue(42, email)
   if (!recording) await page.setViewportSize({ width: 390, height: 780 })

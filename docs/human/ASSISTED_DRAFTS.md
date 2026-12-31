@@ -645,7 +645,9 @@ After preparing the development browser checks, run the following from Core. Pla
 
 ```sh
 RELAYMILL_WALKTHROUGH_DIR="$PWD/tmp/walkthrough" bundle exec bin/test-browser-s0 --marketing
-ffmpeg -i tmp/walkthrough/walkthrough.webm -t 90 -c:v copy -an tmp/workflow.webm
+ffprobe -v error -show_entries format=duration -of default=nw=1 tmp/walkthrough/walkthrough.webm
 ```
 
-The recorded run creates a manual draft and uses a preconfigured approver, two consenting readers, a past UTC time and an intercepted provider. One reader unsubscribes in a second tab before dispatch. Check that the video shows one suppression, one simulated acceptance and zero confirmed deliveries. The pauses give viewers time to read. The export uses the first 90 seconds. Verify the receipt is visible before distributing a new recording, as slower machines can reach that step later. Run the same command without the recording variable for the phone viewport checks.
+The recorded run creates a manual draft and uses a preconfigured approver, two consenting readers, a past UTC time and an intercepted provider. One reader unsubscribes in a second tab before dispatch. Look for one suppression, one simulated acceptance and zero confirmed deliveries. Run the browser command without the recording variable for the phone viewport checks.
+
+Keep the original until you have checked the final report. On a slower machine the report can appear after 90 seconds. For a 90-second cut, shorten idle waits while preserving the order of the review, schedule confirmation and results. Recheck captions against the edited timeline. Verify that login, private links and the opt-out tab are absent throughout. Compare the result with the [recipient status and history checks](../../RE_ENTRY.md#follow-a-broadcast-from-today-to-recipient-results).

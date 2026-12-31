@@ -1,0 +1,24 @@
+en:
+  report_summary:
+    hold: "Do not resend unconfirmed messages"
+    check: "Open recipient results and match the attempt number and UTC time against the provider’s records."
+    current: "Current status"
+    scope:
+      one: "%{count} recipient in this request, counted once."
+      other: "%{count} recipients in this request, each counted once."
+    unrecorded: "No delivery record"
+    unavailable: "The current breakdown is unavailable. Check the delivery records below."
+    evidence: "Delivery history and outcomes"
+    overlap: "One recipient can appear in several totals. Do not add them together."
+    filters: "Filter recipient results"
+zh-CN:
+  report_summary:
+    hold: "结果待确认，切勿重发"
+    check: "展开「收件人结果」，按尝试编号和 UTC 时间核对服务商记录。"
+    current: "当前状态"
+    scope: "本次提审共 %{count} 位收件人，每人只计一次。"
+    unrecorded: "暂无投递记录"
+    unavailable: "暂时无法汇总当前状态，请查看下方投递记录。"
+    evidence: "投递记录与结果"
+    overlap: "同一人可能计入多项，请勿将各项人数相加。"
+    filters: "筛选收件人结果"

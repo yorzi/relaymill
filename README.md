@@ -2,6 +2,10 @@
 
 RelayMill Core is a self-hosted newsletter application for small teams. An editor prepares an update for readers who agreed to a topic. A designated person reviews the exact message and audience. The operator can then account for each recipient, including anyone skipped or still awaiting confirmation.
 
+## Find your next action
+
+Start on [Today](RE_ENTRY.md#follow-a-broadcast-from-today-to-recipient-results). Check the workspace and dispatch state before choosing a draft, a pending request or a saved schedule. An unconfirmed attempt needs a provider check before any resend. Use **Menu** on a phone to find the same destinations.
+
 ## Try one update
 
 1. Follow the [local Docker preview](docs/human/LOCAL_PREVIEW.md#start-here). Run `./install.sh --check` before `./install.sh --local`. Verify **Dispatch is paused**. Use fictional contacts and leave the schedule blank. The preview needs no provider keys.

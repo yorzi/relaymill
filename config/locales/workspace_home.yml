@@ -1,12 +1,25 @@
 en:
   workspace_home:
+    check_provider: Compare these requests with the provider’s records. Do not resend until the outcome is confirmed.
+    compose: Start a draft
+    menu: Menu
+    skip: Skip to content
+    today: Today
+    held: Latest broadcasts with unconfirmed results
+    account: Language and sign out
+    hold: Due broadcasts may start when dispatch resumes.
+    live: Due broadcasts may start. Check the sender before sending.
+    recovery: Open recovery checklist
+    check_saved:
+      one: Review one saved schedule
+      other: Review %{count} saved schedules
     title: Your workspaces
     navigation: Workspace navigation
     sign_out: Sign out
-    campaigns: Campaigns
+    campaigns: Send
     audience: Audience
-    tools: Tools
-    settings: Settings
+    tools: Drafting help
+    settings: Workspace settings
     broadcasts: Email broadcasts
     proposals: Draft suggestions
     mcp: MCP access
@@ -26,13 +39,24 @@ en:
     language: Account language
 zh-CN:
   workspace_home:
+    check_provider: 请按审批单与服务商记录逐项核对。结果确认前切勿重发。
+    compose: 新建草稿
+    menu: 菜单
+    skip: 跳到正文
+    today: 今日
+    held: 最近有结果待确认的广播
+    account: 切换语言与退出登录
+    hold: 恢复投递后，到期的广播可能开始执行。
+    live: 到期的广播可能开始执行。发送前请核对发件人。
+    recovery: 打开恢复核对清单
+    check_saved: 核对 %{count} 项已保存的排期
     title: 你的工作区
     navigation: 工作区导航
     sign_out: 退出登录
-    campaigns: 邮件活动
+    campaigns: 发送
     audience: 受众
-    tools: 工具
-    settings: 设置
+    tools: 写稿辅助
+    settings: 工作区设置
     broadcasts: 邮件广播
     proposals: 草稿建议
     mcp: MCP 访问

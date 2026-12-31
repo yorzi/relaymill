@@ -5,6 +5,11 @@ class WorkspacesController < ApplicationController
     return unless current_membership
 
     @reviews = WorkspaceReviewSummary.new(current_membership, current_user.locale)
+    @held = Delivery.where(workspace_id: current_membership.workspace_id, marketing: true, status: "unknown")
+      .where.not(broadcast_id: nil).where.not(broadcast_approval_id: nil)
+      .group(:broadcast_approval_id, :broadcast_id).order(broadcast_approval_id: :desc).limit(3)
+      .pluck(:broadcast_approval_id, :broadcast_id, Arel.sql("COUNT(*)"))
+    @saved_count = @reviews.broadcasts.where(status: "approved", schedule_state: "scheduled").count
     @inactive_count = BroadcastApproval.inactive_schedules(current_membership.workspace_id).count
   end
 

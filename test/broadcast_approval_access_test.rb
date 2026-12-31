@@ -34,6 +34,65 @@ class BroadcastApprovalAccessTest < ActionDispatch::IntegrationTest
     @token = css_select('meta[name="csrf-token"]').first["content"]
   end
 
+  test "broadcast steps point to the saved copy and audience without offering unconfirmed actions" do
+    assert_select "nav.letter-steps[aria-label='Broadcast steps'] li", count: 5
+    assert_select ".letter-steps [aria-current=step] a[href='#letter-request']", text: /Review.*Pending/m
+    assert_select ".letter-steps a[href='#audience-heading']", text: /1 in saved list/
+    assert_select ".letter-steps li > span", count: 2
+    assert_select ".letter-steps form, .letter-steps button", count: 0
+    refute_includes css_select(".letter-steps").sole.text, @member.user.email_address
+    get workspace_broadcast_path(@workspace, @draft)
+    assert_select ".letter-steps [aria-current=step] a[href='#letter-copy']"
+    assert_select ".letter-steps a[href='#audience-heading']"
+    assert_select ".letter-steps a[href='#letter-history']"
+    css_select(".letter-steps a").each { |anchor| assert_select anchor["href"], count: 1 }
+    @member.update!(role: "viewer")
+    @member.user.update!(locale: "zh-CN")
+    get workspace_broadcast_path(@workspace, @draft)
+    assert_select "nav.letter-steps[aria-label='广播步骤'] a[href=?]", workspace_broadcast_preview_path(@workspace, @draft)
+    assert_select ".letter-composition, .letter-steps a[href='#letter-copy']", count: 0
+  end
+
+  test "the saved segment shows the full counts and explains why submission is disabled" do
+    @draft.update!(segment: @workspace.segments.create!(name: "Readers",
+      predicate: { op: "AND", rules: [ { field: "contacts.locale", operator: "eq", value: "en" } ] }))
+    path = workspace_broadcast_path(@workspace, @draft)
+    get path
+    assert_select ".letter-steps a[href='#audience-heading']", text: /1 eligible/
+    assert_select ".audience-check meter[value='1'][max='1']"
+    assert_select "#letter-audience-help", count: 0
+    identity = @workspace.contacts.sole.channel_identities.sole
+    identity.update!(subscribed: false)
+    get path
+    assert_select ".letter-steps a[href='#audience-heading']", text: /1 to review/
+    assert_select ".audience-check meter[value='0'][max='1']"
+    assert_select ".audience-check li span", text: /Check the recorded consent/
+    assert_select "#letter-audience-help a[href='#audience-heading']"
+    assert_select "button[disabled][aria-describedby=letter-audience-help]"
+    AddressSuppression.create!(workspace: @workspace, channel_type: "email", address_digest: identity.address_digest, reason: "manual")
+    get path
+    assert_select ".audience-check li span", text: /Keep these contacts out/
+  end
+
+  test "the confirmation step uses saved scope and an inactive schedule is never marked current" do
+    approval, schedule = ready_to_schedule
+    post schedule, params: { authenticity_token: @token }
+    assert_select ".letter-steps [aria-current=step] a[href='#schedule-time']"
+    assert_select ".letter-steps a[href='#schedule-scope']"
+    assert_select ".letter-steps a[href='#delivery-report']", count: 0
+    assert_select "#schedule-counts meter[value='1'][max='1']"
+    assert_nil approval.reload.schedule_state
+    post schedule, params: confirmation
+    follow_redirect!
+    assert_select ".letter-steps [aria-current=step] a[href='#approval-time']"
+    assert_select ".letter-steps a[href='#delivery-report']"
+    assert_equal :ok, approval.revoke!(@member.user)
+    get workspace_broadcast_approval_path(@workspace, @draft, approval)
+    assert_select ".letter-steps [aria-current=step] a[href='#letter-request']"
+    assert_select ".letter-steps a[href='#approval-time']", text: /Inactive/
+    assert_select ".letter-steps a[href='#delivery-report']"
+  end
+
   test "the submitting reviewer cannot decide through either action in a workspace requiring a second person" do
     @member.update!(approver: true)
     rules = RelayMill::ExtensionRegistry.new

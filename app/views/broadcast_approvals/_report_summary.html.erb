@@ -1,0 +1,35 @@
+<%# locals: (report:, total:) %>
+<% if report.current["unknown"] %>
+  <div class="report-hold">
+    <strong><%= t("report_summary.hold") %></strong>
+    <p role="status"><%= t("delivery.hold", total: report.current["unknown"], provider: report.provider_name) %></p>
+    <p><%= t("report_summary.check") %></p>
+  </div>
+<% end %>
+<div class="report-current">
+  <h3><%= t("report_summary.current") %></h3>
+  <% if (counts = report_distribution(report.current, total)) %>
+    <p class="field-help"><%= t("report_summary.scope", count: total) %></p>
+    <div class="report-bar" aria-hidden="true">
+      <% counts.each do |state, count| %>
+        <span data-state="<%= state %>" style="flex-grow: <%= count %>"></span>
+      <% end %>
+    </div>
+    <% filters = report_state_filters(report) %>
+    <ul class="report-legend">
+      <% counts.each do |state, count| %>
+        <% label = state == "unrecorded" ? t("report_summary.unrecorded") : delivery_result(state, report.provider_name) %>
+        <li data-state="<%= state %>">
+          <% if (filter = filters[state]) %>
+            <%= link_to label, workspace_broadcast_approval_path(@workspace, @broadcast, @approval, results: filter, anchor: "delivery-report") %>
+          <% else %>
+            <%= label %>
+          <% end %>
+          <strong><%= count %></strong>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="field-help"><%= t("report_summary.unavailable") %></p>
+  <% end %>
+</div>

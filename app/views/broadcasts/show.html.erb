@@ -1,6 +1,6 @@
 <% content_for :page_language, I18n.locale.to_s %>
 <% content_for :page_title, "#{@broadcast.name} · RelayMill" %>
-<main lang="<%= I18n.locale %>" class="contact-detail">
+<main lang="<%= I18n.locale %>" class="contact-detail letter-flow">
   <%= link_to t("workspace_home.broadcasts"), workspace_broadcasts_path(@workspace) %>
   <%= link_to t("guide.title"), workspace_guide_path(@workspace) %>
   <h1><%= @broadcast.name %></h1>
@@ -13,8 +13,11 @@
       <% end %>
     </p>
   <% end %>
-  <%= render "delivery_header", status: @broadcast_status %>
   <% latest = @history.first %>
+  <% editable = %w[draft scheduled].include?(@broadcast_status) && current_membership.role != "viewer" %>
+  <%= render "shared/broadcast_steps", page: editable ? :draft : :readonly, approval: @dispatch || latest,
+    blocked: @review_warning.present? && @review_warning == (@dispatch || latest)&.id %>
+  <%= render "delivery_header", status: @broadcast_status %>
   <% if @broadcast_status == "draft" && latest&.schedule_state == "scheduled" && latest.status.in?(%w[revoked superseded]) %>
     <% cancelled = latest.status == "superseded" && flash[:cancelled_schedule] == latest.id %>
     <% turbo_exempts_page_from_cache if cancelled %>
@@ -24,10 +27,9 @@
         workspace_broadcast_approval_path(@workspace, @broadcast, latest, anchor: "delivery-report") %>
     </p>
   <% end %>
-  <% editable = %w[draft scheduled].include?(@broadcast_status) && current_membership.role != "viewer" %>
   <% sender_help = "draft-sender-help" unless @broadcast.channel_account_id_in_database %>
   <%= render "composition", sender_help: sender_help if editable %>
-  <section aria-labelledby="audience-heading">
+  <section class="letter-audience" aria-labelledby="audience-heading">
     <h2 id="audience-heading"><%= @broadcast.segment_id ? t("broadcast.segment") : t("broadcast.selected") %></h2>
     <% if @broadcast.segment_id %>
       <% if @dispatch %>
@@ -51,8 +53,8 @@
     <%= link_to t("broadcast.more"), workspace_broadcast_path(@workspace, @broadcast, after: @recipients.last.id) if @more %>
     <%= link_to t("broadcast.refresh"), workspace_broadcast_path(@workspace, @broadcast, after: @after) if @recipients.any? %>
   </section>
-  <section>
-    <h2><%= t("broadcast.history") %></h2>
+  <section class="letter-history">
+    <h2 id="letter-history"><%= t("broadcast.history") %></h2>
     <% @history.each do |approval| %>
       <p>
         <%= link_to "#{t("reviews.request", number: approval.id)} · #{t("flow.#{approval.status}")}", workspace_broadcast_approval_path(@workspace, @broadcast, approval) %>
@@ -62,8 +64,13 @@
     <% if editable && @broadcast.channel_account&.diagnostic_only? %>
       <p><%= t("channel_tests.select_campaign_sender") %></p>
     <% elsif editable %>
+      <% audience_blocked = @audience && !@audience.ready? %>
+      <% if audience_blocked %>
+        <p id="letter-audience-help"><%= link_to t("letter_steps.resolve"), "#audience-heading", data: { turbo: false } %></p>
+      <% end %>
       <%= button_to t("flow.submit"), workspace_broadcast_approvals_path(@workspace, @broadcast),
-        disabled: sender_help.present? || (@audience && !@audience.ready?), aria: { describedby: sender_help } %>
+        disabled: sender_help.present? || audience_blocked,
+        aria: { describedby: sender_help || ("letter-audience-help" if audience_blocked) } %>
     <% end %>
   </section>
   <% if editable %>

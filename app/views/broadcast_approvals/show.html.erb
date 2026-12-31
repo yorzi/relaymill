@@ -3,12 +3,14 @@
 <% end %>
 <% content_for :page_language, I18n.locale.to_s %>
 <% content_for :page_title, "#{t("approval.title")} · RelayMill" %>
-<main lang="<%= I18n.locale %>" class="contact-detail approval-review">
+<main lang="<%= I18n.locale %>" class="contact-detail approval-review letter-flow">
   <span class="approval-workspace"><%= t("approval_scope.workspace") %> <bdi><%= @workspace.name %></bdi></span> ·
   <%= link_to @broadcast.name, workspace_broadcast_path(@workspace, @broadcast) %>
+  · <%= link_to t("guide.title"), workspace_guide_path(@workspace), lang: current_user.locale %>
   <h1><%= t("approval.title") %></h1>
-  <%= link_to t("guide.title"), workspace_guide_path(@workspace), lang: current_user.locale %>
-  <div class="approval-version">
+  <% blocked = @approval.requires_new_decision? %>
+  <%= render "shared/broadcast_steps", page: :review, approval: @approval, blocked: blocked %>
+  <div class="approval-version" id="letter-request">
     <span role="status" data-review-status="<%= @approval.status %>"><%= t("flow.#{@approval.status}") %></span>
     <span><%= t("reviews.request", number: @approval.id) %></span>
     <% if @approval.schedule_state %>
@@ -21,92 +23,99 @@
     <p role="alert"><%= t(layout_changed ? "approval.layout_changed" : "approval.changed") %></p>
   <% end %>
   <% profile = @approval.intent["marketing"] %>
-  <section class="approval-message" aria-labelledby="scope-title">
-    <h2 id="scope-title"><%= t("approval.scope") %></h2>
-    <p class="approval-scope"><%= t("approval.contacts", count: @approval.snapshot.size) %> · <%= @approval.intent.fetch("topic") %> · <%= profile ? t("approval.marketing") : t("approval.local") %></p>
-    <details open class="message-preview">
-      <% if @preview && !changed %>
-        <summary><%= t("approval.preview") %></summary>
-        <p class="field-help"><%= t("approval.sample", id: @approval.snapshot.first.first) %><%= " · #{t("approval.before_footer")}" if profile %></p>
-        <h2><%= @preview.subject %></h2>
-        <p class="submitted-body"><%= @preview.text %></p>
-      <% else %>
-        <summary><%= t("approval.source") %></summary>
-        <h2><%= @approval.intent.fetch("subject") %></h2>
-        <p class="submitted-body"><%= @approval.intent.fetch("body_markdown") %></p>
-      <% end %>
-    </details>
-    <% if @preview && !changed %>
-      <details class="message-source">
-        <summary><%= t("approval.source") %></summary>
-        <h2><%= @approval.intent.fetch("subject") %></h2>
-        <p><%= @approval.intent.fetch("body_markdown") %></p>
-      </details>
-    <% end %>
-  </section>
-  <section>
-    <h2><%= t("approval.settings") %></h2>
-    <% if @approval.intent["template_id"] == "studio_letter" %><p class="field-help"><%= t("broadcast.studio") %></p><% end %>
-    <dl>
-      <div class="identity-row"><dt><%= t("broadcast.sender") %></dt><dd><%= @approval.sender.fetch("from_address") %></dd></div>
-      <% if @approval.sender["reply_to"] %>
-        <div class="identity-row"><dt><%= t("approval.reply") %></dt><dd><%= @approval.sender["reply_to"] %></dd></div>
-      <% end %>
-      <% if profile %>
-        <div class="identity-row"><dt><%= t("approval.delivery") %></dt><dd><%= t("approval.via", provider: ChannelAccount.provider_name(@approval.sender["provider"], full: true)) %></dd></div>
-        <% if @approval.intent["template_id"] == "studio_letter" %>
-          <div class="identity-row"><dt><%= t("approval.tracking") %></dt><dd><%= profile["track_engagement"] ? t("approval.consent") : t("approval.disabled") %></dd></div>
-        <% end %>
-        <div class="identity-row"><dt><%= t("approval.postal") %></dt><dd><%= profile.fetch("postal_address") %></dd></div>
-        <div class="identity-row"><dt><%= t("approval.site") %></dt><dd><%= profile.fetch("public_origin") %></dd></div>
-      <% else %>
-        <div class="identity-row"><dt><%= t("approval.delivery") %></dt><dd><%= t("approval.local_hint") %></dd></div>
-      <% end %>
-      <div class="identity-row">
-        <dt><%= t("approval.time") %></dt>
-        <dd>
-          <% if (timestamp = @approval.intent["scheduled_at_iso8601"]) %>
-            <%= render "shared/schedule_time", timestamp: timestamp %>
+  <% comparison = approval_scope %>
+  <div class="letter-review">
+    <div class="letter-evidence">
+      <%= render "scope", scope: comparison, page: @recipients_page || 1 if comparison.previous %>
+      <section class="approval-message" aria-labelledby="scope-title">
+        <h2 id="scope-title"><%= t("approval.scope") %></h2>
+        <p class="approval-scope"><%= t("approval.contacts", count: @approval.snapshot.size) %> · <%= @approval.intent.fetch("topic") %> · <%= profile ? t("approval.marketing") : t("approval.local") %></p>
+        <details open class="message-preview">
+          <% if @preview && !changed %>
+            <summary><%= t("approval.preview") %></summary>
+            <p class="field-help"><%= t("approval.sample", id: @approval.snapshot.first.first) %><%= " · #{t("approval.before_footer")}" if profile %></p>
+            <h2><%= @preview.subject %></h2>
+            <p class="submitted-body"><%= @preview.text %></p>
           <% else %>
-            <%= t("approval.unscheduled") %>
+            <summary><%= t("approval.source") %></summary>
+            <h2><%= @approval.intent.fetch("subject") %></h2>
+            <p class="submitted-body"><%= @approval.intent.fetch("body_markdown") %></p>
           <% end %>
-        </dd>
-      </div>
-    </dl>
-  </section>
-  <%= render "scope", scope: approval_scope, page: @recipients_page || 1 %>
-  <% separate = @approval.status == "pending" && @approval.submitted_by_id == current_user.id &&
-    RelayMill::Reviews.separate_reviewer?(@workspace.id) %>
-  <% blocked = @approval.requires_new_decision? %>
-  <% if separate %>
-    <p class="guide-warning" role="status"><%= t("review_policy.separate") %></p>
-  <% elsif blocked %>
-    <p class="guide-warning" role="alert"><%= t("review_policy.previous") %></p>
-  <% elsif @approval.status == "pending" && current_membership.approver? && !changed %>
-    <div class="review-actions">
-      <%= button_to t("approval.approve"), approve_workspace_broadcast_approval_path(@workspace, @broadcast, @approval), class: "review-primary" %>
-      <%= button_to t("approval.reject"), reject_workspace_broadcast_approval_path(@workspace, @broadcast, @approval), class: "review-danger" %>
+        </details>
+        <% if @preview && !changed %>
+          <details class="message-source">
+            <summary><%= t("approval.source") %></summary>
+            <h2><%= @approval.intent.fetch("subject") %></h2>
+            <p><%= @approval.intent.fetch("body_markdown") %></p>
+          </details>
+        <% end %>
+      </section>
+      <%= render "scope", scope: comparison, page: @recipients_page || 1 unless comparison.previous %>
     </div>
-  <% end %>
-  <p><%= link_to t("reviews.title", locale: current_user.locale), workspace_reviews_path(@workspace,
-    view: @approval.status == "pending" ? "pending" : "history"), lang: current_user.locale %></p>
-  <% if @approval.status == "approved" %>
-    <% if !layout_changed && Broadcasts.dispatch_paused? && @approval.intent["scheduled_at_iso8601"] && @approval.schedule_state.in?([nil, "scheduled"]) %>
-      <p class="guide-warning" lang="<%= current_user.locale %>"><%= t("guide.hold", locale: current_user.locale) %></p>
-    <% end %>
-    <% can_schedule = !blocked && !layout_changed && @approval.intent["scheduled_at_iso8601"] && !@approval.schedule_state && current_membership.role != "viewer" %>
-    <div class="review-actions">
-      <% if can_schedule %>
-        <%= button_to t("approval.schedule"), schedule_workspace_broadcast_approval_path(@workspace, @broadcast, @approval), class: "review-primary", form: { data: { turbo: false } } %>
+    <div class="letter-decision">
+      <section>
+        <h2><%= t("approval.settings") %></h2>
+        <% if @approval.intent["template_id"] == "studio_letter" %><p class="field-help"><%= t("broadcast.studio") %></p><% end %>
+        <dl>
+          <div class="identity-row"><dt><%= t("broadcast.sender") %></dt><dd><%= @approval.sender.fetch("from_address") %></dd></div>
+          <% if @approval.sender["reply_to"] %>
+            <div class="identity-row"><dt><%= t("approval.reply") %></dt><dd><%= @approval.sender["reply_to"] %></dd></div>
+          <% end %>
+          <% if profile %>
+            <div class="identity-row"><dt><%= t("approval.delivery") %></dt><dd><%= t("approval.via", provider: ChannelAccount.provider_name(@approval.sender["provider"], full: true)) %></dd></div>
+            <% if @approval.intent["template_id"] == "studio_letter" %>
+              <div class="identity-row"><dt><%= t("approval.tracking") %></dt><dd><%= profile["track_engagement"] ? t("approval.consent") : t("approval.disabled") %></dd></div>
+            <% end %>
+            <div class="identity-row"><dt><%= t("approval.postal") %></dt><dd><%= profile.fetch("postal_address") %></dd></div>
+            <div class="identity-row"><dt><%= t("approval.site") %></dt><dd><%= profile.fetch("public_origin") %></dd></div>
+          <% else %>
+            <div class="identity-row"><dt><%= t("approval.delivery") %></dt><dd><%= t("approval.local_hint") %></dd></div>
+          <% end %>
+          <div class="identity-row" id="approval-time">
+            <dt><%= t("approval.time") %></dt>
+            <dd>
+              <% if (timestamp = @approval.intent["scheduled_at_iso8601"]) %>
+                <%= render "shared/schedule_time", timestamp: timestamp %>
+              <% else %>
+                <%= t("approval.unscheduled") %>
+              <% end %>
+            </dd>
+          </div>
+        </dl>
+      </section>
+      <% separate = @approval.status == "pending" && @approval.submitted_by_id == current_user.id &&
+        RelayMill::Reviews.separate_reviewer?(@workspace.id) %>
+      <% if separate %>
+        <p class="guide-warning" role="status"><%= t("review_policy.separate") %></p>
+      <% elsif blocked %>
+        <p class="guide-warning" role="alert"><%= t("review_policy.previous") %></p>
+      <% elsif @approval.status == "pending" && current_membership.approver? && !changed %>
+        <div class="review-actions">
+          <%= button_to t("approval.approve"), approve_workspace_broadcast_approval_path(@workspace, @broadcast, @approval), class: "review-primary" %>
+          <%= button_to t("approval.reject"), reject_workspace_broadcast_approval_path(@workspace, @broadcast, @approval), class: "review-danger" %>
+        </div>
       <% end %>
-      <%= button_to t("approval.check"), eligibility_workspace_broadcast_approval_path(@workspace, @broadcast, @approval), class: "review-secondary", form: { data: { turbo: false } } unless blocked %>
-      <%= button_to t("flow.do_revoked"), revoke_workspace_broadcast_approval_path(@workspace, @broadcast, @approval), class: "review-danger" if current_membership.approver? %>
+      <p><%= link_to t("reviews.title", locale: current_user.locale), workspace_reviews_path(@workspace,
+        view: @approval.status == "pending" ? "pending" : "history"), lang: current_user.locale %></p>
+      <% if @approval.status == "approved" %>
+        <% if !layout_changed && Broadcasts.dispatch_paused? && @approval.intent["scheduled_at_iso8601"] && @approval.schedule_state.in?([nil, "scheduled"]) %>
+          <p class="guide-warning" lang="<%= current_user.locale %>"><%= t("guide.hold", locale: current_user.locale) %></p>
+        <% end %>
+        <% can_schedule = !blocked && !layout_changed && @approval.intent["scheduled_at_iso8601"] && !@approval.schedule_state && current_membership.role != "viewer" %>
+        <div class="review-actions">
+          <% if can_schedule %>
+            <%= button_to t("approval.schedule"), schedule_workspace_broadcast_approval_path(@workspace, @broadcast, @approval), class: "review-primary", form: { data: { turbo: false } } %>
+          <% end %>
+          <%= button_to t("approval.check"), eligibility_workspace_broadcast_approval_path(@workspace, @broadcast, @approval), class: "review-secondary", form: { data: { turbo: false } } unless blocked %>
+          <%= button_to t("flow.do_revoked"), revoke_workspace_broadcast_approval_path(@workspace, @broadcast, @approval), class: "review-danger" if current_membership.approver? %>
+        </div>
+        <% if can_schedule && @approval.decided_by_id && @approval.decided_at && !@approval.revoked_at && @approval.snapshot.present? &&
+              mcp_broadcast_granted?(:schedule) && @approval.matches_draft? %>
+          <%= render "mcp_tokens/broadcast_reference", approval: @approval %>
+        <% end %>
+      <% end %>
     </div>
-    <% if can_schedule && @approval.decided_by_id && @approval.decided_at && !@approval.revoked_at && @approval.snapshot.present? &&
-          mcp_broadcast_granted?(:schedule) && @approval.matches_draft? %>
-      <%= render "mcp_tokens/broadcast_reference", approval: @approval %>
-    <% end %>
-  <% end %>
+  </div>
   <% if @approval.schedule_state %>
     <%= render "delivery_report", policy_blocked: blocked %>
     <% if profile %>

@@ -9,15 +9,18 @@
   <%= vite_client_tag %>
   <%= vite_javascript_tag "application", "data-turbo-track": "reload" %>
 </head>
-<body>
-  <% if Broadcasts.restore_review? %>
-    <% review_locale = content_for(:page_language).presence || I18n.locale %>
-    <aside class="restore-review">
-      <strong><%= t("entry.restore_review", locale: review_locale) %></strong> <%= t("entry.restore_note", locale: review_locale) %>
-      <small><%= restore_checkpoint(locale: review_locale) %></small>
-    </aside>
+<% workspace = navigation_workspace %>
+<body class="<%= "workspace-frame" if workspace %>" data-controller="<%= "rail" if workspace %>">
+  <% I18n.with_locale(content_for(:page_language).presence || I18n.locale) do %>
+    <% if workspace %>
+      <a class="workspace-skip" href="#workspace-content" data-turbo="false"><%= t("workspace_home.skip") %></a>
+      <%= render "shared/workspace_navigation", workspace: workspace %>
+      <div class="workspace-stage" id="workspace-content" tabindex="-1">
+    <% end %>
+    <%= render "shared/dispatch_state", workspace: workspace %>
   <% end %>
   <% if flash[:alert] %><p role="alert"><%= flash[:alert] %></p><% end %>
   <%= yield %>
+  <% if workspace %></div><% end %>
 </body>
 </html>

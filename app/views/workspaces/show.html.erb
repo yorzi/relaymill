@@ -2,11 +2,12 @@
 <% content_for :page_language, I18n.locale.to_s %>
 <% content_for :page_title, "#{t("workspace_home.title")} · RelayMill" %>
 <% alternate = I18n.locale == :en ? "zh-CN" : "en" %>
+<% content_for :workspace_home, "true" %>
 <% workspace = current_membership&.workspace %>
 <% choices = current_user.workspaces.order(:name).reject { |item| item == workspace } %>
 <main class="workspace-home" lang="<%= I18n.locale %>">
-  <header class="home-bar">
-    <%= render "shared/brand" %>
+  <header class="home-bar" id="account" tabindex="-1">
+    <%= render "shared/brand" unless workspace %>
     <%= button_to (alternate == "en" ? "English" : "简体中文"), account_language_path,
       method: :patch, params: { locale: alternate }, lang: alternate, title: t("workspace_home.language"),
       form: { class: "workspace-language" } %>
@@ -15,6 +16,7 @@
       <%= render "workspaces/instance_navigation" %>
     <% end %>
   </header>
+  <% if workspace %><p class="today-label"><%= t("workspace_home.today") %></p><% end %>
   <h1><%= workspace&.name || t("workspace_home.title") %></h1>
   <% if flash[:notice] %>
     <p role="status" tabindex="-1" autofocus data-turbo-temporary><%= flash[:notice] %></p>
@@ -22,61 +24,44 @@
   <% if workspace %>
     <p class="home-role"><%= t("guide.roles.#{current_membership.role}") %> · <%= t(current_membership.approver? ? "guide.reviewer" : "guide.no_review") %></p>
     <% paused = Broadcasts.dispatch_paused? %>
+    <% if @held.any? %>
+      <section class="today-held" aria-labelledby="held-heading">
+        <h2 id="held-heading"><%= t("workspace_home.held") %></h2>
+        <p><%= t("workspace_home.check_provider") %></p>
+        <% @held.each do |request_id, broadcast_id, count| %>
+          <%= link_to workspace_broadcast_approval_path(workspace, broadcast_id, request_id, results: :unconfirmed, anchor: "delivery-report") do %>
+            <%= t("guide.request", id: request_id) %> · <%= t("delivery.filters.unconfirmed", total: count) %>
+          <% end %>
+        <% end %>
+      </section>
+    <% end %>
     <section class="guide-entry">
       <div>
         <%= link_to t("guide.title"), workspace_guide_path(workspace) %>
         <p><%= t(paused ? "workspace_home.paused_hint" : "workspace_home.guide_hint") %></p>
       </div>
-      <% if paused %><strong><%= t("guide.paused") %></strong><% end %>
+      <% if current_membership.role != "viewer" %>
+        <%= link_to t("workspace_home.compose"), workspace_broadcasts_path(workspace, anchor: "new-broadcast"),
+          class: "compose-link", data: { turbo_prefetch: false } %>
+      <% end %>
+      <% if Broadcasts.restore_review? %><strong><%= t("guide.paused") %></strong><% end %>
     </section>
-    <%= render "workspace_reviews/pending", summary: @reviews, workspace: workspace %>
     <% if @inactive_count.positive? %>
       <p class="guide-warning" id="inactive-broadcasts">
         <%= link_to t("reviews.inactive_count", count: @inactive_count),
           workspace_reviews_path(workspace, kind: "broadcasts", view: "history", inactive: 1) %>
       </p>
     <% end %>
-    <nav aria-label="<%= t("workspace_home.navigation") %>" data-turbo-prefetch="false">
-      <section>
-        <h2><%= t("workspace_home.campaigns") %></h2>
-        <%= link_to t("workspace_home.broadcasts"), workspace_broadcasts_path(workspace) %>
-        <%= link_to t("reviews.title"), workspace_reviews_path(workspace) %>
-        <% if current_membership.role == "admin" || current_user.instance_operator? %>
-          <%= link_to t("workspace_members.open"), workspace_members_path(workspace) %>
-        <% end %>
-        <%= link_to t("flow.title"), workspace_sequences_path(workspace) %>
-        <% RelayMill::Channels::Campaigns.links(current_membership, current_user.locale).each do |entry| %>
-          <%= link_to entry.label, entry.path %>
-        <% end %>
+    <%= render "workspace_reviews/pending", summary: @reviews, workspace: workspace %>
+    <% if @saved_count.positive? %>
+      <section class="today-waiting">
+        <h2><%= t("guide.scheduled") %></h2>
+        <%= link_to t("workspace_home.check_saved", count: @saved_count), workspace_guide_path(workspace, anchor: "scheduled-broadcasts") %>
       </section>
-      <section>
-        <h2><%= t("workspace_home.audience") %></h2>
-        <%= link_to t("contacts.title"), workspace_contacts_path(workspace) %>
-        <%= link_to t("segments.title"), workspace_segments_path(workspace) %>
-      </section>
-      <section>
-        <h2><%= t("workspace_home.tools") %></h2>
-        <%= link_to t("workspace_home.mcp"), workspace_mcp_tokens_path(workspace) %>
-        <% unless current_membership.role == "viewer" %>
-          <%= link_to t("workspace_home.proposals"), workspace_draft_proposals_path(workspace) %>
-        <% end %>
-        <% RelayMill::Connectors::DraftSources.links(current_membership, current_user.locale).each do |entry| %>
-          <%= link_to entry.label, entry.path %>
-        <% end %>
-      </section>
-      <% if current_membership.role == "admin" %>
-        <section>
-          <h2><%= t("workspace_home.settings") %></h2>
-          <%= link_to t("workspace_home.email"), workspace_ses_channel_path(workspace) %>
-          <%= link_to t("workspace_home.models"), workspace_model_settings_path(workspace) %>
-          <% RelayMill::Connectors::Orders.settings_links(workspace.id).each do |path| %>
-            <%= link_to t("flow.connections"), path %>
-          <% end %>
-          <%= link_to t("workspace_home.administration"), "/admin", data: { turbo: false } %>
-        </section>
-      <% end %>
-    </nav>
+    <% end %>
   <% end %>
+  <% if workspace %><div data-rail-target="directory"></div><% end %>
+  <% if workspace %><h2 id="workspaces" tabindex="-1"><%= t("workspace_home.title") %></h2><% end %>
   <% if choices.any? %>
     <section class="home-switch">
       <h2><%= t(workspace ? "workspace_home.switch" : "workspace_home.select") %></h2>

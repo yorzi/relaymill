@@ -26,6 +26,44 @@ class WorkspaceGuideTest < ActionDispatch::IntegrationTest
     ENV["RELAYMILL_PAUSE_DISPATCH"] = @pause
   end
 
+  test "today puts the latest unconfirmed broadcasts first and keeps saved schedules separate" do
+    request = HeldBroadcasts.seed(@workspace, @user).sole
+    HeldBroadcasts.seed(@other, @user)
+    scheduled(@workspace)
+    scheduled(@other)
+    assert_no_difference [ "DeliveryAttempt.count", "Delivery.count", "SolidQueue::Job.count" ] do
+      get root_path
+      assert_select ".today-held a", count: 1
+      assert_select ".today-held a[href=?]", "#{path(request)}?results=unconfirmed#delivery-report", text: /2 unconfirmed/
+      assert_select ".today-waiting a[href=?]", "#{@guide}#scheduled-broadcasts", text: /one saved schedule/
+      assert_select ".compose-link[href=?]", "#{workspace_broadcasts_path(@workspace)}#new-broadcast"
+      assert_select ".workspace-rail nav a[aria-current=page]", text: "Today", count: 1
+      refute_match(/Private (issue|content|reader|subject)|example\.test|Sensitive/, response.body)
+      @member.update!(role: "viewer")
+      get root_path
+      assert_select ".compose-link, .workspace-rail a[href='/admin']", count: 0
+      assert_select ".today-held a", count: 1
+    end
+  end
+
+  test "member navigation follows the session and leaves the private help sheet standalone" do
+    @other.memberships.create!(user: @user, role: "admin")
+    @member.update!(role: "viewer")
+    get workspace_contacts_path(@workspace)
+    assert_select ".workspace-rail nav a[aria-current=page]", text: "Contacts", count: 1
+    assert_select ".workspace-rail a[href=?]", workspace_ses_channel_path(@workspace), count: 0
+    assert_select ".workspace-rail a[href=?]", workspace_draft_proposals_path(@workspace), count: 0
+    assert_select ".workspace-rail form", count: 0
+    assert_select ".dispatch-wire.held strong", text: "Dispatch is paused"
+    get @guide
+    assert_select ".workspace-rail, .dispatch-wire", count: 0
+    get workspace_reviews_path(@other)
+    assert_select ".workspace-rail, .dispatch-wire", count: 0
+    assert_select "form[action=?]", workspace_switch_path
+    get new_session_path
+    assert_select ".workspace-rail, .dispatch-wire", count: 0
+  end
+
   test "restore review identifies the held copy when the dispatch switch is absent or zero" do
     previous = ENV["RELAYMILL_RESTORE_REVIEW"]
     ENV["RELAYMILL_RESTORE_REVIEW"] = "1"

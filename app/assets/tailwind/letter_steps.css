@@ -1,0 +1,149 @@
+main.letter-flow {
+  container: letter / inline-size;
+  max-width: 68rem;
+  min-width: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.letter-flow h1 { margin-block: .55rem .35rem; line-height: 1.2; }
+.letter-flow :is(h2, #letter-request, #schedule-time, #approval-time) { scroll-margin-top: 5rem; }
+.letter-flow .letter-steps { margin: 1rem 0; }
+.letter-steps ol {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: .35rem;
+  padding: 0;
+  list-style: none;
+}
+.letter-steps li {
+  border-block-start: .25rem solid var(--line);
+  color: var(--muted);
+}
+.letter-steps li.is-complete { border-color: var(--good); }
+.letter-steps li[aria-current] {
+  color: var(--ink);
+  border-color: currentColor;
+  background: color-mix(in srgb, var(--accent) 9%, var(--panel));
+}
+.letter-flow .letter-steps li > :is(a, span) {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: .45rem .55rem;
+  color: inherit;
+  text-decoration: none;
+  line-height: 1.3;
+  height: 100%;
+}
+.letter-flow .letter-steps li > a[href] { color: var(--ink); }
+.letter-flow .letter-steps a:hover strong { text-decoration: underline; text-underline-offset: .18em; }
+.letter-steps strong { font-size: .9375rem; font-weight: 650; }
+.letter-steps strong span { margin-inline-end: .2rem; font-variant-numeric: tabular-nums; }
+.letter-steps small { margin-top: .2rem; color: var(--muted); font-size: .8rem; }
+
+.letter-flow :is(.letter-composition, .letter-audience, .letter-history, .letter-review section) {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  padding: clamp(.85rem, 2.4cqi, 1.5rem);
+  min-width: 0;
+}
+.letter-composition form > :is(.letter-content, .letter-options) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  min-width: 0;
+  gap: .4rem;
+}
+.letter-composition label { font-weight: 600; margin-block-start: .3rem; }
+.letter-flow .letter-composition textarea { resize: vertical; line-height: 1.6; }
+.letter-composition :is(select, input, button) { min-height: 2.75rem; min-width: 0; max-width: 100%; }
+.letter-composition button[name=cancel_schedule] {
+  background: var(--panel);
+  border: 1px solid currentColor;
+  color: var(--hot);
+  font-weight: 600;
+}
+.letter-flow .letter-audience meter { display: block; width: 100%; accent-color: var(--good); }
+.letter-flow .letter-audience .audience-check ul li {
+  display: grid;
+  gap: .4rem;
+  padding-block: .8rem;
+  border-top: 1px solid var(--line);
+}
+.letter-flow .letter-audience .audience-check li span { color: var(--muted); }
+.letter-flow .letter-audience [data-count] { font-variant-numeric: tabular-nums; }
+.letter-flow .letter-audience [data-count=eligible] { color: var(--good); }
+.letter-flow .letter-audience [data-count=blocked] { color: var(--hold); }
+.letter-flow .letter-history button { min-height: 2.75rem; justify-self: start; }
+.letter-flow #letter-audience-help { color: var(--hold); margin-top: 1rem; }
+
+.letter-flow .approval-version [data-review-status] { margin: 0; padding: .35rem .7rem; }
+.letter-review { display: grid; grid-template-columns: minmax(0, 1fr); }
+.letter-review > * { min-width: 0; }
+.letter-review .scope-counts { font-variant-numeric: tabular-nums; }
+.letter-review :is(.scope-settings, .scope-inputs, .input-change) { color: var(--hold); font-weight: 600; }
+.letter-review .message-preview { padding-top: .85rem; border-top-color: var(--line); }
+.letter-review .submitted-body { line-height: 1.65; }
+.letter-review .letter-decision .identity-row { grid-template-columns: minmax(0, 1fr); gap: .1rem; padding-block: .55rem; }
+.letter-review .letter-decision dt { font-size: .875rem; color: var(--muted); }
+.letter-review .letter-decision .review-actions { gap: .6rem; margin-block: 1rem; }
+.letter-review .review-actions form { margin: 0; }
+.letter-flow.schedule-review { max-width: 46rem; }
+.letter-flow.schedule-review dialog { border-color: var(--line); background: var(--panel); }
+.letter-flow.schedule-review #schedule-counts {
+  background: color-mix(in srgb, var(--accent) 7%, var(--panel));
+  color: var(--ink);
+  margin-block: .8rem;
+}
+.letter-flow.schedule-review meter { display: block; width: 100%; margin-block: .3rem; accent-color: var(--good); }
+.letter-flow.schedule-review #schedule-time { margin-top: .8rem; }
+.letter-flow.schedule-review #schedule-time time { font-weight: 650; font-size: 1.25rem; }
+.letter-flow.schedule-review #schedule-time strong { color: var(--hold); }
+
+@container letter (min-width: 49rem) {
+  .letter-flow .letter-composition form, .letter-review {
+    grid-template-columns: minmax(0, 1fr) minmax(17rem, 32%);
+    gap: 1.5rem;
+    align-items: start;
+  }
+  .letter-review .letter-decision .review-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .letter-composition .letter-options { border-inline-start: 1px solid var(--line); padding-inline-start: 1.5rem; }
+  .letter-composition .letter-content textarea { min-height: 15rem; }
+  .letter-flow .letter-audience .audience-check ul li { grid-template-columns: 40% minmax(0, 1fr); }
+}
+@container letter (max-width: 37rem) {
+  .letter-flow .letter-steps { margin-block: .55rem; }
+  .letter-steps ol { gap: .2rem; }
+  .letter-flow .letter-steps li > :is(a, span) { padding: .25rem .05rem; text-align: center; }
+  .letter-steps strong { font-size: .8rem; }
+  .letter-steps small, .letter-steps strong span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .letter-flow .approval-version { font-size: .875rem; }
+  .letter-review .approval-message { margin-block-start: .6rem; }
+  .letter-flow.approval-review .approval-version { align-items: center; }
+  .letter-flow.approval-review .approval-version [data-review-status] { padding-block: .2rem; }
+  .letter-review .approval-message .field-help { margin-block: .15rem; font-size: .86rem; }
+  .letter-review .message-preview { margin-top: .4rem; padding-top: .4rem; }
+}
+@container letter (max-width: 21rem) {
+  .letter-steps strong { font-size: clamp(.6875rem, 3.55cqi, .8rem); }
+  .letter-review .approval-message h2 { font-size: 1.05rem; }
+  .letter-review .approval-message { padding-block: .6rem; }
+  .letter-review .approval-message .approval-scope { font-size: .9rem; line-height: 1.4; }
+  .letter-flow.approval-review h1 { margin-block: .35rem; }
+  .letter-review .message-preview h2 { margin-block: .35rem .15rem; }
+}
+@container letter (max-width: 18rem) {
+  .letter-steps ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
