@@ -151,6 +151,28 @@ With test assets built, run `bundle exec bin/test-mcp-host --grants`. The loopba
 
 On 2026-12-18 the Cloud run passed all 12 combinations with ten synthetic draft proposals and no approvals, jobs or deliveries. All six other host modes passed, including separate team approval and the Python browser callback. The [seven-file regression](#preview-the-tools-before-granting-access) passed 69 tests and 1,671 assertions. The consent, assistant and restored access browser runs passed. These checks use disposable local clients and do not qualify third-party desktop clients.
 
+### Compare tool definitions in Python and Node
+
+A read-only connection can list both `workspace_summary` and `suggest_email_draft`. Only counts are available. Check **MCP access → My active tokens → Available tools** for the connection and workspace in use. Changing a role can change what that connection can do without changing the two names.
+
+To exercise [the grant matrix](#compare-discovery-with-effective-permissions) on a disposable source host, build the test assets and put Python with `mcp==1.29.0` and Node 22.12 or later on `PATH`. Install the optional Node client in its own directory.
+
+```sh
+npm ci --prefix tools/verify-mcp --ignore-scripts --no-audit --no-fund
+bundle exec bin/test-mcp-host --grant-sdks
+bundle exec bin/test-mcp-host --schedules
+```
+
+For each personal or native grant, the host reads `tools/list` as an editor, as a viewer and again as an editor. Each SDK opens a fresh connection to the loopback host at each step. Compare the complete decoded response, including descriptions, input schemas and annotations. The host handles issuance, calls and revocation. The SDKs only list tools. Allow several minutes because the test pauses after each group of three grants to respect the request limit. Use `--grants` for the host checks alone.
+
+WORK-20270101-02 · On the source host at `44395ad959e0` with these test changes, an unpaced run reached HTTP 429. After pacing, Python MCP 1.29.0 and Node MCP 1.32.3 each matched 36 responses containing 98 tool definitions across five personal and seven native grants. Dropping a description in Python or a read-only hint in Node failed the comparison. The separate Ruby schedule check rejected a missing approval ID after human approval and audience confirmation. The focused Rails run passed 185 tests and 6,079 assertions. All fixtures were synthetic. Desktop presentation remains unverified.
+
+To repeat the focused suite, let the tests set dispatch state in isolated test storage.
+
+```sh
+bin/rails test test/mcp*test.rb test/broadcast_approval_test.rb test/broadcast_approval_access_test.rb test/public_request_limit_test.rb test/log_privacy_test.rb test/draft_proposals_test.rb --seed 46238
+```
+
 ### Check the scheduling tool before calling it
 
 When `tools/list` includes `schedule_broadcast`, read its description and the `approval_id` field under `inputSchema.properties`. Use the positive integer from the [approved request in the application](#find-the-ids-for-a-saved-broadcast). The number returned at submission identifies a pending request. Wait for a person to approve it.

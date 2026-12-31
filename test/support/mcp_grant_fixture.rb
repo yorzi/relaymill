@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "open3"
 require_relative "mcp_loopback_client"
 
 # Expected methods are deliberately independent of both the view helper
@@ -14,17 +15,29 @@ class McpGrantFixture
   PERSONAL = [ %i[read], %i[read write], %i[read write submit], %i[read write schedule], %i[read write submit schedule] ].freeze
   NATIVE = (PERSONAL + [ %i[write], %i[write schedule] ]).freeze
 
-  def initialize(origin, member, browser)
+  attr_reader :lists, :definitions
+
+  def initialize(origin, member, browser, check_sdks: false)
     raise unless Rails.env.test? && Broadcasts.dispatch_paused? && McpToken.none?
     use_loopback(origin)
     @member, @browser = member, browser
+    @check_sdks = check_sdks
+    @lists = @definitions = 0
     @path = Rails.application.routes.url_helpers.workspace_mcp_tokens_path(member.workspace)
     @draft = McpBroadcastFixture.draft(member)
   end
 
   def verify!(callback, consent)
+    remaining = 3
     { personal: PERSONAL, native: NATIVE }.each do |kind, cases|
       cases.each do |choices|
+        # Six extra SDK sessions per grant. Keep each batch below the host's
+        # 120 requests per IP per minute, without changing the application.
+        if @check_sdks && remaining.zero?
+          sleep(60 - Time.now.to_i % 60)
+          remaining = 3
+        end
+        remaining -= 1
         name = "#{kind} #{choices.join('+')}"
         yield "#{name} issuance"
         key = if kind == :personal
@@ -51,6 +64,7 @@ class McpGrantFixture
         raise unless page.css(".mcp-tools").empty?
       end
     end
+    raise unless lists == 3 * (PERSONAL.size + NATIVE.size)
     raise unless DraftProposal.count == 10 && Broadcast.count == 1 && BroadcastApproval.none? && SolidQueue::Job.none?
     raise unless Delivery.none? && DeliveryAttempt.none? && McpToken.active.none?
     raise unless Doorkeeper::AccessGrant.count == NATIVE.size && Doorkeeper::AccessGrant.where(revoked_at: nil).none?
@@ -106,12 +120,29 @@ class McpGrantFixture
     raise unless displayed(page) == METHODS.values_at(*choices).flatten.sort
     # Discovery preserves the base pair even when one or both calls lack scope.
     expected = METHODS.values_at(*(%i[read write] | choices)).flatten.sort
-    tools = rpc(key, "tools/list", {}).fetch("tools")
+    result = rpc(key, "tools/list", {})
+    tools = result.fetch("tools")
     raise unless tools.pluck("name").sort == expected
     if choices.include?(:schedule)
       schedule = tools.find { |tool| tool["name"] == "schedule_broadcast" }
       raise unless schedule.fetch("description").include?("approval_id")
       raise unless schedule.dig("inputSchema", "properties", "approval_id", "description").present?
+    end
+    verify_sdks(key, result) if @check_sdks
+    @lists += 1
+    @definitions += tools.size
+  end
+
+  # Each SDK opens a fresh connection at this role. Compare the entire decoded
+  # result, including optional field descriptions, against the raw response.
+  def verify_sdks(key, result)
+    directory = Rails.root.join("tools/verify-mcp")
+    commands = [ [ "python3", "-I", "-B", directory.join("discover.py").to_s ],
+      [ "node", directory.join("discover.mjs").to_s ] ]
+    commands.each do |command|
+      output, errors, status = Open3.capture3({ "PATH" => ENV.fetch("PATH") }, *command,
+        stdin_data: JSON.generate([ @origin.to_s, key ]), unsetenv_others: true)
+      raise unless status.success? && errors.empty? && JSON.parse(output) == result
     end
   end
 

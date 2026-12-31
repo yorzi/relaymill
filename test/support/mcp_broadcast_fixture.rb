@@ -10,8 +10,8 @@ class McpBroadcastFixture
     raise unless client.tools.map(&:name).sort == %w[preview_broadcast_approval request_broadcast_approval schedule_broadcast suggest_email_draft workspace_summary]
     draft = self.class.draft(member)
     args = { workspace_id: member.workspace_id, broadcast_id: draft.id }
-    call = lambda do |code, **changes|
-      reply = client.call_tool(name: "schedule_broadcast", arguments: args.merge(changes)).fetch("result")
+    call = lambda do |code, input = args, **changes|
+      reply = client.call_tool(name: "schedule_broadcast", arguments: input.merge(changes)).fetch("result")
       data = reply.fetch("structuredContent")
       raise unless data == JSON.parse(reply.fetch("content").sole.fetch("text"))
       if code
@@ -30,6 +30,8 @@ class McpBroadcastFixture
     reviewer = User.create!(email_address: "review-#{member.id}@example.test", password: SecureRandom.hex(16))
     member.workspace.memberships.create!(user: reviewer, role: "viewer", approver: true)
     raise unless approval.decide!(reviewer, "approved") == :ok
+    # Never infer the approved request from the draft, even after confirmation.
+    call.call("approval_required", args.except(:approval_id))
     call.call("confirmation_required", confirm_all_contacts: false)
     raise unless approval.reload.schedule_state.nil?
     2.times { call.call(nil) }

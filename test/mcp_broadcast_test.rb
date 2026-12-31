@@ -35,16 +35,35 @@ class McpBroadcastTest < ActiveSupport::TestCase
     end
   end
 
+  test "discovery distinguishes a read-only preview from a request for human review" do
+    tools = result(rpc("tools/list")).fetch("tools").index_by { |tool| tool.fetch("name") }
+    preview = tools.fetch("preview_broadcast_approval")
+    assert_match(/Count the current eligible list.*No contact details or message content/, preview.fetch("description"))
+    assert_equal true, preview.dig("annotations", "readOnlyHint")
+    assert_equal false, preview.dig("annotations", "destructiveHint")
+    ids = %w[broadcast_id workspace_id]
+    assert_equal ids, preview.dig("inputSchema", "properties").keys.sort
+    assert_equal ids, preview.dig("inputSchema", "required").sort
+
+    request = tools.fetch("request_broadcast_approval")
+    assert_match(/for human approval.*never approves or schedules it/, request.fetch("description"))
+    assert_equal false, request.dig("annotations", "readOnlyHint")
+    assert_equal true, request.dig("annotations", "destructiveHint")
+    schema = request.fetch("inputSchema")
+    assert_equal (ids + [ "review_digest" ]).sort, schema.fetch("required").sort
+    assert_equal "^[0-9a-f]{64}$", schema.dig("properties", "review_digest", "pattern")
+    assert_equal "boolean", schema.dig("properties", "confirm_all_contacts", "type")
+  end
+
   test "the default tool pair stays unchanged and a writable token alone cannot schedule" do
     host = Rack::MockRequest.new(Rails.application)
     assert_equal %w[suggest_email_draft workspace_summary], result(rpc("tools/list", {}, host))["tools"].pluck("name").sort
     assert JSON.parse(rpc("tools/call", arguments(@args), host).body).key?("error")
     tools = result(rpc("tools/list"))["tools"].index_by { |entry| entry["name"] }
     assert_equal %w[preview_broadcast_approval request_broadcast_approval schedule_broadcast], tools.keys.sort
-    assert_equal true, tools.fetch("preview_broadcast_approval").dig("annotations", "readOnlyHint")
-    assert_equal true, tools.fetch("request_broadcast_approval").dig("annotations", "destructiveHint")
     tool = tools.fetch("schedule_broadcast")
     assert_match(/approval_id.*human-approved/, tool.fetch("description"))
+    assert_match(/If the time has arrived, a person must confirm in the web app/, tool.fetch("description"))
     schema = tool.fetch("inputSchema")
     assert_equal false, schema.fetch("additionalProperties")
     # Leave missing-ID refusals to the handler, after the audience confirmation check.

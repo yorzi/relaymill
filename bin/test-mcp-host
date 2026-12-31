@@ -15,9 +15,10 @@ teams = {
   "--node-author-browser" => :submit, "--node-author-segment-browser" => :submit,
   "--node-scheduler-browser" => :schedule, "--node-scheduler-segment-browser" => :schedule
 }
-modes = %w[--grants --schedules --concurrent --team-browser --node --python] + browser_choices.keys + teams.keys
+modes = %w[--grants --grant-sdks --schedules --concurrent --team-browser --node --python] + browser_choices.keys + teams.keys
 abort "Usage: bin/test-mcp-host [#{modes.join(' | ')}]" unless ARGV.empty? || (ARGV.one? && modes.include?(ARGV.first))
-grants = ARGV.first == "--grants"
+grant_sdks = ARGV.first == "--grant-sdks"
+grants = grant_sdks || ARGV.first == "--grants"
 schedules = ARGV.first == "--schedules"
 sdk_browser = browser_choices[ARGV.first]
 team = teams[ARGV.first]
@@ -177,12 +178,15 @@ Dir.mktmpdir("relaymill-mcp-host-") do |dir|
     end
     if grants
       require_relative "../test/support/mcp_grant_fixture"
-      matrix = McpGrantFixture.new(origin, first, browser)
+      matrix = McpGrantFixture.new(origin, first, browser, check_sdks: grant_sdks)
       matrix.verify!(callback, consent) { |step| phase = step }
       server.stop(true)
       server = nil
       TestLogAudit.verify!
       puts "PASS 5 personal and 7 native grants, 12 role changes and revocations, no approvals, jobs or sends"
+      if grant_sdks
+        puts "PASS Python and Node each matched #{matrix.lists} tool lists and #{matrix.definitions} complete definitions"
+      end
       next
     elsif independent
       phase = "independent SDK"

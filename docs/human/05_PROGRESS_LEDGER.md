@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20270101-02 — Check the tool instructions that Python and Node receive
+
+[Compare both clients across twelve grants](ASSISTED_DRAFTS.md#compare-tool-definitions-in-python-and-node) without changing app permissions or request limits. Check that a read-only user can distinguish tool discovery from actual access. [Keep the approved request ID mandatory for scheduling](ASSISTED_DRAFTS.md#check-the-scheduling-tool-before-calling-it) after confirming the full audience.
+
 ### WORK-20270101-01 — Follow the approval detail link back to the same review
 
 [Check the author’s return to review history](ASSISTED_DRAFTS.md#review-one-submission-with-separate-team-accounts) after a separate reviewer approves the broadcast. Verify the destination and request before scheduling. [Distinguish app access from approval](ASSISTED_DRAFTS.md#withdraw-access-and-approval-by-keyboard) when stopping a waiting broadcast.
