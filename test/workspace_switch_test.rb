@@ -77,6 +77,33 @@ class WorkspaceSwitchTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "attempt numbers stay within one request after login and an explicit switch" do
+    current = HeldBroadcasts.seed(@home, @user).sole
+    target, other = HeldBroadcasts.seed(@target, @user, count: 2)
+    number = target.delivery_rows.order(:id).last.delivery_attempt.id
+    base = workspace_broadcast_approval_path(@target, target.broadcast_id, target)
+    path = "#{base}?attempt=#{number}"
+    get path
+    login
+    assert_redirected_to path
+    get path, headers: { "X-RelayMill-Report" => "refresh" }
+    assert_response :not_found
+    post workspace_switch_path, params: confirmation(path)
+    assert_redirected_to path
+    follow_redirect!
+    assert_select ".attempt-history mark", text: "Attempt ##{number}"
+    assert_select "form[method=get][action=?] input[name=attempt][value=?]", "#{base}#delivery-report", number.to_s
+    [ current, other ].each do |foreign|
+      get base, params: { attempt: foreign.delivery_rows.order(:id).last.delivery_attempt.id }
+      assert_select "#delivery-report article, .retry-delivery", count: 0
+      assert_select "#delivery-report p", text: /No matching attempt.*Do not resend/
+    end
+    [ "", "0", "1e2", 2**63, "1&attempt=2", "1&results=failed", "1&after=0" ].each do |invalid|
+      get "#{base}?attempt=#{invalid}", headers: { "X-RelayMill-Report" => "refresh" }
+      assert_response :bad_request
+    end
+  end
+
   test "guide and history links keep bounded filters and only the latest confirmation is valid" do
     @user.update!(locale: "zh-CN")
     login

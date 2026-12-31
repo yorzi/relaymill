@@ -28,10 +28,14 @@
 <% if report.current["failed"] %>
   <p class="field-help"><%= t("delivery.failure_hint") %></p>
 <% end %>
-<% if report.current.any? || report.filter || report.after.positive? %>
-  <details class="delivery-rows" <%= "open" if report.filter || report.after.positive? || flash[:retry_result] %>>
+<% narrowed = @lookup_attempt || report.filter || report.after.positive? %>
+<% if report.current.any? || narrowed %>
+  <details class="delivery-rows" <%= "open" if narrowed || flash[:retry_result] %>>
     <summary><%= t("delivery.recipients") %></summary>
-    <% if report.filter || report.after.positive? %>
+    <% if report.attempted.positive? %>
+      <%= link_to t("delivery.lookup"), "#report-attempt", data: { turbo: false } %>
+    <% end %>
+    <% if narrowed %>
       <%= link_to t("delivery.all"), workspace_broadcast_approval_path(@workspace, @broadcast, @approval, anchor: "delivery-report") %>
     <% end %>
     <% if report.filter %>
@@ -45,7 +49,7 @@
       <%= link_to t("delivery.actions.#{filter}"), workspace_broadcast_approval_path(@workspace, @broadcast, @approval, results: filter, anchor: "delivery-report") %>
     <% end %>
     <% if report.rows.empty? %>
-      <p><%= t("delivery.empty") %></p>
+      <p><%= t(@lookup_attempt ? "delivery.attempt_missing" : "delivery.empty") %></p>
       <%= empty_receipt_note(report, @approval.id) %>
     <% end %>
     <% report.rows.each do |row| %>
@@ -57,7 +61,8 @@
         <% elsif row.delivery_attempts.any? %>
           <% row.delivery_attempts.each do |attempt| %>
             <div class="attempt-history">
-              <p><%= t("delivery.attempt", id: attempt.id) %> · <%= delivery_time(attempt.started_at) %></p>
+              <% label = t("delivery.attempt", id: attempt.id) %>
+              <p><%= attempt.id == @lookup_attempt ? tag.mark(label) : label %> · <%= delivery_time(attempt.started_at) %></p>
               <% if attempt.retry_of_id %>
                 <p><%= t("delivery.retry_of", id: attempt.retry_of_id, user: attempt.authorized_by_id) %></p>
               <% end %>
@@ -84,7 +89,7 @@
             <p class="field-help"><%= t("delivery.layout_retry") %></p>
           <% elsif retryable && Broadcasts.dispatch_paused? %>
             <p class="field-help"><%= t("delivery.retry_paused", provider: report.provider_name) %></p>
-          <% elsif retryable && current_membership.can_retry_delivery? && @approval.status == "approved" &&
+          <% elsif retryable && !@lookup_attempt && current_membership.can_retry_delivery? && @approval.status == "approved" &&
               @approval.schedule_state == "sending" && @approval.id == row.broadcast_approval_id %>
             <%= form_with url: retry_delivery_workspace_broadcast_approval_path(@workspace, @broadcast, @approval),
                 class: "retry-delivery", data: { turbo: false } do |form| %>

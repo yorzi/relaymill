@@ -8,6 +8,10 @@ class BroadcastApprovalsController < ApplicationController
 
   def show
     no_store
+    if params.key?(:attempt)
+      @lookup_attempt = WorkspaceLink.attempt_number(request)
+      return head :bad_request unless @lookup_attempt && @approval.schedule_state == "sending" && @approval.intent["marketing"]
+    end
     if @approval.schedule_state
       return render partial: "delivery_report" if request.headers["X-RelayMill-Report"] == "refresh"
     end

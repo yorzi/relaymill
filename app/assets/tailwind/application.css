@@ -219,6 +219,8 @@
 }
 .contact-detail form { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; margin-bottom: 0; }
 .contact-detail form.contact-lookup { grid-template-columns: minmax(7rem, 1fr) minmax(0, 2fr) auto; align-items: end; gap: .5rem .8rem; margin-bottom: 1.25rem; }
+/* The first attempt can appear on a partial refresh. Keep typed digits outside the replaced rows. */
+#delivery-report:not(:has(a[href="#report-attempt"])) + .contact-lookup { display: none; }
 .contact-lookup label { display: block; margin-bottom: .4rem; }
 .contact-lookup #lookup-result { grid-column: 1 / -1; margin: .25rem 0 0; color: #664525; background: #fff6e7; border-color: #b56623; }
 .contact-detail .identity-row:target { scroll-margin-top: 1rem; background: #eaf3ec; outline: 2px solid #165843; outline-offset: .25rem; }

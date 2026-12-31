@@ -1716,6 +1716,11 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_select ".retry-delivery label", text: /我授权为联系人 ##{@delivery.contact_id} 再尝试一次/
     assert_select ".retry-delivery input[type=submit][value=?]", "重试此次投递"
     assert_select "#delivery-report p", text: /拒绝原因 · MessageRejected/
+    get @report_path, params: { attempt: @attempt.id }
+    assert_select "#delivery-report a[href='#report-attempt']", text: "按尝试编号查找"
+    assert_select ".attempt-history mark", text: "尝试 ##{@attempt.id}"
+    assert_select "#delivery-report p", text: /统计仍覆盖整张审批单/
+    assert_select ".retry-delivery", count: 0
     @user.update!(locale: "en")
     @retry_params = { delivery_id: @delivery.id, attempt_id: @attempt.id,
       authenticity_token: css_select('meta[name="csrf-token"]').sole["content"] }
@@ -1751,6 +1756,10 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     second = @delivery.delivery_attempt
     assert_equal [ @attempt.id, @user.id, "second" ], [ second.retry_of_id, second.authorized_by_id, second.provider_message_id ]
     refute_equal @attempt.reference, second.reference
+    get @report_path, params: { attempt: @attempt.id }, headers: { "X-RelayMill-Report" => "refresh" }
+    assert_select "#delivery-report details[open] .attempt-history", count: 2
+    assert_select ".attempt-history mark", text: "Attempt ##{@attempt.id}", count: 1
+    assert_select "#delivery-report article h3", text: /Accepted by SES/
     post path, params: @retry_params
     follow_redirect!
     assert_select "#delivery-report [role=status]", text: /No new attempt/
@@ -2651,6 +2660,25 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
       assert_equal more["href"].delete_suffix("#delivery-report"), css_select("#delivery-report .report-refresh a").sole["href"]
       first = css_select("#delivery-report a").find { |item| item.text == "First page of filtered results" }
       assert_equal link["href"], first["href"]
+
+      # The old filter can still show someone else after the target has left it.
+      get @report_path, params: { results: "unconfirmed" }, headers: { "X-RelayMill-Report" => "refresh" }
+      assert_select "#delivery-report article h3", text: /Contact ##{deliveries.first.contact_id} ·/
+      assert_select "#delivery-report a[href='#report-attempt']", text: "Find by attempt number"
+      number = deliveries.last.delivery_attempt.id
+      path = "#{@report_path}?attempt=#{number}"
+      [ {}, { "X-RelayMill-Report" => "refresh" } ].each do |headers|
+        get path, headers: headers
+        assert_response :success
+        assert_select "#delivery-report .report-refresh a[href=?]", path
+        assert_select "#delivery-report details[open] article", count: 1
+        assert_select ".attempt-history mark", text: "Attempt ##{number}"
+        assert_select "#delivery-report article h3", text: /Contact ##{deliveries.last.contact_id} · Accepted by SES/
+        assert_select "#delivery-report p", text: /#{size + 1} accepted by SES/
+        assert_select "#delivery-report p", text: /1 awaiting confirmation/
+        assert_select "#delivery-report a", text: "More results", count: 0
+        assert_select "#delivery-report a[href=?]", "#{@report_path}#delivery-report", text: "All results"
+      end
     end
     assert_not_requested :post, ENDPOINT
   end
@@ -2740,6 +2768,12 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
                 count: event == "Send" ? 1 : 0
               assert_select "#delivery-report [role=status]", text: /will not retry|不会重发/, count: event ? 0 : 1
             end
+            get @report_path, params: { attempt: @attempt.id }, headers: headers
+            assert_response :success
+            assert_select "#delivery-report .report-copy", text: /#{Regexp.escape(scope)}/
+            assert_select ".attempt-history mark", text: /##{@attempt.id}\z/
+            assert_select "#delivery-report article", count: 1
+            assert_select ".retry-delivery", count: 0
           end
         end
         ENV.delete("RELAYMILL_RESTORE_REVIEW")
@@ -2822,8 +2856,19 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert Broadcasts::SubmitDelivery.new(unknown).claim
     sign_in_for_report
     with_certificate do
+      get @report_path, params: { results: "unconfirmed" }
+      assert_select "#delivery-report article", count: 2
+      assert_select ".attempt-history p", text: /Attempt ##{@attempt.id} ·/
       post_notification(receipt("Send"))
       assert_response :no_content
+      get @report_path, params: { results: "unconfirmed" }, headers: { "X-RelayMill-Report" => "refresh" }
+      assert_select "#delivery-report article", count: 1
+      assert_select "#delivery-report article h3", text: /Contact ##{other.contact_id} ·/
+      assert_select "#delivery-report a[href='#report-attempt']", count: 1
+      get @report_path, params: { attempt: @attempt.id }
+      assert_select "#delivery-report article", count: 1
+      assert_select ".attempt-history mark", text: "Attempt ##{@attempt.id}"
+      assert_select "#delivery-report article h3", text: "Contact ##{@identity.contact_id} · Accepted by SES"
       get @report_path
       assert_select "#delivery-report p", text: /1 awaiting confirmation/
       assert_select "#delivery-report p", text: /1 accepted without delivery feedback/
@@ -2846,6 +2891,11 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
       assert_select "#delivery-report p", text: "No matching results on this page."
       assert_select "#delivery-report p", text: "1 accepted by SES · 1 delivered · 0 failed"
       assert_select "#delivery-report p", text: /accepted without delivery feedback/, count: 0
+      get @report_path, params: { attempt: @attempt.id }, headers: { "X-RelayMill-Report" => "refresh" }
+      assert_select ".attempt-history mark", text: "Attempt ##{@attempt.id}"
+      assert_select "#delivery-report article h3", text: "Contact ##{@identity.contact_id} · Delivered"
+      assert_select "#delivery-report p", text: /1 awaiting confirmation/
+      assert_select "#delivery-report form", count: 0
       get @report_path, params: { results: "invalid" }
       assert_select "#delivery-report article", count: 2
     end
@@ -3193,9 +3243,10 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
       post eligibility_workspace_broadcast_approval_path(@workspace, @broadcast, @approval),
         params: { authenticity_token: token }
       assert_response :ok
-      assert_select "#delivery-report + section .identity-row", count: 3
+      checks = '#delivery-report + form.contact-lookup[method="get"] + section .identity-row'
+      assert_select checks, count: 3
       reasons.each do |reason|
-        assert_select "#delivery-report + section .identity-row span", text: /#{Regexp.escape(reason)}/
+        assert_select "#{checks} span", text: /#{Regexp.escape(reason)}/
         assert_select "#delivery-report article p", text: /#{Regexp.escape(reason)}/
       end
     end

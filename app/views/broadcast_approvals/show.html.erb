@@ -109,6 +109,15 @@
   <% end %>
   <% if @approval.schedule_state %>
     <%= render "delivery_report", policy_blocked: blocked %>
+    <% if profile %>
+      <form method="get" class="contact-lookup" data-turbo="false"
+        action="<%= workspace_broadcast_approval_path(@workspace, @broadcast, @approval, anchor: "delivery-report") %>">
+        <label for="report-attempt"><%= t("delivery.attempt_number") %></label>
+        <input type="text" id="report-attempt" name="attempt" value="<%= @lookup_attempt %>" inputmode="numeric"
+          pattern="[1-9][0-9]{0,18}" autocomplete="off" required>
+        <button type="submit" class="review-secondary"><%= t("delivery.lookup") %></button>
+      </form>
+    <% end %>
   <% end %>
   <% if @checks %>
     <section>

@@ -3,7 +3,7 @@
   <% if @approval.intent.key?("segment_id") %>
     <p><%= @approval.intent["segment_id"] ? t("approval_scope.segment", id: @approval.intent["segment_id"]) : t("broadcast.manual") %></p>
   <% end %>
-  <% filters = WorkspaceLink.read(request)&.filters&.slice("results", "after") || {} %>
+  <% filters = WorkspaceLink.read(request)&.filters&.slice("results", "after", "attempt") || {} %>
   <% if scope.previous %>
     <p><%= link_to t("approval_scope.previous", number: scope.previous.id),
       workspace_broadcast_approval_path(@workspace, @broadcast, scope.previous) %></p>

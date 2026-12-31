@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20261230-01 — Find the original delivery attempt after a late receipt changes the list
+
+[Find a recipient by attempt number](SES_QUALIFICATION.md#review-a-recorded-attempt-after-an-interruption) on the original request, even when other people remain unconfirmed. The report highlights the recorded attempt, keeps the recipient’s full history and shows totals for the whole request. Lookup and refresh offer no retry. [Check the first refresh, later receipts and workspace switch](../../RE_ENTRY.md#find-the-same-attempt-while-another-recipient-is-unconfirmed).
+
 ### WORK-20261229-07 — Distinguish a missed MCP schedule from a retry by another editor
 
 [Check the approval ID and time before scheduling](ASSISTED_DRAFTS.md#find-the-ids-for-a-saved-broadcast). Only a saved schedule can run when dispatch resumes. A second authorized editor retrying a valid schedule after the deadline leaves the original scheduler and time intact. The test also checks that the retry creates no approval, delivery, attempt or job. Scheduling rules and grants are unchanged.

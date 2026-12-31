@@ -339,10 +339,23 @@ From the [disposable checkout](#reconcile-the-first-letter), run `bundle exec bi
 
 1. Approve both readers. Alder opts out before scheduling. Confirm one eligible and one blocked reader. Follow **View delivery report** with Enter. Use the [shortcut beside the zero opt-out count](#find-opt-outs-before-submission) to see the withdrawal without an attempt.
 2. Use **Show only unconfirmed** to find Birch’s inconclusive attempt. Keep the attempt number. A simulated disconnect, HTTP 503 and response without a report must preserve the last read time and the visible result. A second submission scan while approval is valid must create no new attempt. There is no retry form.
-3. A synthetic signed notification for the wrong reader returns 422. The original attempt stays unconfirmed. When the matching acceptance arrives, refresh the same filter. It now has no matching row. Use **Show recipients accepted at least once** to find the original attempt. Repeating the notification must leave one acceptance and zero deliveries.
+3. A synthetic signed notification for the wrong reader returns 422. The original attempt stays unconfirmed. When the matching acceptance arrives, refresh the same filter. It now has no matching row. Choose **Find by attempt number** and enter the original digits. Check the highlighted number, then compare **Show recipients accepted at least once**. Repeat the lookup and refresh with JavaScript disabled. Repeating the notification must leave one acceptance and zero deliveries.
 4. After the delivery notification, select **Show only recipients with a delivery receipt**. The same attempt retains its inconclusive local response and now shows one receiving-server confirmation. Revoke the approval. Neither acceptance nor delivery establishes inbox placement or readership.
 
 WORK-20261226-20 · Cloud Linux amd64, Ruby 4.0.10 and Chromium on Core `057ae1479d44` with the browser fixture. Checked widths of 360, 768 and 1440 CSS pixels. The approval, marketing, retry, bootstrap and late receipt browser paths passed. The full Rails suite passed 687 tests and 14,827 assertions with seed 61227. After tightening the final revocation check in the test driver, the late receipt path, Ruby style and five focused files passed again (206 tests, 3,320 assertions). See [the browser steps](test/s0/late_receipt.mjs) and [the notification driver](test/support/late_receipt.rb).
+
+##### Find the same attempt while another recipient is unconfirmed
+
+Follow [the handoff steps](docs/human/SES_QUALIFICATION.md#review-a-recorded-attempt-after-an-interruption). Use the isolated test databases and rebuild Tailwind and Vite before running these checks.
+
+```sh
+bin/rails test test/marketing_delivery_test.rb test/workspace_switch_test.rb -n '/test_(reviewing_the_frozen_audience|attempt_numbers_stay|acceptance_follows_the_same|acceptance_awaiting_feedback_is_separate|retry_requires_an_explicit_confirmation|restored_reports_keep_the_source|first_letter_keeps|empty_receipt_filters)/' --seed 61301
+bundle exec bin/test-browser-s0 --late-receipt
+```
+
+The request test starts with two unconfirmed recipients. After a signed acceptance only the other person remains on that list. Find the original attempt, then refresh it after delivery. Require one recipient, the original highlighted number, a whole-request count of one still unconfirmed and no retry form. Check a historical attempt after a retry, a recipient beyond the first page, restore markers in both languages and an explicit workspace switch. A number from another request must reveal no matching row. The browser uses the separate opt-out fixture above. Stay on the scheduled page until the first attempt appears by partial refresh and reach the input with Enter.
+
+WORK-20261230-01 · Cloud Linux amd64, Ruby 4.0.10. Six of nine focused tests failed on the previous host with the new expectations. The first browser check also caught a missing input when an open page changed from scheduled to sending. After the fix, all nine tests passed with 850 assertions. The full suite passed 706 tests and 16,106 assertions with seed 61301, including the eligibility rows after the lookup form. The log check covered 331 synthetic values. Chromium passed late receipt, retry, approval, marketing, first broadcast and both held broadcast paths. The late receipt check covered 360, 768 and 1440 CSS pixels. These results cover the source checkout with synthetic data. Installed builds, live delivery and an independent operator still need verification.
 
 ##### Read a restored report against the source
 

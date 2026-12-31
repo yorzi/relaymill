@@ -148,6 +148,12 @@ WORK-20261224-17 · Cloud Linux amd64. Both paths passed all three modes with no
 
 Open **Recipient results** on a marketing approval and select **Show only unconfirmed**. The application records an attempt before contacting the sender. [A hold at that boundary](#hold-a-message-while-recording-the-attempt) can leave an attempt without a request ever reaching the provider. Keep the attempt for reconciliation. Resuming dispatch will not retry it.
 
+For a handoff, record the workspace, request number and attempt number. A late receipt can move one recipient out of the list while other people remain unconfirmed.
+
+1. Return to that request and open **Recipient results**. Choose **Find by attempt number** and enter the digits after the `#` in the attempt label. This replaces the current filter.
+2. Check the highlighted number against your notes. Read the local response and later notifications together. A later retry appears under its own number. The totals still include everyone on the request.
+3. Use **Refresh report** to follow the same attempt or **All results** to leave the read-only lookup. If there is no match, check the request number and, on a restored copy, the [source checkpoint](../../RE_ENTRY.md#read-a-restored-report-against-the-source). Never resend based on a missing or uncertain result.
+
 Use prepared test assets and disposable databases. Run `bin/rails test test/marketing_delivery_test.rb -n /unconfirmed_reports_distinguish/`. Check the English and Chinese status messages and the filtered explanation, then refresh the report. There should be one unchanged attempt, no retry form and no provider call. The filter should not describe a recorded attempt as proof of submission.
 
 On Cloud Linux amd64 on 2026-12-19 the previous report lacked this guidance. The regression passed 36 assertions after the text change. The marketing, sequence dispatch, order sequence and broadcast approval tests passed 133 tests and 2,164 assertions. The full suite passed 444 tests and 9,373 assertions. Chromium also passed `bin/test-browser-s0 --marketing` and `--retry-delivery` on disposable loopback instances. This text change is newer than the [offline attempt check](LOCAL_PREVIEW.md#reopen-an-uncertain-attempt-without-replaying-it).

@@ -18,7 +18,8 @@ class WorkspaceLink < Data.define(:page, :ids, :filters)
         "inactive" => %w[1], "before" => POSITIVE },
         ->(workspace, filters) { helpers.workspace_reviews_path(workspace, **filters) }, nil)
     when %w[broadcast_approvals show]
-      Route.new(%i[broadcast_id id], { "recipients_page" => POSITIVE, "results" => RESULTS, "after" => ->(n) { n == "0" || POSITIVE.call(n) } },
+      Route.new(%i[broadcast_id id], { "recipients_page" => POSITIVE, "attempt" => POSITIVE,
+        "results" => RESULTS, "after" => ->(n) { n == "0" || POSITIVE.call(n) } },
         ->(workspace, broadcast, id, filters) { helpers.workspace_broadcast_approval_path(workspace, broadcast, id, **filters) },
         ->(member, broadcast, id) {
           BroadcastApproval.joins(:broadcast).exists?(id:, broadcast_id: broadcast, broadcasts: { workspace_id: member.workspace_id })
@@ -40,7 +41,16 @@ class WorkspaceLink < Data.define(:page, :ids, :filters)
   end
 
   def self.read(request)
-    return unless request.get? && request.method == "GET" && page_request?(request) && request.query_string.bytesize <= 512
+    parse(request) if page_request?(request)
+  end
+
+  # Partial refreshes can read a number but cannot initiate a workspace switch.
+  def self.attempt_number(request)
+    parse(request)&.filters&.fetch("attempt", nil)&.to_i
+  end
+
+  def self.parse(request)
+    return unless request.get? && request.method == "GET" && request.query_string.bytesize <= 512
 
     path = request.path_parameters
     page = path.values_at(:controller, :action)
@@ -56,12 +66,15 @@ class WorkspaceLink < Data.define(:page, :ids, :filters)
       allowed = rule.filters[key]
       allowed.is_a?(Array) ? allowed.include?(value) : allowed&.call(value)
     }
+    return if filters["attempt"] && (filters["results"] || filters["after"])
     return if filters["inactive"] && (filters.fetch("kind", "broadcasts") != "broadcasts" || filters["view"] != "history")
 
     new(page, ids, filters)
   rescue ArgumentError
     nil
   end
+
+  private_class_method :parse
 
   def self.login_path(request)
     path = request.path_parameters

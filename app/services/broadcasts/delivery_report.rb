@@ -8,7 +8,7 @@ module Broadcasts
     ATTEMPT_FILTERS = %w[accepted retried unsubscribed].freeze
     attr_reader :attempted, :failed_before_attempt, :first_attempt_at, :engagement, :current, :accepted, :unsubscribed, :receipts, :rows, :more, :filter, :after, :read_at
 
-    def initialize(approval, filter: nil, after: nil, details: true, links: true, at: nil)
+    def initialize(approval, filter: nil, after: nil, attempt_id: nil, details: true, links: true, at: nil)
       @provider = approval.sender.fetch("provider")
       @filter = filter if filters.key?(filter) || ATTEMPT_FILTERS.include?(filter) || (!smtp? && RECEIPT_EVENTS.include?(filter))
       @after = after.to_s.to_i.clamp(0, 2**63 - 1)
@@ -41,6 +41,11 @@ module Broadcasts
           @unsubscribed = @withdrawals.distinct.count(:delivery_id)
           @receipt_rows = DeliveryReceipt.joins(:delivery_attempt).where(delivery_attempt_id: attempts.select(:id))
           @receipts = @receipt_rows.group(:event).distinct.count("delivery_attempts.delivery_id")
+          if attempt_id
+            # Keep inherited suppressions in the totals, but match only this request's attempts.
+            scope = scope.where(broadcast_approval_id: approval.id,
+              id: DeliveryAttempt.where(id: attempt_id).select(:delivery_id))
+          end
           load_page(scope) if details
         end
       end

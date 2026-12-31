@@ -2,13 +2,16 @@
 <section id="delivery-report" tabindex="-1" lang="<%= I18n.locale %>" data-controller="report" data-approval-status="<%= @approval.status %>" data-review-blocked="<%= policy_blocked %>">
   <h2><%= @approval.intent["marketing"] ? t("delivery.results") : t("delivery.prepare") %></h2>
   <% if flash[:retry_result] %><p role="status"><%= flash[:retry_result] %></p><% end %>
-  <% report = Broadcasts::DeliveryReport.new(@approval, filter: params[:results], after: params[:after]) %>
+  <% report = Broadcasts::DeliveryReport.new(@approval, filter: params[:results], after: params[:after], attempt_id: @lookup_attempt) %>
   <% if @approval.intent["marketing"] %>
     <%= render "shared/report_refresh", report: report, path: workspace_broadcast_approval_path(@workspace, @broadcast, @approval,
-      results: report.filter, after: report.after.nonzero?) %>
+      results: report.filter, after: report.after.nonzero?, attempt: @lookup_attempt) %>
   <% end %>
   <div class="report-data">
     <%= restored_report_note(@approval) if @approval.intent["marketing"] %>
+    <% if @lookup_attempt && report.rows.any? %>
+      <p><%= t("delivery.attempt_scope") %></p>
+    <% end %>
     <% layout_changed = studio_layout_changed?(@approval) %>
     <% if layout_changed %>
       <p role="alert"><%= t("approval.layout_changed") %></p>
