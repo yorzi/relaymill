@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20270101-01 — Follow the approval detail link back to the same review
+
+[Check the author’s return to review history](ASSISTED_DRAFTS.md#review-one-submission-with-separate-team-accounts) after a separate reviewer approves the broadcast. Verify the destination and request before scheduling. [Distinguish app access from approval](ASSISTED_DRAFTS.md#withdraw-access-and-approval-by-keyboard) when stopping a waiting broadcast.
+
 ### WORK-20261231-01 — Navigate the workspace and reconcile each broadcast request
 
 [Follow a broadcast from Today to recipient results](../../RE_ENTRY.md#follow-a-broadcast-from-today-to-recipient-results). The workspace shows dispatch state, unconfirmed requests, pending reviews and saved schedules separately. A five-step guide links the saved message and audience to human review, scheduling and results. [Current and historical counts](../agent/06_ACCEPTANCE_MATRIX.md#implementation-acceptance) distinguish recipients without records, retries and late receipts. Existing access rules and delivery actions remain in force.

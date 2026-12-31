@@ -172,7 +172,10 @@ async function exercise() {
   await first.reload()
   await first.getByText("Approved", { exact: true }).waitFor()
   for (const page of [first, second]) assert.equal(await page.locator("#mcp-broadcast-reference").count(), 0)
-  await first.getByRole("link", { name: "Approval requests", exact: true }).press("Enter")
+  // The workspace menu uses the same label for the default review queue.
+  const history = first.getByRole("main").getByRole("link", { name: "Approval requests", exact: true })
+  assert.equal(new URL(await history.getAttribute("href"), first.url()).searchParams.get("view"), "history")
+  await history.press("Enter")
   await first.locator(".review-views a[aria-current=page]").filter({ hasText: /^Review history$/ }).waitFor()
   const row = first.locator("li").filter({ has: first.getByRole("link", { name: request, exact: true }) })
   await row.getByText("Approved", { exact: true }).waitFor()
