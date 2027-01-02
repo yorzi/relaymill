@@ -17,6 +17,8 @@ Start on [Today](RE_ENTRY.md#follow-a-broadcast-from-today-to-recipient-results)
 
 ## Develop and verify
 
+For an offline installation rehearsal, [stage a separate release directory](docs/human/INSTALL_STAGING.md). Verify a cold snapshot and prepare independent upgrade and rollback copies. This ends before starting services or publishing an endpoint.
+
 The Rails host serves the workspace at `/` and mounts the administration engine at `/admin`. See the [setup and verification commands](RE_ENTRY.md), [acceptance matrix](docs/agent/06_ACCEPTANCE_MATRIX.md) and [baseline receipt](SPEC_BASELINE.md). Core is distributed under the [MIT license](LICENSE).
 
 [Review an agent or model suggestion](docs/human/ASSISTED_DRAFTS.md) using a workspace token or the browser. Saving a suggestion creates an unaddressed draft.

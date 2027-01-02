@@ -1,0 +1,7 @@
+{
+  "version": "1.0.0",
+  "images": {
+    "linux/amd64": "REPLACE_WITH_VERIFIED_AMD64_IMAGE_ID",
+    "linux/arm64": "REPLACE_WITH_VERIFIED_ARM64_IMAGE_ID"
+  }
+}

@@ -41,6 +41,12 @@ Verify the change, record its scope in the acceptance matrix and add one new pro
 
 Compare the full local and remote IDs. Expect equal tips and zero ahead and behind. A dry run cannot confirm a write. On rejection or an interrupted push, preserve the commit and report the error without credentials. Repeat the remote read, fetch and ancestry check first. If remote main already contains the commit, reconcile any newer work. Otherwise retry only after access is confirmed and the parent still matches. On divergence, review both sides and rerun the checks after reconciliation. Never force push. Git synchronization does not authorize a release.
 
+### Rehearse installation staging
+
+Use [the stopped installation guide](docs/human/INSTALL_STAGING.md#reproduce-the-checks). Run `python3 -IB test/stage-install.py -v` and `sh test/preview-check.sh`. The latter uses a Docker double. Keep real instance keys, live stores and preview files out of the exercise.
+
+WORK-20270102-03 · Cloud Linux amd64 on Core `b9f5560dc686` plus the new staging command. A real Rails check initially rejected empty SQLite WAL files. A separate fixture reproduced an unwritable restored directory from a read-only snapshot. After the fixes all eight tests passed, including both platform selections, an attachment with the same basename as a WAL, and read-only media. The preview checks passed. On three isolated directories, Compose parsed the generated configuration and Ruby 4.0.10 prepared and verified the production schema with dispatch paused and external sockets blocked. The synthetic attachment survived both copies. This was a same-source rehearsal with example image IDs. No image, host, public entry point or cross-version migration was exercised.
+
 ### Follow a broadcast from Today to recipient results
 
 [Desktop workspace](docs/human/screenshots/workspace/today-en.png) · [Phone directory in Chinese](docs/human/screenshots/workspace/today-zh.png) · [Broadcast editor](docs/human/screenshots/email-preview/editor.png) · [Phone approval](docs/human/screenshots/broadcast-approval/submitted-mobile.png)

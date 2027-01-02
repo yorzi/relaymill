@@ -1,0 +1,262 @@
+#!/usr/bin/env python3
+"""Prepare a stopped Core installation. Never pull, launch, migrate or replace an instance."""
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import sqlite3
+import stat
+import sys
+from contextlib import closing
+from pathlib import Path
+
+PLATFORMS = ("linux/amd64", "linux/arm64")
+TABLES = {
+    "primary": ("instance_bootstraps", "users", "workspaces", "contacts"),
+    "queue": ("solid_queue_jobs", "solid_queue_processes"),
+    "cache": ("solid_cache_entries",),
+    "cable": ("solid_cable_messages",),
+}
+SIDECARS = {f"production_{role}.sqlite3-{suffix}" for role in TABLES for suffix in ("shm", "wal")}
+JOURNALS = {f"production_{role}.sqlite3-journal" for role in TABLES}
+
+
+class Hold(Exception):
+    pass
+
+
+def require(condition, reason):
+    if not condition:
+        raise Hold(reason)
+
+
+def regular(path):
+    info = path.lstat()
+    require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1, "Expected an independent regular file.")
+
+
+def private_directory(path):
+    info = path.lstat()
+    require(path.resolve() == path and stat.S_ISDIR(info.st_mode) and not info.st_mode & 0o077
+            and info.st_uid == os.getuid(), "Use a private directory owned by the operator, without links.")
+
+
+def digest(path):
+    regular(path)
+    result = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            result.update(chunk)
+    return result.hexdigest()
+
+
+def keys():
+    path = Path(os.environ.get("RELAYMILL_INSTALL_KEYS", ""))
+    require(path.is_absolute() and path.resolve() == path and "$" not in str(path), "Set a separate absolute key file path.")
+    regular(path)
+    info = path.stat()
+    require(info.st_uid == os.getuid() and not info.st_mode & 0o077 and 259 <= info.st_size <= 260,
+            "Check key file ownership, permissions and length.")
+    lines = path.read_bytes().removesuffix(b"\n").split(b"\n")
+    require(len(lines) == len(set(lines)) == 4 and all(re.fullmatch(rb"[a-f0-9]{64}", line) for line in lines),
+            "Invalid instance key file.")
+    return path
+
+
+def read(path):
+    regular(path)
+
+    def unique(pairs):
+        require(len(dict(pairs)) == len(pairs), "Duplicate field in a receipt.")
+        return dict(pairs)
+
+    return json.loads(path.read_bytes(), object_pairs_hook=unique)
+
+
+def write(path, document):
+    with path.open("x", encoding="utf-8") as stream:
+        json.dump(document, stream, sort_keys=True, indent=2)
+        stream.write("\n")
+
+
+def version(release):
+    require(isinstance(release, dict) and set(release) == {"version", "images"}
+            and isinstance(release["images"], dict) and set(release["images"]) == set(PLATFORMS),
+            "Provide both Linux image IDs and the release version.")
+    require(re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", release["version"]),
+            "Expected a three-part release version.")
+    ids = list(release["images"].values())
+    require(len(set(ids)) == 2 and all(re.fullmatch(r"sha256:[0-9a-f]{64}", value) for value in ids),
+            "Use distinct verified image IDs, never tags.")
+    return tuple(map(int, release["version"].split(".")))
+
+
+def compose(instance, key):
+    platform = instance["platform"]
+    require(platform in PLATFORMS, "Unsupported platform.")
+    spec = {
+        "image": instance["release"]["images"][platform], "platform": platform, "pull_policy": "never",
+        "user": f"{os.getuid()}:{os.getgid()}", "network_mode": "none", "read_only": True,
+        "security_opt": ["no-new-privileges:true"], "cap_drop": ["ALL"],
+        "environment": {"HOME": "/tmp", "RELAYMILL_PAUSE_DISPATCH": "1",
+                        "RELAYMILL_KEY_FILE": "/run/secrets/instance_keys"},
+        "tmpfs": ["/rails/tmp:mode=1777", "/rails/log:mode=1777", "/tmp:mode=1777"],
+        "volumes": [
+            {"type": "bind", "source": "./data", "target": "/rails/storage", "bind": {"create_host_path": False}},
+            {"type": "bind", "source": str(key), "target": "/run/secrets/instance_keys",
+             "read_only": True, "bind": {"create_host_path": False}},
+        ],
+    }
+    return {"services": {
+        "prepare": {**spec, "profiles": ["prepare"], "command": ["bin/rails", "db:prepare"]},
+        "verify": {**spec, "profiles": ["verify"],
+                   "command": ["bundle", "exec", "ruby", "lib/relay_mill/preview_stores.rb"]},
+    }}
+
+
+def storage_files(directory):
+    # Do not silently skip unreadable directories or follow links.
+    for entry in directory.iterdir():
+        require(not entry.is_symlink(), "Unexpected link inside storage.")
+        if entry.is_dir():
+            yield from storage_files(entry)
+        else:
+            yield entry
+
+
+def inventory(data):
+    private_directory(data)
+    files = {}
+    for child in storage_files(data):
+        name = child.relative_to(data).as_posix()
+        # A read-only SQLite open can leave an empty WAL and a shared-memory index.
+        if name in SIDECARS:
+            regular(child)
+            require(name.endswith("-shm") or not child.stat().st_size, "Stop all writers and checkpoint SQLite first.")
+            continue
+        require(name not in JOURNALS, "Unresolved rollback journal.")
+        files[name] = digest(child)
+    for role, tables in TABLES.items():
+        db = data / f"production_{role}.sqlite3"
+        require(db.name in files, f"Missing {role} store. Do not initialize over existing data.")
+        # Only a cold, checkpointed source can be read without creating WAL sidecars.
+        with closing(sqlite3.connect(db.as_uri() + "?mode=ro&immutable=1", uri=True)) as connection:
+            require(connection.execute("PRAGMA quick_check").fetchall() == [("ok",)], f"Invalid {role} store.")
+            schema = {row[0] for row in connection.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
+            require(schema.issuperset((*tables, "schema_migrations")), f"Wrong {role} store.")
+            migration = connection.execute("SELECT version FROM schema_migrations LIMIT 1").fetchone()
+            require(migration and migration[0], f"Uninitialized {role} store.")
+    return files
+
+
+def copy_storage(source, destination, root=True):
+    # A cold backup may be read-only. New databases must allow SQLite to create WALs.
+    destination.mkdir(mode=0o700)
+    for entry in source.iterdir():
+        if root and entry.name in SIDECARS:
+            continue
+        target = destination / entry.name
+        require(not entry.is_symlink(), "Unexpected link inside storage.")
+        if entry.is_dir():
+            copy_storage(entry, target, root=False)
+        else:
+            regular(entry)
+            with entry.open("rb") as original, target.open("xb") as output:
+                shutil.copyfileobj(original, output, length=1024 * 1024)
+
+
+def validate(instance, key):
+    require(set(instance) == {"platform", "release", "key_sha256"} and instance["platform"] in PLATFORMS,
+            "Invalid instance record.")
+    version(instance["release"])
+    require(instance["key_sha256"] == digest(key), "Restore the matching instance key file.")
+
+
+def stage(args):
+    key = keys()
+    source = args.source.absolute()
+    data = source / "data"
+    if args.operation == "fresh":
+        instance = {"release": read(source), "platform": args.platform, "key_sha256": digest(key)}
+        validate(instance, key)
+    else:
+        private_directory(source)
+        require(source not in key.parents, "Keep instance keys outside the installation and backup.")
+        if args.operation in ("verify", "backup"):
+            instance = read(source / "instance.json")
+            validate(instance, key)
+            require(read(source / "compose.json") == compose(instance, key), "Installation config changed.")
+            files = inventory(data)
+            if args.operation == "verify":
+                print("Four stores and installation inputs checked. No services started.")
+                return
+        else:
+            receipt = source / "snapshot.json"
+            require(digest(receipt) == args.sha256, "Check the independently retained snapshot digest.")
+            snapshot = read(receipt)
+            instance = snapshot["instance"]
+            validate(instance, key)
+            files = snapshot["files"]
+            require(files == inventory(data), "Snapshot contents differ.")
+            if args.operation == "upgrade":
+                target = read(args.release.absolute())
+                require(version(target) > version(instance["release"]), "For rollback restore the original snapshot.")
+                instance = {**instance, "release": target}
+
+    destination = args.destination.absolute()
+    require(destination.parent.resolve() == destination.parent and source not in destination.parents
+            and destination not in key.parents, "Use a separate destination.")
+    destination.mkdir(mode=0o700, exist_ok=False)
+    # Only remove a new directory created by this invocation on failure.
+    try:
+        copy = destination / "data"
+        if args.operation == "fresh":
+            copy.mkdir(mode=0o700)
+        else:
+            copy_storage(data, copy)
+            require(inventory(copy) == files == inventory(data), "Data changed during copy.")
+        validate(instance, key)
+        if args.operation == "backup":
+            receipt = destination / "snapshot.json"
+            write(receipt, {"instance": instance, "files": files})
+            print("Cold snapshot SHA-256", digest(receipt))
+        else:
+            write(destination / "instance.json", instance)
+            write(destination / "compose.json", compose(instance, key))
+            print("Staged", instance["release"]["version"], instance["platform"], "with dispatch paused.")
+    except BaseException:
+        shutil.rmtree(destination)
+        raise
+
+
+def main():
+    os.umask(0o077)
+    cli = argparse.ArgumentParser(description=__doc__)
+    commands = cli.add_subparsers(dest="operation", required=True)
+    for name in ("fresh", "verify", "backup", "restore", "upgrade"):
+        command = commands.add_parser(name)
+        command.add_argument("source", type=Path, metavar={"fresh": "RELEASE", "backup": "INSTANCE",
+                             "verify": "INSTANCE"}.get(name, "SNAPSHOT"))
+        if name == "upgrade":
+            command.add_argument("release", type=Path)
+        if name != "verify":
+            command.add_argument("destination", type=Path)
+        if name == "fresh":
+            command.add_argument("--platform", required=True, choices=PLATFORMS)
+        if name == "backup":
+            command.add_argument("--stopped", required=True, action="store_true",
+                                  help="confirm all writers and attachment changes are stopped")
+        if name in ("restore", "upgrade"):
+            command.add_argument("--sha256", required=True, help="independent snapshot.json SHA-256")
+    try:
+        stage(cli.parse_args())
+    except Hold as error:
+        sys.exit(f"Hold: {error}")
+    except (OSError, ValueError, TypeError, KeyError, sqlite3.Error, shutil.Error):
+        sys.exit("Hold: check input files, SQLite stores, permissions and the unused destination.")
+
+
+if __name__ == "__main__":
+    main()

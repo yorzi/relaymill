@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20270102-03 — Stage a stopped installation and restore a separate rollback copy
+
+[Select a Linux image, check the four stores and take a cold snapshot](INSTALL_STAGING.md). Verify the independent digest and key fingerprint before staging an upgrade or restoring the original version in a new directory. [Reproduce the isolated checks](../../RE_ENTRY.md#rehearse-installation-staging). The local preview is unchanged.
+
 ### WORK-20270102-02 — Find older unconfirmed broadcasts on Today
 
 [Follow all 11 requests with the keyboard](../../RE_ENTRY.md#follow-a-broadcast-from-today-to-recipient-results). Keep three requests per page and skip settled recipients. Return to the latest requests even when a late receipt clears an older page.
