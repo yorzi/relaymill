@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20270102-09 — Prepare the two-platform Core build without publishing
+
+[Render and replay a local OCI build plan](RELEASE.md#prepare-a-local-build-plan) with the required labels and source timestamp. Verify the output has no tag or registry target. [Repeat the registration and membership checks](RELEASE.md#s7-release-decision) with the invitation requirement still in place. No image built or published.
+
 ### WORK-20270102-08 — Derive Core installation receipts from a verified OCI index
 
 [Check release metadata and ordered layers](INSTALL_STAGING.md#verify-an-offline-release-index) against an independent index digest, then [repeat the fixture checks](INSTALL_STAGING.md#reproduce-the-checks). Record the [GitHub and GHCR release criteria](RELEASE.md#s7-release-decision) without changing registration, publishing an image or authorizing a deployment.

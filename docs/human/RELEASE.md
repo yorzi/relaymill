@@ -24,9 +24,40 @@ Use Claude Desktop and Cursor against the same candidate. Across the two real ap
 3. Check MCP against the same services and permissions used by the web app for contacts, segments, campaigns, templates, sequences, channel status, requesting approval, test sending and analytics. Match results, errors and side effects. Counts and draft suggestions cover only part of that list. Current optional tools cover audience preview, requesting review and scheduling. Missing operations remain open. Keep test sends intercepted unless separately authorized.
 4. Verify that older grants retain their choices. New submission and scheduling choices start unchecked and are independent. Require explicit confirmation of an unsegmented list, a human decision on the reviewed version and a separate scheduling grant. The assistant must never approve. Stop on any permission discrepancy.
 
+### Prepare a local build plan
+
+Use a trusted Linux checkout and Docker Buildx with Bake validation support. Check the approved source commit independently. The following Bash block exports committed files into a new private directory, renders [the Core recipe](../../deploy/release/core.hcl) and reads the saved plan back. Both invocations use `--print` and an unavailable socket. No build or publication occurs.
+
+```bash
+(
+  set -euo pipefail
+  umask 077
+  revision=$(git rev-parse --verify HEAD)
+  epoch=$(git show -s --format=%ct "$revision")
+  work=$(mktemp -d)
+  mkdir "$work/source" "$work/home"
+  git archive --format=tar "$revision" | tar -xf - -C "$work/source"
+  cd "$work"
+  offline=(env -i PATH="$PATH" HOME="$PWD/home" DOCKER_HOST="unix://$PWD/absent.sock")
+  "${offline[@]}" CORE_REVISION="$revision" CORE_VERSION=1.0.0 CORE_EPOCH="$epoch" \
+    docker buildx bake --file source/deploy/release/core.hcl --print core > plan.json
+  "${offline[@]}" docker buildx bake --file plan.json --print core | cmp - plan.json
+  sha256sum plan.json
+  printf '%s\n' "$revision" "$PWD"
+)
+```
+
+Review `plan.json` before any build. Expect only the `core` target, the exported `source` context, both Linux platforms, the commit timestamp and the [three Core labels](INSTALL_STAGING.md#check-the-loaded-image). Output must be a local OCI directory named `layout` with gzip compression. Stop on a modified context, existing output, registry output, tags or credentials. Retain the printed digest and commit independently.
+
+When a build is authorized and resources are available, use the saved plan from that directory with a multi-platform builder. Preserve the builder metadata and independently recorded multi-platform digest for [offline receipt checks](INSTALL_STAGING.md#verify-an-offline-release-index). The Dockerfile still uses base image tags and online system packages. Record and control those inputs and compare independent builds before claiming reproducibility. A stable plan alone gives no evidence of equal image bytes, verified provenance or working installations.
+
+To repeat the offline check, run `python3 -IB test/release-plan.py -v`. It resolves both the recipe and its JSON output through the installed Buildx CLI, checks the full target and rejects absent or malformed inputs without a live engine.
+
 ## S7 release decision
 
 The planned Core channels are a GitHub Release for `v1.0.0` and the public GHCR image for Linux amd64 and arm64. Both remain pending. Only in the approved release change, remove the pre-release [invitation gate](../../app/services/registration_gate.rb), its [form dependency](../../app/views/registrations/new.html.erb) and the need for `REGISTRATION_OPEN` and `INVITE_CODES`. Preserve first-operator setup, workspace invitations, membership boundaries and approval rights. Retest affected paths on the final candidate and confirm approval for its exact revision. No running instance changes as part of this checklist.
+
+For the pre-release comparison use isolated test databases and compiled assets. Run `bin/rails test test/{identity,first_operator_race,workspace_members,workspace_invitation,workspace_invitation_flow,workspace_review_access,registry,draft_proposals}_test.rb --seed 61303`. On `b11e1bbd`, 63 tests and 1,117 assertions passed with the gate in place. For the approved change, update the invite-specific expectations and repeat the operator, membership and review checks.
 
 1. Review the S6 record, security and dependency findings, known limitations, upgrade instructions, backup location and fallback with the owner. Record explicit approval for the exact version, commit, artifacts and channel before tagging or publishing. Keep deployment, external sends and public registration separately controlled.
 2. After authorized publication, retrieve the GitHub assets and both GHCR platform images through public access. Compare the tag, source revision, index, per-platform digests, checksums and authenticity with the approved record. Install from the retrieved copies and verify startup, restart, health, persistence and the documented recovery procedure.

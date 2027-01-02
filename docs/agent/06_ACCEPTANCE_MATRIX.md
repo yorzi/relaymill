@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S6 · NFR-03 partial · release build plan | [Print and replay the exact dual-platform plan](../human/RELEASE.md#prepare-a-local-build-plan) without an engine. | WORK-20270102-09 · Buildx 0.31.0 accepted the local OCI plan and rejected 11 invalid input cases. Image builds and runtime checks remain open. |
 | S6/S7 · NFR-03 partial · platform receipts | [Verify the same offline index](../human/INSTALL_STAGING.md#verify-an-offline-release-index) and check the resulting IDs against both platforms. | WORK-20270102-08 · 18 staging tests, including direct and wrapped synthetic indexes and both store types. Published GHCR artifacts, trust and native host checks pending. |
 | S6 · FR-05 partial · four bilingual skills | [Compare all four downloads with their source](../human/ASSISTED_DRAFTS.md#verify-the-skill-downloads) in both languages, including a viewer without a token. | WORK-20270102-07 · Static instructions, registry, workspace checks and keyboard downloads only. Client use and model behavior remain open. |
 | S6 · FR-06 partial · desktop clients | [Exercise Claude Desktop and Cursor](../human/RELEASE.md#desktop-and-tool-qualification) with both connection methods across the pair. Record tool coverage against web operations. | Open · SDKs and browser fixtures cannot establish desktop compatibility or complete MCP coverage. |
