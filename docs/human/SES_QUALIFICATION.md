@@ -150,7 +150,7 @@ Open **Recipient results** on a marketing approval and select **Show only unconf
 
 For a handoff, record the workspace, request number and attempt number. A late receipt can move one recipient out of the list while other people remain unconfirmed.
 
-1. Return to that request and open **Recipient results**. Choose **Find by attempt number** and enter the digits after the `#` in the attempt label. This replaces the current filter.
+1. Open the linked attempt number in **Recipient results**. If the row has left the list or a colleague gave you the number, open the original request, choose **Find by attempt number** and enter the digits after the `#`. Both paths open the same history without the current filter or page position.
 2. Check the highlighted number against your notes. Read the local response and later notifications together. A later retry appears under its own number. The totals still include everyone on the request.
 3. Use **Refresh report** to follow the same attempt or **All results** to leave the read-only lookup. If there is no match, check the request number and, on a restored copy, the [source checkpoint](../../RE_ENTRY.md#read-a-restored-report-against-the-source). Never resend based on a missing or uncertain result.
 

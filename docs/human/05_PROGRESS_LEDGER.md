@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20270102-01 — Open an attempt number from the recipient report
+
+[Follow one recipient](../../RE_ENTRY.md#find-the-same-attempt-while-another-recipient-is-unconfirmed) even after a late receipt moves them off a filtered page. The number opens the existing read-only history. [Keep the manual lookup](SES_QUALIFICATION.md#review-a-recorded-attempt-after-an-interruption) for handoffs and check both paths with and without JavaScript.
+
 ### WORK-20270101-02 — Check the tool instructions that Python and Node receive
 
 [Compare both clients across twelve grants](ASSISTED_DRAFTS.md#compare-tool-definitions-in-python-and-node) without changing app permissions or request limits. Check that a read-only user can distinguish tool discovery from actual access. [Keep the approved request ID mandatory for scheduling](ASSISTED_DRAFTS.md#check-the-scheduling-tool-before-calling-it) after confirming the full audience.

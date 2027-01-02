@@ -72,4 +72,5 @@
   background: var(--muted);
 }
 #delivery-report .attempt-history p:first-child::before { background: var(--state); }
+#delivery-report .attempt-history a { margin: 0; text-decoration: underline; text-underline-offset: .15em; }
 #delivery-report .attempt-history mark { background: color-mix(in srgb, var(--hold) 20%, var(--paper)); color: var(--ink); font-weight: 700; }

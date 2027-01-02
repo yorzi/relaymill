@@ -46,6 +46,16 @@ module BroadcastApprovalsHelper
     t("delivery.reasons.#{reason}", default: :"delivery.reasons.other")
   end
 
+  def delivery_attempt_reference(approval, delivery, attempt, selected_id)
+    label = t("delivery.attempt", id: attempt.id)
+    return tag.mark(label) if attempt.id == selected_id
+    return label unless approval.schedule_state == "sending" && delivery.broadcast_approval_id == approval.id
+
+    path = workspace_broadcast_approval_path(delivery.workspace_id, approval.broadcast_id, approval,
+      attempt: attempt.id, anchor: "delivery-report")
+    link_to label, path, aria: { label: t("delivery.open_attempt", attempt: label) }, data: { turbo_prefetch: false }
+  end
+
   def delivery_time(time)
     time_tag(time, time.utc.strftime("%Y-%m-%d %H:%M:%S UTC"))
   end

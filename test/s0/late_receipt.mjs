@@ -47,6 +47,19 @@ export async function checkLateReceipt(page, refresh, capture) {
     assert.match(attempt, /^Attempt #\d+ ·/)
     assert.match(await history.innerText(), /Local result · Inconclusive/)
     assert.equal(await report.locator("form").count(), 0)
+    const number = attempt.match(/^Attempt #(\d+)/)[1]
+    const direct = history.getByRole("link", { name: "Attempt #" + number + " · View history", exact: true })
+    const destination = new URL(await direct.getAttribute("href"), page.url())
+    assert.equal(destination.pathname, new URL(page.url()).pathname)
+    assert.equal(destination.search, "?attempt=" + number)
+    assert.equal(destination.hash, "#delivery-report")
+    await direct.press("Enter")
+    await page.waitForURL(destination.href)
+    await history.locator("mark").waitFor()
+    assert.equal(await history.locator("mark").innerText(), "Attempt #" + number)
+    assert.equal(await report.locator(".attempt-history a, form").count(), 0)
+    await link("Show only unconfirmed")
+    await direct.waitFor()
     await checkRefresh(page, report, capture)
 
     // A tab left on a different restore checkpoint must also replace the page banner.
@@ -76,7 +89,6 @@ export async function checkLateReceipt(page, refresh, capture) {
     assert.match(note, /original attempt number/)
     assert.match(note, /^Do not resend/)
     await checkWidths(page)
-    const number = attempt.match(/^Attempt #(\d+)/)[1]
     await link("Find by attempt number")
     const field = page.locator("#report-attempt:focus")
     await field.waitFor()
@@ -84,7 +96,7 @@ export async function checkLateReceipt(page, refresh, capture) {
     await field.press("Enter")
     await history.locator("mark").waitFor()
     const exact = page.url()
-    assert.equal(new URL(exact).search, "?attempt=" + number)
+    assert.equal(exact, destination.href)
     assert.equal(await history.locator("p").first().innerText(), attempt)
     await report.getByText(/Read-only history for one recipient/).waitFor()
     await checkWidths(page)
@@ -94,6 +106,10 @@ export async function checkLateReceipt(page, refresh, capture) {
     const plain = await page.context().browser().newPage({ javaScriptEnabled: false, storageState: await page.context().storageState() })
     const origin = new URL(exact).origin
     await plain.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort())
+    await plain.goto(page.url())
+    await plain.locator(".attempt-history a").press("Enter")
+    await plain.waitForURL(exact)
+    assert.equal(await plain.locator(".attempt-history mark").innerText(), "Attempt #" + number)
     await plain.goto(page.url())
     const lookup = plain.getByLabel(/^Attempt number in this request/)
     await lookup.fill(number)

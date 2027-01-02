@@ -2618,6 +2618,9 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
     assert_select "#delivery-report article", count: size
     assert_select "#delivery-report p", text: "#{size + 2} distinct deliveries attempted"
     assert_select "#delivery-report article:first-of-type .attempt-history", count: 3
+    links = css_select("#delivery-report article:first-of-type .attempt-history a").map { |link| link["href"] }
+    ids = deliveries.first.delivery_attempts.order(:id).pluck(:id)
+    assert_equal ids.map { |id| "#{@report_path}?attempt=#{id}#delivery-report" }.sort, links.sort
     assert_select "#delivery-report .retry-delivery", count: 0
     assert_select "#delivery-report a", text: "Show only failed"
     more = css_select("#delivery-report a").find { |item| item.text == "More results" }
@@ -2657,6 +2660,7 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
       get more["href"]
       assert_select "#delivery-report details[open] article", count: 1
       assert_select "#delivery-report article h3", text: /Contact ##{deliveries.last.contact_id} ·/
+      assert_select ".attempt-history a[href=?]", "#{@report_path}?attempt=#{deliveries.last.delivery_attempt.id}#delivery-report", count: 1
       assert_equal more["href"].delete_suffix("#delivery-report"), css_select("#delivery-report .report-refresh a").sole["href"]
       first = css_select("#delivery-report a").find { |item| item.text == "First page of filtered results" }
       assert_equal link["href"], first["href"]
@@ -2859,14 +2863,19 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
       get @report_path, params: { results: "unconfirmed" }
       assert_select "#delivery-report article", count: 2
       assert_select ".attempt-history p", text: /Attempt ##{@attempt.id} ·/
+      href = "#{@report_path}?attempt=#{@attempt.id}#delivery-report"
+      assert_select ".attempt-history a[href=?][data-turbo-prefetch=false]", href, text: "Attempt ##{@attempt.id}", count: 1
+      link = css_select(".attempt-history a").find { |item| item["href"] == href }
       post_notification(receipt("Send"))
       assert_response :no_content
       get @report_path, params: { results: "unconfirmed" }, headers: { "X-RelayMill-Report" => "refresh" }
       assert_select "#delivery-report article", count: 1
       assert_select "#delivery-report article h3", text: /Contact ##{other.contact_id} ·/
       assert_select "#delivery-report a[href='#report-attempt']", count: 1
-      get @report_path, params: { attempt: @attempt.id }
+      assert_select ".attempt-history a[href=?]", href, count: 0
+      get link["href"]
       assert_select "#delivery-report article", count: 1
+      assert_select ".attempt-history a, #delivery-report form", count: 0
       assert_select ".attempt-history mark", text: "Attempt ##{@attempt.id}"
       assert_select "#delivery-report article h3", text: "Contact ##{@identity.contact_id} · Accepted by SES"
       get @report_path
@@ -3286,6 +3295,9 @@ class MarketingDeliveryTest < ActionDispatch::IntegrationTest
         assert_select "#delivery-report [role=status]", text: hold
         assert_select "#delivery-report p", text: explanation, count: 1
         assert_select "#delivery-report .attempt-history", count: 1
+        number = attempt.fetch("id")
+        label = locale == "en" ? "Attempt ##{number} · View history" : "尝试 ##{number} · 查看记录"
+        assert_select ".attempt-history a[aria-label=?][href=?]", label, "#{@report_path}?attempt=#{number}#delivery-report"
         assert_select "#delivery-report form", count: 0
       end
     end

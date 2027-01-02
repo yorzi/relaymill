@@ -65,8 +65,7 @@
         <% elsif row.delivery_attempts.any? %>
           <% row.delivery_attempts.each do |attempt| %>
             <div class="attempt-history">
-              <% label = t("delivery.attempt", id: attempt.id) %>
-              <p><%= attempt.id == @lookup_attempt ? tag.mark(label) : label %> · <%= delivery_time(attempt.started_at) %></p>
+              <p><%= delivery_attempt_reference(@approval, row, attempt, @lookup_attempt) %> · <%= delivery_time(attempt.started_at) %></p>
               <% if attempt.retry_of_id %>
                 <p><%= t("delivery.retry_of", id: attempt.retry_of_id, user: attempt.authorized_by_id) %></p>
               <% end %>
