@@ -51,7 +51,7 @@ Use a disposable workspace with synthetic contacts. Keep dispatch paused for man
 2. At desktop width, use **Skip to content** or the workspace navigation. On a phone, **Menu** jumps to the home directory. From a detail screen it opens the menu. Escape returns focus to the button. A workspace switch still requires its own action. The standalone guide keeps names and account controls off the help sheet.
 3. Choose **Start a draft** as an editor or administrator. The shortcut only opens the form. Check the exact topic key before creating the draft. On **Contacts**, search with the entire address or channel ID. Adding an address alone grants no permission.
 4. Follow **Write**, **Audience**, **Review**, **Schedule** and **Results**. Confirm the saved audience and any exclusions. Compare each request with its own submitted copy. An approval leaves the schedule unset. Canceling the confirmation must leave the request unchanged. A withdrawn or superseded request cannot silently reactivate its schedule.
-5. For **unconfirmed** mail, open the request-specific results on Today and match the attempt number and UTC time against the provider's records. Today shows at most three recent broadcast requests with unknown results. Check the guide and history for other records. Do not resend while an outcome is unknown.
+5. For **unconfirmed** mail, open the request-specific results on Today and match the attempt number and UTC time against the provider's records. Today lists three requests per page, newest request number first. Choose **Show older broadcasts** to continue. A late receipt can clear an older page. Choose **Back to latest** to check recent requests again. Do not resend while an outcome is unknown.
 6. Read **Current status** against the submitted audience. A recipient without a delivery row has no recorded result. The history below can count the same person under acceptance, a receipt and a later complaint. Never add these totals. A late receipt can remove someone from a filter. Look up the original attempt on the same request. SMTP acceptance alone cannot establish delivery.
 
 With isolated test storage and the test assets built, run the following from the Core root. The browser checks bind to loopback. The first-letter exercise creates separate synthetic author and reviewer sessions.
@@ -76,6 +76,8 @@ bundle exec bin/test-browser-s0
 ```
 
 For the whole Rails suite, use `bin/rails test --seed 61301` on a separate disposable database. In the independent-review browser run, use the keyboard to open the inactive schedule from the guide. Confirm the saved time matches and neither scheduling nor retry is offered. In the model settings checks, include the menu in the tap-target checks when visible and verify it hides on the desktop.
+
+WORK-20270102-02 · On Core `3c716cb563c1` two of the three Today tests failed with the new expectations. On Cloud Linux amd64 with Ruby 4.0.10, run `bin/rails test test/{workspace_guide,workspace_switch,post_send_review,broadcast_approval_access,report_summary}_test.rb --seed 61301`. With paging, 79 tests passed with 1,888 assertions. Check the viewer role, both languages, invalid cursors, another workspace and a late receipt with dispatch paused and enabled in synthetic fixtures. Both held broadcast browser variants and the workspace guide passed in Chromium 159. At 360 CSS pixels, Enter traversed 11 distinct requests in groups of 3, 3, 3 and 2 and returned to the latest page with focus on the heading. No external requests or deliveries were needed.
 
 ### Check the review controls
 

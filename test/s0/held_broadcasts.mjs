@@ -39,6 +39,34 @@ try {
   await page.getByLabel("Password").fill(process.env.RELAYMILL_BROWSER_PASSWORD)
   await page.getByRole("button", { name: "Sign in" }).click()
   await link("Approval requests").waitFor()
+  const held = page.locator(".today-held")
+  const rows = held.locator('a[href*="results=unconfirmed"]')
+  const seen = new Set()
+  for (const count of [3, 3, 3, 2]) {
+    assert.equal(await rows.count(), count)
+    for (const row of await rows.all()) {
+      const href = await row.getAttribute("href")
+      assert(!seen.has(href))
+      seen.add(href)
+    }
+    await fit()
+    if (count === 3) {
+      const older = held.getByRole("link", { name: "Show older broadcasts" })
+      const target = new URL(await older.getAttribute("href"), origin)
+      assert.match(target.search, /^\?held_before=\d+$/)
+      assert.equal(target.hash, "#held-heading")
+      await older.press("Enter")
+      await page.waitForURL(target.href)
+      await page.locator("#held-heading:focus").waitFor()
+    }
+  }
+  assert.equal(seen.size, 11)
+  assert.equal(await held.locator("a[rel=next]").count(), 0)
+  await link("Back to latest").press("Enter")
+  await page.waitForURL(origin + "/#held-heading")
+  await page.locator("#held-heading:focus").waitFor()
+  assert.equal(await rows.first().getAttribute("href"), seen.values().next().value)
+  await fit()
   const reminder = page.locator("#inactive-broadcasts a")
   const independent = process.argv.includes("--held-broadcasts-independent")
   if (independent) {

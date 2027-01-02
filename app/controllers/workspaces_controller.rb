@@ -1,14 +1,20 @@
 class WorkspacesController < ApplicationController
+  HELD_PAGE_SIZE = 3
+
   around_action :use_account_language
 
   def show
     return unless current_membership
 
+    if params.key?(:held_before)
+      return head :bad_request unless WorkspaceLink::POSITIVE.call(params[:held_before])
+
+      @held_before = params[:held_before].to_i
+    end
     @reviews = WorkspaceReviewSummary.new(current_membership, current_user.locale)
-    @held = Delivery.where(workspace_id: current_membership.workspace_id, marketing: true, status: "unknown")
-      .where.not(broadcast_id: nil).where.not(broadcast_approval_id: nil)
-      .group(:broadcast_approval_id, :broadcast_id).order(broadcast_approval_id: :desc).limit(3)
-      .pluck(:broadcast_approval_id, :broadcast_id, Arel.sql("COUNT(*)"))
+    @held = unconfirmed_requests
+    @more_held = @held.size > HELD_PAGE_SIZE
+    @held.pop if @more_held
     @saved_count = @reviews.broadcasts.where(status: "approved", schedule_state: "scheduled").count
     @inactive_count = BroadcastApproval.inactive_schedules(current_membership.workspace_id).count
   end
@@ -59,6 +65,14 @@ class WorkspacesController < ApplicationController
   end
 
   private
+
+  def unconfirmed_requests
+    scope = Delivery.where(workspace_id: current_membership.workspace_id, marketing: true, status: "unknown")
+      .where.not(broadcast_id: nil).where.not(broadcast_approval_id: nil)
+    scope = scope.where(broadcast_approval_id: ...@held_before) if @held_before
+    scope.group(:broadcast_approval_id, :broadcast_id).order(broadcast_approval_id: :desc).limit(HELD_PAGE_SIZE + 1)
+      .pluck(:broadcast_approval_id, :broadcast_id, Arel.sql("COUNT(*)"))
+  end
 
   def activate(id)
     session.delete(:workspace_switch)

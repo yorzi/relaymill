@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20270102-02 — Find older unconfirmed broadcasts on Today
+
+[Follow all 11 requests with the keyboard](../../RE_ENTRY.md#follow-a-broadcast-from-today-to-recipient-results). Keep three requests per page and skip settled recipients. Return to the latest requests even when a late receipt clears an older page.
+
 ### WORK-20270102-01 — Open an attempt number from the recipient report
 
 [Follow one recipient](../../RE_ENTRY.md#find-the-same-attempt-while-another-recipient-is-unconfirmed) even after a late receipt moves them off a filtered page. The number opens the existing read-only history. [Keep the manual lookup](SES_QUALIFICATION.md#review-a-recorded-attempt-after-an-interruption) for handoffs and check both paths with and without JavaScript.

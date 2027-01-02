@@ -6,6 +6,10 @@ en:
     skip: Skip to content
     today: Today
     held: Latest broadcasts with unconfirmed results
+    earlier_held: Earlier broadcasts with unconfirmed results
+    no_earlier_held: No older broadcasts have unconfirmed results.
+    older_held: Show older broadcasts
+    latest_held: Back to latest
     account: Language and sign out
     hold: Due broadcasts may start when dispatch resumes.
     live: Due broadcasts may start. Check the sender before sending.
@@ -45,6 +49,10 @@ zh-CN:
     skip: 跳到正文
     today: 今日
     held: 最近有结果待确认的广播
+    earlier_held: 较早有结果待确认的广播
+    no_earlier_held: 较早的广播中已没有待确认的结果。
+    older_held: 查看更早的广播
+    latest_held: 返回最新
     account: 切换语言与退出登录
     hold: 恢复投递后，到期的广播可能开始执行。
     live: 到期的广播可能开始执行。发送前请核对发件人。

@@ -46,6 +46,57 @@ class WorkspaceGuideTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "today pages unconfirmed requests without mixing workspaces or losing older results" do
+    HeldBroadcasts.seed(@other, @user, count: 2)
+    requests = HeldBroadcasts.seed(@workspace, @user, count: 7).reverse
+    @member.update!(role: "viewer")
+    reports = requests.map { |item| "#{path(item)}?results=unconfirmed#delivery-report" }
+    assert_no_difference [ "DeliveryAttempt.count", "Delivery.count", "SolidQueue::Job.count" ] do
+      get root_path
+      assert_select "#held-heading[tabindex='-1']", text: "Latest broadcasts with unconfirmed results"
+      assert_equal reports.first(3), held_reports
+      assert_select ".today-held a[rel=first], .compose-link", count: 0
+      older = css_select(".today-held a[rel=next]").sole["href"]
+      assert_equal root_path(held_before: requests[2].id, anchor: "held-heading"), older
+
+      # Feedback can change the previous page between reads.
+      requests[1].broadcast.deliveries.where(status: "unknown").update_all(status: "delivered")
+      ENV["RELAYMILL_PAUSE_DISPATCH"] = "0"
+      get older
+      assert_response :success
+      assert_match(/no-store/, response.headers.fetch("Cache-Control"))
+      assert_equal reports[3, 3], held_reports
+      assert_select ".today-held a", text: /2 unconfirmed/, count: 3
+      assert_select ".today-held a[rel=first]", text: "Back to latest"
+      last = css_select(".today-held a[rel=next]").sole["href"]
+      @user.update!(locale: "zh-CN")
+      get last
+      assert_select "#held-heading", text: "较早有结果待确认的广播"
+      assert_equal [ reports.last ], held_reports
+      assert_select ".today-held a[rel=next], .today-held form", count: 0
+      requests.last.broadcast.deliveries.where(status: "unknown").update_all(status: "delivered")
+      get last
+      assert_empty held_reports
+      assert_select ".today-held p", text: "较早的广播中已没有待确认的结果。"
+      assert_select ".today-held a[rel=first]", text: "返回最新"
+      get css_select(".today-held a").sole["href"]
+      assert_equal reports.values_at(0, 2, 3), held_reports
+      assert_select ".today-held a[rel=next]", text: "查看更早的广播"
+    end
+  end
+
+  test "today shows a continuation only when an older request is unconfirmed" do
+    HeldBroadcasts.seed(@other, @user)
+    HeldBroadcasts.seed(@workspace, @user, count: 3)
+    get root_path
+    assert_equal 3, held_reports.length
+    assert_select ".today-held a[rel=next]", count: 0
+    [ "0", "-1", "invalid", "9223372036854775808", [ "1" ] ].each do |value|
+      get root_path, params: { held_before: value }
+      assert_response :bad_request
+    end
+  end
+
   test "member navigation follows the session and leaves the private help sheet standalone" do
     @other.memberships.create!(user: @user, role: "admin")
     @member.update!(role: "viewer")
@@ -562,6 +613,10 @@ class WorkspaceGuideTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  def held_reports
+    css_select('.today-held a[href*="results=unconfirmed"]').map { |link| link["href"] }
+  end
 
   def scheduled(workspace, status: "approved", state: "scheduled")
     broadcast = workspace.broadcasts.create!(name: "Sensitive", topic: "test", channel_type: "email", scheduled_at: 1.hour.from_now)

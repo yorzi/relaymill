@@ -24,14 +24,21 @@
   <% if workspace %>
     <p class="home-role"><%= t("guide.roles.#{current_membership.role}") %> · <%= t(current_membership.approver? ? "guide.reviewer" : "guide.no_review") %></p>
     <% paused = Broadcasts.dispatch_paused? %>
-    <% if @held.any? %>
+    <% if @held.any? || @held_before %>
       <section class="today-held" aria-labelledby="held-heading">
-        <h2 id="held-heading"><%= t("workspace_home.held") %></h2>
-        <p><%= t("workspace_home.check_provider") %></p>
+        <h2 id="held-heading" tabindex="-1"><%= t(@held_before ? "workspace_home.earlier_held" : "workspace_home.held") %></h2>
+        <p><%= t(@held.empty? ? "workspace_home.no_earlier_held" : "workspace_home.check_provider") %></p>
         <% @held.each do |request_id, broadcast_id, count| %>
           <%= link_to workspace_broadcast_approval_path(workspace, broadcast_id, request_id, results: :unconfirmed, anchor: "delivery-report") do %>
             <%= t("guide.request", id: request_id) %> · <%= t("delivery.filters.unconfirmed", total: count) %>
           <% end %>
+        <% end %>
+        <% if @more_held %>
+          <%= link_to t("workspace_home.older_held"), root_path(held_before: @held.last.first, anchor: "held-heading"),
+            rel: "next", data: { turbo_prefetch: false } %>
+        <% end %>
+        <% if @held_before %>
+          <%= link_to t("workspace_home.latest_held"), root_path(anchor: "held-heading"), rel: "first" %>
         <% end %>
       </section>
     <% end %>
