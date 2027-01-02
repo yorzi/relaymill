@@ -62,6 +62,14 @@ The tools and encryption stages use the Debian snapshot at `20270101T000000Z`. B
 
 Repeat package resolution for each architecture in a disposable environment with the reviewed sources, an empty package list directory and the Debian archive keyring. After the update and checksum steps in the plan, simulate both installation commands with `apt-get -s` using the same source options. Change one expected hash and confirm the command stops before installation. Keep the checked-in Dockerfile and preview build path separate from these release pins.
 
+### Check the Bundler installer
+
+Before installing any gems, BuildKit verifies the SHA-256 of the Bundler archive from RubyGems. An offline step checks the corresponding entry in [Gemfile.lock](../../Gemfile.lock) and installs only the local archive. The following dependency installation still needs registry access. When changing Bundler, review the locked version, digest and [recipe](../../deploy/release/core.hcl) together.
+
+Run `python3 -IB test/release-plan.py -v` and compare the archive from the plan's HTTPS URL with its `ADD --checksum` and the lockfile. In a disposable Ruby environment with an empty gem home, repeat the offline step with the verified file. With only the expected checksum in a scratch copy of the lockfile changed, the same step must stop before installing Bundler. Both cases passed with Ruby 4.0.10 and Bundler 4.0.24.
+
+With a local builder and access to public image metadata, check the saved plan from the private directory using `docker buildx bake -f plan.json --call=check --set core.output=type=cacheonly --set core.platform=linux/amd64 core`. Check which architecture the builder actually reports. This reads the build definition without running its installation steps or exporting an image.
+
 ## S7 release decision
 
 The planned Core channels are a GitHub Release for `v1.0.0` and the public GHCR image for Linux amd64 and arm64. Both remain pending. Only in the approved release change, remove the pre-release [invitation gate](../../app/services/registration_gate.rb), its [form dependency](../../app/views/registrations/new.html.erb) and the need for `REGISTRATION_OPEN` and `INVITE_CODES`. Preserve first-operator setup, workspace invitations, membership boundaries and approval rights. Retest affected paths on the final candidate and confirm approval for its exact revision. No running instance changes as part of this checklist.

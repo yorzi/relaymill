@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20270102-12 — Verify Bundler before installing release dependencies
+
+[Check the installer against the reviewed archive and lockfile](RELEASE.md#check-the-bundler-installer) and install it with networking disabled. Repeat with a mismatched lock and confirm no install occurs. Recheck the plan on an amd64 builder.
+
 ### WORK-20270102-11 — Verify the intended commit in both offline Core previews
 
 [Compare two independent amd64 rebuilds](LOCAL_PREVIEW.md#check-the-revision-of-a-rebuilt-preview) and reject the same pair against another checkout. Check application and proxy order, all four skills, installer files and compiled assets. Record the exact results separately from release qualification.

@@ -55,7 +55,7 @@ class ReleasePlanTest(unittest.TestCase):
         replay.write_text(json.dumps(plan))
         self.assertEqual(plan, self.plan({}, replay))
 
-    def test_only_the_two_bases_and_both_package_installations_change(self):
+    def test_only_the_reviewed_release_inputs_change(self):
         rendered = self.plan(self.inputs)["target"]["core"]["dockerfile-inline"]
         for tag in ("node:24-bookworm-slim", "ruby:4.0.10-slim-bookworm"):
             pinned = rf"(?m)^FROM docker\.io/library/{re.escape(tag)}@sha256:[0-9a-f]{{64}} "
@@ -79,6 +79,16 @@ class ReleasePlanTest(unittest.TestCase):
                           f"https://snapshot.debian.org/archive/{repo}/20270101T000000Z/ {suite} main'", block)
             self.assertRegex(block, r"'[0-9a-f]{64}  /var/lib/apt/lists/snapshot\.debian\.org_archive_"
                              rf"{repo}_20270101T000000Z_dists_{suite}_InRelease'")
+        lock = (ROOT / "Gemfile.lock").read_text()
+        version = lock.split("\nBUNDLED WITH\n")[1].strip()
+        checksum, = re.findall(rf"^  bundler \({re.escape(version)}\) sha256=([0-9a-f]{{64}})$", lock, re.M)
+        gem = f"bundler-{version}.gem"
+        bootstrap = (f"ADD --checksum=sha256:{checksum} https://rubygems.org/gems/{gem} /tmp/{gem}\n"
+                     f"RUN --network=none grep -Fxq '  bundler ({version}) sha256={checksum}' Gemfile.lock && \\\n"
+                     f"    gem install --local /tmp/{gem} --no-document\n"
+                     "RUN bundle install")
+        self.assertEqual(rendered.count(bootstrap), 1)
+        rendered = rendered.replace(bootstrap, f"RUN gem install bundler -v {version} --no-document && bundle install")
         # Bake escapes interpolation when serializing HCL as replayable JSON.
         expected = DOCKERFILE.replace("${DEPENDENCIES}", "$${DEPENDENCIES}")
         self.assertEqual(rendered.replace(block, "RUN apt-get update -qq && apt-get install"), expected)

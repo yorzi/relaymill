@@ -56,10 +56,21 @@ install = trimspace(<<-EOF
       ${apt} install
   EOF
 )
+with_snapshot = replace(with_bases, "RUN apt-get update -qq && apt-get install", install)
+
+// Verify the installer before running it. Its own lockfile checks apply later.
+bundler = "16ca64e20816a0cf151a948fb141d788602996d2b4d73577b74388fe84fa98bc"
+bootstrap = trimspace(<<-EOF
+  ADD --checksum=sha256:${bundler} https://rubygems.org/gems/bundler-4.0.24.gem /tmp/bundler-4.0.24.gem
+  RUN --network=none grep -Fxq '  bundler (4.0.24) sha256=${bundler}' Gemfile.lock && \
+      gem install --local /tmp/bundler-4.0.24.gem --no-document
+  RUN bundle install
+  EOF
+)
 
 target "core" {
   context    = "./source"
-  dockerfile-inline = replace(with_bases, "RUN apt-get update -qq && apt-get install", install)
+  dockerfile-inline = replace(with_snapshot, "RUN gem install bundler -v 4.0.24 --no-document && bundle install", bootstrap)
   platforms  = ["linux/amd64", "linux/arm64"]
   args = {
     BUILDKIT_MULTI_PLATFORM = "1"
