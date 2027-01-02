@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20270102-14 — Record the Core build rehearsal and application regression
+
+[Repeat the January 2 checks](../../RE_ENTRY.md#recheck-core-release-preparation) at the exact source revisions. Keep the plan digest separate from the matching amd64 preview archives and retain the [open qualification requirements](RELEASE.md#s6-candidate-qualification).
+
 ### WORK-20270102-13 — Compare two Core release exports offline
 
 [Verify both independent builds](INSTALL_STAGING.md#compare-independent-core-builds) against their recorded indexes and one source revision. Distinguish layer, configuration, manifest and index differences. [Repeat the synthetic checks](INSTALL_STAGING.md#reproduce-the-checks) without loading images or writing an installation receipt.

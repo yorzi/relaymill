@@ -43,6 +43,22 @@ Verify the change, record its scope in the acceptance matrix and add one new pro
 
 Compare the full local and remote IDs. Expect equal tips and zero ahead and behind. A dry run cannot confirm a write. On rejection or an interrupted push, preserve the commit and report the error without credentials. Repeat the remote read, fetch and ancestry check first. If remote main already contains the commit, reconcile any newer work. Otherwise retry only after access is confirmed and the parent still matches. On divergence, review both sides and rerun the checks after reconciliation. Never force push. Git synchronization does not authorize a release.
 
+### Recheck Core release preparation
+
+WORK-20270102-14 · On 2027-01-02, use `468f11e6a6efa4d1fee7363c600d94deb7fa6037` to repeat this Linux amd64 rehearsal. The plan and preview archive are separate outputs. Neither qualifies a release.
+
+| Check | Recorded result |
+|---|---|
+| [Export the 1.0.0 build plan](docs/human/RELEASE.md#prepare-a-local-build-plan) twice with Buildx 0.31.0, then replay each | Both plans had SHA-256 `fe03b8b743c1ea3e75327498c0c9392262aae609d6a92d34816cb15ffdd77e9d`. The [BuildKit check](docs/human/RELEASE.md#check-the-bundler-installer) on 0.34.0 reported no warnings on amd64. |
+| [Rebuild two private previews](docs/human/LOCAL_PREVIEW.md#rebuild-with-retained-linux-dependencies) in independent offline checkouts with Ruby 4.0.10, Node 24.22.3 and Python 3.12.14 | Each archive measured 181,800,030 bytes with SHA-256 `90b85631faab3f809a33a26dd2334a788ab87300e8692d752eec068c91812f91`. Both were refused under the parent revision. |
+| [Check the packaged files and image IDs](docs/human/LOCAL_PREVIEW.md#check-the-revision-of-a-rebuilt-preview) | 380 committed files including four skills, 23 generated files, installer and all Docker and OCI layer checks passed. Application `sha256:9da1d80f90034187c1d8e989908ae7d7f73bb3acead1146edee84f6c2f30a6ed`, proxy `sha256:5813f7eb9b94fac4970f9f576695fe1ed1d53d41586fd3eaa350caf7c4627d9c`. |
+
+Run `python3 -IB test/release-plan.py -v`, `python3 -IB test/stage-install.py -v`, `sh test/preview-check.sh` and `sh test/preview-npm.sh`. Three plan tests, 21 staging tests, eight preview groups and the simulated npm checks passed. Staging also passed with Python 3.13.5. The [two-export comparison](docs/human/INSTALL_STAGING.md#compare-independent-core-builds) used synthetic OCI layouts.
+
+For the application regression use `6b4a5735df16616f9410ae6d3121380e9e8aaefe` with isolated SQLite stores, fresh test assets and `RAILS_ENV=test`. Run `bin/rails zeitwerk:check` and `bin/rails test --seed 61304`. All 721 tests and 16,500 assertions passed without skips. The runtime files, preview inputs, installer and Ruby tests were unchanged through `468f11e6`. Repeat on the actual release candidate.
+
+The preview reused dependency layers. The release plan did not execute a full build. Keep [S6 and S7](docs/human/RELEASE.md) open for independent clean builds, provenance, both native hosts, installation, recovery and the remaining owner and service checks.
+
 ### Verify bilingual skills in MCP access
 
 WORK-20270102-07 · Three tests failed on Core `a151383b` before adding the [four instruction files](docs/human/ASSISTED_DRAFTS.md#use-the-four-built-in-skills). With isolated stores, fresh test assets and seed 61302, run `bin/rails test test/{draft_proposals,registry,mcp_access_comparison,mcp_broadcast,mcp_consent,mcp_oauth,mcp_reconnect,mcp_registration,post_send_review,segment,segment_suggestion,workspace_switch}_test.rb --seed 61302`. The 153 tests and 4,391 assertions passed. Chromium 159 passed `--assistant`, `--mcp-consent` and `--restored-access` separately through `bundle exec bin/test-browser-s0`.
