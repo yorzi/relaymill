@@ -146,6 +146,11 @@
 .mcp-access li > div { flex: 1 1 18rem; min-width: 0; }
 .mcp-access li form { margin: 0; }
 .mcp-access li button { color: #87341e; min-height: 2.75rem; }
+#assistant-skills { border-top: 1px solid #cedbd5; margin-top: 1.25rem; padding-top: .5rem; }
+#assistant-skills summary { color: #155843; font-weight: 600; cursor: pointer; }
+#assistant-skills summary, #assistant-skills a { min-height: 2.75rem; padding-block: .65rem; }
+#assistant-skills > div { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0 1rem; margin-top: .35rem; }
+#assistant-skills span { font: .875rem ui-monospace, monospace; color: #4b615a; }
 .mcp-issued { margin-block: 1rem; border-block: 1px solid #cedbd5; padding-block: 1rem; overflow-wrap: anywhere; }
 .mcp-issued > p:first-child { margin-bottom: .5rem; }
 .mcp-tool-preview { flex: 1 0 100%; min-width: 0; }

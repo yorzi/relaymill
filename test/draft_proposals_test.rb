@@ -34,6 +34,46 @@ class DraftProposalsTest < ActionDispatch::IntegrationTest
     @client = Rack::MockRequest.new(Rails.application)
   end
 
+  test "built in skills are static bilingual downloads even for a viewer without a token" do
+    @member.update!(role: "viewer")
+    assert_no_difference [ "McpToken.count", "DraftProposal.count", "Broadcast.count" ] do
+      [ [ "en", "Check the audience" ], [ "zh-CN", "核对受众人数" ] ].each do |locale, title|
+        @user.update!(locale:)
+        get @tokens
+        links = css_select("#assistant-skills a[download]")
+        assert_equal 4, links.size
+        assert_includes links.first.text, title
+        assert_select "#assistant-skills [name]", count: 0
+        assert_select ".mcp-tool-preview dt", count: 1, text: "workspace_summary"
+        names = %w[relaymill-audience relaymill-draft relaymill-segment relaymill-recap]
+        names.zip(links).each do |name, link|
+          assert_equal workspace_mcp_skill_path(@workspace, name), link["href"]
+          get link["href"]
+          assert_response :ok
+          assert_equal "text/markdown", response.media_type
+          assert_includes response.headers.fetch("Cache-Control"), "no-store"
+          assert_match(/attachment;.*filename="SKILL.md"/, response.headers.fetch("Content-Disposition"))
+          assert_equal RelayMill::Skills::Registry.fetch(name), response.body
+          assert_not_includes response.body, @user.email_address
+          assert_not_includes response.body, @workspace.name
+        end
+      end
+    end
+  end
+
+  test "built in skills exclude foreign workspaces and arbitrary registry entries" do
+    assert_select "#assistant-skills", count: 1
+    other = Workspace.create!(name: "Other")
+    get workspace_mcp_skill_path(other, "relaymill-draft")
+    assert_response :not_found
+    RelayMill::Skills::Registry.register("custom-private", "private extension")
+    %w[custom-private unknown].each do |key|
+      get workspace_mcp_skill_path(@workspace, key)
+      assert_response :not_found
+      assert_not_includes response.body, "private extension"
+    end
+  end
+
   test "the tool preview offers only eligible personal choices before issuing a token" do
     assert_no_difference "McpToken.count" do
       preview = -> { css_select(".mcp-tool-preview dt").map(&:text) }

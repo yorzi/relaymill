@@ -52,4 +52,15 @@
       <% end %>
     </ul>
   <% end %>
+  <details id="assistant-skills">
+    <summary><%= t("mcp_access.skills.title") %></summary>
+    <p><%= t("mcp_access.skills.instructions") %></p>
+    <% RelayMill::Skills::BUILTIN_NAMES.each do |name| %>
+      <div>
+        <%= link_to t("mcp_access.skills.#{name}"), workspace_mcp_skill_path(@workspace, name),
+          download: "SKILL.md", data: { turbo: false } %>
+        <span dir="ltr"><%= name %>/SKILL.md</span>
+      </div>
+    <% end %>
+  </details>
 </main>

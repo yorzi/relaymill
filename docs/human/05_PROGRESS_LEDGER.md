@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20270102-07 — Provide four bilingual assistant skills from MCP access
+
+[Download the skills](ASSISTED_DRAFTS.md#use-the-four-built-in-skills) for audience checks, copy, segment rules and delivery review. [Verify the files and access boundaries](ASSISTED_DRAFTS.md#verify-the-skill-downloads). The instructions use existing tools and web workflows. Token permissions stay unchanged. [Desktop and tool qualification](RELEASE.md#desktop-and-tool-qualification) remains open.
+
 ### WORK-20270102-06 — Check the loaded Core image before database preparation
 
 [Check the staged image](INSTALL_STAGING.md#check-the-loaded-image) against a trusted revision and receipt without pulling or starting it. [Repeat the checks](INSTALL_STAGING.md#reproduce-the-checks) for a fresh directory, an upgrade and a rollback. Thirteen staging tests and eight local preview groups passed. Docker CLI 29.9.2 also accepted both synthetic platforms and refused a missing revision on a disposable Unix socket. Real release artifacts remain unverified.

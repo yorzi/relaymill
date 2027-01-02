@@ -43,6 +43,12 @@ Verify the change, record its scope in the acceptance matrix and add one new pro
 
 Compare the full local and remote IDs. Expect equal tips and zero ahead and behind. A dry run cannot confirm a write. On rejection or an interrupted push, preserve the commit and report the error without credentials. Repeat the remote read, fetch and ancestry check first. If remote main already contains the commit, reconcile any newer work. Otherwise retry only after access is confirmed and the parent still matches. On divergence, review both sides and rerun the checks after reconciliation. Never force push. Git synchronization does not authorize a release.
 
+### Verify bilingual skills in MCP access
+
+WORK-20270102-07 · Three tests failed on Core `a151383b` before adding the [four instruction files](docs/human/ASSISTED_DRAFTS.md#use-the-four-built-in-skills). With isolated stores, fresh test assets and seed 61302, run `bin/rails test test/{draft_proposals,registry,mcp_access_comparison,mcp_broadcast,mcp_consent,mcp_oauth,mcp_reconnect,mcp_registration,post_send_review,segment,segment_suggestion,workspace_switch}_test.rb --seed 61302`. The 153 tests and 4,391 assertions passed. Chromium 159 passed `--assistant`, `--mcp-consent` and `--restored-access` separately through `bundle exec bin/test-browser-s0`.
+
+After clarifying the submission grant, request IDs and comparison window, repeat the [download checks](docs/human/ASSISTED_DRAFTS.md#verify-the-skill-downloads). The final 18 tests and 582 assertions passed. All eight keyboard downloads matched the source and both access pages fit 320, 768 and 1280 CSS pixels. [Real client and tool checks](docs/human/RELEASE.md#desktop-and-tool-qualification) remain open.
+
 ### Rehearse installation staging
 
 Use [the stopped installation guide](docs/human/INSTALL_STAGING.md#reproduce-the-checks). Run `python3 -IB test/stage-install.py -v` and `sh test/preview-check.sh`. The latter uses a Docker double. Keep real instance keys, live stores and preview files out of the exercise.

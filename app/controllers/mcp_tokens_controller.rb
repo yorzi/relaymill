@@ -7,6 +7,14 @@ class McpTokensController < ApplicationController
     @tokens = McpToken.active.where(membership: current_membership).preload(:membership, oauth_access_token: :application).order(id: :desc)
   end
 
+  def skill
+    name = request.path_parameters.fetch(:name)
+    return head :not_found unless RelayMill::Skills::BUILTIN_NAMES.include?(name)
+
+    no_store
+    send_data RelayMill::Skills::Registry.fetch(name), filename: "SKILL.md", type: "text/markdown; charset=utf-8"
+  end
+
   def create
     writable = request.request_parameters["access"] == "write"
     choices = McpToken.broadcast_choices(request.request_parameters, read: true, write: writable)

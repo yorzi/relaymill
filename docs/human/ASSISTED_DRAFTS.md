@@ -4,6 +4,25 @@ Create one editable newsletter draft without sharing a contact list or schedulin
 
 After reading this guide, you will know how to connect a workspace token, limit what a model sees, and review a suggestion before it changes the broadcast list.
 
+## Use the four built-in skills
+
+In **MCP access**, open **Download assistant skills in English and Chinese**. Each link saves one bilingual `SKILL.md`. Create a separate folder with the name shown next to each link. Save the file there before downloading another. Check the contents before you give a compatible assistant access to that folder. You can also read the instructions directly. Downloading a file needs no token and grants no permissions.
+
+| Skill | Try this with synthetic data | Where to stop |
+|---|---|---|
+| [Check the audience](../../lib/relay_mill/skills/relaymill-audience/SKILL.md) | “How many contacts are in this workspace? How many are eligible for my saved draft?” | Counts alone cannot establish permission. A saved audience preview needs the separate submission grant. With counts only, return the totals and refer the editor to the draft. |
+| [Prepare email copy](../../lib/relay_mill/skills/relaymill-draft/SKILL.md) | “The reading room reopens on 8 April. Prepare English and Chinese versions for topic notes.” | Check both versions. Only on request and with writing access, create separate suggestions. The author decides whether to save each one. |
+| [Plan a segment](../../lib/relay_mill/skills/relaymill-segment/SKILL.md) | “I need Chinese readers tagged workshop. Which conditions should I check?” | Review the AND group, check the matching count locally and keep samples inside the workspace. An editor or administrator saves the rules. |
+| [Review delivery results](../../lib/relay_mill/skills/relaymill-recap/SKILL.md) | “8 of 10 confirmed, previously 9 of 10 and 6 of 10. What changed?” | Expect a rise of 5 percentage points. Check unknown outcomes against receipts. Do not initiate retries. |
+
+Keep the account and workspace separate from the instruction files. Share only approved facts and counts. The segment and delivery workflows use the existing web pages. The assistant cannot approve a broadcast. Remove the folder from the client to remove its instructions. Revoke any separate access grant in RelayMill.
+
+在「MCP 访问」中展开「下载中英双语助手技能」。每份文件都叫 `SKILL.md`，请按页面列出的路径分别保存，阅读后再添加到兼容的客户端。下载不需要新建令牌。分群和复盘仍需在网页中核实。不要把凭据、名单、样本或单条回执交给助手。移除文件不会撤销已授权的连接，请在 RelayMill 中单独撤销。
+
+### Verify the skill downloads
+
+Use isolated test storage and test assets. Run `bin/rails test test/registry_test.rb test/draft_proposals_test.rb`, then `bundle exec bin/test-browser-s0 --assistant`. Check a viewer with no token, a different workspace and an unrelated extension. Open the disclosure with Enter in each language, download each file and compare its bytes with the corresponding source file. Check the access selector and tool list again. Client installation, model behavior and real desktop connections need separate evidence.
+
 ## Review a segment suggestion
 
 Open **Segments** as an editor or administrator. The manual builder works without a model. When a workspace model is active, check the provider and model above the input before using **Suggest conditions**. Each request can incur provider charges. Recovery mode pauses suggestions. Viewer access and agent token permissions stay unchanged.

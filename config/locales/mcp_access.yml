@@ -1,5 +1,12 @@
 en:
   mcp_access:
+    skills:
+      title: Download assistant skills in English and Chinese
+      instructions: "Save each file in the folder shown. Review it before adding it to a compatible app. Files contain instructions only. They grant no access. Approval stays with a person."
+      relaymill-audience: Check the audience
+      relaymill-draft: Prepare email copy
+      relaymill-segment: Plan a segment
+      relaymill-recap: Review delivery results
     connection: "Use a personal bearer token to connect your agent to %{endpoint}. The token works only in this workspace (ID %{id}) and expires in 30 days."
     native_disabled: "OAuth is off on this instance. Use a personal token if your app supports one."
     native_unavailable: "OAuth is unavailable at this address. Ask the instance operator for the correct address."
@@ -61,6 +68,13 @@ en:
     back: Return to MCP access
 zh-CN:
   mcp_access:
+    skills:
+      title: 下载中英双语助手技能
+      instructions: "按下方路径把文件分别存入对应文件夹，阅读后再添加到兼容的应用。文件只含操作说明，不授予访问权限。审批仍由人工完成。"
+      relaymill-audience: 核对受众人数
+      relaymill-draft: 起草邮件
+      relaymill-segment: 设计分群条件
+      relaymill-recap: 复盘投递结果
     connection: "使用个人令牌将智能体连接到 %{endpoint}。令牌仅适用于当前工作区（ID %{id}），30 天后到期。"
     native_disabled: 此实例未启用 OAuth。如果应用支持个人令牌，可以在下方创建。
     native_unavailable: 当前地址无法使用 OAuth。请向实例管理员核对接入地址。

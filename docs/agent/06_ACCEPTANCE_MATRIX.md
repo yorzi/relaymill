@@ -2,6 +2,8 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S6 · FR-05 partial · four bilingual skills | [Compare all four downloads with their source](../human/ASSISTED_DRAFTS.md#verify-the-skill-downloads) in both languages, including a viewer without a token. | WORK-20270102-07 · Static instructions, registry, workspace checks and keyboard downloads only. Client use and model behavior remain open. |
+| S6 · FR-06 partial · desktop clients | [Exercise Claude Desktop and Cursor](../human/RELEASE.md#desktop-and-tool-qualification) with both connection methods across the pair. Record tool coverage against web operations. | Open · SDKs and browser fixtures cannot establish desktop compatibility or complete MCP coverage. |
 | S5/S6 · NFR-03-AC-01 partial · loaded image | [Check the local image before database preparation](../human/INSTALL_STAGING.md#check-the-loaded-image) for a new install, upgrade and rollback. | WORK-20270102-06 · Both platform fixtures checked. Remote endpoints and changed metadata held. Native release images pending. |
 | D-004 · S6/S7 · release order | [Check the January amendment](../../SPEC_BASELINE.md#registered-amendment-of-2027-01-02) against [the three independent decisions](05_SPEC_DELTA_PROTOCOL.md#independent-release-decisions). | WORK-20270102-05 · Registered. Original C and R, applicable Must requirements and December decisions retained. |
 | S6 · Core qualification | [Match every applicable requirement to one candidate](../human/RELEASE.md#s6-candidate-qualification). Rerun affected shared checks. | Open · Native release artifacts, reference host, independent clients, skills, delivery, load and recovery evidence outstanding. |

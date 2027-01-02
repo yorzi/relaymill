@@ -35,6 +35,7 @@ Rails.application.routes.draw do
       end
     end
     resources :mcp_tokens, only: %i[index create destroy]
+    get "mcp_tokens/skills/:name", to: "mcp_tokens#skill", as: :mcp_skill, format: false
     resources :draft_proposals, only: %i[index create] do
       post :confirm, on: :member
       post :discard, on: :member

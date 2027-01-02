@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { checkToolPreview } from "../support/mcp_tool_preview.mjs"
-import { mkdir } from "node:fs/promises"
+import { mkdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { chromium } from "playwright"
 
@@ -61,6 +61,26 @@ try {
     const hint = await page.locator("#mcp-native-access").innerText()
     assert.match(hint, locale === "en" ? /OAuth is off on this instance/ : /此实例未启用 OAuth/)
     await expandTools(page.locator("li"), locale, scheduling)
+    const skills = page.locator("#assistant-skills")
+    const summary = skills.locator("summary")
+    assert.match(await summary.innerText(), locale === "en" ? /Download assistant skills/ : /下载中英双语助手技能/)
+    const links = skills.getByRole("link")
+    assert.equal(await links.count(), 0)
+    await summary.press("Enter")
+    await page.setViewportSize({ width: 320, height: 844 })
+    const names = ["relaymill-audience", "relaymill-draft", "relaymill-segment", "relaymill-recap"]
+    assert.equal(await links.count(), names.length)
+    for (const [i, name] of names.entries()) {
+      const link = links.nth(i)
+      assert.match(await link.innerText(), locale === "en" ? /^[A-Z]/ : /^\p{Script=Han}/u)
+      assert.equal(await link.getAttribute("href"), new URL(page.url()).pathname + "/skills/" + name)
+      const [download] = await Promise.all([page.waitForEvent("download"), link.press("Enter")])
+      assert.equal(download.suggestedFilename(), "SKILL.md")
+      const original = new URL("../../lib/relay_mill/skills/" + name + "/SKILL.md", import.meta.url)
+      assert.deepEqual(await readFile(await download.path()), await readFile(original))
+      await download.delete()
+    }
+    assert.equal(await page.getByLabel(label).inputValue(), "read")
     for (const width of [320, 768, 1280]) {
       await page.setViewportSize({ width, height: 844 })
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
@@ -204,7 +224,7 @@ try {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await click("Save as draft")
   assert.equal(await page.getByLabel("Subject", { exact: true }).inputValue(), "冬季工作坊")
-  console.log("Chromium " + browser.version() + " verified MCP suggestion, revocation and simulated Chinese draft review.")
+  console.log("Chromium " + browser.version() + " verified eight skill downloads, MCP suggestion, revocation and simulated Chinese draft review.")
 } finally {
   await browser.close()
 }
