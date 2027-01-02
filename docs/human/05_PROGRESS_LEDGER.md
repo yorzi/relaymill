@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20270102-13 — Compare two Core release exports offline
+
+[Verify both independent builds](INSTALL_STAGING.md#compare-independent-core-builds) against their recorded indexes and one source revision. Distinguish layer, configuration, manifest and index differences. [Repeat the synthetic checks](INSTALL_STAGING.md#reproduce-the-checks) without loading images or writing an installation receipt.
+
 ### WORK-20270102-12 — Verify Bundler before installing release dependencies
 
 [Check the installer against the reviewed archive and lockfile](RELEASE.md#check-the-bundler-installer) and install it with networking disabled. Repeat with a mismatched lock and confirm no install occurs. Recheck the plan on an amd64 builder.

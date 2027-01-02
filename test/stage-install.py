@@ -42,17 +42,19 @@ class StageInstallTest(unittest.TestCase):
     def publish(self, version):
         self.release.write_text(json.dumps({"version": version, "images": self.images}))
 
-    def command(self, *args, reject=False, env=None):
+    def command(self, *args, reject=False, env=None, reason=None):
         result = subprocess.run([CLI, *args], cwd=self.root, capture_output=True, timeout=15,
                                 env={"PATH": os.environ["PATH"], "RELAYMILL_INSTALL_KEYS": str(self.keys), **(env or {})})
         for value in self.keys.read_bytes().splitlines():
             self.assertFalse(value in result.stdout + result.stderr)
         self.assertNotIn(b"Traceback", result.stderr)
         self.assertNotIn(b"private-marker", result.stdout + result.stderr)
-        if args[0] in ("compare-withdrawals", "check-image", "image-receipt") and reject:
+        if args[0] in ("compare-withdrawals", "check-image", "image-receipt", "compare-builds") and reject:
             self.assertEqual(result.stdout, b"")
-        if args[0] == "image-receipt" and reject:
+        if args[0] in ("image-receipt", "compare-builds") and reject:
             self.assertTrue(result.stderr.startswith(b"Hold:"))
+        if reason:
+            self.assertIn(reason, result.stderr)
         self.assertEqual(result.returncode != 0, reject, str(args[0]))
         return result.stdout
 
@@ -134,7 +136,8 @@ esac
         return self.command("check-image", path, "--revision", revision, reject=reject,
                             env={"PATH": str(self.root) + os.pathsep + os.environ["PATH"], **env})
 
-    def layout(self, *, wrapped=False, attestation=False, platforms=("amd64", "arm64"), change=None):
+    def layout(self, *, wrapped=False, attestation=False, platforms=("amd64", "arm64"), change=None,
+               mtime=0, annotation=None):
         self.layout_path = self.root / "oci"
         self.blobs = self.layout_path / "blobs/sha256"
         self.blobs.mkdir(parents=True, exist_ok=True)
@@ -156,7 +159,7 @@ esac
 
         self.layer = blob("layer.v1.tar", tar_layer("first"))
         second = tar_layer("second")
-        compressed = blob("layer.v1.tar+gzip", gzip.compress(second, mtime=0))
+        compressed = blob("layer.v1.tar+gzip", gzip.compress(second, mtime=mtime))
         for arch in platforms:
             platform = {"os": "linux", "architecture": arch}
             labels = {"org.opencontainers.image." + key: value for key, value in
@@ -167,7 +170,10 @@ esac
             if arch == "arm64" and change:
                 change(config)
             item = blob("config.v1+json", config)
-            entry = blob("manifest.v1+json", {"schemaVersion": 2, "config": item, "layers": [self.layer, compressed]})
+            manifest = {"schemaVersion": 2, "config": item, "layers": [self.layer, compressed]}
+            if annotation:
+                manifest["annotations"] = {"org.opencontainers.image.description": annotation}
+            entry = blob("manifest.v1+json", manifest)
             entries.append({**entry, "platform": platform})
             self.digest_map["classic"]["linux/" + arch] = item["digest"]
             self.digest_map["containerd"]["linux/" + arch] = entry["digest"]
@@ -188,6 +194,55 @@ esac
                      "--revision", revision, "--version", "1.0.0", "--store", store, reject=reject,
                      env={"RELAYMILL_INSTALL_KEYS": "", "DOCKER_HOST": "unavailable:"})
         return dest
+
+    def original_build(self):
+        self.layout()
+        self.original = self.layout_path.rename(self.root / "original")
+        self.original_index = self.index["digest"]
+
+    def compare_builds(self, reason=None, revision="1" * 40):
+        return self.command("compare-builds", self.original, self.layout_path, "--index", self.original_index,
+                            "--rebuild-index", self.index["digest"], "--version", "1.0.0", "--revision", revision,
+                            env={"RELAYMILL_INSTALL_KEYS": "", "DOCKER_HOST": "unavailable:"},
+                            reject=bool(reason), reason=reason)
+
+    def test_compare_stored_images_across_two_layouts_without_writing(self):
+        self.original_build()
+        self.layout(wrapped=True)
+
+        def snapshot():
+            return {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
+
+        before = snapshot()
+        self.assertIn(b"match", self.compare_builds())
+        self.compare_builds(b"source revision", revision="2" * 40)
+        self.assertEqual(snapshot(), before)
+        self.layout_path = self.original
+        self.compare_builds(b"separate")
+
+    def test_compare_holds_on_layer_configuration_or_index_only_changes(self):
+        self.original_build()
+        self.layout(mtime=5)
+        self.compare_builds(b"linux/amd64 layer")
+        self.layout(change=lambda c: c.update(created="2027-01-02T00:00:00Z"))
+        self.compare_builds(b"linux/arm64 configuration")
+        self.layout(annotation="private-marker")
+        self.compare_builds(b"linux/amd64 manifest")
+        self.layout(attestation=True)
+        self.compare_builds(b"indexes differ")
+
+    def test_compare_verifies_both_complete_exports_even_when_the_index_matches(self):
+        self.original_build()
+        self.layout()
+        self.index["digest"] = "sha256:" + "9" * 64
+        self.compare_builds(b"index")
+        self.index["digest"] = self.original_index
+        for root in (self.layout_path, self.original):
+            path = root / "blobs/sha256" / self.layer["digest"][7:]
+            data = path.read_bytes()
+            path.write_bytes(b"!" + data[1:])
+            self.compare_builds(b"changed OCI layer")
+            path.write_bytes(data)
 
     def test_image_receipt_selects_platform_ids_and_matches_the_loaded_image(self):
         for store in ("classic", "containerd"):

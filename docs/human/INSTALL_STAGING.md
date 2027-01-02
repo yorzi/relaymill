@@ -23,6 +23,20 @@ For classic Docker the output selects the configuration digest. For the containe
 
 Recognized Buildx attestation descriptors with `unknown/unknown` must refer to one of these manifests. The check verifies their manifest bytes and subject references only. Verify provenance, signatures, layer contents, boot and recovery independently. Retain the index digest, source revision, version, store, receipt digest and native observations together.
 
+## Compare independent Core builds
+
+Build the same [reviewed plan](RELEASE.md#prepare-a-local-build-plan) twice in separate clean environments with independent caches. Keep each build record and obtain each index digest from its own trusted record. Use two immutable OCI export directories. Run this read-only check before preparing receipts.
+
+```sh
+bin/stage-install compare-builds "$layout" "$rebuild" \
+  --index "$index_digest" --rebuild-index "$rebuild_digest" \
+  --version "$version" --revision "$revision"
+```
+
+The command rechecks both layouts even when their recorded indexes match. It compares the stored layer digests in order, configuration and manifest for each platform, then the selected index. A local catalog wrapping the selected index can differ. A different selected index stops the check even when both platform images match. Review the metadata and attestation differences before proceeding. Keep both originals.
+
+Matching results cover only the selected index and verified image content. The command cannot tell whether one export was copied from the other, authenticate attestations or establish that either image boots. Check build independence and provenance separately. It needs no Docker connection or installation keys and creates no files.
+
 ## Prepare an empty instance
 
 Use dedicated private paths for the variables below. Choose `linux/arm64` on a matching host. The release selector does not create images or emulate another architecture.
@@ -95,6 +109,8 @@ bin/stage-install compare-withdrawals "$candidate" "$fallback" --stopped
 - A match cannot establish permission to send. Review later events, changed identities, grants, delivery attempts, receipts and queued work separately. With the source lost, use independent records from the start of the snapshot through the proposed switch. Missing records block a switch.
 
 ## Reproduce the checks
+
+WORK-20270102-13 · Run `python3 -IB test/stage-install.py -v`. Three new cases failed on `e8832ba` before adding comparison. All 21 passed with the new command. Synthetic exports covered a direct index and a wrapped one, a reused directory, a wrong revision or digest, corruption on either side, a gzip timestamp change, an arm64 configuration change, a manifest annotation and an extra attestation. The checks preserved both inputs. Real release exports remain pending.
 
 WORK-20270102-08 · On `2ec70a80` the new receipt command was missing. An early implementation accepted a missing root filesystem record. Run `python3 -IB test/stage-install.py -v` and `sh test/preview-check.sh`. All 18 tests and eight preview groups passed after the fix. Direct and catalog-wrapped fixtures used raw and gzip tar layers. Both store selections fed `fresh` and `check-image` for each platform. Wrong variants, mixed releases, changed layers, wrong order, unrelated attestations and an existing destination stopped receipt creation. These are synthetic files and simulated engines only.
 

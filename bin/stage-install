@@ -263,20 +263,18 @@ def oci_blob(blobs, descriptor, kind, diff_id=None):
     return oci_json(path, identifier)[0]
 
 
-def image_receipt(args):
-    layout = args.source.absolute()
+def verify_layout(layout, expected_index, number, revision):
+    layout = layout.absolute()
     blobs = layout / "blobs/sha256"
-    require(not args.destination.exists() and not args.destination.is_symlink(), "Choose an unused receipt path.")
-    require(re.fullmatch("sha256:[0-9a-f]{64}", args.index), "Provide the full OCI index digest.")
+    require(re.fullmatch("sha256:[0-9a-f]{64}", expected_index), "Provide the full OCI index digest.")
     require(blobs.resolve() == blobs and oci_json(layout / "oci-layout")[0]["imageLayoutVersion"] == "1.0.0",
             "Choose an unpacked OCI layout without links.")
-    require(layout not in args.destination.resolve().parents, "Keep the receipt outside the OCI layout.")
-    labels = release_labels(args.version, args.revision)
+    labels = release_labels(number, revision)
     index, root_id = oci_json(layout / "index.json")
     require(index["schemaVersion"] == 2, "Unsupported OCI layout index.")
     # A Buildx export can wrap the actual multi-platform index in a local catalog.
-    if root_id != args.index:
-        matches = [entry for entry in index["manifests"] if entry["digest"] == args.index]
+    if root_id != expected_index:
+        matches = [entry for entry in index["manifests"] if entry["digest"] == expected_index]
         require(len(matches) == 1, "The independently recorded index was not found exactly once.")
         index = oci_blob(blobs, matches[0], "index")
     require(index["schemaVersion"] == 2 and isinstance(index["manifests"], list)
@@ -312,12 +310,33 @@ def image_receipt(args):
         for layer, diff_id in zip(layers, rootfs["diff_ids"]):
             oci_blob(blobs, layer, "layer", diff_id)
         manifests.add(entry["digest"])
-        images[platform] = (manifest["config"] if args.store == "classic" else entry)["digest"]
+        images[platform] = {"classic": manifest["config"]["digest"], "containerd": entry["digest"],
+                            "layers": [layer["digest"] for layer in layers]}
     require(subjects <= manifests, "Unexpected attestation subject.")
-    release = {"version": args.version, "images": images}
-    version(release)
-    write(args.destination, release)
+    for store in ("classic", "containerd"):
+        version({"version": number, "images": {platform: ids[store] for platform, ids in images.items()}})
+    return images
+
+
+def image_receipt(args):
+    require(not args.destination.exists() and not args.destination.is_symlink(), "Choose an unused receipt path.")
+    require(args.source.absolute() not in args.destination.resolve().parents, "Keep the receipt outside the OCI layout.")
+    images = verify_layout(args.source, args.index, args.version, args.revision)
+    write(args.destination, {"version": args.version,
+                             "images": {platform: ids[args.store] for platform, ids in images.items()}})
     print("Candidate receipt created. Confirm both image IDs on native hosts before use.")
+
+
+def compare_builds(args):
+    require(not args.source.samefile(args.rebuild), "Choose two separate OCI exports.")
+    first = verify_layout(args.source, args.index, args.version, args.revision)
+    second = verify_layout(args.rebuild, args.rebuild_index, args.version, args.revision)
+    for platform in PLATFORMS:
+        for key, label in (("layers", "layer digests"), ("classic", "configuration"), ("containerd", "manifest")):
+            require(first[platform][key] == second[platform][key], f"{platform} {label} changed.")
+    require(args.index == args.rebuild_index,
+            "Platform images match but the indexes differ. Review index metadata and attestations.")
+    print("Both platform images and the selected index match. Verify provenance separately.")
 
 
 def withdrawal_rows(instance):
@@ -344,6 +363,9 @@ def withdrawal_rows(instance):
 
 
 def stage(args):
+    if args.operation == "compare-builds":
+        compare_builds(args)
+        return
     if args.operation == "image-receipt":
         image_receipt(args)
         return
@@ -420,12 +442,16 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     commands = cli.add_subparsers(dest="operation", required=True)
     receipt = commands.add_parser("image-receipt", help="check a local two-platform OCI layout without Docker or keys")
-    receipt.add_argument("source", type=Path, metavar="LAYOUT")
+    comparison = commands.add_parser("compare-builds", help="compare two offline OCI exports without writing a receipt")
+    for command in (receipt, comparison):
+        command.add_argument("source", type=Path, metavar="LAYOUT")
+        command.add_argument("--index", required=True, help="trusted multi-platform index digest including sha256:")
+        command.add_argument("--revision", required=True, help="full source commit")
+        command.add_argument("--version", required=True, help="three-part Core version")
+    comparison.add_argument("rebuild", type=Path, metavar="REBUILD")
+    comparison.add_argument("--rebuild-index", required=True, help="independently recorded second index digest")
     receipt.add_argument("destination", type=Path, metavar="NEW_RECEIPT")
     receipt.add_argument("--store", choices=("classic", "containerd"), required=True)
-    receipt.add_argument("--index", required=True, help="trusted multi-platform index digest including sha256:")
-    receipt.add_argument("--revision", required=True, help="full source commit")
-    receipt.add_argument("--version", required=True, help="three-part Core version")
     for name in ("fresh", "check-image", "verify", "backup", "restore", "upgrade", "compare-withdrawals"):
         command = commands.add_parser(name)
         source = "SNAPSHOT" if name in ("restore", "upgrade") else "INSTANCE"
@@ -449,6 +475,8 @@ def main():
     except Hold as error:
         sys.exit(f"Hold: {error}")
     except (OSError, ValueError, TypeError, KeyError, EOFError, zlib.error, sqlite3.Error, shutil.Error):
+        if args.operation == "compare-builds":
+            sys.exit("Hold: check both OCI layouts and their recorded indexes.")
         if args.operation == "image-receipt":
             sys.exit("Hold: check the OCI layout, platform files and unused receipt path.")
         sys.exit("Hold: check input files, SQLite stores, permissions and the unused destination.")
