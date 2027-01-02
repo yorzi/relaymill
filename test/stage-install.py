@@ -39,15 +39,15 @@ class StageInstallTest(unittest.TestCase):
     def publish(self, version):
         self.release.write_text(json.dumps({"version": version, "images": self.images}))
 
-    def command(self, *args, reject=False):
+    def command(self, *args, reject=False, env=None):
         result = subprocess.run([CLI, *args], cwd=self.root, capture_output=True, timeout=15,
-                                env={"PATH": os.environ["PATH"], "RELAYMILL_INSTALL_KEYS": str(self.keys)})
+                                env={"PATH": os.environ["PATH"], "RELAYMILL_INSTALL_KEYS": str(self.keys), **(env or {})})
         for value in self.keys.read_bytes().splitlines():
             self.assertFalse(value in result.stdout + result.stderr)
         self.assertNotIn(b"Traceback", result.stderr)
-        if args[0] == "compare-withdrawals" and reject:
+        self.assertNotIn(b"private-marker", result.stdout + result.stderr)
+        if args[0] in ("compare-withdrawals", "check-image") and reject:
             self.assertEqual(result.stdout, b"")
-            self.assertNotIn(b"private-marker", result.stderr)
         self.assertEqual(result.returncode != 0, reject, str(args[0]))
         return result.stdout
 
@@ -88,6 +88,112 @@ class StageInstallTest(unittest.TestCase):
 
     def files(self, path):
         return {p.relative_to(path): hashlib.sha256(p.read_bytes()).hexdigest() for p in path.rglob("*") if p.is_file()}
+
+    def docker(self, platform="linux/amd64", version="1.0.0", revision="1" * 40):
+        self.calls = self.root / "calls"
+        self.calls.write_text("")
+        program = self.root / "docker"
+        program.write_text("""#!/bin/sh
+set -eu
+echo private-marker >&2
+test -z "${RELAYMILL_INSTALL_KEYS-}"
+if test "$1" = context; then
+  echo context >> calls
+  test "$2" = inspect
+  if test "${DOCKER_CONTEXT-}" = default; then
+    echo "${DOCKER_HOST:-unix:///test.sock}"
+    exit
+  fi
+  cat endpoint
+  exit
+fi
+test "$1" = --host && test "$2" = unix:///test.sock || exit 1
+test -z "${DOCKER_CONTEXT-}${DOCKER_HOST-}"
+shift 2
+case "$1" in
+  version) echo version >> calls; cat engine ;;
+  image)
+    test "$2" = inspect && test "$3" = --format && test "$#" = 5 || exit 1
+    echo "inspect $5" >> calls
+    cat image ;;
+  *) echo unexpected >> calls; exit 1 ;;
+esac
+""")
+        program.chmod(0o700)
+        (self.root / "endpoint").write_text("unix:///test.sock\n")
+        (self.root / "engine").write_text(platform + "\n")
+        self.metadata = [self.images[platform], platform, "RelayMill Core", version, revision]
+        (self.root / "image").write_text("\t".join(self.metadata) + "\n")
+
+    def check_image(self, path, revision="1" * 40, reject=False, **env):
+        return self.command("check-image", path, "--revision", revision, reject=reject,
+                            env={"PATH": str(self.root) + os.pathsep + os.environ["PATH"], **env})
+
+    def test_check_image_before_initialization_and_on_both_recovery_copies(self):
+        self.command("fresh", self.release, self.source, "--platform", "linux/amd64")
+        self.docker()
+        before = self.files(self.source)
+        self.assertIn(b"Image", self.check_image(self.source, DOCKER_HOST="unix:///test.sock"))
+        self.assertEqual(self.calls.read_text().splitlines(), ["version", "inspect " + self.images["linux/amd64"]])
+        self.assertEqual(before, self.files(self.source))
+        self.assertFalse(list(self.data.iterdir()))
+        self.source = self.root / "arm"
+        self.data = self.source / "data"
+        self.prepare("linux/arm64")
+        self.snapshot()
+        fallback, candidate = self.root / "old", self.root / "candidate"
+        self.command("restore", self.backup, fallback, "--sha256", self.digest)
+        self.docker("linux/arm64")
+        self.check_image(fallback)
+        self.images["linux/arm64"] = "sha256:" + "c" * 64
+        self.publish("1.1.0")
+        self.command("upgrade", self.backup, self.release, candidate, "--sha256", self.digest)
+        self.check_image(candidate, "2" * 40, reject=True)
+        self.docker("linux/arm64", "1.1.0", "2" * 40)
+        self.check_image(candidate, "2" * 40)
+        self.assertEqual(self.calls.read_text().splitlines(), ["context", "version", "inspect " + self.images["linux/arm64"]])
+        self.check_image(fallback, reject=True)
+
+    def test_check_image_rejects_missing_or_different_metadata(self):
+        self.command("fresh", self.release, self.source, "--platform", "linux/amd64")
+        self.docker()
+        image = self.root / "image"
+        for i, value in enumerate(("sha256:" + "c" * 64, "linux/arm64", "other", "1.1.0", "2" * 40)):
+            fields = self.metadata.copy()
+            fields[i] = value
+            image.write_text("\t".join(fields) + "\n")
+            self.check_image(self.source, reject=True)
+        image.write_text("private-marker\n")
+        self.check_image(self.source, reject=True)
+        image.unlink()
+        self.check_image(self.source, reject=True)
+        self.docker()
+        (self.root / "engine").write_text("linux/arm64\n")
+        self.check_image(self.source, reject=True)
+        self.assertEqual(self.calls.read_text(), "context\nversion\n")
+
+    def test_check_image_stops_before_engine_access(self):
+        self.command("fresh", self.release, self.source, "--platform", "linux/amd64")
+        self.docker()
+        for host in ("tcp://example.invalid", "ssh://example.invalid", "unix://relative"):
+            self.check_image(self.source, reject=True, DOCKER_HOST=host)
+        self.assertEqual(self.calls.read_text(), "")
+        self.check_image(self.source, reject=True, DOCKER_HOST="ssh://example.invalid", DOCKER_CONTEXT="default")
+        self.assertEqual(self.calls.read_text(), "context\n")
+        self.docker()
+        (self.root / "endpoint").write_text("ssh://example.invalid\n")
+        self.check_image(self.source, reject=True, DOCKER_HOST="unix:///test.sock", DOCKER_CONTEXT="other")
+        self.assertEqual(self.calls.read_text(), "context\n")
+        self.docker()
+        self.check_image(self.source, "abcdef1", reject=True)
+        original = self.keys
+        self.keys = self.root / "other"
+        self.write_keys(self.keys)
+        self.check_image(self.source, reject=True)
+        self.keys = original
+        (self.source / "compose.json").write_text("{}")
+        self.check_image(self.source, reject=True)
+        self.assertEqual(self.calls.read_text(), "")
 
     def test_restore_and_upgrade_preserve_the_source_and_original_release(self):
         self.prepare("linux/arm64")

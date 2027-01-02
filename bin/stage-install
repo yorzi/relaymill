@@ -8,6 +8,7 @@ import re
 import shutil
 import sqlite3
 import stat
+import subprocess
 import sys
 from contextlib import closing
 from itertools import zip_longest
@@ -175,13 +176,51 @@ def validate(instance, key):
     require(instance["key_sha256"] == digest(key), "Restore the matching instance key file.")
 
 
-def verify_stopped(source, key):
+def read_plan(source, key):
     private_directory(source)
     require(source not in key.parents, "Keep instance keys outside the installation.")
     instance = read(source / "instance.json")
     validate(instance, key)
     require(read(source / "compose.json") == compose(instance, key), "Installation config changed.")
-    return instance, inventory(source / "data")
+    return instance
+
+
+def verify_stopped(source, key):
+    return read_plan(source, key), inventory(source / "data")
+
+
+def docker(*arguments, reason, context=False):
+    # Resolve the active context once. Pin subsequent reads to the same local socket.
+    names = ("PATH", "HOME", "DOCKER_CONFIG")
+    if context:
+        names += ("DOCKER_CONTEXT", "DOCKER_HOST")
+    try:
+        result = subprocess.run(["docker", *arguments], timeout=10, check=True,
+                                env={k: os.environ[k] for k in names if k in os.environ},
+                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        return result.stdout.decode("utf-8").removesuffix("\n")
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        raise Hold(reason) from None
+
+
+def check_image(release, platform, revision):
+    require(re.fullmatch(r"[0-9a-f]{40}", revision), "Provide the full Core release commit.")
+    endpoint = os.environ.get("DOCKER_HOST")
+    if not endpoint or os.environ.get("DOCKER_CONTEXT"):
+        endpoint = docker("context", "inspect", "--format", "{{.Endpoints.docker.Host}}",
+                          context=True, reason="Cannot resolve the active Docker context.")
+    require(re.fullmatch(r"unix:///[^\s?#\x00]+", endpoint), "Select a local Docker Unix socket.")
+    engine = docker("--host", endpoint, "version", "--format", "{{.Server.Os}}/{{.Server.Arch}}",
+                    reason="Cannot read the local Docker engine platform.")
+    require(engine == platform, "Select a matching native Linux engine.")
+    image = release["images"][platform]
+    fields = ["{{.Id}}", "{{.Os}}/{{.Architecture}}"]
+    fields.extend('{{index .Config.Labels "org.opencontainers.image.' + name + '"}}'
+                  for name in ("title", "version", "revision"))
+    identity = docker("--host", endpoint, "image", "inspect", "--format", "\t".join(fields), image,
+                      reason="Cannot inspect the selected image. Check the local image store.")
+    require(identity == "\t".join((image, platform, "RelayMill Core", release["version"], revision)),
+            "Image ID, platform or Core release labels differ. Check the trusted release record.")
 
 
 def withdrawal_rows(instance):
@@ -211,6 +250,12 @@ def stage(args):
     key = keys()
     source = args.source.absolute()
     data = source / "data"
+    if args.operation == "check-image":
+        instance = read_plan(source, key)
+        private_directory(data)
+        check_image(instance["release"], instance["platform"], args.revision)
+        print("Image ID, native platform and Core release labels match. No services started.")
+        return
     if args.operation == "compare-withdrawals":
         other = args.destination.absolute()
         require(source != other, "Select two different stopped instances.")
@@ -274,14 +319,16 @@ def main():
     os.umask(0o077)
     cli = argparse.ArgumentParser(description=__doc__)
     commands = cli.add_subparsers(dest="operation", required=True)
-    for name in ("fresh", "verify", "backup", "restore", "upgrade", "compare-withdrawals"):
+    for name in ("fresh", "check-image", "verify", "backup", "restore", "upgrade", "compare-withdrawals"):
         command = commands.add_parser(name)
-        command.add_argument("source", type=Path, metavar={"fresh": "RELEASE", "backup": "INSTANCE",
-                             "verify": "INSTANCE", "compare-withdrawals": "INSTANCE"}.get(name, "SNAPSHOT"))
+        source = "SNAPSHOT" if name in ("restore", "upgrade") else "INSTANCE"
+        command.add_argument("source", type=Path, metavar="RELEASE" if name == "fresh" else source)
         if name == "upgrade":
             command.add_argument("release", type=Path)
-        if name != "verify":
+        if name not in ("check-image", "verify"):
             command.add_argument("destination", type=Path)
+        if name == "check-image":
+            command.add_argument("--revision", required=True, help="full commit from the trusted release record")
         if name == "fresh":
             command.add_argument("--platform", required=True, choices=PLATFORMS)
         if name in ("backup", "compare-withdrawals"):

@@ -5,7 +5,7 @@ Use [the local preview](LOCAL_PREVIEW.md#start-here) to try the product. Use thi
 ## Prepare inputs
 
 - Use Linux, Python 3.10 or newer with SQLite, a private operator account and storage accessible only to that account. Use an unused destination on protected storage for each step. Allow space for the source, snapshot and each independent copy.
-- Copy [the image receipt template](../../deploy/release/images.example.json) outside the checkout. Fill in the three-part version and the full, distinct Linux image IDs from a separately verified release. Match the loaded image to the platform, version and trusted publication record before running any container. The placeholders will fail. The tool checks the input format and selects the requested image. It cannot establish publisher identity or check what an image contains.
+- Copy [the image receipt template](../../deploy/release/images.example.json) outside the checkout. Fill in the three-part version and the full, distinct Linux image IDs from a separately verified release. The placeholders will fail. Retain the full source commit independently. Use IDs for the target [Docker image store](LOCAL_PREVIEW.md#on-the-build-machine). An archive checksum or a multi-platform index digest cannot stand in for a loaded image ID.
 - Supply the absolute path of the existing private instance key file through `RELAYMILL_INSTALL_KEYS`. For a fresh rehearsal provision a separate test file through protected configuration. Use the [four-line Rails format](../../config/environments/production.rb), four different 64-character lowercase hexadecimal values, one per line, owner-only permissions. Keep the file outside every instance and backup. Retain a protected copy separately. The instance records a fingerprint and Compose mounts the original file read-only.
 
 ## Prepare an empty instance
@@ -15,7 +15,24 @@ Use dedicated private paths for the variables below. Choose `linux/arm64` on a m
 ```sh
 bin/stage-install fresh "$release" "$instance" --platform linux/amd64
 docker compose -f "$instance/compose.json" --profile prepare --profile verify config --quiet
+bin/stage-install check-image "$instance" --revision "$revision"
 ```
+
+### Check the loaded image
+
+Set `revision` to the 40 lowercase hexadecimal characters of the independently verified source commit. Use a trusted local Docker CLI and a Unix socket. Check the engine and image before the first database operation, including on restored copies. Keep the context, socket, files and operator unchanged through the subsequent commands. Repeat the check if any input changes.
+
+The check reads the installation plan, compares the key fingerprint and generated Compose configuration, and requires a private data directory. It accepts an empty directory for a fresh installation. It checks the native engine platform and inspects the exact local image ID for that platform. Release builds must set these OCI labels on the image configuration.
+
+| Label | Expected value |
+|---|---|
+| `org.opencontainers.image.title` | `RelayMill Core` |
+| `org.opencontainers.image.version` | Three-part version in the receipt, without a leading v |
+| `org.opencontainers.image.revision` | Full source commit supplied with `--revision` |
+
+The command never pulls or runs an image. Matching labels cannot establish publisher identity or verify image contents. Check artifact authenticity separately. A connection failure, missing label or mismatch means stop and check the release record. Do not substitute a preview image or edit the receipt to force a match.
+
+### Prepare the databases
 
 Review the selected image and the two mounts. Only on an authorized isolated engine with the matching image loaded, prepare this new directory. Run these commands one at a time and stop on any failure.
 
@@ -43,7 +60,9 @@ Use the digest saved at capture for both operations. Restore also supports a sam
 
 ```sh
 bin/stage-install upgrade "$backup" "$next_release" "$candidate" --sha256 "$saved_digest"
+bin/stage-install check-image "$candidate" --revision "$next_revision"
 bin/stage-install restore "$backup" "$fallback" --sha256 "$saved_digest"
+bin/stage-install check-image "$fallback" --revision "$original_revision"
 ```
 
 Use the preparation and verification steps on the candidate only. Verify the fallback with its original image. A rollback uses the pre-upgrade snapshot in a separate directory. Never point an older image at migrated data. Compare the original and restored records before considering a switch. Keep both copies isolated. They can contain active sessions, credentials, pending jobs and earlier consent. Reconcile later withdrawals, provider receipts and revocations from independent records. Unknown outcomes stay on hold. This procedure ends before any cutover or dispatch.
@@ -66,6 +85,6 @@ To repeat the schema transition, use `e7f426d56e7617d2799f79e084ca84c5e4f559e2` 
 
 On the upgraded copy, have that administrator record an all-email withdrawal with `ManualEmailOptOut.record!` using the current address version, scope `all`, no topic and source `support`. Confirm the review and close the connections. Require two suppressions, two contact withdrawals, one manual record and zero delivery attempts. The candidate must now differ from the fallback. Reopen the fallback using the earlier code. Verify it decrypts the same synthetic email, lacks the new table, retains just the earlier topic and matches the untouched source.
 
-Run `python3 -IB test/stage-install.py -v` for isolated SQLite fixtures, both image selections, key and file mismatch checks, and a protected original. No engine or provider is needed.
+Run `python3 -IB test/stage-install.py -v` for isolated SQLite fixtures, both image selections, key and file mismatch checks, and a protected original. The Docker double checks the context and host selection, read-only calls and refusal of altered image metadata. No engine or provider is needed. On each native release host repeat the loaded image check against the trusted record, then with a different commit. Only the original should match.
 
 For a separate source check, use a disposable checkout, isolated dependencies, synthetic keys and no external database configuration. Block outbound connections. On each prepared directory, set `RELAYMILL_STORAGE_DIR` to its absolute `data` path, `RELAYMILL_KEY_FILE` to the test key path, `RELAYMILL_PAUSE_DISPATCH=1` and `RAILS_ENV=production`. Run `bundle exec ruby bin/rails db:prepare` and `bundle exec ruby -r ./lib/relay_mill/preview_stores -e 'RelayMill::PreviewStores.verify!(ENV.fetch("RELAYMILL_STORAGE_DIR"))'`. Close both processes and run the host verification. Add one synthetic attachment before the cold snapshot and compare it in both copies. Parse the Compose files offline. Use the same source and synthetic image IDs only for this source check.

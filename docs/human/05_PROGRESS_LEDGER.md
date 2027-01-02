@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20270102-06 — Check the loaded Core image before database preparation
+
+[Check the staged image](INSTALL_STAGING.md#check-the-loaded-image) against a trusted revision and receipt without pulling or starting it. [Repeat the checks](INSTALL_STAGING.md#reproduce-the-checks) for a fresh directory, an upgrade and a rollback. Thirteen staging tests and eight local preview groups passed. Docker CLI 29.9.2 also accepted both synthetic platforms and refused a missing revision on a disposable Unix socket. Real release artifacts remain unverified.
+
 ### WORK-20270102-05 — Register independent release decisions with Core first
 
 [Read the amendment](../../SPEC_BASELINE.md#registered-amendment-of-2027-01-02) and [check the release order](../agent/05_SPEC_DELTA_PROTOCOL.md#independent-release-decisions). Track the outstanding [Core qualification, publication and rollback checks](RELEASE.md) separately. This records the owner's decision on sequencing only.
