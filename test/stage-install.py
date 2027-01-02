@@ -1,9 +1,12 @@
+import gzip
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
 import sqlite3
 import subprocess
+import tarfile
 import tempfile
 import unittest
 
@@ -46,8 +49,10 @@ class StageInstallTest(unittest.TestCase):
             self.assertFalse(value in result.stdout + result.stderr)
         self.assertNotIn(b"Traceback", result.stderr)
         self.assertNotIn(b"private-marker", result.stdout + result.stderr)
-        if args[0] in ("compare-withdrawals", "check-image") and reject:
+        if args[0] in ("compare-withdrawals", "check-image", "image-receipt") and reject:
             self.assertEqual(result.stdout, b"")
+        if args[0] == "image-receipt" and reject:
+            self.assertTrue(result.stderr.startswith(b"Hold:"))
         self.assertEqual(result.returncode != 0, reject, str(args[0]))
         return result.stdout
 
@@ -128,6 +133,125 @@ esac
     def check_image(self, path, revision="1" * 40, reject=False, **env):
         return self.command("check-image", path, "--revision", revision, reject=reject,
                             env={"PATH": str(self.root) + os.pathsep + os.environ["PATH"], **env})
+
+    def layout(self, *, wrapped=False, attestation=False, platforms=("amd64", "arm64"), change=None):
+        self.layout_path = self.root / "oci"
+        self.blobs = self.layout_path / "blobs/sha256"
+        self.blobs.mkdir(parents=True, exist_ok=True)
+        (self.layout_path / "oci-layout").write_text('{"imageLayoutVersion":"1.0.0"}')
+        self.digest_map = {"classic": {}, "containerd": {}}
+
+        def blob(kind, value):
+            data = value if isinstance(value, bytes) else json.dumps(value).encode()
+            sha = hashlib.sha256(data).hexdigest()
+            (self.blobs / sha).write_bytes(data)
+            return {"mediaType": "application/vnd.oci.image." + kind, "digest": "sha256:" + sha, "size": len(data)}
+
+        entries = []
+        def tar_layer(name):
+            stream = io.BytesIO()
+            with tarfile.open(fileobj=stream, mode="w") as tar:
+                tar.addfile(tarfile.TarInfo(name))
+            return stream.getvalue()
+
+        self.layer = blob("layer.v1.tar", tar_layer("first"))
+        second = tar_layer("second")
+        compressed = blob("layer.v1.tar+gzip", gzip.compress(second, mtime=0))
+        for arch in platforms:
+            platform = {"os": "linux", "architecture": arch}
+            labels = {"org.opencontainers.image." + key: value for key, value in
+                      {"title": "RelayMill Core", "version": "1.0.0", "revision": "1" * 40}.items()}
+            config = {**platform, "config": {"Labels": labels},
+                      "rootfs": {"type": "layers", "diff_ids": [self.layer["digest"],
+                                 "sha256:" + hashlib.sha256(second).hexdigest()]}}
+            if arch == "arm64" and change:
+                change(config)
+            item = blob("config.v1+json", config)
+            entry = blob("manifest.v1+json", {"schemaVersion": 2, "config": item, "layers": [self.layer, compressed]})
+            entries.append({**entry, "platform": platform})
+            self.digest_map["classic"]["linux/" + arch] = item["digest"]
+            self.digest_map["containerd"]["linux/" + arch] = entry["digest"]
+        if attestation:
+            proof = blob("manifest.v1+json", {"schemaVersion": 2})
+            entries.append({**proof, "platform": {"os": "unknown", "architecture": "unknown"},
+                            "annotations": {"vnd.docker.reference.type": "attestation-manifest",
+                                            "vnd.docker.reference.digest": entries[0]["digest"]}})
+        index = {"schemaVersion": 2, "manifests": entries}
+        self.index = blob("index.v1+json", index)
+        if wrapped:
+            index = {"schemaVersion": 2, "manifests": [self.index]}
+        (self.layout_path / "index.json").write_text(json.dumps(index))
+
+    def receipt(self, name, *, store="classic", revision="1" * 40, reject=False):
+        dest = self.root / name
+        self.command("image-receipt", self.layout_path, dest, "--index", self.index["digest"],
+                     "--revision", revision, "--version", "1.0.0", "--store", store, reject=reject,
+                     env={"RELAYMILL_INSTALL_KEYS": "", "DOCKER_HOST": "unavailable:"})
+        return dest
+
+    def test_image_receipt_selects_platform_ids_and_matches_the_loaded_image(self):
+        for store in ("classic", "containerd"):
+            self.layout(wrapped=store == "containerd", attestation=True)
+            receipt = self.receipt(store, store=store)
+            self.images = self.digest_map[store]
+            self.assertEqual(json.loads(receipt.read_bytes()), {"version": "1.0.0", "images": self.images})
+            self.receipt(store, store=store, reject=True)
+            for platform in self.images:
+                dest = self.root / (store + platform.split("/")[1])
+                self.command("fresh", receipt, dest, "--platform", platform)
+                self.docker(platform)
+                self.check_image(dest)
+                self.assertTrue(self.calls.read_text().endswith("inspect " + self.images[platform] + "\n"))
+
+    def test_image_receipt_requires_a_complete_consistent_pair(self):
+        for platforms in (("amd64",), ("arm64", "arm64"), ("amd64", "arm64", "s390x")):
+            self.layout(platforms=platforms)
+            self.assertFalse(self.receipt("reject", reject=True).exists())
+        for change in (lambda c: c.update(architecture="amd64"),
+                       lambda c: c["config"].update(Labels={}),
+                       lambda c: c["config"]["Labels"].update({"org.opencontainers.image.version": "1.0.1"}),
+                       lambda c: c["config"]["Labels"].update({"org.opencontainers.image.revision": "2" * 40})):
+            self.layout(change=change)
+            self.assertFalse(self.receipt("reject", reject=True).exists())
+
+    def test_image_receipt_rejects_changed_blobs_or_an_untrusted_index(self):
+        self.layout(wrapped=True)
+        self.assertFalse(self.receipt("reject", revision="2" * 40, reject=True).exists())
+        for identifier in (self.index["digest"], self.digest_map["containerd"]["linux/arm64"],
+                           self.digest_map["classic"]["linux/amd64"], self.layer["digest"]):
+            path = self.blobs / identifier.split(":")[1]
+            saved = path.read_bytes()
+            path.write_bytes(bytes(len(saved)))
+            self.assertFalse(self.receipt("reject", reject=True).exists())
+            path.write_bytes(saved)
+        self.index["digest"] = "sha256:" + "0" * 64
+        self.assertFalse(self.receipt("reject", reject=True).exists())
+
+    def test_image_receipt_checks_root_filesystem_and_cpu_variant(self):
+        for change in (lambda c: c.pop("rootfs"),
+                       lambda c: c["rootfs"]["diff_ids"].pop(),
+                       lambda c: c["rootfs"]["diff_ids"].reverse(),
+                       lambda c: c["rootfs"]["diff_ids"].__setitem__(1, "sha256:" + "0" * 64),
+                       lambda c: c.update(variant="v9")):
+            self.layout(change=change)
+            self.assertFalse(self.receipt("reject", reject=True).exists())
+        self.layout(change=lambda c: c.update(variant="v8"))
+        self.assertTrue(self.receipt("arm").is_file())
+        self.assertFalse(self.receipt("oci/overlap", reject=True).exists())
+
+    def test_image_receipt_does_not_count_proofs_as_platforms_or_accept_an_unrelated_subject(self):
+        self.layout(attestation=True)
+        path = self.layout_path / "index.json"
+        index = json.loads(path.read_bytes())
+        annotations = index["manifests"][-1]["annotations"]
+        for key, value in (("vnd.docker.reference.type", "unrelated"),
+                           ("vnd.docker.reference.digest", "sha256:" + "0" * 64)):
+            saved = annotations[key]
+            annotations[key] = value
+            path.write_text(json.dumps(index))
+            self.index["digest"] = "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+            self.assertFalse(self.receipt("reject", reject=True).exists())
+            annotations[key] = saved
 
     def test_check_image_before_initialization_and_on_both_recovery_copies(self):
         self.command("fresh", self.release, self.source, "--platform", "linux/amd64")

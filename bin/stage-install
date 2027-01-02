@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Prepare a stopped Core installation. Never pull, launch, migrate or replace an instance."""
 import argparse
+import gzip
 import hashlib
 import json
 import os
@@ -10,11 +11,14 @@ import sqlite3
 import stat
 import subprocess
 import sys
+import zlib
 from contextlib import closing
 from itertools import zip_longest
 from pathlib import Path
 
 PLATFORMS = ("linux/amd64", "linux/arm64")
+OCI = "application/vnd.oci.image."
+CORE_LABELS = ("title", "version", "revision")
 TABLES = {
     "primary": ("instance_bootstraps", "users", "workspaces", "contacts"),
     "queue": ("solid_queue_jobs", "solid_queue_processes"),
@@ -45,10 +49,11 @@ def private_directory(path):
             and info.st_uid == os.getuid(), "Use a private directory owned by the operator, without links.")
 
 
-def digest(path):
+def digest(path, *, uncompress=False):
     regular(path)
     result = hashlib.sha256()
-    with path.open("rb") as stream:
+    opener = gzip.open if uncompress else open
+    with opener(path, "rb") as stream:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             result.update(chunk)
     return result.hexdigest()
@@ -67,14 +72,17 @@ def keys():
     return path
 
 
-def read(path):
-    regular(path)
-
+def parse(raw):
     def unique(pairs):
         require(len(dict(pairs)) == len(pairs), "Duplicate field in a receipt.")
         return dict(pairs)
 
-    return json.loads(path.read_bytes(), object_pairs_hook=unique)
+    return json.loads(raw, object_pairs_hook=unique)
+
+
+def read(path):
+    regular(path)
+    return parse(path.read_bytes())
 
 
 def write(path, document):
@@ -203,8 +211,13 @@ def docker(*arguments, reason, context=False):
         raise Hold(reason) from None
 
 
-def check_image(release, platform, revision):
+def release_labels(number, revision):
     require(re.fullmatch(r"[0-9a-f]{40}", revision), "Provide the full Core release commit.")
+    return dict(zip(CORE_LABELS, ("RelayMill Core", number, revision)))
+
+
+def check_image(release, platform, revision):
+    labels = release_labels(release["version"], revision)
     endpoint = os.environ.get("DOCKER_HOST")
     if not endpoint or os.environ.get("DOCKER_CONTEXT"):
         endpoint = docker("context", "inspect", "--format", "{{.Endpoints.docker.Host}}",
@@ -215,12 +228,96 @@ def check_image(release, platform, revision):
     require(engine == platform, "Select a matching native Linux engine.")
     image = release["images"][platform]
     fields = ["{{.Id}}", "{{.Os}}/{{.Architecture}}"]
-    fields.extend('{{index .Config.Labels "org.opencontainers.image.' + name + '"}}'
-                  for name in ("title", "version", "revision"))
+    fields.extend('{{index .Config.Labels "org.opencontainers.image.' + name + '"}}' for name in labels)
     identity = docker("--host", endpoint, "image", "inspect", "--format", "\t".join(fields), image,
                       reason="Cannot inspect the selected image. Check the local image store.")
-    require(identity == "\t".join((image, platform, "RelayMill Core", release["version"], revision)),
+    require(identity == "\t".join((image, platform, *labels.values())),
             "Image ID, platform or Core release labels differ. Check the trusted release record.")
+
+
+def oci_json(path, expected=None):
+    regular(path)
+    require(path.stat().st_size <= 16 * 1024 * 1024, "Oversized OCI metadata.")
+    raw = path.read_bytes()
+    actual = "sha256:" + hashlib.sha256(raw).hexdigest()
+    require(expected is None or actual == expected, "OCI metadata digest mismatch.")
+    document = parse(raw)
+    require(isinstance(document, dict), "Expected an OCI object.")
+    return document, actual
+
+
+def oci_blob(blobs, descriptor, kind, diff_id=None):
+    identifier = descriptor["digest"]
+    require(re.fullmatch("sha256:[0-9a-f]{64}", identifier), "Invalid OCI digest.")
+    path = blobs / identifier[7:]
+    regular(path)
+    require(type(descriptor["size"]) is int and descriptor["size"] == path.stat().st_size, "OCI size mismatch.")
+    if kind == "layer":
+        media = descriptor["mediaType"]
+        require(media in (OCI + "layer.v1.tar", OCI + "layer.v1.tar+gzip") and descriptor["size"] > 0
+                and "sha256:" + digest(path) == identifier, "Unsupported or changed OCI layer.")
+        actual = identifier if media.endswith(".tar") else "sha256:" + digest(path, uncompress=True)
+        require(actual == diff_id, "Layer content or order differs from the image configuration.")
+        return
+    require(descriptor["mediaType"] == OCI + kind + ".v1+json", "Unexpected OCI media type.")
+    return oci_json(path, identifier)[0]
+
+
+def image_receipt(args):
+    layout = args.source.absolute()
+    blobs = layout / "blobs/sha256"
+    require(not args.destination.exists() and not args.destination.is_symlink(), "Choose an unused receipt path.")
+    require(re.fullmatch("sha256:[0-9a-f]{64}", args.index), "Provide the full OCI index digest.")
+    require(blobs.resolve() == blobs and oci_json(layout / "oci-layout")[0]["imageLayoutVersion"] == "1.0.0",
+            "Choose an unpacked OCI layout without links.")
+    require(layout not in args.destination.resolve().parents, "Keep the receipt outside the OCI layout.")
+    labels = release_labels(args.version, args.revision)
+    index, root_id = oci_json(layout / "index.json")
+    require(index["schemaVersion"] == 2, "Unsupported OCI layout index.")
+    # A Buildx export can wrap the actual multi-platform index in a local catalog.
+    if root_id != args.index:
+        matches = [entry for entry in index["manifests"] if entry["digest"] == args.index]
+        require(len(matches) == 1, "The independently recorded index was not found exactly once.")
+        index = oci_blob(blobs, matches[0], "index")
+    require(index["schemaVersion"] == 2 and isinstance(index["manifests"], list)
+            and index.get("mediaType", OCI + "index.v1+json") == OCI + "index.v1+json", "Invalid release index.")
+    images, manifests, subjects = {}, set(), set()
+    for entry in index["manifests"]:
+        target = entry["platform"]
+        platform = target["os"] + "/" + target["architecture"]
+        manifest = oci_blob(blobs, entry, "manifest")
+        require(manifest["schemaVersion"] == 2 and manifest.get("mediaType", entry["mediaType"]) == entry["mediaType"],
+                "Unsupported OCI manifest.")
+        if platform == "unknown/unknown":
+            annotations = entry["annotations"]
+            require(annotations["vnd.docker.reference.type"] == "attestation-manifest",
+                    "Unrecognized non-platform entry.")
+            subjects.add(annotations["vnd.docker.reference.digest"])
+            continue
+        require(platform in PLATFORMS and platform not in images, "Unexpected or duplicate platform.")
+        config = oci_blob(blobs, manifest["config"], "config")
+        baseline = "v8" if platform == "linux/arm64" else "v1"
+        require((config["os"], config["architecture"]) == (target["os"], target["architecture"])
+                and all(item.get("variant", "") in ("", baseline) for item in (target, config)),
+                "OCI configuration platform mismatch.")
+        settings = config["config"]
+        values = settings.get("Labels") if isinstance(settings, dict) else None
+        require(isinstance(values, dict)
+                and all(values.get("org.opencontainers.image." + key) == value for key, value in labels.items()),
+                "Check the Core title, version and source revision on both platforms.")
+        layers, rootfs = manifest["layers"], config["rootfs"]
+        require(isinstance(layers, list) and layers and rootfs["type"] == "layers"
+                and isinstance(rootfs["diff_ids"], list) and len(rootfs["diff_ids"]) == len(layers),
+                "Missing or inconsistent image layers.")
+        for layer, diff_id in zip(layers, rootfs["diff_ids"]):
+            oci_blob(blobs, layer, "layer", diff_id)
+        manifests.add(entry["digest"])
+        images[platform] = (manifest["config"] if args.store == "classic" else entry)["digest"]
+    require(subjects <= manifests, "Unexpected attestation subject.")
+    release = {"version": args.version, "images": images}
+    version(release)
+    write(args.destination, release)
+    print("Candidate receipt created. Confirm both image IDs on native hosts before use.")
 
 
 def withdrawal_rows(instance):
@@ -247,6 +344,9 @@ def withdrawal_rows(instance):
 
 
 def stage(args):
+    if args.operation == "image-receipt":
+        image_receipt(args)
+        return
     key = keys()
     source = args.source.absolute()
     data = source / "data"
@@ -319,6 +419,13 @@ def main():
     os.umask(0o077)
     cli = argparse.ArgumentParser(description=__doc__)
     commands = cli.add_subparsers(dest="operation", required=True)
+    receipt = commands.add_parser("image-receipt", help="check a local two-platform OCI layout without Docker or keys")
+    receipt.add_argument("source", type=Path, metavar="LAYOUT")
+    receipt.add_argument("destination", type=Path, metavar="NEW_RECEIPT")
+    receipt.add_argument("--store", choices=("classic", "containerd"), required=True)
+    receipt.add_argument("--index", required=True, help="trusted multi-platform index digest including sha256:")
+    receipt.add_argument("--revision", required=True, help="full source commit")
+    receipt.add_argument("--version", required=True, help="three-part Core version")
     for name in ("fresh", "check-image", "verify", "backup", "restore", "upgrade", "compare-withdrawals"):
         command = commands.add_parser(name)
         source = "SNAPSHOT" if name in ("restore", "upgrade") else "INSTANCE"
@@ -336,11 +443,14 @@ def main():
                                   help="confirm all writers and attachment changes are stopped")
         if name in ("restore", "upgrade"):
             command.add_argument("--sha256", required=True, help="independent snapshot.json SHA-256")
+    args = cli.parse_args()
     try:
-        stage(cli.parse_args())
+        stage(args)
     except Hold as error:
         sys.exit(f"Hold: {error}")
-    except (OSError, ValueError, TypeError, KeyError, sqlite3.Error, shutil.Error):
+    except (OSError, ValueError, TypeError, KeyError, EOFError, zlib.error, sqlite3.Error, shutil.Error):
+        if args.operation == "image-receipt":
+            sys.exit("Hold: check the OCI layout, platform files and unused receipt path.")
         sys.exit("Hold: check input files, SQLite stores, permissions and the unused destination.")
 
 

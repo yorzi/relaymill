@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20270102-08 — Derive Core installation receipts from a verified OCI index
+
+[Check release metadata and ordered layers](INSTALL_STAGING.md#verify-an-offline-release-index) against an independent index digest, then [repeat the fixture checks](INSTALL_STAGING.md#reproduce-the-checks). Record the [GitHub and GHCR release criteria](RELEASE.md#s7-release-decision) without changing registration, publishing an image or authorizing a deployment.
+
 ### WORK-20270102-07 — Provide four bilingual assistant skills from MCP access
 
 [Download the skills](ASSISTED_DRAFTS.md#use-the-four-built-in-skills) for audience checks, copy, segment rules and delivery review. [Verify the files and access boundaries](ASSISTED_DRAFTS.md#verify-the-skill-downloads). The instructions use existing tools and web workflows. Token permissions stay unchanged. [Desktop and tool qualification](RELEASE.md#desktop-and-tool-qualification) remains open.

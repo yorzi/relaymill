@@ -8,6 +8,21 @@ Use [the local preview](LOCAL_PREVIEW.md#start-here) to try the product. Use thi
 - Copy [the image receipt template](../../deploy/release/images.example.json) outside the checkout. Fill in the three-part version and the full, distinct Linux image IDs from a separately verified release. The placeholders will fail. Retain the full source commit independently. Use IDs for the target [Docker image store](LOCAL_PREVIEW.md#on-the-build-machine). An archive checksum or a multi-platform index digest cannot stand in for a loaded image ID.
 - Supply the absolute path of the existing private instance key file through `RELAYMILL_INSTALL_KEYS`. For a fresh rehearsal provision a separate test file through protected configuration. Use the [four-line Rails format](../../config/environments/production.rb), four different 64-character lowercase hexadecimal values, one per line, owner-only permissions. Keep the file outside every instance and backup. Retain a protected copy separately. The instance records a fingerprint and Compose mounts the original file read-only.
 
+## Verify an offline release index
+
+Release operators can derive a candidate receipt from a complete local OCI image layout. Start with a trusted, immutable export on separate storage. Obtain the multi-platform index digest, version and 40-character commit from an independent release record. Keep the `sha256:` prefix on the index digest. Set `store` to `classic` or `containerd` for the intended host and choose an unused output file outside the layout. This command needs neither Docker nor instance keys.
+
+```sh
+bin/stage-install image-receipt "$layout" "$release" --index "$index_digest" \
+  --version "$version" --revision "$revision" --store "$store"
+```
+
+The root `index.json` can be the recorded index or a catalog pointing to it. The command checks exactly one Linux amd64 and one Linux arm64 image. It checks each manifest and configuration, [Core labels](#check-the-loaded-image), default CPU variants, stored layer sizes and digests, and the ordered uncompressed digests in `rootfs.diff_ids`. It reads raw and gzip tar layers in chunks without extracting them. Allow time for a full read plus a second pass through compressed layers. Use OCI media types and ordinary files without links. Other compression formats and nested indexes beyond the catalog are unsupported.
+
+For classic Docker the output selects the configuration digest. For the containerd store it selects the individual platform manifest digest. Keep separate receipts for the two stores. Import or retrieve the exact platform image only when authorized, then [check the actual local ID](#check-the-loaded-image) on each native engine. An engine reporting an index ID instead of a platform image must stay on hold. Do not edit a receipt to fit the engine.
+
+Recognized Buildx attestation descriptors with `unknown/unknown` must refer to one of these manifests. The check verifies their manifest bytes and subject references only. Verify provenance, signatures, layer contents, boot and recovery independently. Retain the index digest, source revision, version, store, receipt digest and native observations together.
+
 ## Prepare an empty instance
 
 Use dedicated private paths for the variables below. Choose `linux/arm64` on a matching host. The release selector does not create images or emulate another architecture.
@@ -80,6 +95,8 @@ bin/stage-install compare-withdrawals "$candidate" "$fallback" --stopped
 - A match cannot establish permission to send. Review later events, changed identities, grants, delivery attempts, receipts and queued work separately. With the source lost, use independent records from the start of the snapshot through the proposed switch. Missing records block a switch.
 
 ## Reproduce the checks
+
+WORK-20270102-08 · On `2ec70a80` the new receipt command was missing. An early implementation accepted a missing root filesystem record. Run `python3 -IB test/stage-install.py -v` and `sh test/preview-check.sh`. All 18 tests and eight preview groups passed after the fix. Direct and catalog-wrapped fixtures used raw and gzip tar layers. Both store selections fed `fresh` and `check-image` for each platform. Wrong variants, mixed releases, changed layers, wrong order, unrelated attestations and an existing destination stopped receipt creation. These are synthetic files and simulated engines only.
 
 To repeat the schema transition, use `e7f426d56e7617d2799f79e084ca84c5e4f559e2` for the source and fallback and `10ec235293a7a2abe9d567d8fd202bb5fd1b983d` for the candidate application. Use the current staging CLI for all three. In the isolated source check below, create an administrator and one synthetic email reader. Record an address and contact withdrawal for the topic `notes` with `TopicUnsubscribe.record!` before backup. Close the source connections. Upgrade a copy and restore another from the same snapshot. The copies must match before a new manual withdrawal.
 
