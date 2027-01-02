@@ -45,6 +45,9 @@ class StageInstallTest(unittest.TestCase):
         for value in self.keys.read_bytes().splitlines():
             self.assertFalse(value in result.stdout + result.stderr)
         self.assertNotIn(b"Traceback", result.stderr)
+        if args[0] == "compare-withdrawals" and reject:
+            self.assertEqual(result.stdout, b"")
+            self.assertNotIn(b"private-marker", result.stderr)
         self.assertEqual(result.returncode != 0, reject, str(args[0]))
         return result.stdout
 
@@ -139,6 +142,55 @@ class StageInstallTest(unittest.TestCase):
         self.assertFalse((saved / wal.name).exists())
         self.assertFalse((saved / shm.name).exists())
         self.assertEqual((saved / attachment.relative_to(self.data)).read_bytes(), attachment.read_bytes())
+
+    def withdrawal_pair(self):
+        self.prepare()
+        with sqlite3.connect(self.data / "production_primary.sqlite3") as db:
+            db.executescript("""
+                CREATE TABLE suppressions(workspace_id, channel_type, address_digest, topic, created_at);
+                CREATE TABLE contact_topic_opt_outs(id, workspace_id, contact_id, channel_type, topic, created_at);
+                INSERT INTO suppressions VALUES(1, 'email', 'private-marker', 'notes', '2026-12-21');
+                INSERT INTO contact_topic_opt_outs VALUES(1, 1, 2, 'email', 'notes', '2026-12-21');
+            """)
+        db.close()
+        self.snapshot()
+        self.fallback = self.root / "fallback"
+        self.command("restore", self.backup, self.fallback, "--sha256", self.digest)
+        return ("compare-withdrawals", self.source, self.fallback, "--stopped")
+
+    def test_withdrawal_check_compares_scope_and_identity_without_writing(self):
+        check = self.withdrawal_pair()
+        self.command(*check[:-1], reject=True)
+        self.command(check[0], self.source, self.source, "--stopped", reject=True)
+        before = self.files(self.source), self.files(self.fallback)
+        self.assertIn(b"withdrawals match", self.command(*check))
+        self.assertEqual(before, (self.files(self.source), self.files(self.fallback)))
+        with sqlite3.connect(self.data / "production_primary.sqlite3") as db:
+            for change in ("UPDATE suppressions SET workspace_id = 3",
+                           "UPDATE suppressions SET address_digest = 'other'",
+                           "UPDATE contact_topic_opt_outs SET contact_id = 3",
+                           "UPDATE contact_topic_opt_outs SET topic = '*'"):
+                db.execute(change)
+                db.commit()
+                self.command(*check, reject=True)
+                db.execute("UPDATE suppressions SET workspace_id = 1, address_digest = 'private-marker'")
+                db.execute("UPDATE contact_topic_opt_outs SET contact_id = 2, topic = 'notes'")
+                db.commit()
+        db.close()
+
+    def test_earlier_schema_matches_until_an_operator_records_a_withdrawal(self):
+        check = self.withdrawal_pair()
+        with sqlite3.connect(self.data / "production_primary.sqlite3") as db:
+            db.execute("INSERT INTO schema_migrations VALUES ('20261223000200')")
+            db.commit()
+            self.command(*check, reject=True)
+            db.execute("CREATE TABLE manual_email_opt_outs(contact_topic_opt_out_id, recorded_by_id, source, created_at)")
+            db.commit()
+            self.assertIn(b"withdrawals match", self.command(*check))
+            db.execute("INSERT INTO manual_email_opt_outs VALUES(1, 2, 'support', '2026-12-23')")
+            db.commit()
+            self.command(*check, reject=True)
+        db.close()
 
     def test_changed_compose_and_reused_keys_stop_before_backup(self):
         self.prepare()

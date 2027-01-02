@@ -10,6 +10,7 @@ import sqlite3
 import stat
 import sys
 from contextlib import closing
+from itertools import zip_longest
 from pathlib import Path
 
 PLATFORMS = ("linux/amd64", "linux/arm64")
@@ -174,36 +175,74 @@ def validate(instance, key):
     require(instance["key_sha256"] == digest(key), "Restore the matching instance key file.")
 
 
+def verify_stopped(source, key):
+    private_directory(source)
+    require(source not in key.parents, "Keep instance keys outside the installation.")
+    instance = read(source / "instance.json")
+    validate(instance, key)
+    require(read(source / "compose.json") == compose(instance, key), "Installation config changed.")
+    return instance, inventory(source / "data")
+
+
+def withdrawal_rows(instance):
+    path = instance / "data/production_primary.sqlite3"
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
+        db.execute("PRAGMA query_only = ON")
+        for row in db.execute("""SELECT workspace_id, address_digest, topic, created_at
+                FROM suppressions WHERE channel_type = 'email' ORDER BY workspace_id, address_digest, topic"""):
+            yield ("address", *row)
+        for row in db.execute("""SELECT workspace_id, contact_id, topic, created_at
+                FROM contact_topic_opt_outs WHERE channel_type = 'email' ORDER BY workspace_id, contact_id, topic"""):
+            yield ("contact", *row)
+        # The earlier schema has withdrawals but no staff attribution table.
+        if db.execute("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='manual_email_opt_outs'").fetchone():
+            for row in db.execute("""SELECT c.workspace_id, c.contact_id, c.channel_type, c.topic,
+                    m.recorded_by_id, m.source, m.created_at
+                    FROM manual_email_opt_outs m LEFT JOIN contact_topic_opt_outs c ON c.id=m.contact_topic_opt_out_id
+                    ORDER BY c.workspace_id, c.contact_id, c.channel_type, c.topic"""):
+                require(row[0] is not None, "Incomplete withdrawal record.")
+                yield ("manual", *row)
+        else:
+            require(not db.execute("SELECT 1 FROM schema_migrations WHERE version='20261223000200'").fetchone(),
+                    "Missing withdrawal evidence after migration.")
+
+
 def stage(args):
     key = keys()
     source = args.source.absolute()
     data = source / "data"
+    if args.operation == "compare-withdrawals":
+        other = args.destination.absolute()
+        require(source != other, "Select two different stopped instances.")
+        for folder in (source, other):
+            verify_stopped(folder, key)
+        with closing(withdrawal_rows(source)) as left, closing(withdrawal_rows(other)) as right:
+            for current, restored in zip_longest(left, right):
+                require(current == restored, "Email withdrawal records differ. Keep dispatch paused and reconcile before switching.")
+        print("Recorded email withdrawals match. Review later events, receipts and revocations separately.")
+        return
     if args.operation == "fresh":
         instance = {"release": read(source), "platform": args.platform, "key_sha256": digest(key)}
         validate(instance, key)
+    elif args.operation in ("verify", "backup"):
+        instance, files = verify_stopped(source, key)
+        if args.operation == "verify":
+            print("Four stores and installation inputs checked. No services started.")
+            return
     else:
         private_directory(source)
         require(source not in key.parents, "Keep instance keys outside the installation and backup.")
-        if args.operation in ("verify", "backup"):
-            instance = read(source / "instance.json")
-            validate(instance, key)
-            require(read(source / "compose.json") == compose(instance, key), "Installation config changed.")
-            files = inventory(data)
-            if args.operation == "verify":
-                print("Four stores and installation inputs checked. No services started.")
-                return
-        else:
-            receipt = source / "snapshot.json"
-            require(digest(receipt) == args.sha256, "Check the independently retained snapshot digest.")
-            snapshot = read(receipt)
-            instance = snapshot["instance"]
-            validate(instance, key)
-            files = snapshot["files"]
-            require(files == inventory(data), "Snapshot contents differ.")
-            if args.operation == "upgrade":
-                target = read(args.release.absolute())
-                require(version(target) > version(instance["release"]), "For rollback restore the original snapshot.")
-                instance = {**instance, "release": target}
+        receipt = source / "snapshot.json"
+        require(digest(receipt) == args.sha256, "Check the independently retained snapshot digest.")
+        snapshot = read(receipt)
+        instance = snapshot["instance"]
+        validate(instance, key)
+        files = snapshot["files"]
+        require(files == inventory(data), "Snapshot contents differ.")
+        if args.operation == "upgrade":
+            target = read(args.release.absolute())
+            require(version(target) > version(instance["release"]), "For rollback restore the original snapshot.")
+            instance = {**instance, "release": target}
 
     destination = args.destination.absolute()
     require(destination.parent.resolve() == destination.parent and source not in destination.parents
@@ -235,17 +274,17 @@ def main():
     os.umask(0o077)
     cli = argparse.ArgumentParser(description=__doc__)
     commands = cli.add_subparsers(dest="operation", required=True)
-    for name in ("fresh", "verify", "backup", "restore", "upgrade"):
+    for name in ("fresh", "verify", "backup", "restore", "upgrade", "compare-withdrawals"):
         command = commands.add_parser(name)
         command.add_argument("source", type=Path, metavar={"fresh": "RELEASE", "backup": "INSTANCE",
-                             "verify": "INSTANCE"}.get(name, "SNAPSHOT"))
+                             "verify": "INSTANCE", "compare-withdrawals": "INSTANCE"}.get(name, "SNAPSHOT"))
         if name == "upgrade":
             command.add_argument("release", type=Path)
         if name != "verify":
             command.add_argument("destination", type=Path)
         if name == "fresh":
             command.add_argument("--platform", required=True, choices=PLATFORMS)
-        if name == "backup":
+        if name in ("backup", "compare-withdrawals"):
             command.add_argument("--stopped", required=True, action="store_true",
                                   help="confirm all writers and attachment changes are stopped")
         if name in ("restore", "upgrade"):

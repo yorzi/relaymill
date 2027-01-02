@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20270102-04 — Detect missing email withdrawals before a rollback
+
+[Compare the stopped stores](INSTALL_STAGING.md#compare-email-withdrawals-before-a-switch) at address and contact scope, including manual records. [Rehearse the schema transition](../../RE_ENTRY.md#rehearse-installation-staging) and leave both copies untouched. A successful file restore can still lack later withdrawals.
+
 ### WORK-20270102-03 — Stage a stopped installation and restore a separate rollback copy
 
 [Select a Linux image, check the four stores and take a cold snapshot](INSTALL_STAGING.md). Verify the independent digest and key fingerprint before staging an upgrade or restoring the original version in a new directory. [Reproduce the isolated checks](../../RE_ENTRY.md#rehearse-installation-staging). The local preview is unchanged.

@@ -48,7 +48,23 @@ bin/stage-install restore "$backup" "$fallback" --sha256 "$saved_digest"
 
 Use the preparation and verification steps on the candidate only. Verify the fallback with its original image. A rollback uses the pre-upgrade snapshot in a separate directory. Never point an older image at migrated data. Compare the original and restored records before considering a switch. Keep both copies isolated. They can contain active sessions, credentials, pending jobs and earlier consent. Reconcile later withdrawals, provider receipts and revocations from independent records. Unknown outcomes stay on hold. This procedure ends before any cutover or dispatch.
 
+## Compare email withdrawals before a switch
+
+When the source is still available, stop both instances and freeze uploads. Use the same operator, protected key file and host paths used to prepare their Compose files. Compare each stopped instance to the other, including after an upgrade. This reads the two primary stores without creating SQLite sidecars.
+
+```sh
+bin/stage-install compare-withdrawals "$candidate" "$fallback" --stopped
+```
+
+- A mismatch or failed check means hold. A valid snapshot can predate a global opt-out even if the earlier topic opt-out is present. Keep the source, preserve the operator record and reconcile the missing events. Do not remove withdrawals to make the comparison pass.
+- A match covers recorded email suppressions, contact withdrawals, their scope and timestamp, and manual records with the recording user and source. The earlier schema can match an empty manual history. Equal record counts alone are insufficient. The command emits no addresses or contact IDs.
+- A match cannot establish permission to send. Review later events, changed identities, grants, delivery attempts, receipts and queued work separately. With the source lost, use independent records from the start of the snapshot through the proposed switch. Missing records block a switch.
+
 ## Reproduce the checks
+
+To repeat the schema transition, use `e7f426d56e7617d2799f79e084ca84c5e4f559e2` for the source and fallback and `10ec235293a7a2abe9d567d8fd202bb5fd1b983d` for the candidate application. Use the current staging CLI for all three. In the isolated source check below, create an administrator and one synthetic email reader. Record an address and contact withdrawal for the topic `notes` with `TopicUnsubscribe.record!` before backup. Close the source connections. Upgrade a copy and restore another from the same snapshot. The copies must match before a new manual withdrawal.
+
+On the upgraded copy, have that administrator record an all-email withdrawal with `ManualEmailOptOut.record!` using the current address version, scope `all`, no topic and source `support`. Confirm the review and close the connections. Require two suppressions, two contact withdrawals, one manual record and zero delivery attempts. The candidate must now differ from the fallback. Reopen the fallback using the earlier code. Verify it decrypts the same synthetic email, lacks the new table, retains just the earlier topic and matches the untouched source.
 
 Run `python3 -IB test/stage-install.py -v` for isolated SQLite fixtures, both image selections, key and file mismatch checks, and a protected original. No engine or provider is needed.
 
