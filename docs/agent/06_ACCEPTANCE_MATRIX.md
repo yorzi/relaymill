@@ -2,6 +2,7 @@
 
 | Stage / contract | Check and expected result | Current evidence |
 |---|---|---|
+| S6 · NFR-03 partial · build inputs | [Verify both image indexes, all four platform manifests and the signed Debian inputs](../human/RELEASE.md#review-the-release-inputs). Reject drift before installing. | WORK-20270102-10 · Replayed the plan, rejected 14 invalid input cases and simulated both package installs on amd64 and arm64 indexes. A wrong InRelease hash stopped the simulation. Independent release builds pending. |
 | S6 · NFR-03 partial · release build plan | [Print and replay the exact dual-platform plan](../human/RELEASE.md#prepare-a-local-build-plan) without an engine. | WORK-20270102-09 · Buildx 0.31.0 accepted the local OCI plan and rejected 11 invalid input cases. Image builds and runtime checks remain open. |
 | S6/S7 · NFR-03 partial · platform receipts | [Verify the same offline index](../human/INSTALL_STAGING.md#verify-an-offline-release-index) and check the resulting IDs against both platforms. | WORK-20270102-08 · 18 staging tests, including direct and wrapped synthetic indexes and both store types. Published GHCR artifacts, trust and native host checks pending. |
 | S6 · FR-05 partial · four bilingual skills | [Compare all four downloads with their source](../human/ASSISTED_DRAFTS.md#verify-the-skill-downloads) in both languages, including a viewer without a token. | WORK-20270102-07 · Static instructions, registry, workspace checks and keyboard downloads only. Client use and model behavior remain open. |

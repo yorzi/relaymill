@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20270102-10 — Pin the Core release image and system package inputs
+
+[Review the two image indexes and signed Debian snapshot](RELEASE.md#review-the-release-inputs), then [replay the embedded Dockerfile](RELEASE.md#prepare-a-local-build-plan). Both architectures resolved the tools and encryption packages. A changed Dockerfile or mismatched package index stopped preparation. Final image comparisons remain open.
+
 ### WORK-20270102-09 — Prepare the two-platform Core build without publishing
 
 [Render and replay a local OCI build plan](RELEASE.md#prepare-a-local-build-plan) with the required labels and source timestamp. Verify the output has no tag or registry target. [Repeat the registration and membership checks](RELEASE.md#s7-release-decision) with the invitation requirement still in place. No image built or published.

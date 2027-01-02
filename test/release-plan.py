@@ -2,12 +2,14 @@
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 RECIPE = ROOT / "deploy/release/core.hcl"
+DOCKERFILE = (ROOT / "Dockerfile").read_text().rstrip("\n")
 
 
 class ReleasePlanTest(unittest.TestCase):
@@ -16,7 +18,8 @@ class ReleasePlanTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.work = Path(tmp.name)
         (self.work / "source").mkdir()
-        self.inputs = {"CORE_REVISION": "1" * 40, "CORE_EPOCH": "1798866000", "CORE_VERSION": "1.0.0"}
+        self.inputs = {"CORE_REVISION": "1" * 40, "CORE_EPOCH": "1798866000", "CORE_VERSION": "1.0.0",
+                       "CORE_DOCKERFILE": DOCKERFILE}
 
     def plan(self, inputs, recipe=RECIPE, reject=False):
         # Keep the developer's Docker context, credentials and Buildx overrides out.
@@ -36,22 +39,54 @@ class ReleasePlanTest(unittest.TestCase):
         plan = self.plan(self.inputs)
         target = plan["target"]
         self.assertEqual(list(target), ["core"])
-        self.assertEqual(target["core"], {
+        options = target["core"].copy()
+        self.assertTrue(options.pop("dockerfile-inline"))
+        self.assertEqual(options, {
             "context": "source", "dockerfile": "Dockerfile",
-            "args": {"SOURCE_DATE_EPOCH": self.inputs["CORE_EPOCH"]},
+            "args": {"SOURCE_DATE_EPOCH": self.inputs["CORE_EPOCH"], "BUILDKIT_MULTI_PLATFORM": "1"},
             "labels": {"org.opencontainers.image.title": "RelayMill Core",
                        "org.opencontainers.image.version": self.inputs["CORE_VERSION"],
                        "org.opencontainers.image.revision": self.inputs["CORE_REVISION"]},
             "platforms": ["linux/amd64", "linux/arm64"],
             "output": [{"type": "oci", "dest": "./layout", "tar": "false",
-                        "compression": "gzip", "oci-mediatypes": "true"}]
+                        "compression": "gzip", "oci-mediatypes": "true", "rewrite-timestamp": "true"}]
         })
         replay = self.work / "plan.json"
         replay.write_text(json.dumps(plan))
         self.assertEqual(plan, self.plan({}, replay))
 
-    def test_require_the_commit_timestamp_and_three_part_version(self):
-        for name, examples in {"CORE_REVISION": ("abcdef1", "x" * 40), "CORE_EPOCH": ("-1", "today"),
+    def test_only_the_two_bases_and_both_package_installations_change(self):
+        rendered = self.plan(self.inputs)["target"]["core"]["dockerfile-inline"]
+        for tag in ("node:24-bookworm-slim", "ruby:4.0.10-slim-bookworm"):
+            pinned = rf"(?m)^FROM docker\.io/library/{re.escape(tag)}@sha256:[0-9a-f]{{64}} "
+            rendered, count = re.subn(pinned, "FROM " + tag + " ", rendered)
+            self.assertEqual(count, 1)
+        blocks = re.findall(r"^RUN printf .*? install(?= --no-install-recommends)", rendered, re.M | re.S)
+        self.assertEqual(len(blocks), 2)
+        self.assertEqual(blocks[0], blocks[1])
+        block = blocks[0]
+        subprocess.run(["sh", "-n"], input=block[4:], text=True, check=True)
+        self.assertEqual(block.count("Dir::Etc::sourcelist=/tmp/core.list -o Dir::Etc::sourceparts=-"), 2)
+        self.assertIn("update --error-on=any -qq &&", block)
+        self.assertIn("| sha256sum --strict -c - &&", block)
+        self.assertEqual(block.count("check-valid-until=no"), 1)
+        self.assertEqual(block.count("https://"), 3)
+        for suite in ("bookworm", "bookworm-updates", "bookworm-security"):
+            security = suite == "bookworm-security"
+            repo = "debian-security" if security else "debian"
+            option = " check-valid-until=no" if security else ""
+            self.assertIn(f"'deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg{option}] "
+                          f"https://snapshot.debian.org/archive/{repo}/20270101T000000Z/ {suite} main'", block)
+            self.assertRegex(block, r"'[0-9a-f]{64}  /var/lib/apt/lists/snapshot\.debian\.org_archive_"
+                             rf"{repo}_20270101T000000Z_dists_{suite}_InRelease'")
+        # Bake escapes interpolation when serializing HCL as replayable JSON.
+        expected = DOCKERFILE.replace("${DEPENDENCIES}", "$${DEPENDENCIES}")
+        self.assertEqual(rendered.replace(block, "RUN apt-get update -qq && apt-get install"), expected)
+
+    def test_require_the_reviewed_dockerfile_commit_timestamp_and_version(self):
+        for name, examples in {"CORE_DOCKERFILE": (DOCKERFILE.replace("node:24", "node:25"),
+                                                  DOCKERFILE.replace("install -", "install  -")),
+                               "CORE_REVISION": ("abcdef1", "x" * 40), "CORE_EPOCH": ("-1", "today"),
                                "CORE_VERSION": ("latest", "v1.0.0", "1.0.01", "1.0")}.items():
             inputs = self.inputs.copy()
             del inputs[name]

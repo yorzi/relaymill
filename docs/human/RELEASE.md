@@ -26,7 +26,7 @@ Use Claude Desktop and Cursor against the same candidate. Across the two real ap
 
 ### Prepare a local build plan
 
-Use a trusted Linux checkout and Docker Buildx with Bake validation support. Check the approved source commit independently. The following Bash block exports committed files into a new private directory, renders [the Core recipe](../../deploy/release/core.hcl) and reads the saved plan back. Both invocations use `--print` and an unavailable socket. No build or publication occurs.
+Use a trusted Linux checkout and Docker Buildx with Bake validation support (tested with 0.31.0). Check the approved source commit independently. The following Bash block exports committed files with consistent modes into a new private directory, renders [the Core recipe](../../deploy/release/core.hcl) and reads the saved plan back. Both invocations use `--print` and an unavailable socket. No build or publication occurs.
 
 ```bash
 (
@@ -36,10 +36,11 @@ Use a trusted Linux checkout and Docker Buildx with Bake validation support. Che
   epoch=$(git show -s --format=%ct "$revision")
   work=$(mktemp -d)
   mkdir "$work/source" "$work/home"
-  git archive --format=tar "$revision" | tar -xf - -C "$work/source"
+  git -c tar.umask=0022 archive --format=tar "$revision" | tar --no-same-owner -xpf - -C "$work/source"
   cd "$work"
   offline=(env -i PATH="$PATH" HOME="$PWD/home" DOCKER_HOST="unix://$PWD/absent.sock")
   "${offline[@]}" CORE_REVISION="$revision" CORE_VERSION=1.0.0 CORE_EPOCH="$epoch" \
+    CORE_DOCKERFILE="$(cat source/Dockerfile)" \
     docker buildx bake --file source/deploy/release/core.hcl --print core > plan.json
   "${offline[@]}" docker buildx bake --file plan.json --print core | cmp - plan.json
   sha256sum plan.json
@@ -47,11 +48,19 @@ Use a trusted Linux checkout and Docker Buildx with Bake validation support. Che
 )
 ```
 
-Review `plan.json` before any build. Expect only the `core` target, the exported `source` context, both Linux platforms, the commit timestamp and the [three Core labels](INSTALL_STAGING.md#check-the-loaded-image). Output must be a local OCI directory named `layout` with gzip compression. Stop on a modified context, existing output, registry output, tags or credentials. Retain the printed digest and commit independently.
+Review `plan.json` before any build. Expect only the `core` target, the exported `source` context, both Linux platforms, the commit timestamp and the [three Core labels](INSTALL_STAGING.md#check-the-loaded-image). Check the embedded Dockerfile against the [pinned inputs](#review-the-release-inputs). Output must be a local OCI directory named `layout` with gzip compression and timestamp rewriting. Stop on a modified context, existing output, registry output, tags or credentials. Retain the printed digest and commit independently.
 
-When a build is authorized and resources are available, use the saved plan from that directory with a multi-platform builder. Preserve the builder metadata and independently recorded multi-platform digest for [offline receipt checks](INSTALL_STAGING.md#verify-an-offline-release-index). The Dockerfile still uses base image tags and online system packages. Record and control those inputs and compare independent builds before claiming reproducibility. A stable plan alone gives no evidence of equal image bytes, verified provenance or working installations.
+When a build is authorized and resources are available, use the saved plan from that directory with a multi-platform builder supporting `rewrite-timestamp` (BuildKit 0.13 or later). Retain the builder version, provenance, multi-platform digest and per-platform manifests for [offline receipt checks](INSTALL_STAGING.md#verify-an-offline-release-index). Compare independent builds, including layer and configuration digests. Investigate any variation, including generated assets, compiled extensions and attestations. The plan still uses online Ruby and npm installation. A stable plan alone gives no evidence of equal image bytes, verified provenance or working installations.
 
 To repeat the offline check, run `python3 -IB test/release-plan.py -v`. It resolves both the recipe and its JSON output through the installed Buildx CLI, checks the full target and rejects absent or malformed inputs without a live engine.
+
+### Review the release inputs
+
+The recipe checks the SHA-256 of the exported Dockerfile before embedding the release instructions. Its two image references include the official Docker Hub index digests. To review or refresh them, use `docker buildx imagetools inspect --raw` on each tagged reference and again on the chosen index by digest. Compare the raw bytes and their SHA-256. For each index, fetch the Linux amd64 and arm64 child manifests by digest and check both length and SHA-256 against their descriptors. Record these results with the candidate. A moving tag cannot identify an earlier build.
+
+The tools and encryption stages use the Debian snapshot at `20270101T000000Z`. Both use only the three listed sources. APT must verify the Debian signatures and all three InRelease files must match their SHA-256 before installation. The archived security source alone permits replay past its expiry. The runtime retains its regular package sources. Before qualification, review available security updates and refresh the snapshot and hashes together if needed. Never fall back to a live mirror during a replay.
+
+Repeat package resolution for each architecture in a disposable environment with the reviewed sources, an empty package list directory and the Debian archive keyring. After the update and checksum steps in the plan, simulate both installation commands with `apt-get -s` using the same source options. Change one expected hash and confirm the command stops before installation. Keep the checked-in Dockerfile and preview build path separate from these release pins.
 
 ## S7 release decision
 
