@@ -13,3 +13,7 @@ C identifies the approved product intent. R records C and the baseline version. 
 ## Registered amendment of 2026-12-23
 
 The product owner approved [the delivery and access decisions](docs/agent/05_SPEC_DELTA_PROTOCOL.md#delivery-and-access-decisions) for the 1.0.0 baseline. WORK-20261223-05 registers the amendment before implementation. The original registration and content commits remain the historical references. Track each implementation and its checks in the [acceptance matrix](docs/agent/06_ACCEPTANCE_MATRIX.md).
+
+## Registered amendment of 2027-01-02
+
+The product owner approved [independent release decisions](docs/agent/05_SPEC_DELTA_PROTOCOL.md#independent-release-decisions) under D-004, S6 and S7. WORK-20270102-05 registers Core as the first release priority. The original C and R commits, all applicable Must requirements, the [December amendment](#registered-amendment-of-2026-12-23) and existing permissions remain in force. [Core release evidence](docs/human/RELEASE.md) and publication approval are still pending.

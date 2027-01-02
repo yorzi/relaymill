@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20270102-05 — Register independent release decisions with Core first
+
+[Read the amendment](../../SPEC_BASELINE.md#registered-amendment-of-2027-01-02) and [check the release order](../agent/05_SPEC_DELTA_PROTOCOL.md#independent-release-decisions). Track the outstanding [Core qualification, publication and rollback checks](RELEASE.md) separately. This records the owner's decision on sequencing only.
+
 ### WORK-20270102-04 — Detect missing email withdrawals before a rollback
 
 [Compare the stopped stores](INSTALL_STAGING.md#compare-email-withdrawals-before-a-switch) at address and contact scope, including manual records. [Rehearse the schema transition](../../RE_ENTRY.md#rehearse-installation-staging) and leave both copies untouched. A successful file restore can still lack later withdrawals.

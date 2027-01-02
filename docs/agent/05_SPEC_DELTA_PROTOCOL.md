@@ -30,3 +30,15 @@ PRODUCT_INTENT_CHANGE · Owner approved 2026-12-23 · WORK-20261223-05. The foll
 | FR-04, FR-06, FR-10 · scheduling | A segment could be scheduled in one click even after its approved time. | Require a second web confirmation bound to the approved version and show local and UTC time. Make an elapsed time explicit. MCP must refer an elapsed schedule to a person without registering it. Keep separate opt-in grants and human-only approval. Test time crossing between review and submit, idempotency and workspace changes. |
 
 Keep checks for the original behavior until the corresponding change is verified. Record remaining risks in the matrix. Product decisions outside these boundaries still require owner approval.
+
+### Independent release decisions
+
+PRODUCT_INTENT_CHANGE · Owner approved 2027-01-02 · WORK-20270102-05. This amends release sequencing under D-004, S6 and S7 of the registered 1.0.0 baseline.
+
+| Contract | Previous dependency and impact | Approved change and closure check |
+|---|---|---|
+| D-004 · order | A single release decision could hold Core for unrelated work in other editions. | Give Core first priority and its own release decision. Core can ship independently of Pro, Omni, a store or an installation service. Pro development proceeds in parallel and its release does not depend on Omni. Omni requires its own acceptance and approval. |
+| S6 · qualification | A common milestone could obscure which candidate actually passed a check. | Keep every applicable Must. Identify the exact candidate, platform, checks and unresolved issues for each edition. If shared code or a dependency changes, repeat the affected checks. A relevant failure or missing result blocks each affected candidate. Unaffected work can proceed. |
+| S7 · publication | A shared launch could be mistaken for approval of every artifact. | Require separate owner approval, published artifact verification and a tested fallback for each release. Follow the [Core release checklist](../human/RELEASE.md). A main update, rehearsal or another edition's approval grants no release authority. |
+
+The [delivery and access decisions](#delivery-and-access-decisions), runtime pin, licensing and authorization boundaries stand. No new registration, dispatch, external operation or publication is authorized here.
