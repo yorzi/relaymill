@@ -1,5 +1,9 @@
 # Progress ledger
 
+### WORK-20270102-11 — Verify the intended commit in both offline Core previews
+
+[Compare two independent amd64 rebuilds](LOCAL_PREVIEW.md#check-the-revision-of-a-rebuilt-preview) and reject the same pair against another checkout. Check application and proxy order, all four skills, installer files and compiled assets. Record the exact results separately from release qualification.
+
 ### WORK-20270102-10 — Pin the Core release image and system package inputs
 
 [Review the two image indexes and signed Debian snapshot](RELEASE.md#review-the-release-inputs), then [replay the embedded Dockerfile](RELEASE.md#prepare-a-local-build-plan). Both architectures resolved the tools and encryption packages. A changed Dockerfile or mismatched package index stopped preparation. Final image comparisons remain open.

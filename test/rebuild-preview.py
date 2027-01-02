@@ -21,6 +21,15 @@ def check(ok, reason):
         raise SystemExit(reason)
 
 
+def verify_revision(record, expected):
+    check(record == f"{expected}\nlinux/amd64\n".encode(), "Wrong revision or platform.")
+
+
+def verify_roles(ids):
+    check(len(ids) == 2 and ids[0] != build["PROXY"] and ids[1] == build["PROXY"],
+          "Expected the application followed by the retained proxy.")
+
+
 def verify_images(path, revision):
     with tarfile.open(path, "r:") as images:
         index = json.load(images.extractfile("index.json"))
@@ -54,7 +63,7 @@ def verify_images(path, revision):
             check(config["history"][-1]["created_by"].endswith(revision), "Wrong source revision.")
             with tarfile.open(fileobj=images.extractfile(build["blob"](layers[-1]["digest"]))) as tree:
                 verify_runtime(tree, revision)
-        check(ids[1] == build["PROXY"], "Wrong proxy.")
+        verify_roles(ids)
         return ids
 
 
@@ -116,7 +125,7 @@ def expect_refusal(reason):
     except SystemExit as error:
         check(str(error) == reason, "Unexpected refusal.")
     else:
-        raise SystemExit("Incomplete compiled assets accepted.")
+        raise SystemExit("Expected a refusal: " + reason)
 
 
 def verify_runtime(tree, revision):
@@ -131,6 +140,9 @@ def verify_runtime(tree, revision):
     vite = json.load(tree.extractfile("rails/public/vite/.vite/manifest.json"))
     verify_assets(propshaft, vite, sizes)
     sources = build["source_files"](revision)
+    skills = {f"lib/relay_mill/skills/relaymill-{name}/SKILL.md"
+              for name in ("draft", "audience", "segment", "recap")}
+    check(skills <= sources.keys(), "Missing a built-in skill.")
     for path, mode in sources.items():
         item = tree.getmember("rails/" + path)
         body = subprocess.check_output(["git", "show", revision + ":" + path])
@@ -138,10 +150,19 @@ def verify_runtime(tree, revision):
         names.remove(path)
     check(all(p.startswith(("public/assets/", "public/vite/")) for p in names), "Unexpected runtime file.")
     print("PASS", len(sources), "committed files and", len(names), "generated public files")
+    print("PASS four built-in skills match the checked-out revision")
     print("PASS packaged files satisfy the Propshaft and Vite manifests")
 
 
 def refusals():
+    for record in [b"1" * 40 + b"\nlinux/amd64\n", b"2" * 40 + b"\nlinux/arm64\n"]:
+        with expect_refusal("Wrong revision or platform."):
+            verify_revision(record, "2" * 40)
+    app, proxy = build["APP"], build["PROXY"]
+    for ids in ([proxy, proxy], [app, app], [proxy, app]):
+        with expect_refusal("Expected the application followed by the retained proxy."):
+            verify_roles(ids)
+    print("PASS different revision, wrong platform and incorrect image roles refused")
     with tempfile.TemporaryDirectory() as tmp:
         output = Path(tmp) / "kit.tar.gz"
         for exists, message in [(False, "Wrong dependency archive"), (True, "Choose a new")]:
@@ -173,8 +194,8 @@ def main():
         check(hashlib.file_digest(first, "sha256").digest() == hashlib.file_digest(second, "sha256").digest(),
               "Package bytes differ.")
     with tempfile.TemporaryDirectory() as tmp, tarfile.open(args.first, "r:gz") as kit:
-        revision, platform = kit.extractfile("./REVISION").read().decode().splitlines()
-        check(build["git"]("rev-parse", revision) == revision and platform == "linux/amd64", "Wrong revision or platform.")
+        revision = build["git"]("rev-parse", "--verify", "HEAD^{commit}")
+        verify_revision(kit.extractfile("./REVISION").read(), revision)
         for name in build["KIT"]:
             check(kit.extractfile("./" + name).read() == subprocess.check_output(["git", "show", revision + ":" + name]),
                   "Installer differs.")

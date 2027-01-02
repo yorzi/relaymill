@@ -187,6 +187,21 @@ The helper verifies a private snapshot of the input. It retains the eight system
 
 Check the independent archive digest before loading. Use the [disposable installation check](#test-the-archive-on-a-disposable-docker-engine) with the corresponding source version. Test the upgrade separately. The new image does not modify the old tag or migrate a running instance.
 
+### Check the revision of a rebuilt preview
+
+Check out the intended commit before comparing the two archives. The current verifier requires its exact `HEAD` and Linux amd64 in `REVISION`, the application before the retained proxy, and [all four built-in skills](ASSISTED_DRAFTS.md#use-the-four-built-in-skills) among the tracked runtime files. Two copies of the same earlier build cannot qualify a new commit. Preserve the independently obtained source revision, image IDs and archive digest.
+
+On 2027-01-02, two separate offline exports of `6b4a5735df16616f9410ae6d3121380e9e8aaefe` used fresh private checkouts and separate copies of the cached dependencies. The [two-build procedure](#rebuild-with-retained-linux-dependencies) produced these results with the WORK-20270102-11 verifier.
+
+| Item | Observed result |
+|---|---|
+| Each archive | 181,800,049 bytes, SHA-256 `62212f11c16746b4b1656783d491f30f550cf3672dc893e97b4a11ea1d7df50a` |
+| Application | `sha256:100d163b90e705d3b1802c05708244d8c977052c215c25fe55a0ec052ace6192` |
+| Proxy | `sha256:5813f7eb9b94fac4970f9f576695fe1ed1d53d41586fd3eaa350caf7c4627d9c` |
+| Contents | 380 committed files, 23 generated files, installer, asset manifests and Docker and OCI digests verified |
+
+To repeat this historical check, keep a copy of the updated verifier in the disposable checkout at the indicated commit. The verifier is outside the packaged runtime. With both archives unchanged, switch that checkout to the parent commit and repeat the comparison with the same verifier. Expect a revision refusal. This exercise reused the retained dependency layers and did not load or boot an image. The [release build](RELEASE.md#prepare-a-local-build-plan) requires separate evidence.
+
 ### Verify the review controls build
 
 [Rebuild twice](#rebuild-with-retained-linux-dependencies) from the same clean revision and compare the following values before extracting the package. Compare the application and proxy separately. Keep the archive digest with your independent verification record.
